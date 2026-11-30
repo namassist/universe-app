@@ -2,7 +2,13 @@
 
 30 November 2026 · dari tim backend, untuk tim mobile
 
-Jawaban atas `backend-operator-data-gaps.md`, `backend-pengawas-data-gaps.md`, dan `backend-seat-unit-class.md`. Semua perubahan aditif. Spec OpenAPI dibuat otomatis dari schema route, jadi ambil ulang dari `/openapi`. Tidak ada `docs/openapi.json` di repo backend.
+Jawaban atas `backend-operator-data-gaps.md`, `backend-pengawas-data-gaps.md`, dan `backend-seat-unit-class.md`. Semua perubahan aditif.
+
+## Cara mengambil spec
+
+Tidak ada `docs/openapi.json` di repo backend. Spec dibuat otomatis dari schema route dan disajikan langsung oleh API: `GET https://<host-api>/openapi/json` (halaman interaktifnya di `/openapi`). Ambil ulang dari sana lalu generate ulang client.
+
+Field baru **baru muncul di spec setelah backend ini di-deploy dan migrasi `0067` dijalankan** di server tujuan. Sebelum itu, spec di server lama belum memuatnya. Kami kabari begitu deploy selesai.
 
 ## Ringkasan
 
