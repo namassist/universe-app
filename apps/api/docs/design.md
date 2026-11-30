@@ -274,15 +274,21 @@ with the TV or the ops console:
   route stays the wall's own. Called with no `?device=`, it is the site:
   every formation, then the support group (`groupIntoFleets`' `site`), so the
   phone's empty count is the board's (2026-11-13). It carries `gates` (2026-11-13):
-  the shift's seven gate times, "HH:MM" (`rosterIngest`, `shiftStart`,
-  `ftwDeadline`, `fingerIn`, `board` = `spare-validate`, `secondFinger`,
+  the shift's eight gate times, "HH:MM" (`rosterIngest`, `shiftStart`,
+  `fingerIngest` = `finger-ingest`, 2026-11-30, `ftwDeadline`, `fingerIn`, `board` = `spare-validate`, `secondFinger`,
   `busDepart`), built by `shiftGateTimes` in `stage-time.ts` and shared with
   `/me/shift` through `ShiftGatesSchema`, so the two never name a gate
   differently. All null with no running shift; null per gate with no active
   stage. A supervisor with no seat, and without the `timeline` menu, can draw
   the shift's timeline and is told when the line-up is due to be final. Each
   card also carries `className` (the unit's `unit_classes` name, empty on the
-  spare wall) for the Beranda's empty-units-per-class list.
+  spare wall) for the Beranda's empty-units-per-class list. Since 2026-11-30 it
+  also carries `typeName` and `unitKind` (`unit_types.name` and `.kind`, the
+  latter null on the spare wall), `placedAt` (the hand placement that stands,
+  from `fleet_placements`, `board-card-facts.ts`) and `ftwCategory` /
+  `ftwSentAt` (Universe's category and the filed "HH:MM", from the reading the
+  wall already loads). The unit's identity for `/me/shift`, the id card and
+  `/unit-status/` is read by `unit-identity.ts`.
 - **The timeline monitor is the Operations Center's reading.**
   `GET /v1/timeline/runs` (menu `timeline`, view) returns the running shift,
   each stage with its claim and last logged run, and the heartbeat, from

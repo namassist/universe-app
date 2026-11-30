@@ -29,7 +29,7 @@ the definition — when they disagree, the code wins. Change flow: edit
 
 **Master data catalogues** (spreadsheet-importable)
 
-- Units: `unit_types`, `unit_brands`, `unit_models`, `unit_classes`
+- Units: `unit_types` (with `kind`, the silhouette the phone draws: enum `unit_kind`, default `other`), `unit_brands`, `unit_models`, `unit_classes`
 - SIMPER (operator skill licences): `simper_types`, `simper_codes`
 - Organisation: `departments`, `companies`, `positions`, `mess`
 

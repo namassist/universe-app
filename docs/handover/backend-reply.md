@@ -1,0 +1,78 @@
+# Balasan backend: data redesain Operator dan Pengawas
+
+30 November 2026 · dari tim backend, untuk tim mobile
+
+Jawaban atas `backend-operator-data-gaps.md`, `backend-pengawas-data-gaps.md`, dan `backend-seat-unit-class.md`. Semua perubahan aditif. Spec OpenAPI dibuat otomatis dari schema route, jadi ambil ulang dari `/openapi`. Tidak ada `docs/openapi.json` di repo backend.
+
+## Ringkasan
+
+| Item                                        | Status                            | Di mana                                            |
+| ------------------------------------------- | --------------------------------- | -------------------------------------------------- |
+| Operator 1 / Pengawas 1 dan 6: jenis unit   | Selesai                           | `unitKind`, `typeName`, `className` (lihat bawah)  |
+| Operator 2 / Pengawas 2: jam finger pertama | Selesai                           | `gates.fingerIngest`                               |
+| Operator 3: nama versi                      | Selesai                           | `/v1/mobile/version`                               |
+| Operator 4: foto diri                       | Selesai                           | `GET /v1/me/photo`, `photoUrl` di `/v1/me/profile` |
+| Operator 5: privasi, syarat, bantuan        | **Ditunda**                       | Tetap dialog dummy                                 |
+| Operator 6: notifikasi                      | **Ditunda**                       | Tetap switch lokal                                 |
+| Pengawas 3: jam penempatan manual           | Selesai                           | `fleets[].units[].placedAt`                        |
+| Pengawas 4: kategori FTW                    | Selesai (board), belum di id-card | `ftwCategory`, `ftwSentAt`                         |
+| Pengawas 5: roster ke depan                 | Selesai                           | `upcomingRoster` di id-card                        |
+
+## Jenis unit
+
+Jenis alat diambil dari **jenis unit** (`unit_types`), bukan dari kelas atau kode unit. Admin memilih jenis alat untuk tiap jenis unit di menu **Master → Jenis Unit**, tanpa deploy. Karena itu app **hanya boleh membaca `unitKind`**, jangan menebak dari `className` atau awalan kode.
+
+`unitKind` bernilai salah satu dari: `rear-dump-truck`, `dump-truck`, `excavator`, `dozer`, `grader`, `manhaul`, `water-truck`, `other`. Nilai baru bisa ditambah nanti, dan app harus menggambar "Lainnya" untuk nilai yang tidak dikenal. Memakai nama dari dokumen seat (`rear-dump-truck`, bukan `rear-dump` seperti di dokumen Pengawas).
+
+Isi awal (data produksi saat ini):
+
+| `typeName`                        | `unitKind`        | Kelas (`className`) di dalamnya                                     |
+| --------------------------------- | ----------------- | ------------------------------------------------------------------- |
+| REAR DUMP TRUCK                   | `rear-dump-truck` | REARDUMP100T, REARDUMP60T                                           |
+| DUMP TRUCK                        | `dump-truck`      | DUMPTRUCK100T, DUMPTRUCK60T, DUMPTRUCK40T, DUMPTRUCK30T             |
+| EXCAVATOR                         | `excavator`       | BIGDIGGER, MEDIUMDIGGER, SMALLDIGGER, WHEELDIGGER                   |
+| DOZER                             | `dozer`           | BULLDOZER20T, BULLDOZER38T, BULLDOZER60T                            |
+| GRADER                            | `grader`          | GRADER14FT, GRADER16FT                                              |
+| MANHAUL TRUCK                     | `manhaul`         | MANHAUL 42 SEATS, MANHAUL 45 SEATS                                  |
+| WATER TRUCK                       | `water-truck`     | WATER TRUCK 16 KL, WATER TRUCK 50KL, WATERTRUCK20KL, WATERTRUCK50KL |
+| BUS, CENTRAL, STANDBY, MINI TRUCK | `other`           | BUS 28 SEATS, CENTRAL, STANDBY                                      |
+
+`BUS` sengaja `other`, bukan `manhaul`. Tebakan `unitKindFromCode()` dan `unitKindFromClass()` bisa dibuang.
+
+Field yang ditambahkan:
+
+| Endpoint                                                       | Field baru                                                                                                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /v1/me/shift` → `shift.seat`                              | `className`, `typeName`, `unitKind`, `brandName`, `modelName` (semuanya nullable; `null` kalau unit tidak dikenal master data) |
+| `GET /v1/fleet-allocation/actual/display` → `fleets[].units[]` | `typeName`, `unitKind` (`null` dan `""` di kartu spare, karena isinya orang)                                                   |
+| `GET /v1/unit-status/`                                         | `className`, `typeName`, `unitKind`                                                                                            |
+| `GET /v1/id-card/{nik}`                                        | `unitClassName`, `unitTypeName`, `unitKind` (`null` kalau `unit` adalah `SPARE` atau kosong)                                   |
+
+Label seperti "Rigid dump" untuk Status unit (Pengawas 6) bisa memakai `typeName` ("REAR DUMP TRUCK"). Tidak ada endpoint `GET /v1/unit-classes`.
+
+## Jam finger pertama
+
+`gates.fingerIngest` (`"HH:MM"`, nullable) ada di `/v1/me/shift` dan di `gates` board display, dari tahap timeline `finger-ingest` (seed: D 04:30, N 16:30). Kalau tahapnya tidak aktif, nilainya `null`. Tidak ada tahap "mulai kerja" baru.
+
+## Nama versi
+
+`/v1/mobile/version` kini juga mengirim `latestVersionName` dan `minimumVersionName` (nullable). **Produksi belum mengisi apa pun**: `MOBILE_ANDROID_MIN_BUILD`, `_LATEST_BUILD`, `_DOWNLOAD_URL`, `_MIN_VERSION_NAME`, dan `_LATEST_VERSION_NAME` harus diisi lewat konfigurasi server supaya gerbang versi dan banner update bekerja.
+
+## Foto diri
+
+`GET /v1/me/profile` mengirim `photoUrl` (`/v1/me/photo?v=<file>`, `null` kalau belum ada foto). `GET /v1/me/photo` mengirim `image/*` milik pengguna yang login. Parameter `nik` diabaikan. 404 kalau belum ada foto atau file-nya hilang.
+
+## Board display
+
+- `placedAt`: **ISO instant**, sama dengan `seat.placedAt` di `/v1/me/shift`, bukan `"HH:MM"`. Hanya terisi untuk `source: "manual"`, dan `null` di line-up sementara. App yang mengubahnya jadi jam setempat.
+- `ftwCategory`: kategori tidur hasil hitungan Universe (contoh `"Dapat Bekerja"`), bukan kata dari savera. `ftwSentAt`: jam unggah `"HH:MM"`. Keduanya `null` kalau belum unggah, atau kalau timeline belum bisa menilai (wall tanpa badge).
+- `ftwCategory` dan `ftwSentAt` **belum** ada di `GET /v1/id-card/{nik}` (opsional di dokumen Pengawas). Kabari kalau dibutuhkan.
+
+## Roster ke depan
+
+`GET /v1/id-card/{nik}` mengirim `upcomingRoster`: tiga hari setelah hari ini sebagai `{ "date": "YYYY-MM-DD", "code": "D" }`, dengan kode mentah seperti `roster`. Hari yang tidak dinyatakan roster **tidak dimasukkan**, jadi array bisa berisi kurang dari tiga item, atau kosong.
+
+## Ditunda
+
+- Privasi, syarat & ketentuan, dan kontak bantuan: tetap dialog dummy sampai URL dan kontaknya ada.
+- Preferensi notifikasi: tidak ada perubahan API. Saran backend: switch cukup mendaftarkan atau menghapus device lewat `POST/DELETE /v1/me/push-devices`.

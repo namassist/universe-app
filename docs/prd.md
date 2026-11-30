@@ -190,6 +190,30 @@ fill the gap from the spare pool.
 - A unit's displayed location is **its own** `work_area`. Members of a
   formation all carry their leader's, so the reading is unchanged for them —
   what changed is that a unit outside every formation now has one too.
+- The list also names each unit's `className`, `typeName` and `unitKind`
+  (2026-11-30), so the phone can draw it and say "Dump truck".
+
+### A unit type says how the phone draws it — shipped
+
+- Each `unit_types` row carries a **`kind`** (owner, 2026-11-30): the
+  silhouette the phone draws for every unit of that type. An admin sets it on
+  Master → Jenis Unit (a "Jenis alat" select, a column, and a `jenis_alat`
+  column in the xlsx import and export), so which type is which kind needs no
+  deploy.
+- The vocabulary is a contract (`UNIT_KINDS`): `rear-dump-truck`,
+  `dump-truck`, `excavator`, `dozer`, `grader`, `manhaul`, `water-truck`,
+  `other`. Each value is a picture the app ships, so a **new value needs an
+  app release**; an app is told to expect values added later.
+- A type nobody has classified is `other` (the column's default), and so is
+  `BUS`. Existing types were backfilled by name in the migration
+  (`REAR DUMP TRUCK` → `rear-dump-truck`, … `MANHAUL TRUCK` → `manhaul`).
+- In the import a blank `jenis_alat` keeps what the type has (`other` for a
+  new one); a value that is neither a slug nor a label is a **row error**,
+  never a quiet `other`.
+- The phone and the web read `unitKind` and nothing else: never a guess from
+  the class name or the unit code. It is sent wherever a unit is: the
+  `seat` of `/v1/me/shift`, the fleet wall's cards, `/v1/unit-status/` and the
+  id card.
 
 ### Fleet allocation — Plan tab shipped (Actual: see _The Actual tab_)
 
@@ -1428,7 +1452,9 @@ until someone pressed Sync at 07:07 — although they were on time.
   (`rosterIngest`), Awal shift (`shiftStart`), Batas unggah FTW
   (`ftwDeadline`), Batas finger pertama (`fingerIn`), Validasi spare
   (`board`, the `spare-validate` stage), Finger kedua (`secondFinger`) and Bus
-  berangkat (`busDepart`). It is the same object `/v1/me/shift` sends, in
+  berangkat (`busDepart`), plus Ambil data finger (`fingerIngest`, the
+  `finger-ingest` stage: when the first finger opens, owner 2026-11-30, for
+  the Beranda's "Hari ini" card). It is the same object `/v1/me/shift` sends, in
   every state including the spare wall, all null when no shift is running and
   one null where the timeline has no active stage. The Pengawas Beranda draws
   its "Timeline shift" from it and words a provisional line-up "final after
@@ -1436,6 +1462,16 @@ until someone pressed Sync at 07:07 — although they were on time.
   `timeline` menu. `board` is the schedule, not a promise: a manual
   regenerate builds the board sooner, and a missed run leaves it provisional
   past that time. The labels are the app's; the API sends only times.
+- **Every card says how to draw its unit, and what the phone's Papan shows
+  of it** (owner, 2026-11-30): `typeName` (the unit's `unit_types` name) and
+  `unitKind`, the type's kind (see _Master data_, "A unit type says how the
+  phone draws it"); both empty/null on the spare wall's cards, which are
+  people. `placedAt` is the ISO instant of the hand placement that stands, for
+  `source: manual` only (the "Manual 05:41" badge, the same instant
+  `/v1/me/shift` calls `seat.placedAt`). `ftwCategory` is **Universe's** sleep
+  category for the filed FTW, never savera's own word, and `ftwSentAt` the
+  "HH:MM" it was filed; both null with no filing, or when the wall shows no
+  badges.
 - **Every card names its unit class** (2026-11-13): `className`, from
   `unit_classes` (`REARDUMP100T`, `BIGDIGGER`), so the Beranda can list empty
   units per class. Empty on the spare wall, whose cards are people.
@@ -1854,6 +1890,13 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   2026-11-14): `simperNo`, `simperTypeName` — the type's name, not its code —
   and `simperExp`, one expiry for every code on the card; an empty number is
   null rather than "".
+- **What the card draws and the days ahead** (owner, 2026-11-30):
+  `unitClassName`, `unitTypeName` and `unitKind` for the unit the card names
+  (null for `SPARE` and for nobody), and `upcomingRoster`: the three days
+  after today as `{ date, code }`, the roster's own codes as `roster` has them.
+  A day the roster does not state is left out, so a person on leave with no
+  published roster reads an empty array; the app words "Besok" or "Ganti
+  shift", the API never invents a day.
 - **The photograph is a ready path** (owner, 2026-11-14): the card carries
   `photoUrl`, `/v1/id-card/:nik/photo?v=<file>`, so a client never assembles
   one from the stored file name, and a replaced photo is a new URL. The photo
@@ -3134,7 +3177,22 @@ D14):
   waiting for the second finger is withdrawn unseen, and one already shown
   gets a `seat-removed` notice.
 - **`GET /v1/mobile/version?platform=android`**, no session: minimum build,
-  latest build, download link, from configuration.
+  latest build, their names (`minimumVersionName`, `latestVersionName`, for
+  "Versi 1.1 tersedia"; blank is null) and the download link, from
+  configuration (`MOBILE_<PLATFORM>_MIN_VERSION_NAME`, `_LATEST_VERSION_NAME`).
+  Production must set the builds and the link for the gate and the update
+  banner to work at all.
+- **Added for the redesign (owner, 2026-11-30)**:
+  - `seat` on `/v1/me/shift` carries `className`, `typeName`, `unitKind`,
+    `brandName` and `modelName` of its unit, each null where master data does
+    not know the unit. The phone draws the unit's silhouette from `unitKind`
+    and from nothing else.
+  - `GET /v1/me/photo` serves the caller's own photo (the principal's NIK,
+    never a parameter), and `/v1/me/profile` carries `photoUrl`
+    (`/v1/me/photo?v=<file>`, null without one), as the id card does.
+  - `gates.fingerIngest` (above) is sent on `/v1/me/shift` and the wall.
+  - Not built, on purpose: the privacy and terms links, the help contact, and
+    server-side notification preferences (the Notifikasi switch is the app's).
 - **Pengawas Lapangan** is seeded with its six view grants. `db:bootstrap`
   adds it to an installation without touching the roles there.
 - **Push** goes out through FCM once `FCM_SERVICE_ACCOUNT_FILE` names the

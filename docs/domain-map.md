@@ -65,6 +65,10 @@ per action × shift. Never hardcode a gate time. Read it (`stage-time.ts`,
 - The scheduler ticks once a minute **on second :01** (`msUntilNextTick`),
   so a stage fires about a second after its time, not wherever the last
   restart left the cycle.
+- `shiftGateTimes()` (`stage-time.ts`) is the one reading of the gates the
+  phone and the walls are told: `rosterIngest`, `shiftStart`, `fingerIngest`
+  (the first finger opens, for the phone's "Hari ini" card), `ftwDeadline`,
+  `fingerIn`, `board`, `secondFinger`, `busDepart`. `ftw-ingest` is not one.
 - Hooks: `scheduler.ts` (`HOOKS`). Sound cues: each stage's own
   `sound_offset_minutes`, −5..+5 from its time (default −2): `sound-cue.ts`.
 - PRD: _Readiness on both shifts_, _Re-arming a muster_, _The timeline's sounds_.
