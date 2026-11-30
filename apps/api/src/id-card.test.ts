@@ -18,30 +18,71 @@ const seat = {
   area: "PONDOK KASTURI",
 };
 
+/** A rostered, allocatable operator, before any board — the usual scan. */
+const base = {
+  placed: null,
+  rostered: true,
+  spareEligible: true,
+  boardBuilt: false,
+  ride: null,
+};
+
 describe("where the card sends somebody", () => {
-  test("a seat reads as its unit, area and bus", () => {
-    expect(cardSeat({ seat, spareEligible: true, ride: null })).toEqual({
+  test("a board seat reads as its unit, area and bus, and says it is final", () => {
+    expect(
+      cardSeat({ ...base, boardBuilt: true, placed: { seat, source: "board" } })
+    ).toEqual({
       unit: "RD5061",
       area: "PONDOK KASTURI",
       bus: "UD BU 04",
+      unitSource: "board",
     });
   });
 
-  test("an operator the board could have used reads SPARE, with the pool's ride", () => {
-    expect(
-      cardSeat({
-        seat: null,
-        spareEligible: true,
-        ride: { buses: ["BU 01", "BU 02"], area: "POOL" },
-      })
-    ).toEqual({ unit: "SPARE", area: "POOL", bus: "BU 01, BU 02" });
+  /* Before the board the seat is the plan's, and the card says so: the app
+     words it "Rencana, belum final", as the operator's own Home does. */
+  test("a plan seat says it is only the plan", () => {
+    expect(cardSeat({ ...base, placed: { seat, source: "plan" } })).toEqual({
+      unit: "RD5061",
+      area: "PONDOK KASTURI",
+      bus: "UD BU 04",
+      unitSource: "plan",
+    });
   });
 
-  test("SPARE stands even when nobody has set where the pool waits", () => {
-    expect(cardSeat({ seat: null, spareEligible: true, ride: null })).toEqual({
+  test("a seat placed by hand says so", () => {
+    expect(
+      cardSeat({
+        ...base,
+        boardBuilt: true,
+        placed: { seat, source: "manual" },
+      }).unitSource
+    ).toBe("manual");
+  });
+
+  test("an operator the board left over reads SPARE, with the pool's ride", () => {
+    expect(
+      cardSeat({
+        ...base,
+        boardBuilt: true,
+        ride: { buses: ["BU 01", "BU 02"], area: "POOL" },
+      })
+    ).toEqual({
+      unit: "SPARE",
+      area: "POOL",
+      bus: "BU 01, BU 02",
+      unitSource: "board",
+    });
+  });
+
+  /* No board yet: a rostered operator with no plan seat is where the spares
+     will come from, but nothing is decided. */
+  test("SPARE before the board is only the plan's", () => {
+    expect(cardSeat(base)).toEqual({
       unit: "SPARE",
       area: null,
       bus: null,
+      unitSource: "plan",
     });
   });
 
@@ -51,11 +92,49 @@ describe("where the card sends somebody", () => {
   test("somebody allocation is not about holds nothing", () => {
     expect(
       cardSeat({
-        seat: null,
+        ...base,
         spareEligible: false,
         ride: { buses: ["BU 01"], area: "POOL" },
       })
-    ).toEqual({ unit: null, area: null, bus: null });
+    ).toEqual({ unit: null, area: null, bus: null, unitSource: null });
+  });
+
+  /* Off, travelling, on leave: the board never takes them, so neither SPARE
+     nor their standing unit is the card's to say (owner, 2026-11-30). */
+  test("somebody not rostered to the shift holds nothing, not SPARE", () => {
+    expect(
+      cardSeat({
+        ...base,
+        rostered: false,
+        boardBuilt: true,
+        ride: { buses: ["BU 01"], area: "POOL" },
+      })
+    ).toEqual({ unit: null, area: null, bus: null, unitSource: null });
+  });
+
+  test("not rostered, the plan's seat is not theirs today", () => {
+    expect(
+      cardSeat({ ...base, rostered: false, placed: { seat, source: "plan" } })
+    ).toEqual({ unit: null, area: null, bus: null, unitSource: null });
+  });
+
+  /* A call-in reaches a unit only by hand, and the board's word outranks the
+     roster — as the operator's own Home reads it. */
+  test("not rostered, a seat the board gave them still stands", () => {
+    for (const source of ["manual", "board"] as const)
+      expect(
+        cardSeat({
+          ...base,
+          rostered: false,
+          boardBuilt: true,
+          placed: { seat, source },
+        })
+      ).toEqual({
+        unit: "RD5061",
+        area: "PONDOK KASTURI",
+        bus: "UD BU 04",
+        unitSource: source,
+      });
   });
 });
 

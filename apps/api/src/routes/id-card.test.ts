@@ -11,11 +11,13 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
-import { inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
+import { currentShift, type ShiftNow } from "../current-shift";
 import { db, schema } from "../db";
 import { redis } from "../redis";
+import { shiftGates } from "../stage-time";
 import { deletePhoto, writePhoto } from "../storage";
 import { idCardRoutes } from "./id-card";
 
@@ -269,5 +271,170 @@ describe("what the card says", () => {
     const res = await get(`/id-card/${nikA}/photo`, cookie);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("image/");
+  });
+});
+
+/*
+ * The shift a card is about is the scanned person's own, not the site's
+ * (2026-11-30). A night operator scanned at 15:12, while the site still ran
+ * the day shift, read "Shift D", SPARE and the day board's ride — on the same
+ * minute their own Home said N and their planned unit.
+ *
+ * The running shift is read here as the route reads it, so the test holds at
+ * any hour of the day.
+ */
+describe("which shift the card is about", () => {
+  const nikNext = digits();
+  const nikOff = digits();
+  let running: ShiftNow;
+  let next: ShiftNow;
+  let positionId: string;
+  let rosterId: string;
+
+  beforeAll(async () => {
+    const now = currentShift(new Date(), await shiftGates());
+    if (!now) throw new Error("the dev timeline names no running shift");
+    running = now;
+    next =
+      running.shift === "day"
+        ? { date: running.date, shift: "night" }
+        : {
+            date: new Date(Date.parse(`${running.date}T00:00:00Z`) + 86_400_000)
+              .toISOString()
+              .slice(0, 10),
+            shift: "day",
+          };
+
+    const [seed] = await db
+      .select({
+        companyId: schema.employees.companyId,
+        departmentId: schema.employees.departmentId,
+      })
+      .from(schema.employees)
+      .limit(1);
+    const [position] = await db
+      .insert(schema.positions)
+      .values({
+        name: `${tag} Operator`,
+        departmentId: seed!.departmentId,
+        fleetAllocation: true,
+      })
+      .returning({ id: schema.positions.id });
+    positionId = position!.id;
+    const people = await db
+      .insert(schema.employees)
+      .values(
+        [nikNext, nikOff].map((nik) => ({
+          ...seed!,
+          positionId,
+          nik,
+          name: `${tag} ${nik}`,
+        }))
+      )
+      .returning({ id: schema.employees.id, nik: schema.employees.nik });
+    made.employees.push(...people.map((p) => p.id));
+    const idOf = (nik: string) => people.find((p) => p.nik === nik)!.id;
+
+    /* A month nobody else's document holds, so the one-in-force rule is not
+       tripped; `roster_days` is read by date, not by the document's month. */
+    const [roster] = await db
+      .insert(schema.rosterDocuments)
+      .values({
+        departmentId: seed!.departmentId,
+        month: "1997-01-01",
+        fileName: `${tag}.xlsx`,
+      })
+      .returning({ id: schema.rosterDocuments.id });
+    rosterId = roster!.id;
+    const code = (s: ShiftNow): "D" | "N" => (s.shift === "day" ? "D" : "N");
+    await db.insert(schema.rosterDays).values([
+      /* Rostered to the shift after the running one, and to nothing else. */
+      {
+        documentId: rosterId,
+        employeeId: idOf(nikNext),
+        date: next.date,
+        code: code(next),
+      },
+      /* Off on both: the board never takes them. */
+      {
+        documentId: rosterId,
+        employeeId: idOf(nikOff),
+        date: running.date,
+        code: "OFF" as const,
+      },
+      ...(next.date === running.date
+        ? []
+        : [
+            {
+              documentId: rosterId,
+              employeeId: idOf(nikOff),
+              date: next.date,
+              code: "OFF" as const,
+            },
+          ]),
+    ]);
+  });
+
+  afterAll(async () => {
+    if (rosterId)
+      await db
+        .delete(schema.rosterDocuments)
+        .where(eq(schema.rosterDocuments.id, rosterId));
+    const ids = made.employees.splice(0);
+    if (ids.length)
+      await db
+        .delete(schema.employees)
+        .where(inArray(schema.employees.id, ids));
+    if (positionId)
+      await db
+        .delete(schema.positions)
+        .where(eq(schema.positions.id, positionId));
+  });
+
+  type Card = {
+    shift: string | null;
+    roster: string | null;
+    unit: string | null;
+    unitSource: string | null;
+    area: string | null;
+    bus: string | null;
+  };
+
+  test("a person rostered to the next shift is read on it, as their Home is", async () => {
+    const cookie = await makeUser("all");
+    const body = (await (
+      await get(`/id-card/${nikNext}`, cookie)
+    ).json()) as Card;
+    expect(body.shift).toBe(next.shift);
+    expect(body.roster).toBe(next.shift === "day" ? "D" : "N");
+    /* No plan seat was arranged, so they are where the spares come from —
+       decided only once that shift's board exists. */
+    const [board] = await db
+      .select({ id: schema.fleetActualDocuments.id })
+      .from(schema.fleetActualDocuments)
+      .where(
+        and(
+          eq(schema.fleetActualDocuments.date, next.date),
+          eq(schema.fleetActualDocuments.shift, next.shift)
+        )
+      )
+      .limit(1);
+    expect(body.unit).toBe("SPARE");
+    expect(body.unitSource).toBe(board ? "board" : "plan");
+  });
+
+  test("a person off today is not called SPARE", async () => {
+    const cookie = await makeUser("all");
+    const body = (await (
+      await get(`/id-card/${nikOff}`, cookie)
+    ).json()) as Card;
+    expect(body.shift).toBe(running.shift);
+    expect(body.roster).toBe("OFF");
+    expect([body.unit, body.unitSource, body.area, body.bus]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });

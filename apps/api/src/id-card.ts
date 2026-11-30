@@ -12,39 +12,67 @@
 import type { Seat } from "./ticket-rules";
 import type { SpareRide } from "./spare-ride";
 
+/**
+ * Whose word the card's unit is: the board's (`board`, or `manual` for a hand
+ * placement on it), or only the plan's while the shift has no board yet. The
+ * app says "Rencana, belum final" for `plan`, as the operator's Home does.
+ */
+export type UnitSource = "board" | "manual" | "plan";
+
 export type CardSeat = {
   /** A unit code, "SPARE", or null when allocation is not about this person. */
   unit: string | null;
   area: string | null;
   bus: string | null;
+  /** Null exactly when `unit` is. */
+  unitSource: UnitSource | null;
+};
+
+const nothing: CardSeat = {
+  unit: null,
+  area: null,
+  bus: null,
+  unitSource: null,
 };
 
 /**
- * Where the card sends somebody.
+ * Where the card sends somebody, on the shift the card is about.
  *
- * A seat is its own unit, area and bus. Without one, an operator the board
- * could have used — active, in a position allocation is about — reads SPARE
- * with the pool's buses and where they wait, exactly as the slip prints it
- * (owner, 2026-09-15). Everybody else holds nothing: a mechanic was never in
- * the running for a unit, and calling him SPARE would say the muster had left
- * him over.
+ * Somebody not rostered to that shift — off, travelling, on leave — holds
+ * neither SPARE nor their standing unit: the board never takes them (owner,
+ * 2026-11-30). Only a seat the board itself gave them, a hand placement for
+ * a call-in, still stands. A seat is its own unit, area and bus. Without one, an
+ * operator the board could have used — active, in a position allocation is
+ * about — reads SPARE with the pool's buses and where they wait, exactly as
+ * the slip prints it (owner, 2026-09-15); final once the shift's board exists,
+ * the plan's word before. Everybody else holds nothing: a mechanic was never
+ * in the running for a unit, and calling him SPARE would say the muster had
+ * left him over.
  */
 export function cardSeat(input: {
-  seat: Seat | null;
+  placed: { seat: Seat; source: UnitSource } | null;
+  rostered: boolean;
   spareEligible: boolean;
+  boardBuilt: boolean;
   ride: SpareRide | null;
 }): CardSeat {
-  if (input.seat)
+  const { placed } = input;
+  /* A seat on the board outranks the roster — a call-in reaches a unit only
+     by hand — exactly as the operator's Home reads it (`standing`). The plan's
+     seat does not: the board never takes somebody off today. */
+  if (placed && (input.rostered || placed.source !== "plan"))
     return {
-      unit: input.seat.unit,
-      area: input.seat.area,
-      bus: input.seat.bus,
+      unit: placed.seat.unit,
+      area: placed.seat.area,
+      bus: placed.seat.bus,
+      unitSource: placed.source,
     };
-  if (!input.spareEligible) return { unit: null, area: null, bus: null };
+  if (!input.rostered || !input.spareEligible) return nothing;
   return {
     unit: "SPARE",
     area: input.ride?.area ?? null,
     bus: input.ride?.buses.join(", ") || null,
+    unitSource: input.boardBuilt ? "board" : "plan",
   };
 }
 

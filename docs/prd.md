@@ -1872,7 +1872,7 @@ those sections, not this one.
 ## Scan ID Card — shipped
 
 A card held up to a phone at the gate answers who this is and what the muster
-gave them today (owner, 2026-09-20). The **QR code** carries the NIK; the screen
+gave them on their shift (owner, 2026-09-20). The **QR code** carries the NIK; the screen
 shows photograph, name, NIK, department, position, **Simper Code**, the
 **SIMPER card** (its number, its type by name, its expiry), roster, shift,
 unit, area, bus and check-in time. Anything the records do not hold reads "-".
@@ -1912,13 +1912,29 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
 - **QR only.** Each extra symbology is another pass over every frame, and a
   screen that also read the 1D barcode on a parcel label would answer
   confidently about the wrong thing.
+- **The card is about the person's own shift** (owner, 2026-11-30), read
+  exactly as their own Home (`/me/shift`) reads it, through one helper
+  (`personShift`): the running shift if they are rostered to it, else the
+  next one if they are rostered to that, else the running one. `shift`,
+  `roster`, unit, area, bus and check-in all answer for that shift, and
+  `upcomingRoster` counts from its date. The site's running shift alone read
+  a night operator scanned in the afternoon as SPARE on the day board, while
+  their Home said N and their planned unit.
 - **Unit, area and bus** come from `seatOf` — the board if it has decided, the
-  standing plan while it has not — and an operator the board could have used
-  but did not reads _SPARE_ with the pool's buses and where they wait, exactly
-  as the slip prints it. Somebody allocation is not about holds nothing rather
-  than SPARE.
-- **Check-in** is the first IN tap of the running shift, read from the live
-  taps, so it is right during the muster rather than a minute and a half late.
+  standing plan while it has not — and a rostered operator the board could
+  have used but did not reads _SPARE_ with the pool's buses and where they
+  wait, exactly as the slip prints it. Somebody allocation is not about holds
+  nothing rather than SPARE, and so does somebody **not rostered to the
+  shift** (`OFF`, `TRV`, `CR`, leave): neither SPARE nor their standing unit
+  (owner, 2026-11-30), because the board never takes them. A seat the board
+  itself gave them — a hand placement for a call-in — still stands, as on
+  their Home: the board's word outranks the roster.
+- **`unitSource`** (owner, 2026-11-30) says whose word the unit is: `board`
+  (decided, SPARE included once the shift's board exists), `manual` (placed by
+  hand on the board) or `plan` (no board yet, not final). Null exactly when
+  `unit` is. The app words `plan` "Rencana, belum final", as Home does.
+- **Check-in** is the first IN tap of that shift, read from the live taps, so
+  it is right during the muster rather than a minute and a half late.
 - **Decoding** is the browser's own `BarcodeDetector` where it exists (Chrome
   on Android) and a WebAssembly polyfill loaded on demand where it does not
   (Safari). Nothing is fetched until the camera is started.

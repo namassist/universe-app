@@ -24,7 +24,9 @@ import { scopeWhere } from "../auth/scope";
 import { currentShift } from "../current-shift";
 import { db, schema } from "../db";
 import { cardSeat, simperCodes } from "../id-card";
+import { personShift } from "../my-shift";
 import { rosterDayInForce } from "../roster-in-force";
+import type { ShiftKind } from "@universe/contracts";
 import { normalizeNik } from "../sources/nik";
 import { spareRideOf } from "../spare-ride";
 import { shiftGates } from "../stage-time";
@@ -108,6 +110,21 @@ const photoUrlOf = (nik: string, photoFile: string | null) =>
     ? `/v1/id-card/${encodeURIComponent(nik)}/photo?v=${encodeURIComponent(photoFile)}`
     : null;
 
+/** Whether the shift's board has been built: what makes a SPARE final. */
+async function hasBoard(date: string, shift: ShiftKind): Promise<boolean> {
+  const [board] = await db
+    .select({ id: schema.fleetActualDocuments.id })
+    .from(schema.fleetActualDocuments)
+    .where(
+      and(
+        eq(schema.fleetActualDocuments.date, date),
+        eq(schema.fleetActualDocuments.shift, shift)
+      )
+    )
+    .limit(1);
+  return !!board;
+}
+
 export const idCardRoutes = new Elysia({
   prefix: "/id-card",
   tags: ["employees"],
@@ -159,6 +176,7 @@ export const idCardRoutes = new Elysia({
           roster: null,
           upcomingRoster: [],
           unit: null,
+          unitSource: null,
           unitClassName: null,
           unitTypeName: null,
           unitKind: null,
@@ -167,20 +185,18 @@ export const idCardRoutes = new Elysia({
           checkInAt: null,
         };
 
-      const [roster, seat, checkInAt, ahead] = await Promise.all([
-        db
-          .select({ code: schema.rosterDays.code })
-          .from(schema.rosterDays)
-          .where(
-            and(
-              eq(schema.rosterDays.employeeId, person.id),
-              eq(schema.rosterDays.date, now.date),
-              rosterDayInForce
-            )
-          )
-          .limit(1),
-        seatOf(person.nik, now.date, now.shift),
-        firstTapOf(person.nik, now.date, now.shift),
+      /* The shift this card is about is the person's own, read exactly as
+         their Home reads it: the running one if they are rostered to it,
+         else the next one if they are rostered to that. The site's running
+         shift alone read a night operator in the afternoon as SPARE on the
+         day board (2026-11-30). */
+      const { target, roster, rostered } = await personShift(person.id, now);
+
+      const [seat, checkInAt, ahead] = await Promise.all([
+        /* Asked whatever the roster says: a hand placement on the board
+           outranks it. `seatOf`'s plan answer is roster-gated already. */
+        seatOf(person.nik, target.date, target.shift),
+        firstTapOf(person.nik, target.date, target.shift),
         db
           .select({
             date: schema.rosterDays.date,
@@ -192,7 +208,7 @@ export const idCardRoutes = new Elysia({
               eq(schema.rosterDays.employeeId, person.id),
               inArray(
                 schema.rosterDays.date,
-                nextDates(now.date, UPCOMING_DAYS)
+                nextDates(target.date, UPCOMING_DAYS)
               ),
               rosterDayInForce
             )
@@ -203,15 +219,21 @@ export const idCardRoutes = new Elysia({
          row is missing reads null, which is not "allocation is about him". */
       const spareEligible =
         person.status === "aktif" && person.fleetAllocation === true;
+      /* The shift's board and the pool's ride are only asked for when the
+         card can say SPARE: both are facts about the shift, not the person. */
+      const mayBeSpare = rostered && !seat && spareEligible;
+      const [boardBuilt, ride] = mayBeSpare
+        ? await Promise.all([
+            hasBoard(target.date, target.shift),
+            spareRideOf(target.date, target.shift),
+          ])
+        : [false, null];
       const seated = cardSeat({
-        seat: seat?.seat ?? null,
+        placed: seat,
+        rostered,
         spareEligible,
-        /* Only asked for when it can be shown: the pool's ride is a fact
-           about the shift, not about this person. */
-        ride:
-          seat?.seat || !spareEligible
-            ? null
-            : await spareRideOf(now.date, now.shift),
+        boardBuilt,
+        ride,
       });
 
       /* `SPARE` and "nothing" are not units, so they have no identity. */
@@ -221,9 +243,9 @@ export const idCardRoutes = new Elysia({
 
       return {
         ...card,
-        shift: now.shift,
-        roster: roster[0]?.code ?? null,
-        upcomingRoster: upcomingRoster(now.date, ahead),
+        shift: target.shift,
+        roster,
+        upcomingRoster: upcomingRoster(target.date, ahead),
         ...seated,
         unitClassName: identity?.className ?? null,
         unitTypeName: identity?.typeName ?? null,

@@ -2161,25 +2161,40 @@ export const IdCardSchema = t.Object({
         "The SIMPER card's expiry, `YYYY-MM-DD`. One date for the whole card: every code in `simper` lapses with it.",
     })
   ),
-  /** The running shift, or null when the timeline cannot name one. */
+  /**
+   * The shift this card is about: the running one if the person is rostered
+   * to it, else the next one if they are rostered to that, else the running
+   * one — the same shift their own `/me/shift` is about. Null when the
+   * timeline cannot name a running shift.
+   */
   shift: t.Nullable(ShiftKindSchema),
-  /** The roster code for today — D, N, L — from the document in force. */
+  /** The roster code in force for that shift's date — D, N, OFF, CR… */
   roster: t.Nullable(t.String()),
   /**
-   * The three days after today, in date order, with the roster's own codes as
-   * `roster` has them. A day the roster does not state is left out, so the
-   * array is empty when nothing is published or no shift is running.
+   * The three days after that date, in date order, with the roster's own
+   * codes as `roster` has them. A day the roster does not state is left out,
+   * so the array is empty when nothing is published or no shift is running.
    */
   upcomingRoster: t.Array(t.Object({ date: t.String(), code: t.String() })),
-  /** A unit code, "SPARE", or null when allocation is not about them. */
+  /**
+   * A unit code, "SPARE", or null when allocation is not about them, or they
+   * are not rostered to the shift (off, travelling, on leave) and the board
+   * did not place them by hand.
+   */
   unit: t.Nullable(t.String()),
+  unitSource: t.Nullable(
+    t.UnionEnum(["board", "manual", "plan"] as const, {
+      description:
+        "Whose word `unit` is: `board` (the shift's board decided it, SPARE included), `manual` (placed by hand on the board), or `plan` (no board yet: the standing plan, not final). Null exactly when `unit` is.",
+    })
+  ),
   /** Null unless `unit` is a real unit: not `SPARE`, not null. */
   unitClassName: t.Nullable(t.String()),
   unitTypeName: t.Nullable(t.String()),
   unitKind: t.Nullable(UnitKindSchema),
   area: t.Nullable(t.String()),
   bus: t.Nullable(t.String()),
-  /** "HH:MM:SS" of the first IN tap of the running shift. */
+  /** "HH:MM:SS" of the first IN tap of that shift. */
   checkInAt: t.Nullable(t.String()),
 });
 

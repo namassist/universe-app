@@ -76,7 +76,15 @@ Label seperti "Rigid dump" untuk Status unit (Pengawas 6) bisa memakai `typeName
 
 ## Roster ke depan
 
-`GET /v1/id-card/{nik}` mengirim `upcomingRoster`: tiga hari setelah hari ini sebagai `{ "date": "YYYY-MM-DD", "code": "D" }`, dengan kode mentah seperti `roster`. Hari yang tidak dinyatakan roster **tidak dimasukkan**, jadi array bisa berisi kurang dari tiga item, atau kosong.
+`GET /v1/id-card/{nik}` mengirim `upcomingRoster`: tiga hari setelah tanggal shift kartu (lihat di bawah) sebagai `{ "date": "YYYY-MM-DD", "code": "D" }`, dengan kode mentah seperti `roster`. Hari yang tidak dinyatakan roster **tidak dimasukkan**, jadi array bisa berisi kurang dari tiga item, atau kosong.
+
+## Shift di hasil scan (perbaikan 2026-11-30)
+
+`GET /v1/id-card/{nik}` sekarang menjawab tentang **shift milik orang yang di-scan**, sama dengan `/v1/me/shift` miliknya. Kalau dia di-roster ke shift yang sedang berjalan, shift itu yang dipakai. Kalau tidak, dipakai shift berikutnya jika dia di-roster ke situ. Sebelumnya scan selalu memakai shift yang sedang berjalan di site. Akibatnya operator roster N yang di-scan sore hari terbaca "Shift D", SPARE, dan ride spare shift D.
+
+- `shift`, `roster`, `checkInAt`, `unit`, `area`, dan `bus` semuanya mengikuti shift tersebut. `upcomingRoster` adalah tiga hari setelah tanggal shift itu.
+- Orang yang tidak di-roster ke shift itu (`OFF`, `TRV`, `CR`, cuti, dan sebagainya) mendapat `unit: null`, bukan SPARE dan bukan unit PLAN-nya. Pengecualiannya adalah kursi yang benar-benar diberikan board, misalnya penempatan manual untuk orang yang dipanggil masuk. Kursi itu tetap tampil, sama seperti di Home-nya.
+- Field baru `unitSource` (nullable): `"board"` berarti sudah diputuskan board, termasuk SPARE. `"manual"` berarti ditempatkan admin di board. `"plan"` berarti board belum dibuat, unit masih dari PLAN dan belum final. Nilainya `null` tepat ketika `unit` null. Untuk `"plan"`, tampilkan "Rencana, belum final" seperti di Home, jangan "Final Validasi".
 
 ## Ditunda
 

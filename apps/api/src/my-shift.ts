@@ -277,12 +277,9 @@ export async function myShift(nik: string, now: Date): Promise<MyShift | null> {
   if (!running) return null;
 
   const person = await personByNik(nik);
-  const codes = person
-    ? await rosterCodes(person.id, [running.date, following(running).date])
-    : new Map<string, string>();
-  const rosteredTo = (s: ShiftNow) =>
-    codes.get(s.date) === (s.shift === "day" ? "D" : "N");
-  const target = pickShift(running, rosteredTo);
+  const { target, roster, rostered } = person
+    ? await personShift(person.id, running)
+    : { target: running, roster: null, rostered: false };
 
   const allocatable =
     !!person &&
@@ -318,7 +315,7 @@ export async function myShift(nik: string, now: Date): Promise<MyShift | null> {
 
   const stood = standing({
     allocatable,
-    rostered: rosteredTo(target),
+    rostered,
     plan,
     board,
     secondFingerOpen,
@@ -330,7 +327,7 @@ export async function myShift(nik: string, now: Date): Promise<MyShift | null> {
   return {
     date: target.date,
     shift: target.shift,
-    roster: codes.get(target.date) ?? null,
+    roster,
     ...stood,
     seat: withIdentity(stood.seat, identity),
     ftw: ftwRow
@@ -349,6 +346,40 @@ export async function myShift(nik: string, now: Date): Promise<MyShift | null> {
     boardAt: board?.generatedAt ?? null,
     withdrawn,
     gates,
+  };
+}
+
+export type PersonShift = {
+  /** The shift this person's screens are about: see `pickShift`. */
+  target: ShiftNow;
+  /** The roster code in force for the target's date, or null. */
+  roster: string | null;
+  /** The roster says `D`/`N` for exactly the target shift. */
+  rostered: boolean;
+};
+
+/**
+ * The one reading of "which shift is this person's", for every screen that
+ * shows a person rather than the yard: their own Home and a scanned card
+ * (2026-11-30). Two readings drifted once — the card asked the site's running
+ * shift, and a night operator scanned in the afternoon read SPARE on the day
+ * board while their Home said N and their unit.
+ */
+export async function personShift(
+  employeeId: string,
+  running: ShiftNow
+): Promise<PersonShift> {
+  const codes = await rosterCodes(employeeId, [
+    running.date,
+    following(running).date,
+  ]);
+  const rosteredTo = (s: ShiftNow) =>
+    codes.get(s.date) === (s.shift === "day" ? "D" : "N");
+  const target = pickShift(running, rosteredTo);
+  return {
+    target,
+    roster: codes.get(target.date) ?? null,
+    rostered: rosteredTo(target),
   };
 }
 
