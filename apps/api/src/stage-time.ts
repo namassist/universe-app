@@ -48,12 +48,15 @@ export async function stageClock(
 /**
  * A shift's gates as the phone draws its timeline, "HH:MM" each, or null
  * where the timeline has no active stage. The pulls that run in between
- * (`ftw-ingest`, `finger-ingest`) are machinery nobody waits on, so they are
- * not here.
+ * (`ftw-ingest`) is machinery nobody waits on, so it is not here. The one
+ * exception is `finger-ingest` (owner, 2026-11-30): it is when the first finger
+ * opens, and the phone says so on the "today" card.
  */
 export type ShiftGateTimes = {
   rosterIngest: string | null;
   shiftStart: string | null;
+  /** `finger-ingest`: when the first finger opens. */
+  fingerIngest: string | null;
   ftwDeadline: string | null;
   fingerIn: string | null;
   /** `spare-validate`: when the board is due to be built. */
@@ -73,6 +76,7 @@ export async function shiftGateTimes(
   const [
     rosterIngest,
     shiftStart,
+    fingerIngest,
     ftwDeadline,
     fingerIn,
     board,
@@ -81,6 +85,7 @@ export async function shiftGateTimes(
   ] = await Promise.all([
     at("roster-ingest"),
     at("shift-start"),
+    at("finger-ingest"),
     at("ftw-deadline"),
     at("finger-in"),
     at("spare-validate"),
@@ -90,6 +95,7 @@ export async function shiftGateTimes(
   return {
     rosterIngest,
     shiftStart,
+    fingerIngest,
     ftwDeadline,
     fingerIn,
     board,

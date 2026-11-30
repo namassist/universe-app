@@ -25,13 +25,19 @@ import type {
   McuResult,
   ShiftKind,
   TimelineAction,
+  UnitKind,
 } from "@universe/contracts";
 
 import { db, schema, type NamedCatalogue } from "./index";
 
 /* --------------------------------------------------------------- catalogues */
 
-const UNIT_TYPES = ["EXCAVATOR", "WHEEL EXCAVATOR", "RIGID", "DUMPTRUCK"];
+const UNIT_TYPES: { name: string; kind: UnitKind }[] = [
+  { name: "EXCAVATOR", kind: "excavator" },
+  { name: "WHEEL EXCAVATOR", kind: "excavator" },
+  { name: "RIGID", kind: "rear-dump-truck" },
+  { name: "DUMPTRUCK", kind: "dump-truck" },
+];
 
 const UNIT_MODELS = [
   "EX2600-7BH",
@@ -1038,11 +1044,7 @@ async function idsByName(table: NamedCatalogue): Promise<Map<string, string>> {
 }
 
 async function seedCatalogues(): Promise<OrganisationIds> {
-  await seedNamed(
-    "jenis unit",
-    schema.unitTypes,
-    UNIT_TYPES.map((name) => ({ name }))
-  );
+  await seedNamed("jenis unit", schema.unitTypes, UNIT_TYPES);
   await seedNamed(
     "model unit",
     schema.unitModels,

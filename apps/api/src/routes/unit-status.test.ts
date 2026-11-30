@@ -204,6 +204,12 @@ describe("the list derives status and reads each unit own location", () => {
       updatedAt: null,
     });
     expect(rowOf(rows, hauler)).toMatchObject({ location: `${tag} PIT` });
+    // What the phone draws each unit as: its class, type and the type's kind.
+    expect(rowOf(rows, digger)).toMatchObject({
+      className: expect.any(String),
+      typeName: expect.any(String),
+      unitKind: expect.stringMatching(/^[a-z]+(-[a-z]+)*$/),
+    });
     expect(rowOf(rows, loner)).toMatchObject({
       status: "ready",
       location: null,

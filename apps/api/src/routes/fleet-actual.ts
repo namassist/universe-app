@@ -20,6 +20,7 @@ import {
   SPARE_DEVICE_ID,
   SUPPORT_DEVICE_ID,
   type ShiftKind,
+  type UnitKind,
 } from "@universe/contracts";
 
 import { buildBoard, storeBoard } from "../allocation";
@@ -39,6 +40,7 @@ import {
   shiftIn,
   type FtwVerdict,
 } from "../readiness";
+import { clockOf, latestPlacements, placedAtOf } from "../board-card-facts";
 import { shiftGates, shiftGateTimes, type ShiftGateTimes } from "../stage-time";
 import { photoMimeType, photoPath } from "../storage";
 import { pairingRefusal } from "./fleet-allocation";
@@ -97,6 +99,8 @@ async function boardSlots(documentId: string) {
         unitCode: schema.units.code,
         requiresFtw: schema.units.ftw,
         className: schema.unitClasses.name,
+        typeName: schema.unitTypes.name,
+        unitKind: schema.unitTypes.kind,
         simperCodeName: schema.simperCodes.name,
         departmentName: schema.departments.name,
         modelName: schema.unitModels.name,
@@ -127,6 +131,7 @@ async function boardSlots(documentId: string) {
         schema.unitClasses,
         eq(schema.unitClasses.id, schema.units.classId)
       )
+      .innerJoin(schema.unitTypes, eq(schema.unitTypes.id, schema.units.typeId))
       .innerJoin(
         schema.unitBrands,
         eq(schema.unitBrands.id, schema.units.brandId)
@@ -174,6 +179,8 @@ export async function planSlots(date: string, shift: ShiftKind) {
       unitCode: schema.units.code,
       requiresFtw: schema.units.ftw,
       className: schema.unitClasses.name,
+      typeName: schema.unitTypes.name,
+      unitKind: schema.unitTypes.kind,
       modelName: schema.unitModels.name,
       brandName: schema.unitBrands.name,
       fleetId: schema.fleets.id,
@@ -198,6 +205,7 @@ export async function planSlots(date: string, shift: ShiftKind) {
       schema.unitClasses,
       eq(schema.unitClasses.id, schema.units.classId)
     )
+    .innerJoin(schema.unitTypes, eq(schema.unitTypes.id, schema.units.typeId))
     .innerJoin(
       schema.unitBrands,
       eq(schema.unitBrands.id, schema.units.brandId)
@@ -364,14 +372,17 @@ async function wallReadings(date: string, shift: ShiftKind, niks: string[]) {
   const ftwByNik = new Map(ftwRows.map((r) => [r.nik, r]));
   const fingerByNik = new Map(fingerRows.map((r) => [r.nik, r]));
 
-  return (nik: string, requiresFtw: boolean) =>
-    judge({
+  return (nik: string, requiresFtw: boolean) => ({
+    ...judge({
       ftw: ftwByNik.get(nik) ?? null,
       finger: shiftIn(fingerByNik.get(nik) ?? null, shift),
       requiresFtw,
       deadline,
       ftwDeadline: ftwDeadlineAt,
-    });
+    }),
+    /* Universe's own category, never savera's word for it (domain-map). */
+    ftwCategory: ftwByNik.get(nik)?.sleepCategory ?? null,
+  });
 }
 
 const photoNotFound = {
@@ -472,7 +483,13 @@ async function spareGroup(date: string, shift: ShiftKind): Promise<WallFleet> {
   const crew = pool
     .map((c) => {
       const reading = readingFor?.(normalizeNik(c.nik), true) ?? null;
-      return { ...c, tappedAt: reading?.tappedAt ?? null, ftw: reading?.ftw };
+      return {
+        ...c,
+        tappedAt: reading?.tappedAt ?? null,
+        ftw: reading?.ftw,
+        ftwCategory: reading?.ftwCategory ?? null,
+        ftwSentAt: clockOf(reading?.sentAt ?? null),
+      };
     })
     .sort((a, b) =>
       a.tappedAt && b.tappedAt
@@ -498,6 +515,8 @@ async function spareGroup(date: string, shift: ShiftKind): Promise<WallFleet> {
       unitId: `spare-${c.nik}`,
       unitCode: "SPARE",
       className: "",
+      typeName: "",
+      unitKind: null,
       modelName: "",
       brandName: "",
       unitArea: ride?.area ?? null,
@@ -506,8 +525,11 @@ async function spareGroup(date: string, shift: ShiftKind): Promise<WallFleet> {
       employeeName: c.name,
       employeePhotoFile: c.photoFile,
       source: "spare" as const,
+      placedAt: null,
       tappedAt: c.tappedAt,
       ftw: c.ftw ?? null,
+      ftwCategory: c.ftwCategory,
+      ftwSentAt: c.ftwSentAt,
     })),
   };
 }
@@ -613,6 +635,7 @@ async function fleetScreen(deviceId: string) {
 const NO_GATES: ShiftGateTimes = {
   rosterIngest: null,
   shiftStart: null,
+  fingerIngest: null,
   ftwDeadline: null,
   fingerIn: null,
   board: null,
@@ -626,6 +649,10 @@ export type WallSlot = {
   unitCode: string;
   /** The unit's class (`REARDUMP100T`) — what a supervisor counts empties by. */
   className: string;
+  /** The unit's type (`REAR DUMP TRUCK`); "" on a person's card. */
+  typeName: string;
+  /** How to draw it: the type's kind. Null on a person's card. */
+  unitKind: UnitKind | null;
   modelName: string;
   brandName: string;
   /**
@@ -654,7 +681,13 @@ export type WallSlot = {
   /** Stored file name of their photo, or null — the wall falls back to initials. */
   employeePhotoFile: string | null;
   source: "plan" | "spare" | "manual" | null;
+  /** ISO instant of the hand placement that stands, for `manual`. */
+  placedAt: string | null;
   tappedAt: string | null;
+  /** Universe's sleep category for the filed FTW, or null. */
+  ftwCategory: string | null;
+  /** "HH:MM" the FTW was filed at, or null. */
+  ftwSentAt: string | null;
   /**
    * The FTW verdict for *this* pairing — `not-required` where the unit does
    * not ask, null where the timeline could not be read. Six values rather than
@@ -849,6 +882,8 @@ function cardOf(
     unitId: s.unitId,
     unitCode: s.unitCode,
     className: s.className,
+    typeName: s.typeName,
+    unitKind: s.unitKind,
     modelName: s.modelName,
     brandName: s.brandName,
     unitArea,
@@ -857,8 +892,11 @@ function cardOf(
     employeeName: s.employeeName,
     employeePhotoFile: s.employeePhotoFile,
     source: s.source,
+    placedAt: s.placedAt,
     tappedAt: s.tappedAt,
     ftw: s.ftw,
+    ftwCategory: s.ftwCategory,
+    ftwSentAt: s.ftwSentAt,
   };
 }
 
@@ -1207,6 +1245,21 @@ export const fleetActualRoutes = new Elysia({
         fingerInDeadline(now.shift),
       ]);
 
+      /* One query for the whole board: the hand placements that stand. A
+         provisional line-up has no board, so no placement to read. */
+      const placed = doc
+        ? latestPlacements(
+            await db
+              .select({
+                unitId: schema.fleetPlacements.unitId,
+                employeeId: schema.fleetPlacements.employeeId,
+                placedAt: schema.fleetPlacements.placedAt,
+              })
+              .from(schema.fleetPlacements)
+              .where(eq(schema.fleetPlacements.documentId, doc.id))
+          )
+        : new Map<string, string>();
+
       const wall = slots.map((s): WallSlot => {
         const person = s.employeeId ? names.get(s.employeeId) : undefined;
         const readiness =
@@ -1217,6 +1270,8 @@ export const fleetActualRoutes = new Elysia({
           unitId: s.unitId,
           unitCode: s.unitCode,
           className: s.className,
+          typeName: s.typeName,
+          unitKind: s.unitKind,
           modelName: s.modelName,
           brandName: s.brandName,
           fleetId: s.fleetId,
@@ -1230,11 +1285,14 @@ export const fleetActualRoutes = new Elysia({
           employeeName: person?.name ?? null,
           employeePhotoFile: person?.photoFile ?? null,
           source: s.source,
+          placedAt: placedAtOf(s, placed),
           /* The board's own record first: it is what the engine placed
              them by. The live reading fills the provisional window, where
              there is no board to have recorded anything. */
           tappedAt: s.tappedAt ?? readiness?.tappedAt ?? null,
           ftw: readiness?.ftw ?? null,
+          ftwCategory: readiness?.ftwCategory ?? null,
+          ftwSentAt: clockOf(readiness?.sentAt ?? null),
         };
       });
 

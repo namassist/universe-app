@@ -52,6 +52,7 @@ import {
 } from "./stage-time";
 import { firstTapOf } from "./ticket-issue";
 import type { Seat } from "./ticket-rules";
+import { unitIdentityByCode, type UnitIdentity } from "./unit-identity";
 
 /** The plan's facts about the person's standing unit, or null for none. */
 export type PlanFacts = {
@@ -216,7 +217,33 @@ function localStamp(now: Date): string {
   return `${localDate(now)} ${time}`;
 }
 
-export type MyShift = Standing & {
+/** The seat's unit as the phone draws it; null each where the unit is unknown. */
+export type SeatIdentity = {
+  [K in keyof UnitIdentity]: UnitIdentity[K] | null;
+};
+
+/**
+ * The seat with the unit's identity beside it. A unit master data does not
+ * know (it was deleted since the board was built) reads null on each, which
+ * the app draws as "Lainnya"; no seat stays no seat.
+ */
+export function withIdentity(
+  seat: ShownSeat | null,
+  identity: UnitIdentity | null
+): (ShownSeat & SeatIdentity) | null {
+  if (!seat) return null;
+  return {
+    ...seat,
+    className: identity?.className ?? null,
+    typeName: identity?.typeName ?? null,
+    unitKind: identity?.unitKind ?? null,
+    brandName: identity?.brandName ?? null,
+    modelName: identity?.modelName ?? null,
+  };
+}
+
+export type MyShift = Omit<Standing, "seat"> & {
+  seat: (ShownSeat & SeatIdentity) | null;
   date: string;
   shift: ShiftKind;
   /** The roster code in force for the date, `D`, `N`, `OFF`, … or null. */
@@ -289,17 +316,23 @@ export async function myShift(nik: string, now: Date): Promise<MyShift | null> {
   const secondFingerOpen =
     !!secondFingerAt && localStamp(now) >= `${target.date} ${secondFingerAt}`;
 
+  const stood = standing({
+    allocatable,
+    rostered: rosteredTo(target),
+    plan,
+    board,
+    secondFingerOpen,
+  });
+  const identity = stood.seat
+    ? await unitIdentityByCode(stood.seat.unit)
+    : null;
+
   return {
     date: target.date,
     shift: target.shift,
     roster: codes.get(target.date) ?? null,
-    ...standing({
-      allocatable,
-      rostered: rosteredTo(target),
-      plan,
-      board,
-      secondFingerOpen,
-    }),
+    ...stood,
+    seat: withIdentity(stood.seat, identity),
     ftw: ftwRow
       ? {
           // Judged as if the unit asks for it, as the FTW list does: the

@@ -12,6 +12,7 @@ import {
   standing,
   type PlanFacts,
   type StandingInput,
+  withIdentity,
 } from "./my-shift";
 
 const seat = { unit: "DT101", area: "PIT A", bus: "BUS 1", fleet: "EX01" };
@@ -316,5 +317,42 @@ describe("a seat on the board outranks the roster", () => {
         before({ rostered: false, board: { generatedAt: BUILT, seat: null } })
       )
     ).toMatchObject({ status: "off", seat: null });
+  });
+});
+
+describe("the seat as the phone draws it", () => {
+  const seat = {
+    unit: "DT4023",
+    area: "PIT 3",
+    bus: "BUS 07",
+    fleet: "EX1203",
+    source: "plan" as const,
+    placedAt: null,
+  };
+  const identity = {
+    className: "REARDUMP100T",
+    typeName: "REAR DUMP TRUCK",
+    unitKind: "rear-dump-truck" as const,
+    brandName: "KOMATSU",
+    modelName: "HD785-7",
+  };
+
+  test("carries the unit's class, type, kind, brand and model beside the seat", () => {
+    expect(withIdentity(seat, identity)).toEqual({ ...seat, ...identity });
+  });
+
+  test("a unit master data no longer knows reads null on each, not missing", () => {
+    expect(withIdentity(seat, null)).toEqual({
+      ...seat,
+      className: null,
+      typeName: null,
+      unitKind: null,
+      brandName: null,
+      modelName: null,
+    });
+  });
+
+  test("no seat stays no seat", () => {
+    expect(withIdentity(null, identity)).toBeNull();
   });
 });

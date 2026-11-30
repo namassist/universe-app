@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { MasterKind } from "@universe/contracts";
+import type { MasterKind, UnitKind } from "@universe/contracts";
 
 import { api, unwrap } from "@/lib/api";
 
@@ -43,6 +43,10 @@ export const recordCode = (row: MasterRecord): string =>
 /** Positions only — whether the allocation engine may draw from this one. */
 export const recordFleetAllocation = (row: MasterRecord): boolean =>
   "fleetAllocation" in row ? row.fleetAllocation : false;
+
+/** Unit types only — how the phone draws units of this type. */
+export const recordUnitKind = (row: MasterRecord): UnitKind =>
+  "unitKind" in row ? row.unitKind : "other";
 
 /**
  * The owner's id, for the two catalogues that have one.

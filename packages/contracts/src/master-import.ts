@@ -166,7 +166,7 @@ export type MasterImportResult = {
  * the company decides which departments the next column may name.
  */
 export const MASTER_IMPORT_COLUMNS: Record<MasterKind, readonly string[]> = {
-  "jenis-unit": ["nama", "aktif"],
+  "jenis-unit": ["nama", "jenis_alat", "aktif"],
   "model-unit": ["nama", "aktif"],
   "merk-unit": ["nama", "aktif"],
   mess: ["nama", "aktif"],

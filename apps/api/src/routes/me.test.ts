@@ -14,6 +14,7 @@ import { eq, inArray } from "drizzle-orm";
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
 import { db, schema } from "../db";
 import { stageTimeOf } from "../stage-time";
+import { ensurePhotoDir, photoPath } from "../storage";
 import { authRoutes } from "./auth";
 import { meRoutes } from "./me";
 
@@ -291,6 +292,7 @@ describe("my profile", () => {
       simperTypeName: null,
       simperExp: null,
       skills: [],
+      photoUrl: null,
     });
   });
 
@@ -343,6 +345,69 @@ describe("my profile", () => {
       await account({ nik: null, mustChange: true })
     );
     expect((await get("/me/profile", { cookie })).status).toBe(403);
+  });
+});
+
+describe("my own photo", () => {
+  const fileName = `zz-me-${uid()}.png`;
+  const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+  const setPhoto = (nik: string, photoFileName: string | null) =>
+    db
+      .update(schema.employees)
+      .set({ photoFileName })
+      .where(eq(schema.employees.nik, nik));
+
+  afterAll(async () => {
+    await setPhoto(ME, null);
+    await setPhoto(OTHER, null);
+    await Bun.file(photoPath(fileName))
+      .delete()
+      .catch(() => undefined);
+  });
+
+  test("none on file: no URL on the profile and a 404 on the route", async () => {
+    await setPhoto(ME, null);
+    const profile = (await (
+      await get("/me/profile", { cookie: mine })
+    ).json()) as { photoUrl: string | null };
+    expect(profile.photoUrl).toBeNull();
+    expect((await get("/me/photo", { cookie: mine })).status).toBe(404);
+  });
+
+  test("the profile names the route, and the route serves my face", async () => {
+    await ensurePhotoDir();
+    await Bun.write(photoPath(fileName), bytes);
+    await setPhoto(ME, fileName);
+
+    const profile = (await (
+      await get("/me/profile", { cookie: mine })
+    ).json()) as { photoUrl: string | null };
+    expect(profile.photoUrl).toBe(`/v1/me/photo?v=${fileName}`);
+
+    const res = await get("/me/photo", { cookie: mine });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("image/png");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+  });
+
+  test("never somebody else's: a nik in the query changes nothing", async () => {
+    await setPhoto(OTHER, fileName);
+    await setPhoto(ME, null);
+    // OTHER has a photo and ME has none; asking for OTHER's must not leak it.
+    expect((await get(`/me/photo?nik=${OTHER}`, { cookie: mine })).status).toBe(
+      404
+    );
+    await setPhoto(OTHER, null);
+  });
+
+  test("a row that outlives its file is a 404, not a 500", async () => {
+    await setPhoto(ME, `zz-gone-${uid()}.png`);
+    expect((await get("/me/photo", { cookie: mine })).status).toBe(404);
+    await setPhoto(ME, null);
+  });
+
+  test("needs a session", async () => {
+    expect((await get("/me/photo")).status).toBe(401);
   });
 });
 
@@ -413,6 +478,7 @@ describe("the coming shift", () => {
     expect(body.shift!.gates).toEqual({
       rosterIngest: await at("roster-ingest"),
       shiftStart: await at("shift-start"),
+      fingerIngest: await at("finger-ingest"),
       ftwDeadline: await at("ftw-deadline"),
       fingerIn: await at("finger-in"),
       board: await at("spare-validate"),

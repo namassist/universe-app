@@ -39,6 +39,7 @@ import {
   PLAN_HISTORY_ACTIONS,
   PLAN_HISTORY_SOURCES,
   TIMELINE_ACTIONS,
+  UNIT_KINDS,
   UNIT_STATUSES,
   type MenuSlug,
 } from "@universe/contracts";
@@ -894,6 +895,18 @@ export const MasterCompanySchema = t.Object({
   createdAt: t.String(),
 });
 
+/** How the phone draws a unit: `unit_types.kind`. Values may be added later. */
+export const UnitKindSchema = t.UnionEnum(UNIT_KINDS);
+
+/** A unit type, which also says how the phone draws its units. */
+export const MasterUnitTypeSchema = t.Object({
+  id: t.String(),
+  name: t.String(),
+  unitKind: t.UnionEnum(UNIT_KINDS),
+  active: t.Boolean(),
+  createdAt: t.String(),
+});
+
 /** A department, which belongs to exactly one company. */
 export const MasterDepartmentSchema = t.Object({
   id: t.String(),
@@ -927,6 +940,7 @@ export const MasterPositionSchema = t.Object({
  * `companyId` the screen groups by before the client ever saw it.
  */
 export const MasterRecordSchema = t.Union([
+  MasterUnitTypeSchema,
   MasterCompanySchema,
   MasterDepartmentSchema,
   MasterPositionSchema,
@@ -1026,6 +1040,9 @@ export const UnitStatusRowSchema = t.Object({
   code: t.String(),
   modelName: t.String(),
   brandName: t.String(),
+  className: t.String(),
+  typeName: t.String(),
+  unitKind: UnitKindSchema,
   status: UnitStatusSchema,
   location: t.Nullable(t.String()),
   updatedAt: t.Nullable(t.String()),
@@ -1435,13 +1452,15 @@ export const ActualCandidateSchema = t.Object({
 
 /**
  * A shift's gates, "HH:MM" each, or null where the timeline has no active
- * stage: `roster-ingest`, `shift-start`, `ftw-deadline`, `finger-in`,
+ * stage: `roster-ingest`, `shift-start`, `finger-ingest`, `ftw-deadline`, `finger-in`,
  * `spare-validate` (`board`), `finger-second`, `bus-depart`. One shape for
  * `/me/shift` and the fleet wall, so the phone reads both alike.
  */
 export const ShiftGatesSchema = t.Object({
   rosterIngest: t.Nullable(t.String()),
   shiftStart: t.Nullable(t.String()),
+  /** `finger-ingest`: when the first finger opens. */
+  fingerIngest: t.Nullable(t.String()),
   ftwDeadline: t.Nullable(t.String()),
   fingerIn: t.Nullable(t.String()),
   board: t.Nullable(t.String()),
@@ -1460,6 +1479,14 @@ export const FleetDisplayUnitSchema = t.Object({
    * empty seats by. Empty on the spare wall, whose cards are people.
    */
   className: t.String(),
+  /** The unit's type (`REAR DUMP TRUCK`); empty on the spare wall. */
+  typeName: t.String(),
+  /**
+   * How to draw the unit: its type's kind, set on Master → Jenis Unit. Null on
+   * the spare wall, whose cards are people. An app should expect values added
+   * later.
+   */
+  unitKind: t.Nullable(UnitKindSchema),
   modelName: t.String(),
   brandName: t.String(),
   /**
@@ -1494,7 +1521,21 @@ export const FleetDisplayUnitSchema = t.Object({
    */
   employeePhotoFile: t.Nullable(t.String()),
   source: t.Nullable(t.UnionEnum(["plan", "spare", "manual"] as const)),
+  /**
+   * ISO instant of the hand placement that stands, for `source: manual`; null
+   * for every other seat and on a provisional line-up. The same instant
+   * `/me/shift` calls `seat.placedAt`.
+   */
+  placedAt: t.Nullable(t.String()),
   tappedAt: t.Nullable(t.String()),
+  /**
+   * Universe's own sleep category for the filed FTW ("Dapat Bekerja"), never
+   * savera's word for it. Null with no filing, or when the wall shows no
+   * badges.
+   */
+  ftwCategory: t.Nullable(t.String()),
+  /** Site-local "HH:MM" the FTW was filed at; null as `ftwCategory`. */
+  ftwSentAt: t.Nullable(t.String()),
   /**
    * The FTW verdict for this pairing, or null when the timeline could not say
    * where the deadlines are and the wall declines to guess.
@@ -2124,8 +2165,18 @@ export const IdCardSchema = t.Object({
   shift: t.Nullable(ShiftKindSchema),
   /** The roster code for today — D, N, L — from the document in force. */
   roster: t.Nullable(t.String()),
+  /**
+   * The three days after today, in date order, with the roster's own codes as
+   * `roster` has them. A day the roster does not state is left out, so the
+   * array is empty when nothing is published or no shift is running.
+   */
+  upcomingRoster: t.Array(t.Object({ date: t.String(), code: t.String() })),
   /** A unit code, "SPARE", or null when allocation is not about them. */
   unit: t.Nullable(t.String()),
+  /** Null unless `unit` is a real unit: not `SPARE`, not null. */
+  unitClassName: t.Nullable(t.String()),
+  unitTypeName: t.Nullable(t.String()),
+  unitKind: t.Nullable(UnitKindSchema),
   area: t.Nullable(t.String()),
   bus: t.Nullable(t.String()),
   /** "HH:MM:SS" of the first IN tap of the running shift. */

@@ -53,6 +53,9 @@ async function unitRows() {
       code: schema.units.code,
       modelName: schema.unitModels.name,
       brandName: schema.unitBrands.name,
+      className: schema.unitClasses.name,
+      typeName: schema.unitTypes.name,
+      unitKind: schema.unitTypes.kind,
       standby: schema.units.standby,
       breakdown: schema.units.breakdown,
       /* The unit's own, not its formation's: a dozer in no fleet works
@@ -68,6 +71,11 @@ async function unitRows() {
       schema.unitBrands,
       eq(schema.unitBrands.id, schema.units.brandId)
     )
+    .innerJoin(
+      schema.unitClasses,
+      eq(schema.unitClasses.id, schema.units.classId)
+    )
+    .innerJoin(schema.unitTypes, eq(schema.unitTypes.id, schema.units.typeId))
     .leftJoin(schema.fleetUnits, eq(schema.fleetUnits.unitId, schema.units.id))
     .leftJoin(
       schema.fleets,
@@ -110,6 +118,9 @@ export const unitStatusRoutes = new Elysia({
         code: r.code,
         modelName: r.modelName,
         brandName: r.brandName,
+        className: r.className,
+        typeName: r.typeName,
+        unitKind: r.unitKind,
         status: statusOf(r),
         location: r.location,
         updatedAt: changed.get(r.id)?.toISOString() ?? null,

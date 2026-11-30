@@ -729,6 +729,8 @@ const slot = (over: Partial<WallSlot> = {}): WallSlot => ({
   unitId: crypto.randomUUID(),
   unitCode: "DT-100",
   className: "K",
+  typeName: "T",
+  unitKind: "other",
   modelName: "M",
   brandName: "B",
   fleetId: null,
@@ -741,7 +743,10 @@ const slot = (over: Partial<WallSlot> = {}): WallSlot => ({
   employeeName: null,
   employeePhotoFile: null,
   source: null,
+  placedAt: null,
   tappedAt: null,
+  ftwCategory: null,
+  ftwSentAt: null,
   ftw: null,
   ...over,
   /* Defaults to the group id, which is what the provisional line-up gives —
@@ -1632,6 +1637,7 @@ describe("the fleet wall endpoint", () => {
   const GATE_ACTIONS = {
     rosterIngest: "roster-ingest",
     shiftStart: "shift-start",
+    fingerIngest: "finger-ingest",
     ftwDeadline: "ftw-deadline",
     fingerIn: "finger-in",
     board: "spare-validate",
@@ -1709,6 +1715,63 @@ describe("the fleet wall endpoint", () => {
       ).map((r) => [r.code, r.name])
     );
     for (const u of ours) expect(u.className).toBe(classOf.get(u.unitCode)!);
+  });
+
+  test("names each unit's type and the kind its type is drawn as", async () => {
+    const body = (await display()) as unknown as {
+      fleets: {
+        units: {
+          unitCode: string;
+          typeName: string;
+          unitKind: string | null;
+        }[];
+      }[];
+    };
+    const ours = body.fleets
+      .flatMap((f) => f.units)
+      .filter((u) => u.unitCode.startsWith(`${tag}-`));
+    expect(ours.length).toBeGreaterThanOrEqual(2);
+    const typeOf = new Map(
+      (
+        await db
+          .select({
+            code: schema.units.code,
+            name: schema.unitTypes.name,
+            kind: schema.unitTypes.kind,
+          })
+          .from(schema.units)
+          .innerJoin(
+            schema.unitTypes,
+            eq(schema.unitTypes.id, schema.units.typeId)
+          )
+          .where(
+            inArray(
+              schema.units.code,
+              ours.map((u) => u.unitCode)
+            )
+          )
+      ).map((r) => [r.code, r])
+    );
+    for (const u of ours) {
+      expect(u.typeName).toBe(typeOf.get(u.unitCode)!.name);
+      expect(u.unitKind).toBe(typeOf.get(u.unitCode)!.kind);
+    }
+  });
+
+  test("every card says when it was placed and what its FTW category was, even if only null", async () => {
+    const body = (await display()) as unknown as {
+      fleets: { units: Record<string, unknown>[] }[];
+    };
+    const cards = body.fleets.flatMap((f) => f.units);
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      expect(card).toHaveProperty("placedAt");
+      expect(card).toHaveProperty("ftwCategory");
+      expect(card).toHaveProperty("ftwSentAt");
+      // A hand placement is the only seat with a placement time.
+      if (card.source !== "manual") expect(card.placedAt).toBeNull();
+      if (card.ftwSentAt) expect(card.ftwSentAt).toMatch(/^\d{2}:\d{2}$/);
+    }
   });
 
   test("names no device, and the support group comes too, as on the support wall", async () => {

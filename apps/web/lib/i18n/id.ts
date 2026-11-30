@@ -439,6 +439,7 @@ export const id = {
   mdFleetYes: "Masuk",
   mdFleetNo: "Tidak",
   mdFleetHint: "Posisi ini masuk ke alokasi fleet",
+  mdUnitKind: "Jenis Alat",
   allPrefix: "Semua",
   efScopedPlacement: "Mengikuti departemen akun Anda.",
   efPickCompanyFirst: "Pilih perusahaannya dulu.",

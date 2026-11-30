@@ -60,3 +60,35 @@ export function cardSeat(input: {
 export function simperCodes(skills: { name: string }[]): string[] {
   return skills.map((s) => s.name);
 }
+
+/** How many days after today the card lists (owner, 2026-11-30). */
+export const UPCOMING_DAYS = 3;
+
+/** The `n` dates after `date`, as "YYYY-MM-DD", whatever the calendar does. */
+export function nextDates(date: string, n: number): string[] {
+  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
+  return Array.from({ length: n }, (_, i) =>
+    new Date(Date.UTC(y, m - 1, d + i + 1)).toISOString().slice(0, 10)
+  );
+}
+
+export type UpcomingDay = { date: string; code: string };
+
+/**
+ * The roster's own words for the days after `date`, in date order.
+ *
+ * Raw codes (`D`, `N`, `OFF`, `CR`…), exactly as `roster` is: the app words
+ * "Besok" or "Ganti shift" itself. A day the roster does not state is left out
+ * rather than guessed, because a supervisor decides on what this says.
+ */
+export function upcomingRoster(
+  date: string,
+  rows: UpcomingDay[],
+  days = UPCOMING_DAYS
+): UpcomingDay[] {
+  const wanted = new Set(nextDates(date, days));
+  return rows
+    .filter((r) => wanted.has(r.date))
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(({ date: d, code }) => ({ date: d, code }));
+}

@@ -23,10 +23,12 @@ import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
   MASTER_IMPORT_PARENT_COLUMNS,
   MASTER_KINDS,
+  UNIT_KINDS,
   type AccessMode,
   type EffectivePermissions,
   type MasterKind,
   type MenuSlug,
+  type UnitKind,
 } from "@universe/contracts";
 
 import { requireAuth } from "../auth/macro";
@@ -112,6 +114,8 @@ type KindConfig = {
   hasCode?: boolean;
   /** Positions carry whether the allocation engine may draw from them. */
   hasFleetFlag?: boolean;
+  /** Unit types carry the silhouette the phone draws them with. */
+  hasUnitKind?: boolean;
   /** Set where this catalogue is owned by another one. */
   parent?: ParentConfig;
   /**
@@ -165,10 +169,20 @@ const referencedBy =
       }))
     );
 
+/**
+ * Not `t.UnionEnum`: an optional one injects its *first* value when the field
+ * is absent (see `AGENTS.md`), which here would turn every unrelated edit of a
+ * type into `rear-dump-truck`.
+ */
+const UnitKindInput = t.Unsafe<UnitKind>(
+  t.Union(UNIT_KINDS.map((kind) => t.Literal(kind)))
+);
+
 const KIND_TABLES: Record<MasterKind, KindConfig> = {
   "jenis-unit": {
     table: schema.unitTypes,
     extra: "none",
+    hasUnitKind: true,
     countReferences: referencedBy(byUnits(schema.units.typeId)),
   },
   "model-unit": {
@@ -303,6 +317,9 @@ function projection(config: KindConfig): Record<string, AnyPgColumn> {
           ).fleetAllocation,
         }
       : {}),
+    ...(config.hasUnitKind
+      ? { kind: (table as unknown as { kind: AnyPgColumn }).kind }
+      : {}),
     ...(config.parent ? { [config.parent.field]: config.parent.column } : {}),
   };
 }
@@ -316,6 +333,7 @@ type CatalogueRow = {
   type?: string;
   code?: string;
   fleetAllocation?: boolean;
+  kind?: UnitKind;
   companyId?: string;
   departmentId?: string;
 };
@@ -334,6 +352,7 @@ function toRecord(row: CatalogueRow): MasterRecord {
     ...(row.fleetAllocation !== undefined
       ? { fleetAllocation: row.fleetAllocation }
       : {}),
+    ...(row.kind !== undefined ? { unitKind: row.kind } : {}),
     ...(row.companyId !== undefined ? { companyId: row.companyId } : {}),
     ...(row.departmentId !== undefined
       ? { departmentId: row.departmentId }
@@ -417,6 +436,7 @@ async function cataloguePaths(
  */
 async function catalogueParents(kind: MasterKind): Promise<CatalogueShape> {
   if (kind === "perusahaan") return { hasCode: true };
+  if (kind === "jenis-unit") return { hasUnitKind: true };
   if (kind === "departemen") {
     const rows = await db
       .select({ id: schema.companies.id, name: schema.companies.name })
@@ -472,6 +492,7 @@ async function catalogueRows(
     type: r.type,
     code: r.code,
     fleetAllocation: r.fleetAllocation,
+    kind: r.kind,
     path: paths.get(r.id),
     active: r.active,
   }));
@@ -612,6 +633,7 @@ export const masterRoutes = new Elysia({
             ...(config.hasFleetFlag
               ? { fleetAllocation: body.fleetAllocation ?? false }
               : {}),
+            ...(config.hasUnitKind ? { kind: body.unitKind ?? "other" } : {}),
             ...(config.parent ? { [config.parent.field]: parentId } : {}),
           })
           .returning(projection(config))) as CatalogueRow[];
@@ -634,6 +656,7 @@ export const masterRoutes = new Elysia({
         active: t.Optional(t.Boolean()),
         code: t.Optional(t.String()),
         fleetAllocation: t.Optional(t.Boolean()),
+        unitKind: t.Optional(UnitKindInput),
         companyId: t.Optional(t.String({ format: "uuid" })),
         departmentId: t.Optional(t.String({ format: "uuid" })),
       }),
@@ -791,6 +814,7 @@ export const masterRoutes = new Elysia({
             ...(config.hasFleetFlag
               ? { fleetAllocation: row.parsed.fleetAllocation }
               : {}),
+            ...(config.hasUnitKind ? { kind: row.parsed.kind } : {}),
             // Written on insert only. An import that moved a department to
             // another company would move everyone in it, which is not
             // something a spreadsheet should be able to say in passing — the
@@ -944,6 +968,9 @@ export const masterRoutes = new Elysia({
         ...(config.hasFleetFlag && body.fleetAllocation !== undefined
           ? { fleetAllocation: body.fleetAllocation }
           : {}),
+        ...(config.hasUnitKind && body.unitKind !== undefined
+          ? { kind: body.unitKind }
+          : {}),
         // The parent is deliberately absent: see `ParentConfig`. A
         // department that landed under the wrong company is corrected by
         // creating the right one and deleting the wrong one, which the
@@ -989,6 +1016,7 @@ export const masterRoutes = new Elysia({
         active: t.Optional(t.Boolean()),
         code: t.Optional(t.String()),
         fleetAllocation: t.Optional(t.Boolean()),
+        unitKind: t.Optional(UnitKindInput),
       }),
       response: {
         200: MasterRecordSchema,

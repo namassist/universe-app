@@ -13,7 +13,7 @@
  */
 
 import { and, asc, desc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
-import { Elysia, t } from "elysia";
+import { Elysia, file as elysiaFile, t } from "elysia";
 import {
   PERSON_NOTIFICATION_KINDS,
   PUSH_PLATFORMS,
@@ -31,11 +31,13 @@ import { myNotifications } from "../person-notify";
 import { registerDevice, unregisterDevice } from "../push/devices";
 import { localDate } from "../scheduler";
 import { shiftGates } from "../stage-time";
+import { photoMimeType, photoPath } from "../storage";
 import {
   AttendanceListSchema,
   ErrorSchema,
   FtwListSchema,
   ShiftGatesSchema,
+  UnitKindSchema,
 } from "./schemas";
 
 const noEmployee = {
@@ -108,6 +110,17 @@ export const MyShiftSchema = t.Object({
         source: t.Nullable(t.UnionEnum(["plan", "spare", "manual"])),
         /** ISO instant of the hand placement that stands, for `manual`. */
         placedAt: t.Nullable(t.String()),
+        /** The unit's class from master data, as on the board display. */
+        className: t.Nullable(t.String()),
+        /** The unit's type from master data (`REAR DUMP TRUCK`). */
+        typeName: t.Nullable(t.String()),
+        /**
+         * How to draw the unit: its type's kind, set by an admin on Master →
+         * Jenis Unit. An app should expect values added later.
+         */
+        unitKind: t.Nullable(UnitKindSchema),
+        brandName: t.Nullable(t.String()),
+        modelName: t.Nullable(t.String()),
       }),
     ])
   ),
@@ -226,6 +239,12 @@ export const MyProfileSchema = t.Object({
         "The SIMPER card's expiry, `YYYY-MM-DD`. One date for the whole card: every code in `skills` lapses with it.",
     })
   ),
+  photoUrl: t.Nullable(
+    t.String({
+      description:
+        "Where to fetch my photo from, relative to the API origin (`GET /v1/me/photo`, with the same `Authorization: Bearer` as every other call); null when none is on file. The `v` query changes when the photo does.",
+    })
+  ),
   skills: t.Array(
     t.Object({ id: t.String(), name: t.String(), description: t.String() }),
     {
@@ -247,6 +266,7 @@ async function myProfile(nik: string) {
       simperNo: schema.employees.simperNo,
       simperTypeName: schema.simperTypes.name,
       simperExp: schema.employees.simperExp,
+      photoFile: schema.employees.photoFileName,
     })
     .from(schema.employees)
     .innerJoin(
@@ -290,9 +310,17 @@ async function myProfile(nik: string) {
     simperNo: person.simperNo || null,
     simperTypeName: person.simperTypeName,
     simperExp: person.simperExp,
+    photoUrl: person.photoFile
+      ? `/v1/me/photo?v=${encodeURIComponent(person.photoFile)}`
+      : null,
     skills,
   };
 }
+
+const photoNotFound = {
+  code: "photo_not_found",
+  message: "Foto tidak ditemukan",
+};
 
 export const meRoutes = new Elysia({ prefix: "/me", tags: ["me"] })
   .use(requireSelf)
@@ -340,6 +368,43 @@ export const meRoutes = new Elysia({ prefix: "/me", tags: ["me"] })
         summary:
           "Who I am in the register: department, position, company, SIMPER card and codes. No menu needed",
       },
+    }
+  )
+
+  /**
+   * My own face, for the Profil header. Always the principal's own NIK — there
+   * is no parameter to widen it, and a `nik` in the query is never read.
+   */
+  .get(
+    "/photo",
+    async ({ principal, set, status }) => {
+      if (principal.kind !== "user" || !principal.nik)
+        return status(404, noEmployee);
+      const [person] = await db
+        .select({ photoFile: schema.employees.photoFileName })
+        .from(schema.employees)
+        .where(eq(schema.employees.nik, principal.nik))
+        .limit(1);
+      if (!person?.photoFile) return status(404, photoNotFound);
+
+      const path = photoPath(person.photoFile);
+      // The row can outlive the file (design D8) — a 404 the app falls back
+      // from, not a 500.
+      if (!(await Bun.file(path).exists())) return status(404, photoNotFound);
+      set.headers["content-type"] = photoMimeType(person.photoFile);
+      return elysiaFile(path);
+    },
+    {
+      self: true,
+      response: {
+        200: t.File({
+          description: "The photo, as stored (JPEG, PNG or WebP)",
+        }),
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+      },
+      detail: { summary: "My own photo" },
     }
   )
 

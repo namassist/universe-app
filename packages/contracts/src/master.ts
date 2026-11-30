@@ -211,3 +211,55 @@ export const RUNTEXT_KIND_LABELS: Record<RunTextKind, string> = {
 export function isRunTextKind(value: string): value is RunTextKind {
   return (RUNTEXT_KINDS as readonly string[]).includes(value);
 }
+
+/**
+ * The silhouette a unit is drawn with on the phone (owner, 2026-11-30).
+ *
+ * Set per unit *type* by an admin (`unit_types.kind`, Master → Jenis Unit), so
+ * which type is which kind needs no deploy. The vocabulary itself is a
+ * contract: each value is a picture the app ships, so a new one needs an app
+ * release, and an app is told to expect values added later. `other` is the
+ * default, and what a type nobody has classified reads as.
+ */
+export const UNIT_KINDS = [
+  "rear-dump-truck",
+  "dump-truck",
+  "excavator",
+  "dozer",
+  "grader",
+  "manhaul",
+  "water-truck",
+  "other",
+] as const;
+export type UnitKind = (typeof UNIT_KINDS)[number];
+
+/** Indonesian, as the Jenis Unit form and table spell them. */
+export const UNIT_KIND_LABELS: Record<UnitKind, string> = {
+  "rear-dump-truck": "Rear dump truck",
+  "dump-truck": "Dump truck",
+  excavator: "Excavator",
+  dozer: "Dozer",
+  grader: "Grader",
+  manhaul: "Manhaul",
+  "water-truck": "Water truck",
+  other: "Lainnya",
+};
+
+/** Type guard for a kind arriving from the wire. */
+export function isUnitKind(value: string): value is UnitKind {
+  return (UNIT_KINDS as readonly string[]).includes(value);
+}
+
+/**
+ * A kind from what somebody typed or picked — the slug or the label, in any
+ * case — or null for anything else. The import uses it so a misspelling is a
+ * row error and never a quiet `other`.
+ */
+export function parseUnitKind(value: string): UnitKind | null {
+  const text = value.trim().toLowerCase();
+  return (
+    UNIT_KINDS.find(
+      (kind) => kind === text || UNIT_KIND_LABELS[kind].toLowerCase() === text
+    ) ?? null
+  );
+}

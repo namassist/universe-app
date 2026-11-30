@@ -9,7 +9,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { cardSeat, simperCodes } from "./id-card";
+import { cardSeat, nextDates, simperCodes, upcomingRoster } from "./id-card";
 
 const seat = {
   unit: "RD5061",
@@ -71,5 +71,49 @@ describe("the simper codes", () => {
      operator holding ten of them is the normal case. */
   test("no qualification at all is an empty list, for the card to dash", () => {
     expect(simperCodes([])).toEqual([]);
+  });
+});
+
+describe("the days after today on a card", () => {
+  test("three dates follow the shift's own, across a month and a year", () => {
+    expect(nextDates("2026-10-23", 3)).toEqual([
+      "2026-10-24",
+      "2026-10-25",
+      "2026-10-26",
+    ]);
+    expect(nextDates("2026-12-30", 3)).toEqual([
+      "2026-12-31",
+      "2027-01-01",
+      "2027-01-02",
+    ]);
+  });
+
+  test("lists the codes the roster states, in date order, as written", () => {
+    const rows = [
+      { date: "2026-10-26", code: "N" },
+      { date: "2026-10-24", code: "D" },
+      { date: "2026-10-25", code: "OFF" },
+    ];
+    expect(upcomingRoster("2026-10-23", rows)).toEqual([
+      { date: "2026-10-24", code: "D" },
+      { date: "2026-10-25", code: "OFF" },
+      { date: "2026-10-26", code: "N" },
+    ]);
+  });
+
+  test("a day the roster says nothing about is left out, never invented", () => {
+    const rows = [{ date: "2026-10-26", code: "N" }];
+    expect(upcomingRoster("2026-10-23", rows)).toEqual([
+      { date: "2026-10-26", code: "N" },
+    ]);
+    expect(upcomingRoster("2026-10-23", [])).toEqual([]);
+  });
+
+  test("a row outside the three days is ignored", () => {
+    const rows = [
+      { date: "2026-10-23", code: "D" },
+      { date: "2026-10-27", code: "D" },
+    ];
+    expect(upcomingRoster("2026-10-23", rows)).toEqual([]);
   });
 });

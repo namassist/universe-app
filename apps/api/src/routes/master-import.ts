@@ -39,7 +39,9 @@ import {
   isEmployeeEmail,
   MASTER_IMPORT_PARENT_COLUMNS,
   MCU_RESULTS,
+  parseUnitKind,
   SKILL_SEPARATOR,
+  UNIT_KIND_LABELS,
   UNIT_IMPORT_COLUMNS,
   type BloodType,
   type EmployeeStatus,
@@ -50,6 +52,7 @@ import {
   type MasterKind,
   type McuResult,
   type PendingMaster,
+  type UnitKind,
 } from "@universe/contracts";
 
 import {
@@ -489,6 +492,8 @@ export type CatalogueExisting = {
   code?: string;
   /** Positions only — whether the allocation engine may draw from this one. */
   fleetAllocation?: boolean;
+  /** Unit types only — the silhouette the phone draws them with. */
+  kind?: UnitKind;
   /**
    * The owner's names, outermost first: `["PT UDU"]` for a department,
    * `["PT UDU", "HRM"]` for a position. Absent where the catalogue owns itself.
@@ -502,6 +507,7 @@ export type ParsedCatalogue = {
   description: string | undefined;
   code: string | undefined;
   fleetAllocation: boolean | undefined;
+  kind: UnitKind | undefined;
   /** The resolved owner, where the kind has one. */
   parentId: string | undefined;
   /** `name`, or `owner|…|name` — what identifies this row in this file. */
@@ -520,6 +526,8 @@ export type CatalogueShape = {
   hasCode?: boolean;
   /** Positions carry the fleet-allocation flag. */
   hasFleetFlag?: boolean;
+  /** Unit types carry the equipment kind. */
+  hasUnitKind?: boolean;
   parent?: {
     /** Import columns naming the owner, outermost first. */
     columns: readonly string[];
@@ -577,6 +585,22 @@ export function catalogueTarget(
       if (shape.hasCode && !code && !current)
         return { issue: "Kode wajib diisi", key: name, label: "" };
 
+      /* Blank keeps what the type has, and a new type with none is `other`.
+         A value that is neither a slug nor a label is a row error: a quiet
+         `other` would draw a dump truck as a blank box on every phone. */
+      let kind: UnitKind | undefined;
+      if (shape.hasUnitKind) {
+        const text = read("jenis_alat");
+        const parsedKind = text ? parseUnitKind(text) : null;
+        if (text && !parsedKind)
+          return {
+            issue: `Jenis alat "${text}" tidak dikenal — pilih salah satu dari: ${Object.values(UNIT_KIND_LABELS).join(", ")}`,
+            key: name,
+            label: "",
+          };
+        kind = parsedKind ?? current?.kind ?? "other";
+      }
+
       return {
         name,
         description:
@@ -594,6 +618,7 @@ export function catalogueTarget(
         fleetAllocation: shape.hasFleetFlag
           ? boolCell(read("alokasi_fleet"), current?.fleetAllocation ?? false)
           : undefined,
+        kind,
         parentId,
         key: [...path, name].join("|"),
         active: boolCell(read("aktif"), current?.active ?? true),
@@ -637,6 +662,15 @@ export function catalogueTarget(
           field: "alokasi_fleet",
           from: boolText(current.fleetAllocation ?? false),
           to: boolText(parsed.fleetAllocation),
+        });
+      if (
+        parsed.kind !== undefined &&
+        (current.kind ?? "other") !== parsed.kind
+      )
+        changes.push({
+          field: "jenis_alat",
+          from: UNIT_KIND_LABELS[current.kind ?? "other"],
+          to: UNIT_KIND_LABELS[parsed.kind],
         });
       if (current.active !== parsed.active)
         changes.push({
@@ -683,6 +717,7 @@ export async function catalogueWorkbook(
       ...(row.fleetAllocation !== undefined
         ? { alokasi_fleet: boolText(row.fleetAllocation) }
         : {}),
+      ...(row.kind !== undefined ? { jenis_alat: row.kind } : {}),
       aktif: boolText(row.active),
     });
   return Buffer.from(await wb.xlsx.writeBuffer());
@@ -696,7 +731,7 @@ export async function catalogueWorkbook(
  * its description so the two are not transposed.
  */
 const CATALOGUE_EXAMPLE: Record<MasterKind, Record<string, string>> = {
-  "jenis-unit": { nama: "EXCAVATOR" },
+  "jenis-unit": { nama: "EXCAVATOR", jenis_alat: "excavator" },
   "model-unit": { nama: "EX2600-7BH" },
   "merk-unit": { nama: "HITACHI" },
   mess: { nama: "Mess A" },

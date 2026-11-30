@@ -44,6 +44,7 @@ import {
   SHIFT_KINDS,
   SLIDE_GRIDS,
   TIMELINE_ACTIONS,
+  UNIT_KINDS,
   UNIT_STATUSES,
 } from "@universe/contracts";
 
@@ -53,6 +54,7 @@ export const accessMode = pgEnum("access_mode", ACCESS_MODES);
 export const deviceKind = pgEnum("device_kind", DEVICE_KINDS);
 export const displayLayout = pgEnum("display_layout", DISPLAY_LAYOUTS);
 export const cardLayout = pgEnum("card_layout", CARD_LAYOUTS);
+export const unitKind = pgEnum("unit_kind", UNIT_KINDS);
 export const slideGrid = pgEnum("slide_grid", SLIDE_GRIDS);
 export const displaySubject = pgEnum("display_subject", DISPLAY_SUBJECTS);
 export const timelineAction = pgEnum("timeline_action", TIMELINE_ACTIONS);
@@ -555,9 +557,19 @@ function lowerNameUnique(prefix: string, name: AnyPgColumn) {
   return uniqueIndex(`${prefix}_name_lower_idx`).on(sql`lower(${name})`);
 }
 
-export const unitTypes = pgTable("unit_types", catalogueColumns(), (table) => [
-  lowerNameUnique("unit_types", table.name),
-]);
+export const unitTypes = pgTable(
+  "unit_types",
+  {
+    ...catalogueColumns(),
+    /**
+     * The silhouette the phone draws for units of this type, set by an admin
+     * on Master → Jenis Unit (owner, 2026-11-30). `other` until somebody picks
+     * one, so a new type never needs a deploy to be shown.
+     */
+    kind: unitKind("kind").notNull().default("other"),
+  },
+  (table) => [lowerNameUnique("unit_types", table.name)]
+);
 
 export const unitModels = pgTable(
   "unit_models",

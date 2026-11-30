@@ -16,6 +16,8 @@ const VARS = [
   "MOBILE_ANDROID_MIN_BUILD",
   "MOBILE_ANDROID_LATEST_BUILD",
   "MOBILE_ANDROID_DOWNLOAD_URL",
+  "MOBILE_ANDROID_MIN_VERSION_NAME",
+  "MOBILE_ANDROID_LATEST_VERSION_NAME",
 ] as const;
 const saved = Object.fromEntries(VARS.map((v) => [v, process.env[v]]));
 
@@ -38,12 +40,16 @@ describe("the version check", () => {
     process.env.MOBILE_ANDROID_LATEST_BUILD = "15";
     process.env.MOBILE_ANDROID_DOWNLOAD_URL =
       "https://universe.example.co.id/universe.apk";
+    process.env.MOBILE_ANDROID_MIN_VERSION_NAME = " 1.0 ";
+    process.env.MOBILE_ANDROID_LATEST_VERSION_NAME = "1.1";
     expect(await version("android")).toEqual({
       status: 200,
       body: {
         platform: "android",
         minimumBuild: 12,
         latestBuild: 15,
+        minimumVersionName: "1.0",
+        latestVersionName: "1.1",
         downloadUrl: "https://universe.example.co.id/universe.apk",
       },
     });
@@ -55,7 +61,16 @@ describe("the version check", () => {
       platform: "android",
       minimumBuild: null,
       latestBuild: null,
+      minimumVersionName: null,
+      latestVersionName: null,
       downloadUrl: null,
+    });
+  });
+
+  test("a blank version name is no name", async () => {
+    process.env.MOBILE_ANDROID_LATEST_VERSION_NAME = "   ";
+    expect((await version("android")).body).toMatchObject({
+      latestVersionName: null,
     });
   });
 

@@ -13,7 +13,12 @@ import {
   Upload,
 } from "lucide-react";
 
-import { type MasterKind } from "@universe/contracts";
+import {
+  UNIT_KIND_LABELS,
+  UNIT_KINDS,
+  type MasterKind,
+  type UnitKind,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
@@ -24,6 +29,7 @@ import {
   recordDescription,
   recordFleetAllocation,
   recordParentId,
+  recordUnitKind,
   type MasterRecord,
 } from "@/lib/queries/master";
 import { Badge } from "@/components/ui/badge";
@@ -106,7 +112,7 @@ const PARENT_OF_KIND: Partial<
 };
 
 type Col = {
-  key: "name" | "description" | "code" | "parent" | "fleet";
+  key: "name" | "description" | "code" | "parent" | "fleet" | "unitKind";
   label: string;
   kind?: "text" | "select" | "bool";
   opts?: readonly string[];
@@ -137,6 +143,11 @@ function colsFor(kind: MasterKind, t: ReturnType<typeof useI18n>["t"]): Col[] {
       ? [{ key: "fleet", label: t.mdFleet, kind: "bool" }]
       : [];
 
+  // Which silhouette the phone draws for units of this type (owner,
+  // 2026-11-30): the admin's to set, so it is a column and a form field.
+  if (kind === "jenis-unit")
+    return [name, { key: "unitKind", label: t.mdUnitKind, kind: "select" }];
+
   switch (EXTRA_OF_KIND[kind]) {
     case "description":
       return [
@@ -163,9 +174,11 @@ const valueOf = (row: MasterRecord, key: Col["key"]): string =>
         ? recordCode(row)
         : key === "parent"
           ? recordParentId(row)
-          : recordFleetAllocation(row)
-            ? "1"
-            : "0";
+          : key === "unitKind"
+            ? UNIT_KIND_LABELS[recordUnitKind(row)]
+            : recordFleetAllocation(row)
+              ? "1"
+              : "0";
 
 export function MasterMenu({
   mode,
@@ -230,6 +243,7 @@ export function MasterMenu({
   const [fCode, setFCode] = React.useState("");
   const [fParent, setFParent] = React.useState("");
   const [fFleet, setFFleet] = React.useState(false);
+  const [fKind, setFKind] = React.useState<UnitKind>("other");
   /** Toolbar filter: which owner's rows to show. `""` is all of them. */
   const [parentF, setParentF] = React.useState("");
   const [fActive, setFActive] = React.useState(true);
@@ -273,6 +287,7 @@ export function MasterMenu({
       code: string;
       parentId: string;
       fleetAllocation: boolean;
+      unitKind: UnitKind;
       active: boolean;
     }) => {
       const body = {
@@ -282,6 +297,7 @@ export function MasterMenu({
         ...(cat === "jabatan"
           ? { fleetAllocation: input.fleetAllocation }
           : {}),
+        ...(cat === "jenis-unit" ? { unitKind: input.unitKind } : {}),
         active: input.active,
       };
       const result = input.id
@@ -456,6 +472,7 @@ export function MasterMenu({
     setFDesc("");
     setFCode("");
     setFFleet(false);
+    setFKind("other");
     // Pre-selected when there is exactly one to choose, which is the common
     // case for a single-company installation and saves a click that has no
     // decision in it.
@@ -474,6 +491,7 @@ export function MasterMenu({
     setFCode(recordCode(r));
     setFParent(recordParentId(r));
     setFFleet(recordFleetAllocation(r));
+    setFKind(recordUnitKind(r));
     setFActive(r.active);
     setErrName(false);
     setErrParent(false);
@@ -495,6 +513,7 @@ export function MasterMenu({
       code: fCode.trim(),
       parentId: fParent,
       fleetAllocation: fFleet,
+      unitKind: fKind,
       active: fActive,
     });
   }
@@ -752,6 +771,18 @@ export function MasterMenu({
                   />
                   {t.mdFleetHint}
                 </ToggleRow>
+              ) : c.key === "unitKind" ? (
+                <Select
+                  id="md-f-unitKind"
+                  value={fKind}
+                  onChange={(e) => setFKind(e.target.value as UnitKind)}
+                >
+                  {UNIT_KINDS.map((k) => (
+                    <option key={k} value={k}>
+                      {UNIT_KIND_LABELS[k]}
+                    </option>
+                  ))}
+                </Select>
               ) : c.key === "parent" ? (
                 <Select
                   id="md-f-parent"

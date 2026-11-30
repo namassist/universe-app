@@ -181,6 +181,10 @@ describe("what the card says", () => {
       position: string | null;
       simper: string[];
       roster: string | null;
+      upcomingRoster: unknown[];
+      unitClassName: string | null;
+      unitTypeName: string | null;
+      unitKind: string | null;
       shift: string | null;
       unit: string | null;
       area: string | null;
@@ -195,7 +199,14 @@ describe("what the card says", () => {
     /* Nothing was arranged for this person today, and the card invents
        nothing: no roster, no seat, no tap. */
     expect(body.roster).toBeNull();
+    expect(body.upcomingRoster).toEqual([]);
     expect(body.unit).toBeNull();
+    // No unit, so nothing to draw: SPARE and nothing have no identity.
+    expect([body.unitClassName, body.unitTypeName, body.unitKind]).toEqual([
+      null,
+      null,
+      null,
+    ]);
     expect(body.checkInAt).toBeNull();
   });
 

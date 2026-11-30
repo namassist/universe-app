@@ -443,6 +443,7 @@ export const en: Dict = {
   mdFleetYes: "Included",
   mdFleetNo: "No",
   mdFleetHint: "This position takes part in fleet allocation",
+  mdUnitKind: "Equipment kind",
   allPrefix: "All",
   efScopedPlacement: "Follows your account's own department.",
   efPickCompanyFirst: "Choose the company first.",

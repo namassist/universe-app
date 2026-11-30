@@ -461,6 +461,70 @@ describe("a catalogue that belongs to another", () => {
     expect(result.accepted[0]!.parsed.parentId).toBe("d2");
   });
 
+  test("a unit type's equipment kind reads as a slug or a label, and a blank column keeps it", async () => {
+    const types = new Map([
+      [
+        "manhaul truck",
+        {
+          id: "t1",
+          name: "MANHAUL TRUCK",
+          kind: "manhaul" as const,
+          active: true,
+        },
+      ],
+    ]);
+    const shape = { hasUnitKind: true };
+    const target = () => catalogueTarget("jenis-unit", "none", types, shape);
+
+    // Column left out: the kind survives, and nothing is reported as changed.
+    const kept = validateWorkbook(
+      "t.xlsx",
+      target(),
+      await sheet(["nama", "aktif"], [["MANHAUL TRUCK", "TRUE"]])
+    );
+    if ("code" in kept) throw new Error(kept.message);
+    expect(kept.preview.unchangedCount).toBe(1);
+    expect(kept.accepted[0]!.parsed.kind).toBe("manhaul");
+
+    // A label in any case, and a slug, both resolve; a real edit is reported.
+    const edited = validateWorkbook(
+      "t.xlsx",
+      target(),
+      await sheet(
+        ["nama", "jenis_alat", "aktif"],
+        [
+          ["MANHAUL TRUCK", "water truck", "TRUE"],
+          ["DOZER", "dozer", "TRUE"],
+        ]
+      )
+    );
+    if ("code" in edited) throw new Error(edited.message);
+    expect(edited.preview.errorCount).toBe(0);
+    expect(edited.preview.updatedCount).toBe(1);
+    expect(edited.accepted[0]!.parsed.kind).toBe("water-truck");
+    expect(edited.accepted[1]!.parsed.kind).toBe("dozer");
+
+    // A new type with no kind is `other`, never an error.
+    const fresh = validateWorkbook(
+      "t.xlsx",
+      target(),
+      await sheet(["nama", "aktif"], [["BUS", "TRUE"]])
+    );
+    if ("code" in fresh) throw new Error(fresh.message);
+    expect(fresh.accepted[0]!.parsed.kind).toBe("other");
+  });
+
+  test("an unknown equipment kind is a row error, never a quiet `other`", async () => {
+    const result = validateWorkbook(
+      "t.xlsx",
+      catalogueTarget("jenis-unit", "none", new Map(), { hasUnitKind: true }),
+      await sheet(["nama", "jenis_alat", "aktif"], [["CRANE", "kren", "TRUE"]])
+    );
+    if ("code" in result) throw new Error(result.message);
+    expect(result.preview.errorCount).toBe(1);
+    expect(result.preview.errors[0]!.issue).toContain("kren");
+  });
+
   test("a position's fleet flag round-trips, and a blank column keeps it", async () => {
     const positions = new Map([
       [

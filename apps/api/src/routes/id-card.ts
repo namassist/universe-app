@@ -16,7 +16,7 @@
  * It reads and records nothing: scanning a card is looking, not an event.
  */
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { Elysia, file as elysiaFile, t } from "elysia";
 
 import { requireAuth } from "../auth/macro";
@@ -30,6 +30,8 @@ import { spareRideOf } from "../spare-ride";
 import { shiftGates } from "../stage-time";
 import { photoMimeType, photoPath } from "../storage";
 import { firstTapOf, seatOf } from "../ticket-issue";
+import { nextDates, UPCOMING_DAYS, upcomingRoster } from "../id-card";
+import { unitIdentityByCode } from "../unit-identity";
 import { ErrorSchema, IdCardSchema } from "./schemas";
 
 const notFound = {
@@ -155,13 +157,17 @@ export const idCardRoutes = new Elysia({
           ...card,
           shift: null,
           roster: null,
+          upcomingRoster: [],
           unit: null,
+          unitClassName: null,
+          unitTypeName: null,
+          unitKind: null,
           area: null,
           bus: null,
           checkInAt: null,
         };
 
-      const [roster, seat, checkInAt] = await Promise.all([
+      const [roster, seat, checkInAt, ahead] = await Promise.all([
         db
           .select({ code: schema.rosterDays.code })
           .from(schema.rosterDays)
@@ -175,6 +181,22 @@ export const idCardRoutes = new Elysia({
           .limit(1),
         seatOf(person.nik, now.date, now.shift),
         firstTapOf(person.nik, now.date, now.shift),
+        db
+          .select({
+            date: schema.rosterDays.date,
+            code: schema.rosterDays.code,
+          })
+          .from(schema.rosterDays)
+          .where(
+            and(
+              eq(schema.rosterDays.employeeId, person.id),
+              inArray(
+                schema.rosterDays.date,
+                nextDates(now.date, UPCOMING_DAYS)
+              ),
+              rosterDayInForce
+            )
+          ),
       ]);
 
       /* `=== true` because the join is a left one: a person whose position
@@ -192,11 +214,20 @@ export const idCardRoutes = new Elysia({
             : await spareRideOf(now.date, now.shift),
       });
 
+      /* `SPARE` and "nothing" are not units, so they have no identity. */
+      const identity = seated.unit
+        ? await unitIdentityByCode(seated.unit)
+        : null;
+
       return {
         ...card,
         shift: now.shift,
         roster: roster[0]?.code ?? null,
+        upcomingRoster: upcomingRoster(now.date, ahead),
         ...seated,
+        unitClassName: identity?.className ?? null,
+        unitTypeName: identity?.typeName ?? null,
+        unitKind: identity?.unitKind ?? null,
         checkInAt: checkInAt ? checkInAt.slice(11, 19) : null,
       };
     },
