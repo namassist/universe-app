@@ -2137,6 +2137,7 @@ export const id = {
   ttDeselect: "Kosongkan",
   ttOperator: "Operator",
   ttValue: "Nilai",
+  ttSearchField: "Pencarian",
   ttSearch: "Cari…",
   ttNoOption: "Tidak ada opsi yang cocok.",
   ttSelected: "{n} dipilih",
@@ -2172,13 +2173,6 @@ export const id = {
   ttEmptyB: "Tidak ada catatan yang cocok dengan filter ini.",
   ttShowing: "Menampilkan {shown} dari {total} catatan",
   ttExportReady: "{name} disiapkan",
-  ttExportDemo: "{n} baris. Halaman demo tidak mengunduh file.",
-  ttDemoTitle: "Fit to Work",
-  ttDemoSub: "Log kesiapan operator per shift",
-  ttDemoOperatorPh: "Nama atau NIK",
-  ttDemoUnitPh: "Kode unit, mis. DT40",
-  ttDemoDay: "Hari kerja",
-  ttDemoMonth: "Periode",
 } as const;
 
 export type Dict = { [K in keyof typeof id]: string };

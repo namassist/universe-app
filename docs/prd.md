@@ -3504,9 +3504,18 @@ The rollout scope, from the inventory in
     outside the chips.
 
 Built so far: the components (`table-toolbar.tsx`, `filter-editor.tsx`,
-`calendar.tsx`), the model, the URL layer and the hook, with tests. They are
-shown on a development page, `/table-toolbar-demo`: sample data, no sidebar
-entry. That page is deleted when the first real table moves.
+`calendar.tsx`), the model, the URL layer and the hook, with tests, and
+`table-filter-query.ts`, which turns the chips into the API's list query for
+the pages the API filters. The development page `/table-toolbar-demo` went
+when the first real table moved.
+
+Moved to the toolbar: **Unit database** (2026-12-01). Its filters are the
+search, department (with "kosong" for a company-wide asset, where the old
+list had "Aset global perusahaan"), class, type, model, brand, qualification
+code, status and FTW, and they live in the URL. Export writes the rows the
+filters leave. The choices come from the master catalogues, as the
+department list already did, so a role without a catalogue grant sees those
+fields with no options.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

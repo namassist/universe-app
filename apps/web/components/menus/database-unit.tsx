@@ -3,17 +3,25 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterQueryOptions, type MasterRecord } from "@/lib/queries/master";
 import {
-  UNIT_UNASSIGNED,
   unitsQueryOptions,
+  type UnitQuery,
   type UnitRow,
 } from "@/lib/queries/units";
+import { siteDay } from "@/lib/site-clock";
+import type { Filter, FilterField } from "@/lib/table-filter";
+import {
+  filtersToQuery,
+  queryToParams,
+  type QuerySpecs,
+} from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,17 +33,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
@@ -47,21 +45,54 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
-
-/** Long enough not to fire on every keystroke, short enough to feel live. */
-const SEARCH_DEBOUNCE_MS = 250;
 
 /** Matches `maxItems` on the bulk-delete route. */
 const BULK_CHUNK = 200;
 
 /**
+ * Which API parameter each toolbar field speaks
+ * (`apps/api/docs/table-filter-api.md` §2.2). "No department" — a company-wide
+ * asset — is the department's `kosong`.
+ */
+const UNIT_QUERY: QuerySpecs = {
+  q: { kind: "search" },
+  department: {
+    kind: "list",
+    param: "departmentId",
+    emptyParam: "departmentEmpty",
+  },
+  class: { kind: "list", param: "classId" },
+  type: { kind: "list", param: "typeId" },
+  model: { kind: "list", param: "modelId" },
+  brand: { kind: "list", param: "brandId" },
+  simperCode: {
+    kind: "list",
+    param: "simperCodeId",
+    emptyParam: "simperCodeEmpty",
+  },
+  status: { kind: "pair", param: "active", values: { on: true, off: false } },
+  ftw: { kind: "pair", param: "ftw", values: { ftw: true, non: false } },
+};
+
+/** A catalogue's active rows as a filter's choices. */
+const choices = (rows: readonly MasterRecord[] | undefined) =>
+  (rows ?? []).map((r) => ({ value: r.id, label: r.name }));
+
+/**
  * The unit registry.
  *
- * Search and the class/brand filters are served by the API rather than applied
- * to a full list here: the filter has to reach the *joined* catalogue names,
- * which the browser has no index for, and the registry is five hundred to a
- * thousand rows at the site's real size.
+ * The Table Toolbar's filters are served by the API rather than applied to a
+ * full list here: the search has to reach the *joined* catalogue names, which
+ * the browser has no index for, and the registry is five hundred to a
+ * thousand rows at the site's real size. They live in the URL, so a filtered
+ * view is a link.
  *
  * The import is the real preview-then-commit flow now, sharing its results
  * presentation with the account and roster imports. What used to be here was a
@@ -75,13 +106,6 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
   const base = `/database-unit`;
   const canW = mode === "manage";
 
-  const [q, setQ] = React.useState("");
-  const [debouncedQ, setDebouncedQ] = React.useState("");
-  const [departmentId, setDepartmentId] = React.useState("");
-  // Kept as the select's own strings — "" is no filter, and turning them into
-  // booleans early would make "unfiltered" and "false" the same value.
-  const [statusF, setStatusF] = React.useState("");
-  const [ftwF, setFtwF] = React.useState("");
   const [delTarget, setDelTarget] = React.useState<UnitRow | null>(null);
 
   /**
@@ -95,26 +119,104 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
   const [sel, setSel] = React.useState<ReadonlySet<string>>(() => new Set());
   const [bulkOpen, setBulkOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQ(q), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [q]);
-
-  const unitsQ = useQuery(
-    unitsQueryOptions({
-      ...(debouncedQ.trim() ? { q: debouncedQ.trim() } : {}),
-      ...(departmentId ? { departmentId } : {}),
-      ...(statusF ? { active: statusF === "1" } : {}),
-      ...(ftwF ? { ftw: ftwF === "1" } : {}),
-    })
-  );
-  const rows = React.useMemo(() => unitsQ.data ?? [], [unitsQ.data]);
-
-  // Active rows only — a retired department is not something anyone is
+  // Active rows only — a retired catalogue entry is not something anyone is
   // filtering for, and the units holding it still show its name in their own
-  // column. Class and brand have no dropdown of their own any more: the search
-  // box matches both by name, which is the same question with fewer controls.
+  // column. Read from the catalogues, as the department list always was.
   const departments = useQuery(masterQueryOptions("departemen", true));
+  const classes = useQuery(masterQueryOptions("kelas-unit", true));
+  const types = useQuery(masterQueryOptions("jenis-unit", true));
+  const models = useQuery(masterQueryOptions("model-unit", true));
+  const brands = useQuery(masterQueryOptions("merk-unit", true));
+  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
+  const catalogues = [departments, classes, types, models, brands, simperCodes];
+  /* A choice in the URL is checked against its field's options, so the list
+     waits for them rather than asking once unfiltered and again filtered. */
+  const optionsSettled = catalogues.every((c) => !c.isPending);
+
+  const fields = React.useMemo<FilterField[]>(
+    () => [
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.searchUnit,
+      },
+      {
+        key: "department",
+        label: t.thDept,
+        type: "multi",
+        nullable: true,
+        options: choices(departments.data),
+      },
+      {
+        key: "class",
+        label: t.unClass,
+        type: "multi",
+        options: choices(classes.data),
+      },
+      {
+        key: "type",
+        label: t.unType,
+        type: "multi",
+        options: choices(types.data),
+      },
+      {
+        key: "model",
+        label: t.unModel,
+        type: "multi",
+        options: choices(models.data),
+      },
+      {
+        key: "brand",
+        label: t.unBrand,
+        type: "multi",
+        options: choices(brands.data),
+      },
+      {
+        key: "simperCode",
+        label: t.unSimperCode,
+        type: "multi",
+        nullable: true,
+        options: choices(simperCodes.data),
+      },
+      {
+        key: "status",
+        label: t.thStatus,
+        type: "multi",
+        options: [
+          { value: "on", label: t.stAktif },
+          { value: "off", label: t.stNonaktif },
+        ],
+      },
+      {
+        key: "ftw",
+        label: t.cmFtw,
+        type: "multi",
+        options: [
+          { value: "ftw", label: t.cmFtw },
+          { value: "non", label: t.cmNonFtw },
+        ],
+      },
+    ],
+    [
+      t,
+      departments.data,
+      classes.data,
+      types.data,
+      models.data,
+      brands.data,
+      simperCodes.data,
+    ]
+  );
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const query = filtersToQuery(filters, UNIT_QUERY) as UnitQuery | null;
+
+  const unitsQ = useQuery({
+    ...unitsQueryOptions(query),
+    enabled: optionsSettled,
+  });
+  const rows = React.useMemo(() => unitsQ.data ?? [], [unitsQ.data]);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["units"] });
@@ -186,7 +288,11 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
     try {
       // fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
       // mangles the workbook past recovery (lib/api.ts).
-      const blob = await fetchBlob("/v1/units/export");
+      // The rows the filters leave, as the list shows them (§1.3).
+      const params = query ? queryToParams(query).toString() : "";
+      const blob = await fetchBlob(
+        `/v1/units/export${params ? `?${params}` : ""}`
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -204,6 +310,12 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
   }
 
   const pg = usePagination(rows);
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   // Resolved against the loaded list, so a code left over from a previous
   // filter never reaches the request.
@@ -262,59 +374,22 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.udbListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            {/* Wider than the other lists', because this one carries six
-                columns' worth of work: code, class, type, model, brand, and
-                qualification code all resolve through it. */}
-            <SearchInput
-              className="w-[360px]"
-              placeholder={t.searchUnit}
-              aria-label={t.searchUnit}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              wrapperClassName="w-[190px]"
-              aria-label={t.allDepts}
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">{t.allDepts}</option>
-              {(departments.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-              {/* Its own entry, not the blank one: "no department" is a
-                  category to look for, and the blank means "don't filter". */}
-              <option value={UNIT_UNASSIGNED}>{t.udbGlobal}</option>
-            </Select>
-            <Select
-              wrapperClassName="w-[150px]"
-              aria-label={t.allStatus}
-              value={statusF}
-              onChange={(e) => setStatusF(e.target.value)}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-            <Select
-              wrapperClassName="w-[140px]"
-              aria-label={t.allFtw}
-              value={ftwF}
-              onChange={(e) => setFtwF(e.target.value)}
-            >
-              <option value="">{t.allFtw}</option>
-              <option value="1">{t.cmFtw}</option>
-              <option value="0">{t.cmNonFtw}</option>
-            </Select>
-            <Button variant="secondary" onClick={exportSheet}>
-              <Download />
-              {t.export}
-            </Button>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+          <ToolbarActions>
+            {/* First in a right-aligned row, so the controls after it keep
+                their place when a selection appears and disappears. */}
+            {canW && selectedRows.length ? (
+              <Button variant="destructive" onClick={() => setBulkOpen(true)}>
+                <Trash2 />
+                {t.mdBulkDel} ({selectedRows.length})
+              </Button>
+            ) : null}
             {/* A page of its own, as the account import is: the flow carries
                 two tables and should not push this list off the screen. */}
             {canW ? (
@@ -326,18 +401,15 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                 {t.udbImport}
               </Button>
             ) : null}
-            {/* Appended so the controls either side keep their position when a
-                selection appears and disappears. */}
-            {canW && selectedRows.length ? (
-              <Button variant="destructive" onClick={() => setBulkOpen(true)}>
-                <Trash2 />
-                {t.mdBulkDel} ({selectedRows.length})
-              </Button>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+            <ToolbarExport
+              rows={rows.length}
+              formats={["xlsx"]}
+              onExport={exportSheet}
+            />
+          </ToolbarActions>
+        </TableToolbar>
 
-        {unitsQ.isPending ? (
+        {unitsQ.isPending || !optionsSettled ? (
           <TableSkeleton rows={8} />
         ) : pg.rows.length ? (
           <div className="overflow-x-auto">

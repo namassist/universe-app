@@ -140,6 +140,11 @@ Note: when the table is empty, the page checks the other filters with the shift 
 
 `components/menus/database-unit.tsx` · panel title "Unit terdaftar"
 
+**Moved to the Table Toolbar (2026-12-01).** Fields: search, department
+(`kosong` for no department), class, type, model, brand, qualification code,
+status, FTW; in the URL, sent through `table-filter-query.ts`, and the export
+takes the same query. The table below is the state before the move.
+
 **Columns:** Kode unit · Kelas Unit · Jenis Unit · Model · Merk · Kode Simper · Departemen · Machine S/N · Engine Brand · Description · Status · FTW · Aksi.
 
 **Data:** `GET /v1/units?q&departmentId&active&ftw`. **All filters run on the server.** The search is debounced.
