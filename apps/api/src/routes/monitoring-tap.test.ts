@@ -244,6 +244,177 @@ describe("what the search covers", () => {
   });
 });
 
+describe("filtering the taps", () => {
+  /*
+   *       person        department  direction  machine
+   * one   in register   A           in         IP
+   * two   in register   B           out        IP
+   * 93000 not in it     —           in         OTHER_IP
+   */
+  const OTHER_IP = "10.77.77.6";
+  const fixture = {
+    company: "",
+    departments: [] as string[],
+    position: "",
+    employees: [] as string[],
+  };
+  const who = { one: "", two: "", oneName: "" };
+  let deptA = "";
+
+  const niks = async (extra: string) =>
+    (
+      (await list(watcher, `date=${DATE}${extra}`)).body as {
+        rows: { nik: string }[];
+      }
+    ).rows
+      .map((r) => r.nik)
+      .sort();
+
+  beforeAll(async () => {
+    const [company] = await db
+      .insert(schema.companies)
+      .values({ name: tag, code: `ZZTM${uid()}` })
+      .returning({ id: schema.companies.id });
+    fixture.company = company!.id;
+    for (const key of ["A", "B"]) {
+      const [row] = await db
+        .insert(schema.departments)
+        .values({ name: `${tag} ${key}`, companyId: company!.id })
+        .returning({ id: schema.departments.id });
+      fixture.departments.push(row!.id);
+    }
+    deptA = fixture.departments[0]!;
+    const [position] = await db
+      .insert(schema.positions)
+      .values({ name: tag, departmentId: deptA })
+      .returning({ id: schema.positions.id });
+    fixture.position = position!.id;
+    for (const [key, departmentId] of [
+      ["one", fixture.departments[0]!],
+      ["two", fixture.departments[1]!],
+    ] as const) {
+      const nik = `ZZTM${key}${uid()}`;
+      const [row] = await db
+        .insert(schema.employees)
+        .values({
+          nik,
+          name: `${tag} ${key}`,
+          companyId: company!.id,
+          positionId: position!.id,
+          departmentId,
+        })
+        .returning({ id: schema.employees.id });
+      fixture.employees.push(row!.id);
+      who[key] = nik;
+    }
+    who.oneName = `${tag} one`;
+  });
+
+  /* After the outer `beforeEach`, which empties IP. */
+  beforeEach(async () => {
+    await db
+      .delete(schema.deviceTaps)
+      .where(eq(schema.deviceTaps.ip, OTHER_IP));
+    await db.insert(schema.deviceTaps).values([
+      {
+        ip: IP,
+        nik: who.one,
+        at: `${DATE} 04:00:00`,
+        direction: "in",
+        verified: 1,
+      },
+      {
+        ip: IP,
+        nik: who.two,
+        at: `${DATE} 04:01:00`,
+        direction: "out",
+        verified: 1,
+      },
+      {
+        ip: OTHER_IP,
+        nik: "93000",
+        at: `${DATE} 04:02:00`,
+        direction: "in",
+        verified: 1,
+      },
+    ]);
+  });
+
+  afterAll(async () => {
+    await db
+      .delete(schema.deviceTaps)
+      .where(eq(schema.deviceTaps.ip, OTHER_IP));
+    await db.delete(schema.deviceTaps).where(eq(schema.deviceTaps.ip, IP));
+    await db
+      .delete(schema.employees)
+      .where(inArray(schema.employees.id, fixture.employees));
+    await db
+      .delete(schema.positions)
+      .where(eq(schema.positions.id, fixture.position));
+    await db
+      .delete(schema.departments)
+      .where(inArray(schema.departments.id, fixture.departments));
+    await db
+      .delete(schema.companies)
+      .where(eq(schema.companies.id, fixture.company));
+  });
+
+  test("the department, with a NIK the register does not know as empty", async () => {
+    expect(await niks(`&departmentId=${deptA}`)).toEqual([who.one]);
+    expect(await niks(`&departmentIdNot=${deptA}`)).toEqual(
+      [who.two, "93000"].sort()
+    );
+    expect(await niks("&departmentEmpty=true")).toEqual(["93000"]);
+  });
+
+  test("the direction", async () => {
+    expect(await niks("&direction=out")).toEqual([who.two]);
+  });
+
+  test("the machine, by its address", async () => {
+    expect(await niks(`&ip=${OTHER_IP}`)).toEqual(["93000"]);
+    expect(await niks(`&ipNot=${OTHER_IP}`)).toEqual([who.one, who.two].sort());
+  });
+
+  test("an address that is not one is a 422", async () => {
+    /* Read the status only: this refusal's body is not JSON. */
+    const response = await app.handle(
+      new Request(`http://localhost/monitoring-tap?date=${DATE}&ip=mesin`, {
+        headers: { cookie: watcher },
+      })
+    );
+    expect(response.status).toBe(422);
+  });
+
+  test("does not contain drops a match on the name", async () => {
+    expect(
+      await niks(
+        `&q=${encodeURIComponent(tag)}&qNot=${encodeURIComponent(who.oneName)}`
+      )
+    ).toEqual([who.two]);
+  });
+
+  test("the headline still counts the whole day", async () => {
+    const { body } = await list(watcher, `date=${DATE}&ip=${OTHER_IP}`);
+    expect((body as { taps: number }).taps).toBe(3);
+  });
+
+  test("the export answers with the same rows", async () => {
+    const response = await app.handle(
+      new Request(
+        `http://localhost/monitoring-tap/export?date=${DATE}&departmentEmpty=true`,
+        { headers: { cookie: watcher } }
+      )
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await response.arrayBuffer());
+    const sheet = wb.getWorksheet("tap")!;
+
+    expect(sheet.rowCount).toBe(2);
+    expect(String(sheet.getRow(2).getCell(1).value)).toBe("93000");
+  });
+});
+
 describe("which machines the device view lists", () => {
   const addMachine = async (ip: string, active: boolean) => {
     const [row] = await db

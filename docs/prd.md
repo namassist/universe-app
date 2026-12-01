@@ -3509,8 +3509,8 @@ Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and
 Monitoring tap default to the site's day, Roster corrections is paged instead
 of cut at 500), and the Unit database, Employees, Roster data, Roster
-corrections and Tickets endpoints, which take the toolbar's full query (the
-first two in their exports too). The Tiket page now picks its department by
+corrections, Tickets and Monitoring tap endpoints, which take the toolbar's
+full query (Unit database, Employees and Monitoring tap in their exports too). The Tiket page now picks its department by
 id. The
 pages still send their old filters; the exports follow them once the pages move
 to the toolbar. The Roster data search also finds a document by its period

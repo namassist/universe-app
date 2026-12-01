@@ -288,6 +288,11 @@ shares `tapsOn`.
 The summary counts (`taps`, `people`, `machines`) are deliberately for the whole
 day and ignore the search. Keep that.
 
+**Done (2026-12-01).** `TapListQuery` serves the list and the export through
+`tapsOn`. The machine is asked for by address (`ip[]`, `format: "ipv4"`); the
+direction is the two-value `direction`; the headline still counts the whole
+day.
+
 ### 2.7 Report — `GET /v1/reports/:kind` and `/export`
 
 `src/routes/reports.ts`, data from `src/report-data.ts`. The rows are computed
@@ -345,7 +350,7 @@ department filter it stays as today (all departments).
    - ~~Roster;~~ done 2026-12-01;
    - ~~Roster corrections;~~ done 2026-12-01;
    - ~~Tickets (id switch);~~ done 2026-12-01, the name parameter dropped with it;
-   - Monitoring tap;
+   - ~~Monitoring tap;~~ done 2026-12-01, export included;
    - Report (scope and the header rule).
 4. Make the exports accept the list query (§1.3). Record the change for Employees
    and Units in `docs/prd.md`.

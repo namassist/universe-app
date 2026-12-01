@@ -18,12 +18,13 @@
 
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import ExcelJS from "exceljs";
-import { Elysia, t } from "elysia";
+import { Elysia, t, type Static } from "elysia";
 
 import { requireAuth } from "../auth/macro";
 import { db, schema } from "../db";
 import { localDate } from "../scheduler";
-import { searchFilter } from "../list-filter";
+import { emptyFilter, inFilter, searchFilter } from "../list-filter";
+import { anyOf, emptiness, search, Uuid } from "./list-filter";
 import {
   ActiveListenOneSchema,
   DeviceStatusListSchema,
@@ -43,13 +44,28 @@ import {
 const PAGE = 500;
 
 /**
+ * The list's filters, shared by the list and its export so the two cannot
+ * drift (`docs/table-filter-api.md` §2.6). The machine is asked for by the
+ * address it answers on, which is what a tap records.
+ */
+const TapListQuery = t.Object({
+  date: t.Optional(t.String()),
+  ...search(),
+  ...anyOf("departmentId", Uuid),
+  ...emptiness("department"),
+  direction: t.Optional(t.Union([t.Literal("in"), t.Literal("out")])),
+  ...anyOf("ip", t.String({ format: "ipv4" })),
+});
+type TapFilters = Static<typeof TapListQuery>;
+
+/**
  * Taps for a date, named and placed.
  *
  * Joined to the register and the machine list rather than stored with names:
  * a tap is a fact about a moment, and a person renamed or a machine moved
  * afterwards must not rewrite what the machine said.
  */
-async function tapsOn(date: string, q?: string) {
+async function tapsOn(date: string, query: TapFilters) {
   const rows = await db
     .select({
       nik: schema.deviceTaps.nik,
@@ -75,16 +91,30 @@ async function tapsOn(date: string, q?: string) {
       and(
         gte(schema.deviceTaps.at, `${date} 00:00:00`),
         lte(schema.deviceTaps.at, `${date} 23:59:59`),
-        /* In the query, before the page is cut: the search is asked of the
-           day, and on a muster morning the day is more than one page. */
+        /* In the query, before the page is cut: every filter is asked of
+           the day, and on a muster morning the day is more than one page. */
         searchFilter(
           [
             schema.deviceTaps.nik,
             schema.employees.name,
             schema.fingerprintMachines.name,
           ],
-          q
-        )
+          query.q,
+          query.qNot
+        ),
+        /* The register's department, by left join: a NIK it does not know
+           has none, and stays in "none of" and answers "empty". */
+        inFilter(
+          schema.employees.departmentId,
+          query.departmentId,
+          query.departmentIdNot,
+          { nullable: true }
+        ),
+        emptyFilter(schema.employees.departmentId, query.departmentEmpty),
+        query.direction
+          ? eq(schema.deviceTaps.direction, query.direction)
+          : undefined,
+        inFilter(schema.deviceTaps.ip, query.ip, query.ipNot)
       )
     )
     .orderBy(desc(schema.deviceTaps.at))
@@ -223,7 +253,7 @@ export const monitoringTapRoutes = new Elysia({
     "/",
     async ({ query }) => {
       const date = query.date || localDate(new Date());
-      const rows = await tapsOn(date, query.q);
+      const rows = await tapsOn(date, query);
 
       /* Counted over the taps themselves rather than over the page, so the
          headline does not change when somebody searches. */
@@ -251,10 +281,7 @@ export const monitoringTapRoutes = new Elysia({
     },
     {
       auth: { menu: "monitoring-tap", mode: "view" },
-      query: t.Object({
-        date: t.Optional(t.String()),
-        q: t.Optional(t.String()),
-      }),
+      query: TapListQuery,
       response: {
         200: TapMonitorSchema,
         401: ErrorSchema,
@@ -412,7 +439,7 @@ export const monitoringTapRoutes = new Elysia({
     "/export",
     async ({ query }) => {
       const date = query.date || localDate(new Date());
-      const rows = await tapsOn(date, query.q);
+      const rows = await tapsOn(date, query);
       return new Response(new Uint8Array(await tapWorkbook(rows)), {
         headers: {
           "content-type":
@@ -423,10 +450,7 @@ export const monitoringTapRoutes = new Elysia({
     },
     {
       auth: { menu: "monitoring-tap", mode: "view" },
-      query: t.Object({
-        date: t.Optional(t.String()),
-        q: t.Optional(t.String()),
-      }),
+      query: TapListQuery,
       detail: { summary: "The same taps, as a workbook" },
     }
   );
