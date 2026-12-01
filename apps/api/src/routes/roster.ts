@@ -42,6 +42,8 @@ import {
 import { requireAuth } from "../auth/macro";
 import { scopeWhere } from "../auth/scope";
 import { db, schema } from "../db";
+import { inFilter, searchFilter } from "../list-filter";
+import { anyOf, search, Uuid } from "./list-filter";
 import { monthDays, monthToFirstDay } from "./roster-month";
 import { rosterWorkbook } from "./roster-export";
 import { syncRoster } from "../roster-sync";
@@ -192,29 +194,34 @@ export const rosterRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
       const month = query.month ? monthToFirstDay(query.month) : null;
-      const filters = [
-        await documentScope(principal),
-        query.departmentId
-          ? eq(doc.departmentId, query.departmentId)
-          : undefined,
-        // A month that does not parse filters to nothing rather than being
-        // ignored: silently widening a filter is how an archived document from
-        // another month ends up looking current.
-        query.month ? eq(doc.month, month ?? "") : undefined,
-        query.status ? eq(doc.status, query.status) : undefined,
-        needle
-          ? or(
-              ilike(doc.fileName, `%${needle}%`),
-              ilike(dpt.name, `%${needle}%`),
-              ilike(usr.name, `%${needle}%`)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
-
       const rows = await documentQuery()
-        .where(and(...filters))
+        .where(
+          and(
+            await documentScope(principal),
+            inFilter(
+              doc.departmentId,
+              query.departmentId,
+              query.departmentIdNot
+            ),
+            // A month that does not parse filters to nothing rather than being
+            // ignored: silently widening a filter is how an archived document
+            // from another month ends up looking current.
+            query.month ? eq(doc.month, month ?? "") : undefined,
+            query.status ? eq(doc.status, query.status) : undefined,
+            // The period too, as `YYYY-MM`: the search box offers it.
+            searchFilter(
+              [
+                doc.fileName,
+                dpt.name,
+                usr.name,
+                sql`to_char(${doc.month}, 'YYYY-MM')`,
+              ],
+              query.q,
+              query.qNot
+            )
+          )
+        )
         // Newest month first, and within a month the newest upload — which is
         // the active one, since re-uploading archives what came before.
         .orderBy(desc(doc.month), desc(doc.createdAt));
@@ -223,8 +230,8 @@ export const rosterRoutes = new Elysia({
     {
       auth: { menu: "roster-data", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
+        ...search(),
+        ...anyOf("departmentId", Uuid),
         /** `YYYY-MM`. */
         month: t.Optional(t.String()),
         status: OptionalRosterDocumentStatusSchema,

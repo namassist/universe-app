@@ -192,6 +192,10 @@ an array, and changes nothing else yet.
 | Status        | multi (2 values)           | `status` (existing)                       | required | Two-value mapping                                                                                                                                                   |
 | Bulan         | date-range, mode month     | `month` (existing)                        | required | No change                                                                                                                                                           |
 
+**Done (2026-12-01).** `departmentId[]`/`departmentIdNot[]` and `qNot`, after
+the scope. The search now reaches the period as `YYYY-MM`, as its placeholder
+promised. The web wraps its one department id in an array.
+
 ### 2.4 Roster corrections — `GET /v1/roster-corrections`
 
 `src/routes/roster-corrections.ts`. Scoped by `scopeOf`. Paged by the API:
@@ -328,7 +332,7 @@ department filter it stays as today (all departments).
    web keeps running unchanged. Order:
    - ~~Units (has the `kosong` case);~~ done 2026-12-01, export included;
    - ~~Employees;~~ done 2026-12-01, export included;
-   - Roster;
+   - ~~Roster;~~ done 2026-12-01;
    - Roster corrections;
    - Tickets (id switch);
    - Monitoring tap;

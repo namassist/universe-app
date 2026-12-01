@@ -36,7 +36,7 @@ export const rosterDocumentsQueryOptions = (filters: RosterFilters = {}) =>
           query: {
             ...(filters.q ? { q: filters.q } : {}),
             ...(filters.departmentId
-              ? { departmentId: filters.departmentId }
+              ? { departmentId: [filters.departmentId] }
               : {}),
             ...(filters.month ? { month: filters.month } : {}),
             ...(filters.status ? { status: filters.status } : {}),
