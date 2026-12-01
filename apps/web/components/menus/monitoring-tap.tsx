@@ -1,7 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Download, Fingerprint, Play, Square } from "lucide-react";
 
 import { type AccessMode } from "@/lib/access";
@@ -16,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
   PageTitle,
@@ -57,17 +63,28 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
   const { pushToast } = useToast();
   const [date, setDate] = React.useState(today());
   const [q, setQ] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const [per, setPer] = React.useState("50");
   /* The search runs server-side, so it is debounced rather than sent per
-     keystroke to a table that can hold five hundred rows. */
+     keystroke. A new search is a new result set: back to page 1. */
   const [typed, setTyped] = React.useState("");
   React.useEffect(() => {
-    const timer = setTimeout(() => setQ(typed), 300);
+    const timer = setTimeout(() => {
+      setQ(typed);
+      setPage(1);
+    }, 300);
     return () => clearTimeout(timer);
   }, [typed]);
 
-  const listQ = useQuery(tapMonitorQueryOptions(date, q));
+  /* The previous page stays on screen while the next loads, rather than the
+     table blinking empty on every turn and every refresh. */
+  const listQ = useQuery({
+    ...tapMonitorQueryOptions(date, q, { page, pageSize: Number(per) }),
+    placeholderData: keepPreviousData,
+  });
   const data = listQ.data;
   const rows = data?.rows ?? [];
+  const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / Number(per)));
 
   const [view, setView] = React.useState<"taps" | "devices" | "live">("taps");
   const canW = mode === "manage";
@@ -139,7 +156,8 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
       pushToast(
         "success",
         t.cmExport,
-        fmt(t.mtExportDone, { name, n: rows.length })
+        /* The export is every filtered tap, not the page on screen. */
+        fmt(t.mtExportDone, { name, n: data?.total ?? rows.length })
       );
     } catch (error) {
       pushToast(
@@ -187,7 +205,10 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
               type="date"
               value={date}
               max={today()}
-              onChange={(e) => setDate(e.target.value || today())}
+              onChange={(e) => {
+                setDate(e.target.value || today());
+                setPage(1);
+              }}
               className="w-[170px]"
             />
             <SearchInput
@@ -306,6 +327,19 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
                     })
                   : ""}
           </FootSum>
+          {view === "taps" ? (
+            <Pagination
+              page={page}
+              pageCount={pageCount}
+              onPage={setPage}
+              per={per}
+              perOptions={["25", "50", "100"]}
+              onPer={(value) => {
+                setPer(value);
+                setPage(1);
+              }}
+            />
+          ) : null}
         </PanelFoot>
       </Panel>
     </div>

@@ -565,7 +565,12 @@ export const TapMonitorSchema = t.Object({
   taps: t.Integer(),
   people: t.Integer(),
   machines: t.Integer(),
+  /** One page of the filtered taps, newest first. */
   rows: t.Array(TapRowSchema),
+  /** Every tap the filters match, on all pages. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
 });
 
 /**
@@ -671,7 +676,12 @@ export const TicketListSchema = t.Object({
   printing: t.Boolean(),
   /** Every department with a ticket today — the picker's options, unfiltered. */
   departments: t.Array(t.Object({ id: t.String(), name: t.String() })),
+  /** One page of the filtered slips, newest first. */
   rows: t.Array(TicketRowSchema),
+  /** Every slip the filters match, on all pages. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
 });
 
 export const LiveLogSchema = t.Object({

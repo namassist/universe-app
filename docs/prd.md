@@ -3517,6 +3517,10 @@ toolbar's full query (Unit database, Employees, Monitoring tap and Report in
 their exports too). The Tiket page now picks its department by id, and the
 Report page its position. A Report narrowed to several departments heads its
 screen and workbook with their names joined by `, `; "all but" names every
-department it does include. The pages still send their old filters; the exports follow them once the pages move
+department it does include. Tickets and
+Monitoring tap are paged by the API like Roster corrections, where they used to
+cut the day at 500 rows without saying so (a muster day holds over a thousand
+slips and a few thousand taps); the tap export writes the whole filtered day.
+The pages still send their old filters; the exports follow them once the pages move
 to the toolbar. The Roster data search also finds a document by its period
 (`2026-11`), as its placeholder already said.

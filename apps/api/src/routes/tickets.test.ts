@@ -42,6 +42,9 @@ const made = {
 let admin: { cookie: string };
 
 type TicketList = {
+  total: number;
+  page: number;
+  pageSize: number;
   printed: number;
   failed: number;
   dry: number;
@@ -317,6 +320,55 @@ describe("what the list says about itself", () => {
       shift: "day",
       role: "spare",
     });
+  });
+});
+
+describe("a page at a time", () => {
+  /* A muster day holds more slips than one screen; the API pages them, as it
+     does Roster corrections, rather than cutting the day at five hundred. */
+  const ours = {
+    departmentId: [deptIds.get(miningName)!, deptIds.get(`${tag} PLANT`)!].join(
+      ","
+    ),
+  };
+
+  test("pages hold every slip once, and say how many there are", async () => {
+    const first = await list({ ...ours, pageSize: "2", page: "1" });
+    const second = await list({ ...ours, pageSize: "2", page: "2" });
+
+    expect(first.rows).toHaveLength(2);
+    expect(second.rows).toHaveLength(1);
+    expect(first.total).toBe(3);
+    expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+    expect([...first.rows, ...second.rows].map((r) => r.nik).sort()).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+  });
+
+  test("the counts are of the whole filtered set, not the page", async () => {
+    const body = await list({ ...ours, pageSize: "1" });
+
+    expect(body.rows).toHaveLength(1);
+    expect(body.printed + body.failed + body.dry).toBe(3);
+  });
+
+  test("the first page of 25 when nothing is said", async () => {
+    const body = await list(ours);
+
+    expect(body).toMatchObject({ page: 1, pageSize: 25, total: 3 });
+  });
+
+  test("a page size over the bound, or page 0, is a 422", async () => {
+    for (const bad of ["pageSize=201", "page=0"]) {
+      const response = await app.handle(
+        new Request(`http://localhost/tickets?date=${DAY}&${bad}`, {
+          headers: { cookie: admin.cookie },
+        })
+      );
+      expect(response.status).toBe(422);
+    }
   });
 });
 

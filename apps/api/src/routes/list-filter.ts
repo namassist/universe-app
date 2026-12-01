@@ -70,3 +70,28 @@ const needle = () => t.Optional(t.String({ maxLength: MAX_SEARCH_LENGTH }));
 export function search() {
   return { q: needle(), qNot: needle() };
 }
+
+/** Rows a paged list answers with when no size is asked for. */
+export const DEFAULT_PAGE_SIZE = 25;
+
+/** The most rows one page may hold. */
+export const MAX_PAGE_SIZE = 200;
+
+/** `page` (1-based) and `pageSize` for a list the API pages. */
+export function paging() {
+  return {
+    page: t.Optional(t.Integer({ minimum: 1 })),
+    pageSize: t.Optional(t.Integer({ minimum: 1, maximum: MAX_PAGE_SIZE })),
+  };
+}
+
+/** The page asked for, with its defaults and the rows to skip. */
+export function pageOf(query: { page?: number; pageSize?: number }): {
+  page: number;
+  pageSize: number;
+  offset: number;
+} {
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+  return { page, pageSize, offset: (page - 1) * pageSize };
+}

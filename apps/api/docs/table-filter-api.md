@@ -227,7 +227,10 @@ they match. The web sends none of them yet.
 
 ### 2.5 Tickets — `GET /v1/tickets`
 
-`src/routes/tickets.ts`. 500-row limit. Refetched every 10 s.
+`src/routes/tickets.ts`. Paged by the API (`page`, `pageSize`, `total`) since
+2026-12-01; it used to cut the day at 500 rows, and 50 of 59 days in the
+register held more (up to 1,222). The status counts are of the whole filtered
+set. Refetched every 10 s.
 
 | Today                                   | SQL today                                                            |
 | --------------------------------------- | -------------------------------------------------------------------- |
@@ -265,12 +268,15 @@ parameter is gone: the web moved to `departmentId` in the same change, because
 
 ### 2.6 Monitoring tap — `GET /v1/monitoring-tap` and `/export`
 
-`src/routes/monitoring-tap.ts`, `tapsOn(date, q)`. 500-row limit (`PAGE`).
+`src/routes/monitoring-tap.ts`, `tapsOn(date, q)`. Paged by the API (`page`,
+`pageSize`, `total`) since 2026-12-01; it used to cut the day at 500 rows, and
+every day in the register held more (about 3,000 on average). The export
+ignores the page and writes every filtered tap.
 
-| Today                               | How it filters today                                            |
-| ----------------------------------- | --------------------------------------------------------------- |
-| `date` (defaults to the site's day) | SQL: `at` within the day                                        |
-| `q`                                 | SQL, before the 500-row limit: NIK, employee name, machine name |
+| Today                               | How it filters today                                          |
+| ----------------------------------- | ------------------------------------------------------------- |
+| `date` (defaults to the site's day) | SQL: `at` within the day                                      |
+| `q`                                 | SQL, before the page is cut: NIK, employee name, machine name |
 
 **Fixed (2026-12-01):** `q` used to filter the newest 500 taps of the day in
 JavaScript, so on a muster morning somebody who tapped early was not found. It

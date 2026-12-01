@@ -302,7 +302,9 @@ listened to, because listening sends `enableDevice`.
   left join, so a NIK the register does not know counts as no department. The
   kind and the unit live in the slip's stored `fields`; a slip from before the
   kind was printed has none, and stays in "none of". `GET /v1/tickets` answers
-  `departments` as `{ id, name }` for the whole day, unfiltered.
+  `departments` as `{ id, name }` for the whole day, unfiltered. It is paged
+  (`page`, `pageSize`, `total`), and its printed / failed / dry counts are of
+  every page of the filtered set.
 
 Code: `ticket-rules.ts` (`ticketFor`, pure; one test per row of the PRD table),
 `ticket-issue.ts` (`issueTicket`, `seatOf`, `planSeatHolds`, `cannotBeSeated`,

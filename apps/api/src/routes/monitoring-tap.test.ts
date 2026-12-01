@@ -219,6 +219,74 @@ describe("which day it means when none is given", () => {
     }));
 });
 
+describe("a page at a time", () => {
+  type Page = {
+    taps: number;
+    total: number;
+    page: number;
+    pageSize: number;
+    rows: { nik: string }[];
+  };
+
+  /* A muster day holds thousands of taps; the API pages them rather than
+     cutting the day at five hundred. */
+  test("pages hold every tap once, newest first, and say how many", async () => {
+    await addTap("81", `${DATE} 04:01:00`);
+    await addTap("82", `${DATE} 04:02:00`);
+    await addTap("83", `${DATE} 04:03:00`);
+
+    const first = (await list(watcher, `date=${DATE}&pageSize=2&page=1`))
+      .body as Page;
+    const second = (await list(watcher, `date=${DATE}&pageSize=2&page=2`))
+      .body as Page;
+
+    expect(first.rows.map((r) => r.nik)).toEqual(["83", "82"]);
+    expect(second.rows.map((r) => r.nik)).toEqual(["81"]);
+    expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2, taps: 3 });
+  });
+
+  test("the total follows the filters; the headline does not", async () => {
+    await addTap("84", `${DATE} 04:01:00`);
+    await addTap("85", `${DATE} 04:02:00`);
+
+    const body = (await list(watcher, `date=${DATE}&q=84`)).body as Page;
+
+    expect(body.total).toBe(1);
+    expect(body.taps).toBe(2);
+  });
+
+  test("the first page of 25 when nothing is said", async () => {
+    const body = (await list(watcher)).body as Page;
+
+    expect(body).toMatchObject({ page: 1, pageSize: 25 });
+  });
+
+  /* The export is the day as filtered, all of it: a workbook is read away
+     from the screen, where there is no next page to turn to. */
+  test("the export holds every tap, whatever page is on screen", async () => {
+    await db.insert(schema.deviceTaps).values(
+      Array.from({ length: 501 }, (_, i) => ({
+        ip: IP,
+        nik: `86${String(i).padStart(3, "0")}`,
+        at: `${DATE} 07:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`,
+        direction: "in" as const,
+        verified: 1,
+      }))
+    );
+
+    const response = await app.handle(
+      new Request(
+        `http://localhost/monitoring-tap/export?date=${DATE}&page=2&pageSize=10`,
+        { headers: { cookie: watcher } }
+      )
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await response.arrayBuffer());
+
+    expect(wb.getWorksheet("tap")!.rowCount).toBe(502); // header + 501
+  });
+});
+
 describe("what the search covers", () => {
   /* A muster morning has more taps than one page. The search is asked of the
      day, so somebody who tapped early is found however many came after. */

@@ -2,19 +2,28 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api";
 
-export const tapMonitorKey = (date: string, q: string) =>
-  ["monitoring-tap", date, q] as const;
+/** 1-based; the API answers page 1 of 25 when these are left out. */
+export type TapPage = { page: number; pageSize: number };
+
+export const tapMonitorKey = (date: string, q: string, paged: TapPage) =>
+  ["monitoring-tap", date, q, paged] as const;
 
 /**
  * Polled while somebody is watching a muster.
  *
  * A minute is the freshness the collection itself offers — the machines cannot
  * push, so taps arrive on our cadence — and this only has to keep up with that.
+ * Paged by the API: a muster day is thousands of taps.
  */
-export const tapMonitorQueryOptions = (date: string, q: string) =>
+export const tapMonitorQueryOptions = (
+  date: string,
+  q: string,
+  paged: TapPage
+) =>
   queryOptions({
-    queryKey: tapMonitorKey(date, q),
-    queryFn: () => unwrap(api.v1["monitoring-tap"].get({ query: { date, q } })),
+    queryKey: tapMonitorKey(date, q, paged),
+    queryFn: () =>
+      unwrap(api.v1["monitoring-tap"].get({ query: { date, q, ...paged } })),
     /* Half the collection cadence, so a tap is on screen within a cycle of
        landing rather than a cycle and a half. This screen is read while
        somebody is standing at a muster watching for a name. */

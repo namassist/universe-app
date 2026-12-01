@@ -105,6 +105,12 @@ What holds across them:
 - **The export takes the list's query object and `where` function**, not a
   copy, so the two cannot answer differently (Employees, Unit database,
   Monitoring tap, Report).
+- **A list that can outgrow a screen is paged, never cut.** `paging()` and
+  `pageOf()` in `routes/list-filter.ts` give `page` and `pageSize` (25 by
+  default, 200 at most), and the answer carries `total`, `page` and
+  `pageSize` (Roster corrections, Tickets, Monitoring tap). Order with a unique
+  tiebreak (`id`) so a row cannot move between two pages. Counts shown under
+  the table are of the whole filtered set, not the page.
 - **A list's `where` is built once** and handed to everything that reads the
   same rows: its page count (Roster corrections) and its export. Most are a
   named function (`unitListWhere`, `employeeListWhere`, `ticketListWhere`,

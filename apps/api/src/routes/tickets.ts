@@ -26,6 +26,8 @@ import {
   anyOf,
   emptiness,
   MAX_SEARCH_LENGTH,
+  pageOf,
+  paging,
   search,
   Uuid,
 } from "./list-filter";
@@ -71,15 +73,16 @@ const TicketListQuery = t.Object({
   ...emptiness("unit"),
   ...anyOf("printerId", Uuid),
   ...emptiness("printer"),
+  ...paging(),
 });
 
 /**
- * Filtered in the database, not in the browser.
+ * Filtered in the database, not in the browser, and shared by the page and
+ * its counts.
  *
  * The counts under the table have to answer "how many failed in *my*
- * department" — the question somebody opens this screen with — and a filter
- * applied after the five hundred row cut would count a different set than it
- * shows.
+ * department" — the question somebody opens this screen with — so they are
+ * of the filtered set, and of all of it rather than the page on screen.
  *
  * The department is the register's, through a left join: a NIK the register
  * does not know has none, and stays in "none of" and answers "empty".
@@ -125,18 +128,15 @@ export const ticketRoutes = new Elysia({
     "/",
     async ({ query }) => {
       const date = query.date || localDate(new Date());
-
-      /*
-       * Filtered in the database, not in the browser.
-       *
-       * The counts under the table have to answer "how many failed in *my*
-       * department" — the question somebody opens this screen with — and a
-       * filter applied after the five hundred row cut would count a different
-       * set than it shows.
-       */
+      /* Paged rather than cut: a muster day holds more than a thousand
+         slips, and the old five hundred row cut dropped the earliest of
+         them without saying so. */
+      const { page, pageSize, offset } = pageOf(query);
       const where = ticketListWhere(date, query);
+      const ofStatus = (status: "printed" | "failed" | "dry") =>
+        sql<number>`count(*) filter (where ${schema.tickets.status} = ${status})::int`;
 
-      const rows = await db
+      const rowsQuery = db
         .select({
           id: schema.tickets.id,
           nik: schema.tickets.nik,
@@ -171,13 +171,32 @@ export const ticketRoutes = new Elysia({
           eq(schema.printers.id, schema.tickets.printerId)
         )
         .where(where)
-        .orderBy(desc(schema.tickets.createdAt))
-        .limit(500);
+        /* `id` last, so two slips issued in one instant cannot trade places
+           between two page requests. */
+        .orderBy(desc(schema.tickets.createdAt), desc(schema.tickets.id))
+        .limit(pageSize)
+        .offset(offset);
+
+      /* The joins the filters read, and no more: the employee is one row a
+         NIK, so the count is of the tickets themselves. */
+      const tallyQuery = db
+        .select({
+          total: sql<number>`count(*)::int`,
+          printed: ofStatus("printed"),
+          failed: ofStatus("failed"),
+          dry: ofStatus("dry"),
+        })
+        .from(schema.tickets)
+        .leftJoin(
+          schema.employees,
+          eq(schema.employees.nik, schema.tickets.nik)
+        )
+        .where(where);
 
       /* The picker's options come from the whole day, not from the filtered
          rows — otherwise choosing a department empties the list you would use
          to choose a different one. */
-      const departments = await db
+      const departmentsQuery = db
         .selectDistinct({
           id: schema.departments.id,
           name: schema.departments.name,
@@ -193,6 +212,12 @@ export const ticketRoutes = new Elysia({
         )
         .where(eq(schema.tickets.date, date))
         .orderBy(schema.departments.name);
+
+      const [rows, [tally], departments] = await Promise.all([
+        rowsQuery,
+        tallyQuery,
+        departmentsQuery,
+      ]);
 
       const shaped = rows.map((r) => {
         const fields = r.fields as {
@@ -223,12 +248,15 @@ export const ticketRoutes = new Elysia({
 
       return {
         date,
-        printed: shaped.filter((r) => r.status === "printed").length,
-        failed: shaped.filter((r) => r.status === "failed").length,
-        dry: shaped.filter((r) => r.status === "dry").length,
+        printed: tally?.printed ?? 0,
+        failed: tally?.failed ?? 0,
+        dry: tally?.dry ?? 0,
         printing: env.TICKET_PRINTING,
         departments,
         rows: shaped,
+        total: tally?.total ?? 0,
+        page,
+        pageSize,
       };
     },
     {

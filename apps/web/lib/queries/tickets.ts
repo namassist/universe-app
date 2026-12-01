@@ -10,6 +10,9 @@ export type TicketFilters = {
   role?: "standing" | "spare";
   shift?: "day" | "night";
   status?: "printed" | "failed" | "dry";
+  /** 1-based; the API answers page 1 of 25 when these are left out. */
+  page?: number;
+  pageSize?: number;
 };
 
 export const ticketsKey = (date: string, filters: TicketFilters = {}) =>
@@ -18,9 +21,9 @@ export const ticketsKey = (date: string, filters: TicketFilters = {}) =>
 /**
  * Tickets issued on one date, narrowed by whatever the toolbar holds.
  *
- * The filters go to the server rather than being applied to the rows here: the
- * list is cut at five hundred, and narrowing after the cut would show a
- * different set than the counts underneath describe.
+ * The filters go to the server rather than being applied to the rows here: a
+ * muster day holds more than a thousand slips, paged by the API, and the
+ * counts underneath are of every page.
  *
  * Slower than the live log on purpose: a ticket is a thing that already
  * happened, and the only reason to watch it is a failure waiting for a
@@ -44,6 +47,8 @@ export const ticketsQueryOptions = (
             ...(filters.role ? { role: [filters.role] } : {}),
             ...(filters.shift ? { shift: filters.shift } : {}),
             ...(filters.status ? { status: [filters.status] } : {}),
+            ...(filters.page ? { page: filters.page } : {}),
+            ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
           },
         })
       ),

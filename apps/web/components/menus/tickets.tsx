@@ -1,7 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 
 import { type AccessMode } from "@/lib/access";
@@ -9,7 +14,6 @@ import { api, errorMessage } from "@/lib/api";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
 import {
   ticketPrintersQueryOptions,
-  ticketsKey,
   ticketsQueryOptions,
   type TicketFilters,
 } from "@/lib/queries/tickets";
@@ -25,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
   PageTitle,
@@ -67,13 +72,26 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
   const [role, setRole] = React.useState("");
   const [shift, setShift] = React.useState("");
   const [status, setStatus] = React.useState("");
+  const [page, setPage] = React.useState(1);
+  const [per, setPer] = React.useState("50");
+
+  /* Paged by the API: a muster day is more than a thousand slips. Any change
+     to what is asked for is a new result set, so it starts again at page 1 —
+     set here rather than in an effect, which would fetch the old page once. */
+  const refilter = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setPage(1);
+  };
 
   /* The search runs server-side, so it is debounced rather than sent per
-     keystroke to a list that can hold five hundred rows. */
+     keystroke. */
   const [typed, setTyped] = React.useState("");
   const [q, setQ] = React.useState("");
   React.useEffect(() => {
-    const timer = setTimeout(() => setQ(typed.trim()), 300);
+    const timer = setTimeout(() => {
+      setQ(typed.trim());
+      setPage(1);
+    }, 300);
     return () => clearTimeout(timer);
   }, [typed]);
 
@@ -86,12 +104,20 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
       ...(role ? { role: role as "standing" | "spare" } : {}),
       ...(shift ? { shift: shift as "day" | "night" } : {}),
       ...(status ? { status: status as "printed" | "failed" | "dry" } : {}),
+      page,
+      pageSize: Number(per),
     }),
-    [q, department, role, shift, status]
+    [q, department, role, shift, status, page, per]
   );
 
-  const ticketsQ = useQuery(ticketsQueryOptions(date, filters));
+  /* The previous page stays on screen while the next loads, rather than the
+     table blinking empty on every turn and every ten-second refresh. */
+  const ticketsQ = useQuery({
+    ...ticketsQueryOptions(date, filters),
+    placeholderData: keepPreviousData,
+  });
   const tickets = ticketsQ.data;
+  const pageCount = Math.max(1, Math.ceil((tickets?.total ?? 0) / Number(per)));
 
   /* The ticket a reprint is being asked for, and where it should go. "" is
      the printer the slip first went to; anything else is a printer chosen
@@ -137,7 +163,7 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
               type="date"
               value={date}
               max={today()}
-              onChange={(e) => setDate(e.target.value || today())}
+              onChange={(e) => refilter(setDate)(e.target.value || today())}
               className="w-[170px]"
             />
             <SearchInput
@@ -153,7 +179,7 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             <Select
               wrapperClassName="w-[210px]"
               value={department}
-              onChange={(e) => setDepartment(e.target.value)}
+              onChange={(e) => refilter(setDepartment)(e.target.value)}
               aria-label={t.thDept}
             >
               <option value="">{t.allDepts}</option>
@@ -166,7 +192,7 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             <Select
               wrapperClassName="w-[170px]"
               value={role}
-              onChange={(e) => setRole(e.target.value)}
+              onChange={(e) => refilter(setRole)(e.target.value)}
               aria-label={t.tkRoleAria}
             >
               <option value="">{t.tkRoleAll}</option>
@@ -176,7 +202,7 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             <Select
               wrapperClassName="w-[150px]"
               value={shift}
-              onChange={(e) => setShift(e.target.value)}
+              onChange={(e) => refilter(setShift)(e.target.value)}
               aria-label={t.thShift}
             >
               <option value="">{t.tkShiftAll}</option>
@@ -186,7 +212,7 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             <Select
               wrapperClassName="w-[170px]"
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
+              onChange={(e) => refilter(setStatus)(e.target.value)}
               aria-label={t.tkStatusAria}
             >
               <option value="">{t.allStatus}</option>
@@ -218,6 +244,14 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
                 })
               : ""}
           </FootSum>
+          <Pagination
+            page={page}
+            pageCount={pageCount}
+            onPage={setPage}
+            per={per}
+            perOptions={["25", "50", "100"]}
+            onPer={refilter(setPer)}
+          />
         </PanelFoot>
       </Panel>
 

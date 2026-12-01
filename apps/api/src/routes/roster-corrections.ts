@@ -37,7 +37,7 @@ import {
   rangeFilter,
   searchFilter,
 } from "../list-filter";
-import { anyOf, search, Uuid } from "./list-filter";
+import { anyOf, pageOf, paging, search, Uuid } from "./list-filter";
 import { reconcileInductionHolds } from "../induction-hold";
 import { rosterDayInForce } from "../roster-in-force";
 import { localDate } from "../scheduler";
@@ -59,13 +59,6 @@ const creator = alias(schema.users, "correction_creator");
 const revoker = alias(schema.users, "correction_revoker");
 
 const LIVE_INDEX = "roster_corrections_live_idx";
-/**
- * The list pages rather than cuts: a month is several hundred corrections, and
- * a cut list hid the oldest of a wide range without saying so. Same bounds as
- * the roster grid.
- */
-const DEFAULT_PAGE_SIZE = 25;
-const MAX_PAGE_SIZE = 200;
 /** A picker, not a register: enough to find somebody by name or NIK. */
 const PEOPLE_LIMIT = 20;
 
@@ -204,8 +197,9 @@ export const rosterCorrectionRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const page = query.page ?? 1;
-      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      /* Paged rather than cut: a month is several hundred corrections, and a
+         cut list hid the oldest of a wide range without saying so. */
+      const { page, pageSize, offset } = pageOf(query);
       // Scope first: a filter only narrows what the caller may already see.
       const where = and(
         await scopeOf(principal),
@@ -225,7 +219,7 @@ export const rosterCorrectionRoutes = new Elysia({
              two page requests — one row twice, another never. */
           .orderBy(desc(fix.date), desc(fix.createdAt), desc(fix.id))
           .limit(pageSize)
-          .offset((page - 1) * pageSize),
+          .offset(offset),
         /* The same joins as the rows, so the count is of what they list. */
         db
           .select({ total: count() })
@@ -252,8 +246,7 @@ export const rosterCorrectionRoutes = new Elysia({
         /** `true` for the withdrawn, `false` for those still in force. */
         revoked: t.Optional(t.Boolean()),
         ...anyOf("toCode", RosterCodeUnion),
-        page: t.Optional(t.Integer({ minimum: 1 })),
-        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: MAX_PAGE_SIZE })),
+        ...paging(),
       }),
       response: {
         200: RosterCorrectionPageSchema,
