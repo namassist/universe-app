@@ -20,6 +20,7 @@ import {
   test,
 } from "bun:test";
 import { Elysia } from "elysia";
+import ExcelJS from "exceljs";
 import { eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
@@ -150,6 +151,69 @@ describe("what the headline counts", () => {
     expect(b.taps).toBe(2);
     expect(b.people).toBe(1);
     expect(b.machines).toBe(1);
+  });
+});
+
+describe("what the search covers", () => {
+  /* A muster morning has more taps than one page. The search is asked of the
+     day, so somebody who tapped early is found however many came after. */
+  test("finds a tap older than the newest page", async () => {
+    await addTap("90000", `${DATE} 03:00:00`);
+    await db.insert(schema.deviceTaps).values(
+      Array.from({ length: 500 }, (_, i) => ({
+        ip: IP,
+        nik: `91${String(i).padStart(3, "0")}`,
+        at: `${DATE} 05:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`,
+        direction: "in" as const,
+        verified: 1,
+      }))
+    );
+
+    const { body } = await list(watcher, `date=${DATE}&q=90000`);
+    const rows = (body as { rows: { nik: string }[] }).rows;
+
+    expect(rows.map((r) => r.nik)).toEqual(["90000"]);
+  });
+
+  test("the export finds it too", async () => {
+    await addTap("90000", `${DATE} 03:00:00`);
+    await db.insert(schema.deviceTaps).values(
+      Array.from({ length: 500 }, (_, i) => ({
+        ip: IP,
+        nik: `91${String(i).padStart(3, "0")}`,
+        at: `${DATE} 06:${String(Math.floor(i / 60)).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`,
+        direction: "in" as const,
+        verified: 1,
+      }))
+    );
+
+    const response = await app.handle(
+      new Request(
+        `http://localhost/monitoring-tap/export?date=${DATE}&q=90000`,
+        {
+          headers: { cookie: watcher },
+        }
+      )
+    );
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await response.arrayBuffer());
+    const sheet = wb.getWorksheet("tap")!;
+
+    expect(sheet.rowCount).toBe(2); // the header and the one tap
+    expect(String(sheet.getRow(2).getCell(1).value)).toBe("90000");
+  });
+
+  test("matches the machine's name, case-insensitive", async () => {
+    const [machine] = await db
+      .insert(schema.fingerprintMachines)
+      .values({ name: `${tag} Pos Timur`, ip: IP, active: false })
+      .returning({ id: schema.fingerprintMachines.id });
+    made.machines.push(machine!.id);
+    await addTap("92000", `${DATE} 04:00:00`);
+
+    const { body } = await list(watcher, `date=${DATE}&q=pos timur`);
+
+    expect((body as { rows: unknown[] }).rows).toHaveLength(1);
   });
 });
 

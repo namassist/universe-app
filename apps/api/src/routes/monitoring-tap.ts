@@ -22,6 +22,7 @@ import { Elysia, t } from "elysia";
 
 import { requireAuth } from "../auth/macro";
 import { db, schema } from "../db";
+import { searchFilter } from "../list-filter";
 import {
   ActiveListenOneSchema,
   DeviceStatusListSchema,
@@ -72,33 +73,34 @@ async function tapsOn(date: string, q?: string) {
     .where(
       and(
         gte(schema.deviceTaps.at, `${date} 00:00:00`),
-        lte(schema.deviceTaps.at, `${date} 23:59:59`)
+        lte(schema.deviceTaps.at, `${date} 23:59:59`),
+        /* In the query, before the page is cut: the search is asked of the
+           day, and on a muster morning the day is more than one page. */
+        searchFilter(
+          [
+            schema.deviceTaps.nik,
+            schema.employees.name,
+            schema.fingerprintMachines.name,
+          ],
+          q
+        )
       )
     )
     .orderBy(desc(schema.deviceTaps.at))
     .limit(PAGE);
 
-  const needle = q?.trim().toLowerCase();
-  return rows
-    .filter(
-      (r) =>
-        !needle ||
-        r.nik.includes(needle) ||
-        (r.name ?? "").toLowerCase().includes(needle) ||
-        (r.machine ?? "").toLowerCase().includes(needle)
-    )
-    .map((r) => ({
-      nik: r.nik,
-      name: r.name,
-      department: r.department,
-      at: r.at,
-      direction: r.direction,
-      verified: r.verified,
-      ip: r.ip,
-      /* A machine that has since been removed from the registry still recorded
-         this tap; its address is what we have left to call it. */
-      machine: r.machine ?? r.ip,
-    }));
+  return rows.map((r) => ({
+    nik: r.nik,
+    name: r.name,
+    department: r.department,
+    at: r.at,
+    direction: r.direction,
+    verified: r.verified,
+    ip: r.ip,
+    /* A machine that has since been removed from the registry still recorded
+       this tap; its address is what we have left to call it. */
+    machine: r.machine ?? r.ip,
+  }));
 }
 
 type TapRow = Awaited<ReturnType<typeof tapsOn>>[number];
