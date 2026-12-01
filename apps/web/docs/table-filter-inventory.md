@@ -169,6 +169,11 @@ takes the same query. The table below is the state before the move.
 
 `components/menus/roster-data.tsx` · panel title "Roster per bulan"
 
+**Moved to the Table Toolbar (2026-12-01).** Fields: search, department,
+status (Aktif / Arsip, sent as the one `status`), period (`month` mode); in
+the URL. The server prefetch still matches, because a link with no filter
+asks the same unfiltered query. The table below is the state before the move.
+
 **Columns:** Periode · Departemen · Sumber · Karyawan · Baris · Status · Aksi.
 
 **Data:** `GET /v1/roster?q&departmentId&month&status`. **All filters run on the server.** The search is not debounced.

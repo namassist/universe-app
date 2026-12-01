@@ -1,22 +1,18 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { RosterCode, RosterDocumentStatus } from "@universe/contracts";
+import type { RosterCode } from "@universe/contracts";
 
 import { api, API_URL, unwrap } from "@/lib/api";
 
 /* --------------------------------------------------------------- documents */
 
-export type RosterFilters = {
-  q?: string;
-  /** A department id. */
-  departmentId?: string;
-  /** `YYYY-MM`. */
-  month?: string;
-  status?: RosterDocumentStatus;
-};
+/** The list's query as the API takes it (`apps/api/docs/table-filter-api.md` §2.3). */
+export type RosterQuery = NonNullable<
+  NonNullable<Parameters<typeof api.v1.roster.get>[0]>["query"]
+>;
 
-export const rosterDocumentsKey = (filters: RosterFilters = {}) =>
-  ["roster-documents", filters] as const;
+export const rosterDocumentsKey = (query: RosterQuery | null = {}) =>
+  ["roster-documents", query] as const;
 
 /**
  * Search and every filter are served by the API, never applied to a full list
@@ -26,23 +22,14 @@ export const rosterDocumentsKey = (filters: RosterFilters = {}) =>
  * to reach the joined department and uploader names, which the client holds
  * only as rendered text — and a year of uploads across a dozen departments is
  * not a list worth shipping whole to filter three rows out of.
+ *
+ * `null` is a filter no document can match (`filtersToQuery`): an empty list,
+ * without asking.
  */
-export const rosterDocumentsQueryOptions = (filters: RosterFilters = {}) =>
+export const rosterDocumentsQueryOptions = (query: RosterQuery | null = {}) =>
   queryOptions({
-    queryKey: rosterDocumentsKey(filters),
-    queryFn: () =>
-      unwrap(
-        api.v1.roster.get({
-          query: {
-            ...(filters.q ? { q: filters.q } : {}),
-            ...(filters.departmentId
-              ? { departmentId: [filters.departmentId] }
-              : {}),
-            ...(filters.month ? { month: filters.month } : {}),
-            ...(filters.status ? { status: filters.status } : {}),
-          },
-        })
-      ),
+    queryKey: rosterDocumentsKey(query),
+    queryFn: async () => (query ? unwrap(api.v1.roster.get({ query })) : []),
   });
 
 export const rosterDocumentKey = (id: string) =>

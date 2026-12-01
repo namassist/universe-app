@@ -3517,7 +3517,8 @@ filters leave. The choices come from the master catalogues, as the
 department list already did, so a role without a catalogue grant sees those
 fields with no options. **Employees** (2026-12-01): search, department, position (by id, with the
 department beside a name two departments share), status and SIMPER type
-(with "kosong"); the export writes the rows the filters leave.
+(with "kosong"); the export writes the rows the filters leave. **Roster
+data** (2026-12-01): search, department, status and the period as a month.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and
