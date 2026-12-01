@@ -11,7 +11,7 @@ React Query. Vendored shadcn-style design system (see `design.md`).
 | Pages         | `components/menus/*`        | One component per menu/sub-page; owns local state, fetches through `lib/queries`.                    |
 | Shell         | `components/layout/*`       | Sidebar, topbar, role shell — visibility from `RoleProvider` permissions.                            |
 | Auth pages    | `components/auth/*`         | Login and change-password forms.                                                                     |
-| Design system | `components/ui/*`           | 24 vendored compound components. Backend/data-agnostic.                                              |
+| Design system | `components/ui/*`           | 29 vendored compound components. Backend/data-agnostic.                                              |
 | Contexts      | `components/providers/*`    | Theme, role/permissions, React Query, i18n, toast. No data stores.                                   |
 | Data & rules  | `lib/*`                     | `api.ts`, `queries/*`, `access.ts` (re-export from contracts), `nav.ts`, `i18n/`, `query-client.ts`. |
 
@@ -77,6 +77,19 @@ nowhere.
 - React Query definitions per domain in `lib/queries/{domain}.ts`
   (`query-client.ts` holds defaults). Menus call these, never raw fetch.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
+- List filters live in the URL, so a filtered list can be shared as a link,
+  and it is synced on the client, not rendered on the server. A page
+  describes its fields (`FilterField[]` from `lib/table-filter.ts`, built in
+  `useMemo`). It reads and writes the filters through
+  `useUrlFilters(fields)` (`lib/use-url-filters.ts`), and filters its rows
+  with `filterRows`. The hook writes with `history.replaceState`, which
+  Next syncs into `useSearchParams` without a server round-trip. The route
+  wraps the page in `<Suspense>`. The parameter format and its validation
+  live in `lib/table-filter-url.ts`: the URL is untrusted input, so unknown
+  fields, operators and choices are dropped. Each of the three modules has
+  a `bun test`. A page whose filters run on the server sends the same
+  filters to its endpoint instead of calling `filterRows`; the parameters
+  for that are specified in `apps/api/docs/table-filter-api.md`.
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never
   add one. The fit-to-work menu, its history sub-page, and the attendance

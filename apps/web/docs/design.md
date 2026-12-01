@@ -4,12 +4,12 @@ Shadcn philosophy, vendored: owned code in `components/ui/`, not an npm
 library. Compound components, cva variants, `cn()` merging, design tokens.
 **No Radix or any headless UI library** — every primitive is hand-rolled.
 
-## The 24 components (`components/ui/`)
+## The 29 components (`components/ui/`)
 
-async-select, avatar, badge, button, checkbox, dialog, drawer, drop-menu,
-dropzone, field, input, logo, pagination, panel, progress, search-input,
-segmented, select, skeleton, stat-card, state-box, table, table-skeleton,
-toast.
+async-select, avatar, badge, button, calendar, checkbox, depth-scene, dialog,
+drawer, drop-menu, dropzone, field, filter-editor, input, logo, logo-3d,
+pagination, panel, progress, search-input, segmented, select, skeleton,
+stat-card, state-box, table, table-skeleton, table-toolbar, toast.
 
 Compound shapes to imitate:
 
@@ -18,6 +18,8 @@ Compound shapes to imitate:
 - `Table / TableHeader / TableHead / TableBody / TableRow / TableCell / NameCell / IOCell`
 - `Drawer / DrawerClose / Timeline / TimelineItem`
 - `DropMenuWrap / DropMenu / DropMenuItem / DropMenuRadio / DropMenuHeading`
+- `TableToolbar / ToolbarFilters / ToolbarActions / ToolbarExport`
+  (`ToolbarFilters` uses `FilterEditor` and `Calendar` for its popovers)
 
 One file per component, sub-components together, a single named-export
 statement at the bottom. Variants via cva (see `button.tsx`, `badge.tsx`).
@@ -50,6 +52,10 @@ Missing a color? Add a token to **both** dark and light blocks in
 - Menu pages compose `Panel`/`Toolbar`/`Table` (list pages) or
   `Panel`+`Field` forms; skeletons (`skeleton`, `table-skeleton`) during
   query loading, `state-box` for empty/error states, `toast` for outcomes.
+- List filters: `TableToolbar` (see "Table Toolbar" in `DESIGN.md`) with
+  the field model in `lib/table-filter.ts` and the URL sync in
+  `lib/use-url-filters.ts`. The tables still to move, and the API work some
+  of them wait on, are listed in `table-filter-inventory.md`.
 - Icons: lucide-react only.
 - Display walls (`app/display/*`) are dark-only (`data-theme="dark"` on the
   shell), so tokens there always resolve to their dark values. A fleet wall's

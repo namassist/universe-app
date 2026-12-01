@@ -23,7 +23,7 @@ extend the existing components instead.
 | Routes        | `app/(app)/{menu}/page.tsx` | Thin wrappers only — set `metadata`, render a menu component. Never put logic here.                                     |
 | Pages         | `components/menus/*`        | One component per menu/sub-page. Owns local state, fetches through `lib/queries`. Registered in `menus/registry.tsx`.   |
 | Shell         | `components/layout/*`       | Sidebar, topbar, role shell. Filtered by `lib/access.ts` — never hardcode per-role UI here.                             |
-| Design system | `components/ui/*`           | 24 vendored compound components. **Backend/data-agnostic — never import from `menus/`, `lib/access`, or data modules.** |
+| Design system | `components/ui/*`           | 29 vendored compound components. **Backend/data-agnostic — never import from `menus/`, `lib/access`, or data modules.** |
 | Contexts      | `components/providers/*`    | Theme, i18n, toast, role. No data stores.                                                                               |
 | Data & rules  | `lib/*`                     | `api.ts`, `queries/*`, `access.ts` (re-export from contracts), `nav.ts`, `i18n/`. Full map: `docs/architecture.md`.     |
 

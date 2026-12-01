@@ -3436,3 +3436,71 @@ additions, the foundation and the operator; the rest follows.
 
 - None open. The route that answers the version check, the login throttle's
   limits, and the split-DNS setup are settled in the plan.
+
+## List pages — the Table Toolbar (component built, rollout pending)
+
+Every list used to grow its own filter row: a search box, a handful of native
+selects, one or two date inputs, each page in a different order. The Table
+Toolbar replaces them with one pattern (owner, 2026-12-01, after an agreed
+prototype):
+
+- **Tambah Filter** opens a searchable list of the columns not filtered yet.
+  Picking one opens its editor: an operator, a value, and **Terapkan**.
+- Each filter is a chip, `Field operator value ×`. Clicking the chip edits
+  it, and **Hapus semua** clears everything that can be cleared. A table's
+  actions, such as Export, sit at the right of the same row. Export exports
+  the filtered rows.
+- Three types:
+  - **text**: berisi, tidak berisi, adalah, kosong, terisi.
+  - **date**: one field type with three modes. `range` is a two-month
+    calendar with presets, `day` a single day, and `month` a month grid.
+    Leaderboard's week and month periods become presets of a range.
+  - **multi**: adalah (any of), bukan (none of), kosong, terisi.
+- **kosong** and **terisi** are offered only on a column that can be empty.
+- **The date is not locked.** A filter the page cannot do without, such as
+  the date an endpoint requires, can still be removed. Removing it puts it
+  back at its default (today, or the current shift). The chip hides its ×
+  while it is at the default, and **Hapus semua** resets it rather than
+  dropping it.
+- **Filters live in the URL**, so a filtered list is a link that can be
+  shared. They are synced on the client, not rendered on the server. A
+  required filter at its default is not written, so a link with no date
+  opens on the reader's today. The parameters are English and named after
+  the field (`?date=2026-11-25..2026-12-01&dept=mining&status.not=fit`).
+  The URL is untrusted input: unknown fields, operators and choices are
+  dropped.
+
+The rollout scope, from the inventory in
+`apps/web/docs/table-filter-inventory.md`:
+
+- **First, 18 tables that filter on the client.**
+  - Readiness: Attendance, Fit to Work and its history.
+  - Leaderboard.
+  - Fleet allocation: the Crew, Actual history and Audit tables.
+  - Registers: the master catalogues, printers, running texts, sounds,
+    timeline, fingerprint machines, displays, fleet setting and unit status.
+  - Accounts: users and roles.
+- **With the backend phase, seven pages that filter on the server.**
+  Employees, Unit database, Roster data, Roster corrections, Tickets,
+  Monitoring tap and Report keep their current filters until their
+  endpoints take several values, negation and emptiness. The API work, its
+  shared parameter convention and the fixes found on the way are in
+  `apps/api/docs/table-filter-api.md`. With it:
+  - **Exports follow the filters.** The Employees and Unit database
+    exports, which today always export everything, will do the same.
+  - **Several departments on a Report** print as their names joined with
+    `, `.
+  - **New filterable columns.** The columns those tables already show become
+    filterable in the same phase.
+- **Not moving.**
+  - Import previews and tables inside dialogs keep their segmented control
+    and search.
+  - The card boards (the Plan board, the spare list, the Actual detail) are
+    reconsidered after the tables. If they move, the Plan board's status
+    segments, whose counts are read at a glance during the muster, stay
+    outside the chips.
+
+Built so far: the components (`table-toolbar.tsx`, `filter-editor.tsx`,
+`calendar.tsx`), the model, the URL layer and the hook, with tests. They are
+shown on a development page, `/table-toolbar-demo`: sample data, no sidebar
+entry. That page is deleted when the first real table moves.
