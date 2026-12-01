@@ -245,6 +245,16 @@ describe("mergeFilterParams", () => {
     expect(current.toString()).toBe("mode=actual&q=old&dept=hse&page=2");
   });
 
+  /* A field locked here may be free in another view of the page (Report's
+     date, fixed on its today-only report): what the URL says for it is kept
+     for that view rather than wiped by an edit made in this one. */
+  test("keeps what the URL says for a locked field", () => {
+    const current = new URLSearchParams("scope=other&q=old");
+    expect(mergeFilterParams(current, FIELDS, []).toString()).toBe(
+      "scope=other"
+    );
+  });
+
   test("does not mistake a longer key for a filter's", () => {
     const current = new URLSearchParams("query=keep&q=drop");
     expect(mergeFilterParams(current, FIELDS, []).toString()).toBe(

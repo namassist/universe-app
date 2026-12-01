@@ -3529,7 +3529,12 @@ printed before the type line existed, a spare's slip with no seat, a slip
 that never reached a printer. **Monitoring tap** (2026-12-02): one day, search,
 department (with "kosong" for a NIK the register does not know), direction
 and machine, on the raw taps; the machines view keeps only the day. The
-export writes every tap the filters leave.
+export writes every tap the filters leave. **Report** (2026-12-02): the date, the
+shift (always one: Siang or Malam), department (several, or "bukan") and,
+on Final Validation, position (several, cleared when the date, department
+or shift changes). They live in the URL and stay when another report card
+is chosen. Induction Operators shows today's date, fixed, and no shift; a
+department-scoped role sees its own department as a fixed chip.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

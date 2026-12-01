@@ -363,6 +363,17 @@ filters. The tables below are the state before the move.
 
 `components/menus/report.tsx`. The toolbar title is the chosen report's name. Six report cards sit above the table, and choosing one is not a filter.
 
+**Moved to the Table Toolbar (2026-12-02).** The report cards stay. Fields:
+date (one day, required; locked to today on Induction operators), shift (a
+`single` multi field: one of Siang or Malam, required, at the current shift;
+absent on Induction operators), department ("Name · Company", adalah and
+bukan; locked to the caller's own when `scope ≠ all`), and on Final
+validation only, position (by id, the sheet's own, `dependsOn` date,
+department and shift). The filters live in the URL and outlast a change of
+report; a locked field keeps what the URL says for it, so the date comes
+back after a look at Induction operators. Export sends the same query. The
+table below is the state before the move.
+
 **Columns:** each report's columns come from `REPORT_COLUMNS` in `packages/contracts/src/report.ts`:
 
 | Report                | Columns                                                                               |

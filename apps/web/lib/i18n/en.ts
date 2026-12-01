@@ -1435,7 +1435,6 @@ export const en: Dict = {
   /* --- report menu --- */
   rptSub: "Muster reports by date and shift",
   rptPick: "Choose a report",
-  rptExport: "Export Excel",
   rptShift: "Shift",
   rptRows: "rows",
   rptNoBoardT: "Board not generated yet",
@@ -1749,10 +1748,6 @@ export const en: Dict = {
   rtkSafety: "Safety message",
   rtkGeneral: "General",
   /* --- report menu: position filter --- */
-  rptPosFilter: "Filter by position",
-  rptPosSearch: "Search positions…",
-  rptPosNone: "No position found",
-  rptPosAll: "All positions",
   /* --- display wall: attendance (and the shared wait line) --- */
   wlWaitShift: "Waiting for the shift schedule from the timeline",
   wlaTitle: "Attendance Display",

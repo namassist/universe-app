@@ -163,7 +163,9 @@ function FilterEditor({
       <div className="flex items-center justify-between gap-2 px-0.5 pt-1.5 pb-0.5">
         <EditorHint field={field} draft={draft} today={today} labels={labels} />
         <span className="flex gap-1.5">
-          {draft.op === "any" || draft.op === "none" ? (
+          {/* A single choice is changed, never emptied. */}
+          {(draft.op === "any" || draft.op === "none") &&
+          !(field.type === "multi" && field.single) ? (
             draft.value.length ? (
               <Button
                 variant="secondary"
@@ -268,9 +270,11 @@ function ChoiceList({
   const searchable = field.options.length > MULTI_SEARCH_MIN;
   const toggle = (value: string) =>
     onChange(
-      chosen.includes(value)
-        ? chosen.filter((v) => v !== value)
-        : [...chosen, value]
+      field.single
+        ? [value]
+        : chosen.includes(value)
+          ? chosen.filter((v) => v !== value)
+          : [...chosen, value]
     );
 
   return (

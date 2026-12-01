@@ -4,7 +4,6 @@ import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ClipboardCheck,
-  Download,
   FileSpreadsheet,
   Fingerprint,
   HardHat,
@@ -27,18 +26,18 @@ import {
 
 import { errorMessage, fetchBlob } from "@/lib/api";
 import { menuLabel, reportDescription, reportLabel, useI18n } from "@/lib/i18n";
-import { positionOptions } from "@/lib/position-choices";
+import { positionOptions, type PositionChoice } from "@/lib/position-choices";
 import {
   reportDepartmentsQueryOptions,
-  reportParams,
+  reportQuery,
   reportQueryOptions,
-  type ReportFilter,
 } from "@/lib/queries/reports";
+import { siteDay } from "@/lib/site-clock";
+import { type Filter, type FilterField } from "@/lib/table-filter";
+import { queryToParams } from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
-import { AsyncSelect } from "@/components/ui/async-select";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -46,11 +45,8 @@ import {
   Panel,
   PanelFoot,
   Toolbar,
-  ToolbarGroup,
   ToolbarTitle,
 } from "@/components/ui/panel";
-import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -61,9 +57,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
-
-import { isoDate } from "./fit-to-work-shared";
 
 const KIND_ICON: Record<ReportKind, LucideIcon> = {
   "equipment-no-operator": Truck,
@@ -73,9 +73,6 @@ const KIND_ICON: Record<ReportKind, LucideIcon> = {
   "final-validation": ClipboardCheck,
   "induction-operators": HardHat,
 };
-
-/** The note under the toolbar, which also says why a today-only date is fixed. */
-const REPORT_NOTE_ID = "report-note";
 
 /** The shift being mustered: Siang before noon, Malam after — as elsewhere. */
 const shiftNow = (): ShiftKind =>
@@ -123,50 +120,141 @@ function ReportCard({
   );
 }
 
+/** Changing any of these makes another sheet, whose positions differ. */
+const SHEET_FIELDS = ["date", "department", "shift"] as const;
+
 /**
  * The chosen report: its filters, its table, and its workbook.
  *
- * Renders the moment a date and shift are set — both have values from the
- * start (today, the shift being mustered), so choosing a card is enough to
- * read a report. Department opens on the whole site for a role that sees it,
- * and on its own for one scoped to a department; the API enforces the second
- * either way, and the select only says so.
+ * Renders the moment a card is chosen: the date and shift are required and
+ * start at today and the shift being mustered. Department opens on the whole
+ * site for a role that sees it, and is locked to its own for one scoped to a
+ * department; the API enforces the second either way, and the chip only says
+ * so. The filters live in the URL and outlast a change of report, which is
+ * how somebody walks the reports of one morning.
  *
- * A today-only report (Induction Operators) shows today's date, fixed, and no
- * shift: the API reads its own today and refuses any other day.
+ * A today-only report (Induction Operators) shows today's date, locked, and
+ * no shift: the API reads its own today and refuses any other day.
  */
-function ReportView({
-  filter,
-  setFilter,
-}: {
-  filter: ReportFilter;
-  setFilter: (next: ReportFilter) => void;
-}) {
+function ReportView({ kind }: { kind: ReportKind }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const { scope } = useRole();
   const [exporting, setExporting] = React.useState(false);
 
-  const todayOnly = REPORT_TODAY_ONLY[filter.kind];
+  const todayOnly = REPORT_TODAY_ONLY[kind];
   const deptQ = useQuery(reportDepartmentsQueryOptions());
-  /* Today, read at each render: a page left open past midnight keys a new
-     day, not yesterday's cached rows. */
-  const reportQ = useQuery(
-    reportQueryOptions(
-      todayOnly ? { ...filter, date: isoDate(new Date()) } : filter
-    )
-  );
+  /* A department-scoped role is offered its own department alone. */
+  const ownDepartment =
+    scope !== "all" && deptQ.data?.length === 1 ? deptQ.data[0] : undefined;
 
-  const columns = REPORT_COLUMNS[filter.kind];
+  /* Read once, so midnight does not move a report somebody is reading. */
+  const [today] = React.useState(siteDay);
+  const [shiftDefault] = React.useState(shiftNow);
+
+  /* The positions come with the report (only those its sheet holds, so
+     every choice yields rows), but the fields are needed before it is asked
+     for: they are the last Final Validation answer's, held here. */
+  const [sheetPositions, setSheetPositions] = React.useState<
+    readonly PositionChoice[]
+  >([]);
+
+  const fields = React.useMemo<FilterField[]>(() => {
+    const date: FilterField = {
+      key: "date",
+      label: t.lblDate,
+      type: "date",
+      mode: "day",
+      max: today,
+      required: true,
+      /* Today only: shown, fixed, and never sent. */
+      locked: todayOnly,
+      default: { key: "date", op: "range", value: { from: today, to: today } },
+    };
+    /* No "all", by design: a report is one shift. */
+    const shift: FilterField = {
+      key: "shift",
+      label: t.rptShift,
+      type: "multi",
+      single: true,
+      required: true,
+      default: { key: "shift", op: "any", value: [shiftDefault] },
+      options: [
+        { value: "day", label: t.shiftDay },
+        { value: "night", label: t.shiftNight },
+      ],
+    };
+    const department: FilterField = {
+      key: "department",
+      label: t.thDept,
+      type: "multi",
+      hidden: !deptQ.data?.length,
+      options: (deptQ.data ?? []).map((d) => ({
+        value: d.id,
+        label: `${d.name} · ${d.company}`,
+      })),
+      ...(ownDepartment
+        ? {
+            locked: true,
+            default: {
+              key: "department",
+              op: "any",
+              value: [ownDepartment.id],
+            },
+          }
+        : {}),
+    };
+    /* Searchable: a site has dozens of positions (owner, 2026-10-11). */
+    const position: FilterField = {
+      key: "position",
+      label: t.thPos,
+      type: "multi",
+      dependsOn: SHEET_FIELDS,
+      options: positionOptions(sheetPositions),
+    };
+    return [
+      date,
+      ...(todayOnly ? [] : [shift]),
+      department,
+      ...(kind === "final-validation" ? [position] : []),
+    ];
+  }, [
+    t,
+    today,
+    shiftDefault,
+    todayOnly,
+    kind,
+    deptQ.data,
+    ownDepartment,
+    sheetPositions,
+  ]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+
+  const query = reportQuery(kind, filters);
+  /* A department in the URL is checked against the caller's list first, and
+     a scoped caller's is locked to theirs before anything is asked. */
+  const reportQ = useQuery({
+    /* The day read at each render, not once: a today-only report left open
+       past midnight keys a new day rather than yesterday's cached rows. */
+    ...reportQueryOptions(kind, query, siteDay()),
+    enabled: !deptQ.isPending,
+  });
+
+  const answered =
+    kind === "final-validation" ? reportQ.data?.positions : undefined;
+  if (answered && answered !== sheetPositions) setSheetPositions(answered);
+
+  const columns = REPORT_COLUMNS[kind];
   const rows = reportQ.data?.rows ?? [];
   const pg = usePagination(rows, "25");
   const noBoard =
-    REPORT_NEEDS_BOARD[filter.kind] && reportQ.data?.boardGenerated === false;
-  const siteWide = scope === "all";
-  /* The day the rows are for: the server's own for a today-only report. */
-  const date = todayOnly
-    ? (reportQ.data?.date ?? isoDate(new Date()))
-    : filter.date;
+    REPORT_NEEDS_BOARD[kind] && reportQ.data?.boardGenerated === false;
+
+  /* A new sheet starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   async function exportSheet() {
     setExporting(true);
@@ -174,11 +262,13 @@ function ReportView({
       // fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
       // mangles the workbook past recovery (lib/api.ts).
       const blob = await fetchBlob(
-        `/v1/reports/${filter.kind}/export?${reportParams(filter)}`
+        `/v1/reports/${kind}/export?${queryToParams(query)}`
       );
-      const shift = filter.shift === "day" ? t.shiftDay : t.shiftNight;
+      /* The day the rows are for: the server's own for a today-only report. */
+      const date = query.date ?? reportQ.data?.date ?? today;
+      const shift = query.shift === "night" ? t.shiftNight : t.shiftDay;
       const shiftPart = todayOnly ? "" : `-${shift.toLowerCase()}`;
-      const name = `${filter.kind}-${date}${shiftPart}.xlsx`;
+      const name = `${kind}-${date}${shiftPart}.xlsx`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -202,7 +292,7 @@ function ReportView({
   }
 
   const body = (() => {
-    if (reportQ.isPending) return <TableSkeleton />;
+    if (reportQ.isPending || deptQ.isPending) return <TableSkeleton />;
     if (reportQ.isError)
       return (
         <StateBox
@@ -262,82 +352,27 @@ function ReportView({
   return (
     <Panel>
       <Toolbar>
-        <ToolbarTitle>{reportLabel(t, filter.kind)}</ToolbarTitle>
-        <ToolbarGroup>
-          <Input
-            type="date"
-            className="w-40 font-mono"
-            value={date}
-            disabled={todayOnly}
-            aria-describedby={todayOnly ? REPORT_NOTE_ID : undefined}
-            onChange={(e) =>
-              e.target.value &&
-              setFilter({ ...filter, date: e.target.value, position: "" })
-            }
-            aria-label={t.lblDate}
-          />
-          <Select
-            wrapperClassName="w-[220px]"
-            value={filter.department}
-            onChange={(e) =>
-              setFilter({ ...filter, department: e.target.value, position: "" })
-            }
-            disabled={!siteWide}
-            aria-label={t.allDepts}
-          >
-            {siteWide ? <option value="">{t.allDepts}</option> : null}
-            {(deptQ.data ?? []).map((d) => (
-              <option key={d.id} value={siteWide ? d.id : ""}>
-                {d.name} · {d.company}
-              </option>
-            ))}
-          </Select>
-          {/* Searchable: a site has dozens of positions (owner, 2026-10-11).
-              Offered only the positions this sheet holds, so every choice
-              yields rows; the list stays whole once one is chosen. */}
-          {filter.kind === "final-validation" ? (
-            <AsyncSelect
-              ariaLabel={t.rptPosFilter}
-              wrapperClassName="w-[260px] max-w-full"
-              value={filter.position}
-              onChange={(option) =>
-                option && setFilter({ ...filter, position: option.value })
-              }
-              searchPlaceholder={t.rptPosSearch}
-              emptyText={t.rptPosNone}
-              options={[
-                { value: "", label: t.rptPosAll },
-                ...positionOptions(reportQ.data?.positions ?? []),
-              ]}
-            />
-          ) : null}
-          {todayOnly ? null : (
-            <Segmented role="group" aria-label={t.rptShift}>
-              {(["day", "night"] as const).map((shift) => (
-                <SegmentedButton
-                  key={shift}
-                  type="button"
-                  active={filter.shift === shift}
-                  aria-pressed={filter.shift === shift}
-                  onClick={() => setFilter({ ...filter, shift, position: "" })}
-                >
-                  {shift === "day" ? t.shiftDay : t.shiftNight}
-                </SegmentedButton>
-              ))}
-            </Segmented>
-          )}
-          <Button
-            onClick={exportSheet}
-            disabled={exporting || reportQ.isPending || !rows.length}
-          >
-            <Download />
-            {t.rptExport}
-          </Button>
-        </ToolbarGroup>
+        <ToolbarTitle>{reportLabel(t, kind)}</ToolbarTitle>
       </Toolbar>
+      <TableToolbar>
+        <ToolbarFilters
+          fields={fields}
+          value={filters}
+          onChange={setFilters}
+          today={today}
+        />
+        <ToolbarActions>
+          <ToolbarExport
+            rows={noBoard ? 0 : rows.length}
+            formats={["xlsx"]}
+            busy={exporting}
+            onExport={exportSheet}
+          />
+        </ToolbarActions>
+      </TableToolbar>
 
-      {filter.kind !== "equipment-no-operator" ? (
-        <p id={REPORT_NOTE_ID} className="mb-4 text-xs text-(--text-tertiary)">
+      {kind !== "equipment-no-operator" ? (
+        <p className="mb-4 text-xs text-(--text-tertiary)">
           {todayOnly ? t.rptTodayNote : t.rptNowNote}
         </p>
       ) : null}
@@ -373,14 +408,6 @@ function ReportView({
 export function ReportMenu() {
   const { t } = useI18n();
   const [kind, setKind] = React.useState<ReportKind | null>(null);
-  const [filter, setFilter] = React.useState<Omit<ReportFilter, "kind">>(
-    () => ({
-      date: isoDate(new Date()),
-      shift: shiftNow(),
-      department: "",
-      position: "",
-    })
-  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -394,15 +421,7 @@ export function ReportMenu() {
         </div>
       </section>
 
-      {kind ? (
-        <ReportView
-          filter={{ ...filter, kind }}
-          setFilter={({ kind: next, ...rest }) => {
-            setKind(next);
-            setFilter(rest);
-          }}
-        />
-      ) : null}
+      {kind ? <ReportView kind={kind} /> : null}
     </div>
   );
 }

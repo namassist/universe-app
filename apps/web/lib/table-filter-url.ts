@@ -235,17 +235,20 @@ export function carriesFilters(
 
 /**
  * The page's current parameters with the filter ones replaced. Parameters
- * that are not filters (`mode`, `nik`, `page`, …) keep their place; the
- * input is not modified.
+ * that are not filters (`mode`, `nik`, `page`, …) keep their place, and so
+ * do a locked field's: it neither reads nor writes the URL, and the value
+ * there belongs to a view where the field is free. The input is not
+ * modified.
  */
 export function mergeFilterParams(
   current: URLSearchParams,
   fields: readonly FilterField[],
   filters: readonly Filter[]
 ): URLSearchParams {
+  const free = fields.filter((f) => !f.locked);
   const next = new URLSearchParams();
   for (const [name, value] of current)
-    if (!isFilterParam(fields, name)) next.append(name, value);
+    if (!isFilterParam(free, name)) next.append(name, value);
   for (const [name, value] of filtersToParams(fields, filters))
     next.append(name, value);
   return next;

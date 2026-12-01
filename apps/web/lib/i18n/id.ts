@@ -1431,7 +1431,6 @@ export const id = {
   /* --- report menu --- */
   rptSub: "Laporan hasil muster per tanggal dan shift",
   rptPick: "Pilih laporan",
-  rptExport: "Export Excel",
   rptShift: "Shift",
   rptRows: "baris",
   rptNoBoardT: "Papan belum dibuat",
@@ -1747,10 +1746,6 @@ export const id = {
   rtkSafety: "Pesan safety",
   rtkGeneral: "Umum",
   /* --- report menu: position filter --- */
-  rptPosFilter: "Filter posisi",
-  rptPosSearch: "Cari posisi…",
-  rptPosNone: "Posisi tidak ditemukan",
-  rptPosAll: "Semua posisi",
   /* --- display wall: attendance (and the shared wait line) --- */
   wlWaitShift: "Menunggu jadwal shift dari timeline",
   wlaTitle: "Display Absensi",

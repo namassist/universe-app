@@ -84,6 +84,11 @@ export type DateField = FieldBase &
 export type MultiField = FieldBase & {
   type: "multi";
   options: readonly FilterOption[];
+  /**
+   * Exactly one option: only "adalah", and choosing one replaces the last (a
+   * report is one shift). Usually `required` too, so it is never "all".
+   */
+  single?: boolean;
 };
 
 export type FilterField = TextField | DateField | MultiField;
@@ -110,6 +115,7 @@ export const needsValue = (op: FilterOp): boolean =>
   op !== "empty" && op !== "filled";
 
 export function opsFor(field: FilterField): FilterOp[] {
+  if (field.type === "multi" && field.single) return ["any"];
   const narrowed = field.type === "text" ? field.ops : undefined;
   const base = narrowed ? narrowed.filter(needsValue) : [...OPS[field.type]];
   if (!field.nullable) return base;
@@ -216,7 +222,10 @@ export function normalize(field: FilterField, filter: Filter): Filter {
       const unknown = [...chosen].filter((v) => !known.includes(v));
       return {
         ...filter,
-        value: [...known, ...unknown].slice(0, FILTER_VALUES_MAX),
+        value: [...known, ...unknown].slice(
+          0,
+          field.single ? 1 : FILTER_VALUES_MAX
+        ),
       };
     }
     case "range":

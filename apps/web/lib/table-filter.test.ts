@@ -56,6 +56,19 @@ const DATE_DEFAULT: Filter = {
   value: { from: TODAY, to: TODAY },
 };
 
+/** A field that holds exactly one of its options, even if nullable. */
+const SHIFT: FilterField = {
+  key: "shift",
+  label: "Shift",
+  type: "multi",
+  single: true,
+  nullable: true,
+  options: [
+    { value: "day", label: "Siang" },
+    { value: "night", label: "Malam" },
+  ],
+};
+
 const FIELDS: FilterField[] = [
   {
     key: "date",
@@ -138,6 +151,11 @@ describe("opsFor", () => {
       })
     ).toEqual(["any", "none", "empty", "filled"]);
   });
+
+  /* A report is one shift: there is nothing to exclude and no "all". */
+  test("a single choice is only 'adalah'", () => {
+    expect(opsFor(SHIFT)).toEqual(["any"]);
+  });
 });
 
 describe("blankFilter / withOp / isComplete", () => {
@@ -214,6 +232,12 @@ describe("normalize", () => {
         value: ["plant", "mining", "plant"],
       })
     ).toEqual({ key: "dept", op: "any", value: ["mining", "plant"] });
+  });
+
+  test("a single choice keeps one value", () => {
+    expect(
+      normalize(SHIFT, { key: "shift", op: "any", value: ["night", "day"] })
+    ).toEqual({ key: "shift", op: "any", value: ["day"] });
   });
 
   test("a range with one end becomes that one day", () => {
