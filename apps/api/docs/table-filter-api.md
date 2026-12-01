@@ -106,7 +106,7 @@ cannot drift.
 | Export                      | Today                       | Change                                                                                              |
 | --------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------- |
 | `/v1/employees/export`      | Scope only, ignores filters | Accept the list query. **Behaviour change, agreed (owner, 2026-12-01)**; record it in `docs/prd.md` |
-| `/v1/units/export`          | Everything, ignores filters | Same. **Behaviour change, agreed**                                                                  |
+| `/v1/units/export`          | Everything, ignores filters | Same. **Behaviour change, agreed**. Done 2026-12-01                                                 |
 | `/v1/monitoring-tap/export` | `date`, `q`                 | Inherits §2.6                                                                                       |
 | `/v1/reports/:kind/export`  | Same query as the list      | Inherits §2.7                                                                                       |
 
@@ -163,6 +163,11 @@ Export: accept the same query (§1.3).
 | Kelas, Jenis, Model, Merk, Kode Simper | multi                                    | `classId[]`, `typeId[]`, `modelId[]`, `brandId[]`, `simperCodeId[]` (each + `Not`; `simperCodeEmpty`) | added    | One toolbar field per column. Class, type, model and brand are `NOT NULL`; `simper_code_id` is nullable. They were removed once in favour of `q` (see the comment on the route); the toolbar brings them back as separate fields, while `q` keeps searching their names |
 
 Export: accept the same query (§1.3).
+
+**Done (2026-12-01).** `UnitListQuery` and `unitListWhere` in `units.ts` serve
+both the list and the export. `departmentId=none` still works beside the ids
+until the web sends `departmentEmpty`; the web wraps its one department id in
+an array, and changes nothing else yet.
 
 ### 2.3 Roster data — `GET /v1/roster`
 
@@ -316,7 +321,7 @@ department filter it stays as today (all departments).
 3. Move each endpoint to the shared schema and builders. Add the required and
    the added parameters, and keep every existing parameter working, so the current
    web keeps running unchanged. Order:
-   - Units (has the `kosong` case);
+   - ~~Units (has the `kosong` case);~~ done 2026-12-01, export included;
    - Employees;
    - Roster;
    - Roster corrections;

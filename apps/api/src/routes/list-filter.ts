@@ -27,6 +27,9 @@ export const MAX_FILTER_VALUES = 50;
 /** Longest search needle, as `integrations.ts` already allows. */
 export const MAX_SEARCH_LENGTH = 100;
 
+/** The item of an id filter: `anyOf("departmentId", Uuid)`. */
+export const Uuid = t.String({ format: "uuid" });
+
 const valueList = <T extends TSchema>(item: T) =>
   t.Optional(
     t.Array(t.Union([item, t.Literal("")]), { maxItems: MAX_FILTER_VALUES })

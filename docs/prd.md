@@ -3504,3 +3504,10 @@ Built so far: the components (`table-toolbar.tsx`, `filter-editor.tsx`,
 `calendar.tsx`), the model, the URL layer and the hook, with tests. They are
 shown on a development page, `/table-toolbar-demo`: sample data, no sidebar
 entry. That page is deleted when the first real table moves.
+
+Backend phase so far: the shared parameter convention and its builders, the
+three standalone fixes (the tap search covers the whole day, Tickets and
+Monitoring tap default to the site's day, Roster corrections is paged instead
+of cut at 500), and the Unit database endpoint, whose list and export take the
+toolbar's full query. The Unit database page still sends its old filters; its
+export follows them once the page moves to the toolbar.

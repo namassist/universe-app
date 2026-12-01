@@ -37,7 +37,7 @@ export const unitsQueryOptions = (filters: UnitFilters = {}) =>
           query: {
             ...(filters.q ? { q: filters.q } : {}),
             ...(filters.departmentId
-              ? { departmentId: filters.departmentId }
+              ? { departmentId: [filters.departmentId] }
               : {}),
             ...(filters.active !== undefined ? { active: filters.active } : {}),
             ...(filters.ftw !== undefined ? { ftw: filters.ftw } : {}),

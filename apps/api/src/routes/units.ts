@@ -13,8 +13,8 @@
  * against, so it costs one query and buys a usable error.
  */
 
-import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
-import { Elysia, t } from "elysia";
+import { and, asc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { Elysia, t, type Static } from "elysia";
 
 import type { EffectivePermissions, PendingMaster } from "@universe/contracts";
 
@@ -28,7 +28,9 @@ import {
   type NamedCatalogue,
   type Transaction,
 } from "../db";
+import { emptyFilter, inFilter, searchFilter } from "../list-filter";
 import { holds } from "./master";
+import { anyOf, emptiness, search, Uuid } from "./list-filter";
 import {
   MAX_IMPORT_BYTES,
   readWorkbook,
@@ -117,6 +119,77 @@ function toUnit(row: UnitJoinRow) {
     simperCodeName: row.simperCodeName ?? null,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+/* ------------------------------------------------------------ list filters */
+
+/**
+ * The register's filters, shared by the list and its export so the two cannot
+ * drift (`docs/table-filter-api.md` §2.2). One field per column the table
+ * shows; `q` still searches every name, joined ones included, because that is
+ * what the operator sees in the table they are searching.
+ */
+const UnitListQuery = t.Object({
+  ...search(),
+  ...anyOf("departmentId", Uuid),
+  /* The web's `none` for "no department" until it sends `departmentEmpty`. */
+  departmentId: anyOf("departmentId", t.Union([Uuid, t.Literal(UNASSIGNED)]))
+    .departmentId,
+  ...emptiness("department"),
+  ...anyOf("classId", Uuid),
+  ...anyOf("typeId", Uuid),
+  ...anyOf("modelId", Uuid),
+  ...anyOf("brandId", Uuid),
+  ...anyOf("simperCodeId", Uuid),
+  ...emptiness("simperCode"),
+  active: t.Optional(t.Boolean()),
+  ftw: t.Optional(t.Boolean()),
+});
+
+function unitListWhere(query: Static<typeof UnitListQuery>): SQL | undefined {
+  const unit = schema.units;
+  const departments = query.departmentId ?? [];
+  return and(
+    // A unit no department owns is a company-wide asset: a category to filter
+    // for, so `none` sits beside the ids rather than replacing them.
+    or(
+      inFilter(
+        unit.departmentId,
+        departments.filter((d) => d !== UNASSIGNED)
+      ),
+      departments.includes(UNASSIGNED) ? isNull(unit.departmentId) : undefined
+    ),
+    inFilter(unit.departmentId, undefined, query.departmentIdNot, {
+      nullable: true,
+    }),
+    emptyFilter(unit.departmentId, query.departmentEmpty),
+    inFilter(unit.classId, query.classId, query.classIdNot),
+    inFilter(unit.typeId, query.typeId, query.typeIdNot),
+    inFilter(unit.modelId, query.modelId, query.modelIdNot),
+    inFilter(unit.brandId, query.brandId, query.brandIdNot),
+    inFilter(unit.simperCodeId, query.simperCodeId, query.simperCodeIdNot, {
+      nullable: true,
+    }),
+    emptyFilter(unit.simperCodeId, query.simperCodeEmpty),
+    query.active === undefined ? undefined : eq(unit.active, query.active),
+    query.ftw === undefined ? undefined : eq(unit.ftw, query.ftw),
+    searchFilter(
+      [
+        unit.code,
+        unit.serial,
+        unit.description,
+        unit.engineBrand,
+        mdl.name,
+        brd.name,
+        cls.name,
+        typ.name,
+        spc.name,
+        dpt.name,
+      ],
+      query.q,
+      query.qNot
+    )
+  );
 }
 
 /* ------------------------------------------------------- reference resolving */
@@ -428,56 +501,14 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
   .get(
     "/",
     async ({ query }) => {
-      const needle = query.q?.trim();
-      const filters = [
-        // `none` rather than a uuid asks for the units no department owns —
-        // company-wide assets, which are a category to filter for and not an
-        // absence. No uuid can collide with the literal.
-        query.departmentId === undefined || query.departmentId === ""
-          ? undefined
-          : query.departmentId === UNASSIGNED
-            ? isNull(schema.units.departmentId)
-            : eq(schema.units.departmentId, query.departmentId),
-        query.active === undefined
-          ? undefined
-          : eq(schema.units.active, query.active),
-        query.ftw === undefined ? undefined : eq(schema.units.ftw, query.ftw),
-        // Searches the joined names as well as the unit's own columns, because
-        // that is what the operator sees in the table they are searching.
-        needle
-          ? or(
-              ilike(schema.units.code, `%${needle}%`),
-              ilike(schema.units.serial, `%${needle}%`),
-              ilike(schema.units.description, `%${needle}%`),
-              ilike(schema.units.engineBrand, `%${needle}%`),
-              ilike(mdl.name, `%${needle}%`),
-              ilike(brd.name, `%${needle}%`),
-              ilike(cls.name, `%${needle}%`),
-              ilike(typ.name, `%${needle}%`),
-              ilike(spc.name, `%${needle}%`),
-              ilike(dpt.name, `%${needle}%`)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
-
       const rows = await unitQuery()
-        .where(filters.length ? and(...filters) : undefined)
+        .where(unitListWhere(query))
         .orderBy(asc(schema.units.code));
       return rows.map(toUnit);
     },
     {
       auth: { menu: "database-unit", mode: "view" },
-      /**
-       * No `classId` or `brandId`: `q` already matches both catalogue names,
-       * so a dedicated parameter for each was a second way to ask the same
-       * question — and one no caller was left using once the search covered it.
-       */
-      query: t.Object({
-        q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
-        active: t.Optional(t.Boolean()),
-        ftw: t.Optional(t.Boolean()),
-      }),
+      query: UnitListQuery,
       response: {
         200: t.Array(UnitSchema),
         401: ErrorSchema,
@@ -492,8 +523,11 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
 
   .get(
     "/export",
-    async ({ set }) => {
-      const rows = await unitQuery().orderBy(asc(schema.units.code));
+    async ({ query, set }) => {
+      /* The rows on screen: the same filters, through the same where. */
+      const rows = await unitQuery()
+        .where(unitListWhere(query))
+        .orderBy(asc(schema.units.code));
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
       set.headers["content-disposition"] =
@@ -504,6 +538,7 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
     },
     {
       auth: { menu: "database-unit", mode: "view" },
+      query: UnitListQuery,
       // Described by hand: the body is a binary workbook, and a TypeBox
       // `response` schema would try to validate it as an object.
       detail: {
