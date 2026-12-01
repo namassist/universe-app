@@ -18,6 +18,7 @@ import {
   liveLogQueryOptions,
   tapMonitorQueryOptions,
 } from "@/lib/queries/monitoring-tap";
+import { siteDay } from "@/lib/site-clock";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +45,8 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** The site's day, not UTC's: before 08:00 WITA those differ. */
+const today = () => siteDay();
 
 /**
  * Every tap, as the machines recorded it.

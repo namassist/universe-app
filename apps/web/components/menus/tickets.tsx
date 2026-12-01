@@ -17,6 +17,7 @@ import {
   ticketsQueryOptions,
   type TicketFilters,
 } from "@/lib/queries/tickets";
+import { siteDay } from "@/lib/site-clock";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -51,7 +52,8 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** The site's day, not UTC's: before 08:00 WITA those differ. */
+const today = () => siteDay();
 
 /**
  * The slips, and the ones still owed.
