@@ -221,6 +221,18 @@ export function filtersToParams(
   return params;
 }
 
+/** Whether a parameter is one of `fields`' (`dept`, `dept.not`, …). */
+const isFilterParam = (fields: readonly FilterField[], name: string) =>
+  fields.some((f) => name === f.key || name.startsWith(`${f.key}.`));
+
+/** Whether the URL names any filter at all, the page's own parameters aside. */
+export function carriesFilters(
+  params: URLSearchParams,
+  fields: readonly FilterField[]
+): boolean {
+  return [...params.keys()].some((name) => isFilterParam(fields, name));
+}
+
 /**
  * The page's current parameters with the filter ones replaced. Parameters
  * that are not filters (`mode`, `nik`, `page`, …) keep their place; the
@@ -231,11 +243,9 @@ export function mergeFilterParams(
   fields: readonly FilterField[],
   filters: readonly Filter[]
 ): URLSearchParams {
-  const owned = (name: string) =>
-    fields.some((f) => name === f.key || name.startsWith(`${f.key}.`));
   const next = new URLSearchParams();
   for (const [name, value] of current)
-    if (!owned(name)) next.append(name, value);
+    if (!isFilterParam(fields, name)) next.append(name, value);
   for (const [name, value] of filtersToParams(fields, filters))
     next.append(name, value);
   return next;

@@ -3518,7 +3518,10 @@ department list already did, so a role without a catalogue grant sees those
 fields with no options. **Employees** (2026-12-01): search, department, position (by id, with the
 department beside a name two departments share), status and SIMPER type
 (with "kosong"); the export writes the rows the filters leave. **Roster
-data** (2026-12-01): search, department, status and the period as a month.
+data** (2026-12-01): search, department, status and the period as a month. **Roster corrections** (2026-12-01): search, an
+open-ended date range, department, status (in force or withdrawn) and the
+code a day was corrected to. It still opens on the last seven days, but only
+for a link that names no filter: removing that chip shows every date.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

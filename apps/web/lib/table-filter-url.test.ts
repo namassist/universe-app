@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { Filter, FilterField } from "./table-filter";
 import {
+  carriesFilters,
   filtersToParams,
   mergeFilterParams,
   parseFilters,
@@ -249,5 +250,19 @@ describe("mergeFilterParams", () => {
     expect(mergeFilterParams(current, FIELDS, []).toString()).toBe(
       "query=keep"
     );
+  });
+});
+
+describe("carriesFilters", () => {
+  /* A page's own default applies to a link that names no filter at all, not
+     to one that removed it. */
+  test("whether any parameter is a filter's", () => {
+    expect(carriesFilters(new URLSearchParams("mode=actual"), FIELDS)).toBe(
+      false
+    );
+    expect(carriesFilters(new URLSearchParams("dept.not=hse"), FIELDS)).toBe(
+      true
+    );
+    expect(carriesFilters(new URLSearchParams("query=x"), FIELDS)).toBe(false);
   });
 });

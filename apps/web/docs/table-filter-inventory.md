@@ -189,6 +189,12 @@ asks the same unfiltered query. The table below is the state before the move.
 
 `components/menus/roster-correction.tsx` · panel title "Daftar Koreksi"
 
+**Moved to the Table Toolbar (2026-12-01).** Fields: search, date (open-ended
+range), department (hidden without catalogue access), status, new code; in
+the URL. The last seven days are an `initial` filter of `useUrlFilters`: used
+when the link names no filter, gone once the chip is removed. The table below
+is the state before the move.
+
 **Columns:** Tanggal · NIK · Nama · Departemen · Roster · Alasan · Dibuat · Status · Aksi.
 
 **Data:** `GET /v1/roster-corrections?q&from&to`. **All filters run on the server.** The search uses `useDeferredValue`.

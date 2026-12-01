@@ -4,7 +4,11 @@ import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { ensureRequired, type Filter, type FilterField } from "./table-filter";
-import { mergeFilterParams, parseFilters } from "./table-filter-url";
+import {
+  carriesFilters,
+  mergeFilterParams,
+  parseFilters,
+} from "./table-filter-url";
 
 /**
  * A list page's Table Toolbar filters, kept in the URL so the view can be
@@ -21,24 +25,42 @@ import { mergeFilterParams, parseFilters } from "./table-filter-url";
  * it is what the URL is read against, and a fresh array every render would
  * re-read it every render.
  *
+ * `initial` is for a filter with a default that is not required — Roster
+ * corrections opens on the last seven days, and removing that chip means "all
+ * dates" (`docs/table-filter-inventory.md` §4.2). It applies only when the
+ * page opens on a URL that names no filter at all, and only until the first
+ * change: after that the URL is the whole truth, an empty one included.
+ *
  * The caller's component reads `useSearchParams`, so its route must wrap it
  * in `<Suspense>` or the production build fails.
  */
 export function useUrlFilters(
-  fields: readonly FilterField[]
+  fields: readonly FilterField[],
+  options: { initial?: readonly Filter[] } = {}
 ): [Filter[], (next: readonly Filter[]) => void] {
   const params = useSearchParams();
   const pathname = usePathname();
   const query = params.toString();
 
+  /* Read once, at mount: the defaults are a starting view, not a rule. */
+  const [seed, setSeed] = React.useState<readonly Filter[] | null>(() =>
+    options.initial?.length && !carriesFilters(params, fields)
+      ? options.initial
+      : null
+  );
+
   const filters = React.useMemo(
     () =>
-      ensureRequired(fields, parseFilters(fields, new URLSearchParams(query))),
-    [fields, query]
+      ensureRequired(
+        fields,
+        seed ?? parseFilters(fields, new URLSearchParams(query))
+      ),
+    [fields, query, seed]
   );
 
   const setFilters = React.useCallback(
     (next: readonly Filter[]) => {
+      setSeed(null);
       const qs = mergeFilterParams(
         new URLSearchParams(query),
         fields,

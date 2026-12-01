@@ -2007,6 +2007,7 @@ export const en: Dict = {
   rcTo: "To date",
   rcThDate: "Date",
   rcThRoster: "Roster",
+  rcThToCode: "New code",
   rcThReason: "Reason",
   rcThCreated: "Created",
   rcRevokedBy: "Cancelled by {name}, {at}",

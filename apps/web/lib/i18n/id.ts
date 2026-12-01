@@ -2003,6 +2003,7 @@ export const id = {
   rcTo: "Sampai tanggal",
   rcThDate: "Tanggal",
   rcThRoster: "Roster",
+  rcThToCode: "Kode baru",
   rcThReason: "Alasan",
   rcThCreated: "Dibuat",
   rcRevokedBy: "Dibatalkan oleh {name}, {at}",
