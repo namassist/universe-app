@@ -170,9 +170,10 @@ arrays, and changes nothing else yet.
 Export: accept the same query (§1.3).
 
 **Done (2026-12-01).** `UnitListQuery` and `unitListWhere` in `units.ts` serve
-both the list and the export. `departmentId=none` still works beside the ids
-until the web sends `departmentEmpty`; the web wraps its one department id in
-an array, and changes nothing else yet.
+both the list and the export. The web moved to the toolbar on 2026-12-01 and
+asks for a company-wide asset with `departmentEmpty=true`; the old
+`departmentId=none` went with that, and is a 422 now like any other value that
+is not a uuid.
 
 ### 2.3 Roster data — `GET /v1/roster`
 
@@ -375,7 +376,8 @@ picker adds the department to a name two departments share.
    Employees and Units in `docs/prd.md`.~~ Done 2026-12-01, with each endpoint
    in step 3.
 5. Web: move the seven pages to the toolbar. Then drop the API's `none`
-   sentinel once nothing sends it. (Tickets' `department` name parameter went
+   sentinel once nothing sends it (dropped 2026-12-01, after Unit database
+   moved). (Tickets' `department` name parameter went
    with the Tickets change.)
 6. ~~Docs: `apps/api/docs/architecture.md` (the filter convention), `docs/prd.md`
    (the export change, and the Report header rule), and `docs/domain-map.md`

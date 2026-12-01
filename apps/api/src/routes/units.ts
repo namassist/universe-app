@@ -13,7 +13,7 @@
  * against, so it costs one query and buys a usable error.
  */
 
-import { and, asc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { Elysia, t, type Static } from "elysia";
 
 import type { EffectivePermissions, PendingMaster } from "@universe/contracts";
@@ -52,9 +52,6 @@ import {
 
 /** The type name a bus schedule requires of its unit (design D6). */
 const BUS_TYPE_NAME = "BUS";
-
-/** `departmentId=none` — the units no department owns. Exported for the client. */
-export const UNASSIGNED = "none";
 
 /* Aliased so six joins onto six different catalogues stay readable. */
 const cls = schema.unitClasses;
@@ -132,9 +129,7 @@ function toUnit(row: UnitJoinRow) {
 const UnitListQuery = t.Object({
   ...search(),
   ...anyOf("departmentId", Uuid),
-  /* The web's `none` for "no department" until it sends `departmentEmpty`. */
-  departmentId: anyOf("departmentId", t.Union([Uuid, t.Literal(UNASSIGNED)]))
-    .departmentId,
+  /** A company-wide asset is a unit with no department: `departmentEmpty`. */
   ...emptiness("department"),
   ...anyOf("classId", Uuid),
   ...anyOf("typeId", Uuid),
@@ -148,18 +143,8 @@ const UnitListQuery = t.Object({
 
 function unitListWhere(query: Static<typeof UnitListQuery>): SQL | undefined {
   const unit = schema.units;
-  const departments = query.departmentId ?? [];
   return and(
-    // A unit no department owns is a company-wide asset: a category to filter
-    // for, so `none` sits beside the ids rather than replacing them.
-    or(
-      inFilter(
-        unit.departmentId,
-        departments.filter((d) => d !== UNASSIGNED)
-      ),
-      departments.includes(UNASSIGNED) ? isNull(unit.departmentId) : undefined
-    ),
-    inFilter(unit.departmentId, undefined, query.departmentIdNot, {
+    inFilter(unit.departmentId, query.departmentId, query.departmentIdNot, {
       nullable: true,
     }),
     emptyFilter(unit.departmentId, query.departmentEmpty),

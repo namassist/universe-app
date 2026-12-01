@@ -257,13 +257,11 @@ describe("the department", () => {
     expect(await listed("departmentEmpty=false")).toEqual(sorted(u.one, u.two));
   });
 
-  /* What the web sends until it moves to the toolbar. */
-  test("the old `none` still means no department", async () => {
-    expect(await listed("departmentId=none")).toEqual(sorted(u.three, u.four));
-  });
-
-  test("a value that is neither a uuid nor `none` is a 422", async () => {
+  /* The old web's `none` for "no department" is gone with it: that is
+     `departmentEmpty=true` now. */
+  test("a value that is not a uuid, `none` included, is a 422", async () => {
     expect(await status("departmentId=Mining")).toBe(422);
+    expect(await status("departmentId=none")).toBe(422);
   });
 });
 
