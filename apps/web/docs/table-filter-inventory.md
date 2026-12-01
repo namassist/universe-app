@@ -329,6 +329,15 @@ The page also has two unit lists in dialogs ("Unit tanpa fleet" and "Tambah supp
 
 `components/menus/monitoring-tap.tsx`. The toolbar has no title.
 
+**Moved to the Table Toolbar (2026-12-02).** The view switch stays a
+`Segmented` control beside the chips. Tap mentah: date (one day, required,
+back to today when removed), search, department (hidden without catalogue
+access, with "kosong"), direction and machine (the active machines from the
+menu's own status endpoint, asked for by address); in the URL, sent as the
+API's paged list query, and the export takes the same filters. Perangkat
+shows only the date chip; the other filters wait for Tap mentah. Live has no
+filters. The tables below are the state before the move.
+
 **Views:** a `Segmented` control switches between "Tap mentah", "Perangkat" and "Live", each with its own table.
 
 | View       | Columns                                                                   |

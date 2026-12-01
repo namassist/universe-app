@@ -3526,7 +3526,10 @@ for a link that names no filter: removing that chip shows every date. **Tiket**
 search, department, type, shift, status, unit and printer. Department, type,
 unit and printer offer "kosong": a NIK the register does not know, a slip
 printed before the type line existed, a spare's slip with no seat, a slip
-that never reached a printer.
+that never reached a printer. **Monitoring tap** (2026-12-02): one day, search,
+department (with "kosong" for a NIK the register does not know), direction
+and machine, on the raw taps; the machines view keeps only the day. The
+export writes every tap the filters leave.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

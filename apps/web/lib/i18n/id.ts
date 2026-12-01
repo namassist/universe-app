@@ -1868,7 +1868,6 @@ export const id = {
   mtRawTaps: "Tap mentah",
   mtDevices: "Perangkat",
   mtSearchPh: "NIK, nama, atau mesin",
-  mtSearchAria: "Cari tap",
   mtEmptyT: "Belum ada tap",
   mtEmptyB:
     "Tidak ada tap yang tercatat pada tanggal ini. Pengumpulan hanya berjalan di jendela muster.",

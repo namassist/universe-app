@@ -7,31 +7,36 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Download, Fingerprint, Play, Square } from "lucide-react";
+import { Fingerprint, Play, Square } from "lucide-react";
 
 import { type AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
+import { masterQueryOptions } from "@/lib/queries/master";
 import {
   deviceStatusQueryOptions,
   liveLogKey,
   liveLogQueryOptions,
   tapMonitorQueryOptions,
+  type TapQuery,
 } from "@/lib/queries/monitoring-tap";
 import { siteDay } from "@/lib/site-clock";
+import {
+  canClear,
+  clearFilters,
+  type Filter,
+  type FilterField,
+} from "@/lib/table-filter";
+import {
+  filtersToQuery,
+  queryToParams,
+  type QuerySpecs,
+} from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
@@ -43,10 +48,36 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
-/** The site's day, not UTC's: before 08:00 WITA those differ. */
-const today = () => siteDay();
+/**
+ * Which API parameter each toolbar field speaks
+ * (`apps/api/docs/table-filter-api.md` §2.6).
+ */
+const TAP_QUERY: QuerySpecs = {
+  date: { kind: "day", param: "date" },
+  q: { kind: "search" },
+  department: {
+    kind: "list",
+    param: "departmentId",
+    emptyParam: "departmentEmpty",
+  },
+  direction: {
+    kind: "pair",
+    param: "direction",
+    values: { in: "in", out: "out" },
+  },
+  machine: { kind: "list", param: "ip" },
+};
+
+/** The one field the machines view reads: its counts are of a day too. */
+const DAY_ONLY = new Set(["date"]);
 
 /**
  * Every tap, as the machines recorded it.
@@ -63,41 +94,129 @@ const today = () => siteDay();
 export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
-  const [date, setDate] = React.useState(today());
-  const [q, setQ] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [per, setPer] = React.useState("50");
-  /* The search runs server-side, so it is debounced rather than sent per
-     keystroke. A new search is a new result set: back to page 1. */
-  const [typed, setTyped] = React.useState("");
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setQ(typed);
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [typed]);
+  const [view, setView] = React.useState<"taps" | "devices" | "live">("taps");
+  const canW = mode === "manage";
+  const queryClient = useQueryClient();
+
+  /* The site's day, not UTC's: before 08:00 WITA those differ. Read once, so
+     midnight does not move a list somebody is reading. */
+  const [today] = React.useState(siteDay);
+
+  /* The machines, from this menu's own status endpoint, so choosing one needs
+     no grant on the machine register. Polled only while its tab is open: it
+     is the one view whose value is entirely in being current. */
+  const [machineDay, setMachineDay] = React.useState(today);
+  const devicesQ = useQuery({
+    ...deviceStatusQueryOptions(machineDay),
+    refetchInterval: view === "devices" ? 10_000 : false,
+  });
+  const devices = devicesQ.data;
+
+  /* Read from the catalogue; a role without it gets no department field
+     rather than one with nothing to choose. */
+  const departments = useQuery(masterQueryOptions("departemen", true));
+
+  const fields = React.useMemo<FilterField[]>(
+    () => [
+      /* Always one day; removing the chip goes back to today. */
+      {
+        key: "date",
+        label: t.lblDate,
+        type: "date",
+        mode: "day",
+        max: today,
+        required: true,
+        default: {
+          key: "date",
+          op: "range",
+          value: { from: today, to: today },
+        },
+      },
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.mtSearchPh,
+      },
+      /* Empty for a NIK the register does not know. */
+      {
+        key: "department",
+        label: t.thDept,
+        type: "multi",
+        nullable: true,
+        hidden: !departments.data?.length,
+        options: (departments.data ?? []).map((d) => ({
+          value: d.id,
+          label: d.name,
+        })),
+      },
+      {
+        key: "direction",
+        label: t.mtDirection,
+        type: "multi",
+        options: [
+          { value: "in", label: t.mtIn },
+          { value: "out", label: t.mtOut },
+        ],
+      },
+      /* Asked for by address, which is what a tap records. */
+      {
+        key: "machine",
+        label: t.cmMachine,
+        type: "multi",
+        options: (devices?.rows ?? []).map((m) => ({
+          value: m.ip,
+          label: m.name,
+        })),
+      },
+    ],
+    [t, today, departments.data, devices?.rows]
+  );
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+
+  /* Paged by the API: a muster day is thousands of taps. Any change to what
+     is asked for is a new result set, so it starts again at page 1 — set
+     here rather than in an effect, which would fetch the old page once. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    setPage(1);
+  }
+  const filtered = filtersToQuery(filters, TAP_QUERY);
+  const query = filtered
+    ? ({ ...filtered, page, pageSize: Number(per) } as TapQuery)
+    : null;
+
+  /* The day the machines view counts taps for follows the date chip. */
+  const day = typeof filtered?.date === "string" ? filtered.date : today;
+  if (day !== machineDay) setMachineDay(day);
+
+  /* The machines view holds only the date; the other filters wait, untouched,
+     for the taps view. */
+  const shownFields =
+    view === "taps" ? fields : fields.filter((f) => DAY_ONLY.has(f.key));
+  const shownFilters =
+    view === "taps" ? filters : filters.filter((f) => DAY_ONLY.has(f.key));
+  const setShownFilters = (next: readonly Filter[]) =>
+    setFilters(
+      view === "taps"
+        ? next
+        : [...next, ...filters.filter((f) => !DAY_ONLY.has(f.key))]
+    );
 
   /* The previous page stays on screen while the next loads, rather than the
-     table blinking empty on every turn and every refresh. */
+     table blinking empty on every turn and every refresh. A department in
+     the URL is checked against the catalogue first. */
   const listQ = useQuery({
-    ...tapMonitorQueryOptions(date, q, { page, pageSize: Number(per) }),
+    ...tapMonitorQueryOptions(query),
     placeholderData: keepPreviousData,
+    enabled: !departments.isPending,
   });
   const data = listQ.data;
   const rows = data?.rows ?? [];
   const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / Number(per)));
-
-  const [view, setView] = React.useState<"taps" | "devices" | "live">("taps");
-  const canW = mode === "manage";
-  const queryClient = useQueryClient();
-  /* Polled whenever this tab is open, and only then: it is the one view whose
-     value is entirely in being current. */
-  const devicesQ = useQuery({
-    ...deviceStatusQueryOptions(date),
-    enabled: view === "devices",
-  });
-  const devices = devicesQ.data;
 
   /* Only while the tab is open: a held socket is not something to keep warm
      in the background. */
@@ -141,15 +260,16 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
   const [exporting, setExporting] = React.useState(false);
 
   async function exportExcel() {
+    if (!filtered) return;
     setExporting(true);
     try {
-      const params = new URLSearchParams({ date });
-      if (q) params.set("q", q);
+      /* The rows the filters leave, every page of them (§1.3). */
+      const params = queryToParams(filtered);
       /* fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
          mangles the workbook past recovery (lib/api.ts). */
       const blob = await fetchBlob(`/v1/monitoring-tap/export?${params}`);
       const url = URL.createObjectURL(blob);
-      const name = `tap-${date}.xlsx`;
+      const name = `tap-${day}.xlsx`;
       const a = document.createElement("a");
       a.href = url;
       a.download = name;
@@ -158,7 +278,6 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
       pushToast(
         "success",
         t.cmExport,
-        /* The export is every filtered tap, not the page on screen. */
         fmt(t.mtExportDone, { name, n: data?.total ?? rows.length })
       );
     } catch (error) {
@@ -177,62 +296,52 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
       <PageTitle title={menuLabel(t, "monitoring-tap")} sub={t.mtSub} />
 
       <Panel>
-        <Toolbar>
-          <ToolbarGroup>
-            <Segmented role="group" aria-label={t.mtView}>
-              <SegmentedButton
-                active={view === "taps"}
-                onClick={() => setView("taps")}
-              >
-                {t.mtRawTaps}
-              </SegmentedButton>
-              {/* Not a report but an instrument: it answers "is anything down
-                  right now", which is only worth asking while a muster runs. */}
-              <SegmentedButton
-                active={view === "devices"}
-                onClick={() => setView("devices")}
-              >
-                {t.mtDevices}
-              </SegmentedButton>
-              {/* A testing instrument: it holds a socket open, so it lives
-                  behind its own tab rather than on by default. */}
-              <SegmentedButton
-                active={view === "live"}
-                onClick={() => setView("live")}
-              >
-                {t.cmLive}
-              </SegmentedButton>
-            </Segmented>
-            <Input
-              type="date"
-              value={date}
-              max={today()}
-              onChange={(e) => {
-                setDate(e.target.value || today());
-                setPage(1);
-              }}
-              className="w-[170px]"
-            />
-            <SearchInput
-              className={cn("w-[240px]", view !== "taps" && "hidden")}
-              placeholder={t.mtSearchPh}
-              aria-label={t.mtSearchAria}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              onClear={() => setTyped("")}
-            />
-          </ToolbarGroup>
-          <ToolbarGroup>
-            <Button
-              variant="ghost"
-              onClick={exportExcel}
-              disabled={exporting || rows.length === 0 || view !== "taps"}
+        <TableToolbar>
+          <Segmented role="group" aria-label={t.mtView} className="flex-none">
+            <SegmentedButton
+              active={view === "taps"}
+              onClick={() => setView("taps")}
             >
-              <Download />
-              {t.rptExport}
-            </Button>
-          </ToolbarGroup>
-        </Toolbar>
+              {t.mtRawTaps}
+            </SegmentedButton>
+            {/* Not a report but an instrument: it answers "is anything down
+                right now", which is only worth asking while a muster runs. */}
+            <SegmentedButton
+              active={view === "devices"}
+              onClick={() => setView("devices")}
+            >
+              {t.mtDevices}
+            </SegmentedButton>
+            {/* A testing instrument: it holds a socket open, so it lives
+                behind its own tab rather than on by default. */}
+            <SegmentedButton
+              active={view === "live"}
+              onClick={() => setView("live")}
+            >
+              {t.cmLive}
+            </SegmentedButton>
+          </Segmented>
+          {/* The live log is not a day's list: nothing to filter. */}
+          {view !== "live" ? (
+            <ToolbarFilters
+              fields={shownFields}
+              value={shownFilters}
+              onChange={setShownFilters}
+              today={today}
+            />
+          ) : null}
+          {view === "taps" ? (
+            <ToolbarActions>
+              {/* Every filtered tap, not the page on screen. */}
+              <ToolbarExport
+                rows={data?.total ?? 0}
+                formats={["xlsx"]}
+                busy={exporting}
+                onExport={exportExcel}
+              />
+            </ToolbarActions>
+          ) : null}
+        </TableToolbar>
 
         {view === "live" ? (
           <LiveView
@@ -250,7 +359,17 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
             icon={<Fingerprint className="text-(--text-tertiary)" />}
             title={t.mtEmptyT}
             body={listQ.isLoading ? t.cmLoading : t.mtEmptyB}
-          />
+          >
+            {!listQ.isLoading && canClear(fields, filters) ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => setFilters(clearFilters(fields))}
+              >
+                {t.ttClearAllFilters}
+              </Button>
+            ) : null}
+          </StateBox>
         ) : (
           <Table>
             <TableHeader>

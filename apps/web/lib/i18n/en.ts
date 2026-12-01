@@ -1870,7 +1870,6 @@ export const en: Dict = {
   mtRawTaps: "Raw taps",
   mtDevices: "Devices",
   mtSearchPh: "NIK, name or machine",
-  mtSearchAria: "Search taps",
   mtEmptyT: "No taps yet",
   mtEmptyB:
     "No taps were recorded on this date. Collection only runs during the muster window.",
