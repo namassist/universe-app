@@ -103,12 +103,12 @@ the same query schema as its list, and builds its `where` with the same
 function. Reuse the schema object and the where builder, not a copy, so the two
 cannot drift.
 
-| Export                      | Today                       | Change                                                                                              |
-| --------------------------- | --------------------------- | --------------------------------------------------------------------------------------------------- |
-| `/v1/employees/export`      | Scope only, ignores filters | Accept the list query. **Behaviour change, agreed (owner, 2026-12-01)**; record it in `docs/prd.md` |
-| `/v1/units/export`          | Everything, ignores filters | Same. **Behaviour change, agreed**. Done 2026-12-01                                                 |
-| `/v1/monitoring-tap/export` | `date`, `q`                 | Inherits §2.6                                                                                       |
-| `/v1/reports/:kind/export`  | Same query as the list      | Inherits §2.7                                                                                       |
+| Export                      | Today                       | Change                                                                                   |
+| --------------------------- | --------------------------- | ---------------------------------------------------------------------------------------- |
+| `/v1/employees/export`      | Scope only, ignores filters | Accept the list query. **Behaviour change, agreed (owner, 2026-12-01)**. Done 2026-12-01 |
+| `/v1/units/export`          | Everything, ignores filters | Same. **Behaviour change, agreed**. Done 2026-12-01                                      |
+| `/v1/monitoring-tap/export` | `date`, `q`                 | Inherits §2.6                                                                            |
+| `/v1/reports/:kind/export`  | Same query as the list      | Inherits §2.7                                                                            |
 
 CSV and PDF exports are a separate piece of work (the toolbar menu offers
 Excel, CSV and PDF). They are not specified here.
@@ -142,6 +142,11 @@ Each section lists the toolbar fields the page will show.
 | SIMPER        | multi                      | `simperTypeId[]`, `simperTypeIdNot[]`, `simperTypeEmpty` | added    | Column shown; `simper_type_id` is nullable, so it has `kosong` |
 
 Export: accept the same query (§1.3).
+
+**Done (2026-12-01).** `EmployeeListQuery` and `employeeListWhere` in
+`employees.ts` serve both the list and the export, with the caller's scope as
+the first term of both. The web wraps its one department and one status in
+arrays, and changes nothing else yet.
 
 ### 2.2 Unit database — `GET /v1/units`
 
@@ -322,7 +327,7 @@ department filter it stays as today (all departments).
    the added parameters, and keep every existing parameter working, so the current
    web keeps running unchanged. Order:
    - ~~Units (has the `kosong` case);~~ done 2026-12-01, export included;
-   - Employees;
+   - ~~Employees;~~ done 2026-12-01, export included;
    - Roster;
    - Roster corrections;
    - Tickets (id switch);

@@ -24,8 +24,8 @@
  *   who silently matches the wrong units.
  */
 
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
-import { Elysia, t } from "elysia";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { Elysia, t, type Static } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
   type EffectivePermissions,
@@ -52,6 +52,8 @@ import {
   storedPhotoName,
   writePhoto,
 } from "../storage";
+import { emptyFilter, inFilter, searchFilter } from "../list-filter";
+import { anyOf, emptiness, search, Uuid } from "./list-filter";
 import { holds } from "./master";
 import {
   employeeEmail,
@@ -65,6 +67,7 @@ import {
 } from "./master-import";
 import {
   EmployeeSchema,
+  EmployeeStatusUnion,
   ErrorSchema,
   MasterImportPreviewSchema,
   MasterImportResultSchema,
@@ -144,6 +147,49 @@ function employeeQuery() {
 }
 
 type EmployeeJoinRow = Awaited<ReturnType<typeof employeeQuery>>[number];
+
+/**
+ * The register's filters, shared by the list and its export so the two cannot
+ * drift (`docs/table-filter-api.md` §2.1). Department and position are never
+ * empty, so only the permit type has an `Empty` field.
+ */
+const EmployeeListQuery = t.Object({
+  ...search(),
+  ...anyOf("departmentId", Uuid),
+  ...anyOf("status", EmployeeStatusUnion),
+  ...anyOf("positionId", Uuid),
+  ...anyOf("simperTypeId", Uuid),
+  ...emptiness("simperType"),
+});
+
+/**
+ * Scope first (design D9): a `dept` caller resolves through their own
+ * employee record, and one whose NIK matches nobody still sees nothing. The
+ * filters after it only narrow, so asking for another department's id finds
+ * nobody rather than widening the view.
+ */
+async function employeeListWhere(
+  principal: SessionPrincipal,
+  query: Static<typeof EmployeeListQuery>
+): Promise<SQL | undefined> {
+  return and(
+    await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
+    inFilter(emp.departmentId, query.departmentId, query.departmentIdNot),
+    inFilter(emp.status, query.status, query.statusNot),
+    inFilter(emp.positionId, query.positionId, query.positionIdNot),
+    inFilter(emp.simperTypeId, query.simperTypeId, query.simperTypeIdNot, {
+      nullable: true,
+    }),
+    emptyFilter(emp.simperTypeId, query.simperTypeEmpty),
+    // The joined names as well as the person's own columns, because that is
+    // what the operator sees in the table they are searching (design D12).
+    searchFilter(
+      [emp.nik, emp.name, emp.email, cmp.name, pos.name, dpt.name],
+      query.q,
+      query.qNot
+    )
+  );
+}
 
 export type Skill = { id: string; name: string };
 
@@ -665,43 +711,14 @@ export const employeesRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
-      const filters = [
-        // Scope is a where clause, not a filter over rows already fetched
-        // (design D9). A `dept` caller resolves through its own employee
-        // record; one whose NIK matches nobody still sees nothing.
-        await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
-        query.departmentId === undefined || query.departmentId === ""
-          ? undefined
-          : eq(emp.departmentId, query.departmentId),
-        query.status === undefined ? undefined : eq(emp.status, query.status),
-        // Reaches the joined catalogue names as well as the person's own
-        // columns, because that is what the operator sees in the table they are
-        // searching — and none of it is indexed client-side (design D12).
-        needle
-          ? or(
-              ilike(emp.nik, `%${needle}%`),
-              ilike(emp.name, `%${needle}%`),
-              ilike(emp.email, `%${needle}%`),
-              ilike(cmp.name, `%${needle}%`),
-              ilike(pos.name, `%${needle}%`),
-              ilike(dpt.name, `%${needle}%`)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
-
       const rows = await employeeQuery()
-        .where(and(...filters))
+        .where(await employeeListWhere(principal, query))
         .orderBy(asc(emp.name));
       return withSkills(rows);
     },
     {
       auth: { menu: "employees", mode: "view" },
-      query: t.Object({
-        q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
-        status: OptionalEmployeeStatusSchema,
-      }),
+      query: EmployeeListQuery,
       response: {
         200: t.Array(EmployeeSchema),
         401: ErrorSchema,
@@ -716,11 +733,10 @@ export const employeesRoutes = new Elysia({
 
   .get(
     "/export",
-    async ({ principal, set }) => {
+    async ({ query, principal, set }) => {
+      /* The rows on screen: the same filters, through the same where. */
       const rows = await employeeQuery()
-        .where(
-          await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik })
-        )
+        .where(await employeeListWhere(principal, query))
         .orderBy(asc(emp.nik));
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -732,6 +748,7 @@ export const employeesRoutes = new Elysia({
     },
     {
       auth: { menu: "employees", mode: "view" },
+      query: EmployeeListQuery,
       // Described by hand: the body is a binary workbook, and a TypeBox
       // `response` schema would try to validate it as an object.
       detail: {

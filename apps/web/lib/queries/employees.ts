@@ -32,9 +32,9 @@ export const employeesQueryOptions = (filters: EmployeeFilters = {}) =>
           query: {
             ...(filters.q ? { q: filters.q } : {}),
             ...(filters.departmentId
-              ? { departmentId: filters.departmentId }
+              ? { departmentId: [filters.departmentId] }
               : {}),
-            ...(filters.status ? { status: filters.status } : {}),
+            ...(filters.status ? { status: [filters.status] } : {}),
           },
         })
       ),

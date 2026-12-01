@@ -161,7 +161,8 @@ const NotificationToneUnion = t.Union([
 
 const ShiftKindUnion = t.Union([t.Literal("day"), t.Literal("night")]);
 
-const EmployeeStatusUnion = t.Union([
+/** Built with `t.Union`, so an optional use injects no default. */
+export const EmployeeStatusUnion = t.Union([
   t.Literal("aktif"),
   t.Literal("standby"),
   t.Literal("nonaktif"),

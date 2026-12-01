@@ -3508,6 +3508,6 @@ entry. That page is deleted when the first real table moves.
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and
 Monitoring tap default to the site's day, Roster corrections is paged instead
-of cut at 500), and the Unit database endpoint, whose list and export take the
-toolbar's full query. The Unit database page still sends its old filters; its
-export follows them once the page moves to the toolbar.
+of cut at 500), and the Unit database and Employees endpoints, whose lists and
+exports take the toolbar's full query. Both pages still send their old filters;
+their exports follow them once the pages move to the toolbar.
