@@ -3489,7 +3489,8 @@ The rollout scope, from the inventory in
   shared parameter convention and the fixes found on the way are in
   `apps/api/docs/table-filter-api.md`. With it:
   - **Exports follow the filters.** The Employees and Unit database
-    exports, which today always export everything, will do the same.
+    exports, which used to export everything whatever the screen showed,
+    take the list's query too (2026-12-01).
   - **Several departments on a Report** print as their names joined with
     `, `.
   - **New filterable columns.** The columns those tables already show become

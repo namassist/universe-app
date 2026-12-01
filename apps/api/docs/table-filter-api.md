@@ -355,7 +355,7 @@ picker adds the department to a name two departments share.
    - Monitoring tap search before the limit (§2.6).
    - Local-day default for `date` on Tickets and Monitoring tap (§2.5).
    - Roster corrections paged by the API instead of cut at 500 (§2.4).
-3. Move each endpoint to the shared schema and builders. Add the required and
+3. ~~Move each endpoint to the shared schema and builders.~~ Done 2026-12-01. Add the required and
    the added parameters, and keep every existing parameter working, so the current
    web keeps running unchanged. Order:
    - ~~Units (has the `kosong` case);~~ done 2026-12-01, export included;
@@ -365,14 +365,16 @@ picker adds the department to a name two departments share.
    - ~~Tickets (id switch);~~ done 2026-12-01, the name parameter dropped with it;
    - ~~Monitoring tap;~~ done 2026-12-01, export included;
    - ~~Report (scope and the header rule);~~ done 2026-12-01, positions by id.
-4. Make the exports accept the list query (§1.3). Record the change for Employees
-   and Units in `docs/prd.md`.
+4. ~~Make the exports accept the list query (§1.3). Record the change for
+   Employees and Units in `docs/prd.md`.~~ Done 2026-12-01, with each endpoint
+   in step 3.
 5. Web: move the seven pages to the toolbar. Then drop the API's `none`
    sentinel once nothing sends it. (Tickets' `department` name parameter went
    with the Tickets change.)
-6. Docs: `apps/api/docs/architecture.md` (the filter convention), `docs/prd.md`
+6. ~~Docs: `apps/api/docs/architecture.md` (the filter convention), `docs/prd.md`
    (the export change, and the Report header rule), and `docs/domain-map.md`
-   for the Tickets endpoint change.
+   for the Tickets endpoint change.~~ Done 2026-12-01; the convention is also
+   rule 8 in `rules.md`.
 7. `database-reviewer` on the `IN`/`NOT IN` queries. All the filtered id columns
    are already indexed (`employees_department_id_idx`,
    `roster_documents_department_id_idx`, …).
