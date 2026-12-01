@@ -88,8 +88,15 @@ nowhere.
   live in `lib/table-filter-url.ts`: the URL is untrusted input, so unknown
   fields, operators and choices are dropped. Each of the three modules has
   a `bun test`. A page whose filters run on the server sends the same
-  filters to its endpoint instead of calling `filterRows`; the parameters
-  for that are specified in `apps/api/docs/table-filter-api.md`.
+  filters to its endpoint instead of calling `filterRows`: they become the
+  API's query through `filtersToQuery` (`lib/table-filter-query.ts`), whose
+  id lists leave out a value not shaped like a uuid rather than let a
+  hand-edited link 422 the list. Typed text stops at 100 characters, the
+  API's own cap. A list the server pages keeps its page in
+  `usePageFor(key)` (`components/ui/pagination.tsx`), keyed by the query
+  sent, so a new result set starts at page 1 whether a chip or a followed
+  link changed it. The parameters are specified in
+  `apps/api/docs/table-filter-api.md`.
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never
   add one. The fit-to-work menu, its history sub-page, and the attendance

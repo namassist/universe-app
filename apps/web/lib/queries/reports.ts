@@ -32,8 +32,8 @@ const REPORT_QUERY: QuerySpecs = {
     param: "shift",
     values: { day: "day", night: "night" },
   },
-  department: { kind: "list", param: "department" },
-  position: { kind: "list", param: "position" },
+  department: { kind: "list", param: "department", uuid: true },
+  position: { kind: "list", param: "position", uuid: true },
 };
 
 /**

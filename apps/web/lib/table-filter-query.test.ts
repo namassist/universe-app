@@ -68,6 +68,22 @@ describe("a list", () => {
   test("nothing chosen sends nothing", () => {
     expect(query({ key: "status", op: "any", value: [] })).toEqual({});
   });
+
+  /* An id the API cannot read is a 422 for the whole list; a hand-edited
+     link must not take the page down with it. */
+  test("an id list sends only values shaped like an id", () => {
+    const id = "0b6f6d1e-6a43-4c55-9a0e-2f4d7c1b9e10";
+    expect(
+      filtersToQuery([{ key: "pos", op: "any", value: ["xyz", id] }], {
+        pos: { kind: "list", param: "position", uuid: true },
+      })
+    ).toEqual({ position: [id] });
+    expect(
+      filtersToQuery([{ key: "pos", op: "none", value: ["xyz"] }], {
+        pos: { kind: "list", param: "position", uuid: true },
+      })
+    ).toEqual({});
+  });
 });
 
 describe("a field with two values", () => {

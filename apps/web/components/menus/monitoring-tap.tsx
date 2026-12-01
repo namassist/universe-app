@@ -35,7 +35,7 @@ import {
 import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination, usePageFor } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
@@ -66,6 +66,7 @@ const TAP_QUERY: QuerySpecs = {
   department: {
     kind: "list",
     param: "departmentId",
+    uuid: true,
     emptyParam: "departmentEmpty",
   },
   direction: {
@@ -94,7 +95,6 @@ const DAY_ONLY = new Set(["date"]);
 export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
-  const [page, setPage] = React.useState(1);
   const [per, setPer] = React.useState("50");
   const [view, setView] = React.useState<"taps" | "devices" | "live">("taps");
   const canW = mode === "manage";
@@ -111,6 +111,9 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
   const devicesQ = useQuery({
     ...deviceStatusQueryOptions(machineDay),
     refetchInterval: view === "devices" ? 10_000 : false,
+    /* Another day's machines stay while this one's load, so a machine chip
+       keeps its name rather than showing its address for a moment. */
+    placeholderData: keepPreviousData,
   });
   const devices = devicesQ.data;
 
@@ -175,22 +178,22 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
     ],
     [t, today, departments.data, devices?.rows]
   );
-  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const [filters, setFilters] = useUrlFilters(fields);
 
-  /* Paged by the API: a muster day is thousands of taps. Any change to what
-     is asked for is a new result set, so it starts again at page 1 — set
-     here rather than in an effect, which would fetch the old page once. */
-  function setFilters(next: readonly Filter[]) {
-    setUrlFilters(next);
-    setPage(1);
-  }
   const filtered = filtersToQuery(filters, TAP_QUERY);
+  /* Paged by the API: a muster day is thousands of taps. Another filter or page size is
+     another result set, which starts at page 1 however it came about. */
+  const [page, setPage] = usePageFor(`${JSON.stringify(filtered)}|${per}`);
   const query = filtered
     ? ({ ...filtered, page, pageSize: Number(per) } as TapQuery)
     : null;
 
   /* The day the machines view counts taps for follows the date chip. */
-  const day = typeof filtered?.date === "string" ? filtered.date : today;
+  /* Read off the date chip itself, not the query: a filter nothing can match
+     (`filtered` null) on the taps view says nothing about the day. */
+  const dateFilter = filters.find((f) => f.key === "date");
+  const day =
+    dateFilter?.op === "range" ? (dateFilter.value.from ?? today) : today;
   if (day !== machineDay) setMachineDay(day);
 
   /* The machines view holds only the date; the other filters wait, untouched,
@@ -455,10 +458,7 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
               onPage={setPage}
               per={per}
               perOptions={["25", "50", "100"]}
-              onPer={(value) => {
-                setPer(value);
-                setPage(1);
-              }}
+              onPer={setPer}
             />
           ) : null}
         </PanelFoot>

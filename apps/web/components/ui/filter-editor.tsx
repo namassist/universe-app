@@ -293,8 +293,10 @@ function ChoiceList({
           />
         </label>
       ) : null}
+      {/* One of several is a radio group: announced as such, and the arrow
+          keys move the choice, as the browser does for a shared `name`. */}
       <div
-        role="group"
+        role={field.single ? "radiogroup" : "group"}
         aria-label={field.label}
         className="mb-1.5 max-h-58 overflow-auto"
       >
@@ -314,9 +316,17 @@ function ChoiceList({
                 ) : null}
                 <label className="flex h-9.5 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-(--text-secondary) hover:bg-(--fill-hover) hover:text-(--text-primary)">
                   <Checkbox
+                    radio={field.single}
+                    name={field.single ? `filter-${field.key}` : undefined}
                     checked={chosen.includes(option.value)}
                     onChange={() => toggle(option.value)}
-                    autoFocus={!searchable && i === 0}
+                    autoFocus={
+                      !searchable &&
+                      (field.single
+                        ? chosen.includes(option.value) ||
+                          (!chosen.length && i === 0)
+                        : i === 0)
+                    }
                   />
                   <span className="min-w-0 flex-1 truncate">
                     {option.label}

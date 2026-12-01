@@ -18,12 +18,7 @@ import {
   type TicketQuery,
 } from "@/lib/queries/tickets";
 import { siteDay } from "@/lib/site-clock";
-import {
-  canClear,
-  clearFilters,
-  type Filter,
-  type FilterField,
-} from "@/lib/table-filter";
+import { canClear, clearFilters, type FilterField } from "@/lib/table-filter";
 import { filtersToQuery, type QuerySpecs } from "@/lib/table-filter-query";
 import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
@@ -37,7 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination, usePageFor } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
@@ -62,6 +57,7 @@ const TICKET_QUERY: QuerySpecs = {
   department: {
     kind: "list",
     param: "departmentId",
+    uuid: true,
     emptyParam: "departmentEmpty",
   },
   role: { kind: "list", param: "role", emptyParam: "roleEmpty" },
@@ -77,7 +73,12 @@ const TICKET_QUERY: QuerySpecs = {
     isParam: "unitIs",
     emptyParam: "unitEmpty",
   },
-  printer: { kind: "list", param: "printerId", emptyParam: "printerEmpty" },
+  printer: {
+    kind: "list",
+    param: "printerId",
+    uuid: true,
+    emptyParam: "printerEmpty",
+  },
 };
 
 /**
@@ -94,7 +95,6 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
   const canW = mode === "manage";
   const queryClient = useQueryClient();
 
-  const [page, setPage] = React.useState(1);
   const [per, setPer] = React.useState("50");
 
   /* The site's day, not UTC's: before 08:00 WITA those differ. Read once, so
@@ -194,16 +194,12 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
     ],
     [t, today, dayDepartments, printersQ.data]
   );
-  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const [filters, setFilters] = useUrlFilters(fields);
 
-  /* Paged by the API: a muster day is more than a thousand slips. Any change
-     to what is asked for is a new result set, so it starts again at page 1 —
-     set here rather than in an effect, which would fetch the old page once. */
-  function setFilters(next: readonly Filter[]) {
-    setUrlFilters(next);
-    setPage(1);
-  }
   const filtered = filtersToQuery(filters, TICKET_QUERY);
+  /* Paged by the API: a muster day is more than a thousand slips. Another filter or page size is
+     another result set, which starts at page 1 however it came about. */
+  const [page, setPage] = usePageFor(`${JSON.stringify(filtered)}|${per}`);
   const query = filtered
     ? ({ ...filtered, page, pageSize: Number(per) } as TicketQuery)
     : null;
@@ -297,10 +293,7 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             onPage={setPage}
             per={per}
             perOptions={["25", "50", "100"]}
-            onPer={(value) => {
-              setPer(value);
-              setPage(1);
-            }}
+            onPer={setPer}
           />
         </PanelFoot>
       </Panel>

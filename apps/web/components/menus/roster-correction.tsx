@@ -40,7 +40,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Pagination } from "@/components/ui/pagination";
+import { Pagination, usePageFor } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -68,7 +68,7 @@ const localDay = (offsetDays = 0) => {
 const CORRECTION_QUERY: QuerySpecs = {
   q: { kind: "search" },
   date: { kind: "range", from: "from", to: "to" },
-  department: { kind: "list", param: "departmentId" },
+  department: { kind: "list", param: "departmentId", uuid: true },
   status: {
     kind: "pair",
     param: "revoked",
@@ -106,7 +106,6 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
   const canW = mode === "manage";
   const router = useRouter();
 
-  const [page, setPage] = React.useState(1);
   const [per, setPer] = React.useState("25");
 
   /* Read from the catalogue; a role without it gets no department field
@@ -161,16 +160,12 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
       value: { from: localDay(-OPENING_DAYS), to: null },
     },
   ]);
-  const [filters, setUrlFilters] = useUrlFilters(fields, { initial: opening });
+  const [filters, setFilters] = useUrlFilters(fields, { initial: opening });
 
-  /* Paged by the API: a month is several hundred corrections. Any change to
-     what is asked for is a new result set, so it starts again at page 1 —
-     set here rather than in an effect, which would fetch the old page once. */
-  function setFilters(next: readonly Filter[]) {
-    setUrlFilters(next);
-    setPage(1);
-  }
   const filtered = filtersToQuery(filters, CORRECTION_QUERY);
+  /* Paged by the API: a month is several hundred corrections. Another filter or page size is
+     another result set, which starts at page 1 however it came about. */
+  const [page, setPage] = usePageFor(`${JSON.stringify(filtered)}|${per}`);
   const query = filtered
     ? ({ ...filtered, page, pageSize: Number(per) } as RosterCorrectionQuery)
     : null;
@@ -340,10 +335,7 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
             onPage={setPage}
             per={per}
             perOptions={["10", "25", "50"]}
-            onPer={(value) => {
-              setPer(value);
-              setPage(1);
-            }}
+            onPer={setPer}
           />
         </PanelFoot>
       </Panel>

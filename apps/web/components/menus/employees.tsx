@@ -71,12 +71,13 @@ import { useToast } from "@/components/ui/toast";
  */
 const EMPLOYEE_QUERY: QuerySpecs = {
   q: { kind: "search" },
-  department: { kind: "list", param: "departmentId" },
-  position: { kind: "list", param: "positionId" },
+  department: { kind: "list", param: "departmentId", uuid: true },
+  position: { kind: "list", param: "positionId", uuid: true },
   status: { kind: "list", param: "status" },
   simperType: {
     kind: "list",
     param: "simperTypeId",
+    uuid: true,
     emptyParam: "simperTypeEmpty",
   },
 };

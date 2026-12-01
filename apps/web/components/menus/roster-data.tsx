@@ -43,7 +43,7 @@ import { useToast } from "@/components/ui/toast";
  */
 const ROSTER_QUERY: QuerySpecs = {
   q: { kind: "search" },
-  department: { kind: "list", param: "departmentId" },
+  department: { kind: "list", param: "departmentId", uuid: true },
   status: {
     kind: "pair",
     param: "status",

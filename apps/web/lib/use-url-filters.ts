@@ -29,7 +29,9 @@ import {
  * corrections opens on the last seven days, and removing that chip means "all
  * dates" (`docs/table-filter-inventory.md` §4.2). It applies only when the
  * page opens on a URL that names no filter at all, and only until the first
- * change: after that the URL is the whole truth, an empty one included.
+ * change: after that the URL is the whole truth, an empty one included. A
+ * link followed to the same page (the sidebar entry, a pasted URL) is an
+ * opening too, and decides afresh.
  *
  * The caller's component reads `useSearchParams`, so its route must wrap it
  * in `<Suspense>` or the production build fails.
@@ -42,12 +44,26 @@ export function useUrlFilters(
   const pathname = usePathname();
   const query = params.toString();
 
-  /* Read once, at mount: the defaults are a starting view, not a rule. */
-  const [seed, setSeed] = React.useState<readonly Filter[] | null>(() =>
-    options.initial?.length && !carriesFilters(params, fields)
+  /* Read at an opening, not every render: the defaults are a starting view,
+     not a rule. */
+  const openingSeed = (opened: URLSearchParams) =>
+    options.initial?.length && !carriesFilters(opened, fields)
       ? options.initial
-      : null
+      : null;
+  const [seed, setSeed] = React.useState<readonly Filter[] | null>(() =>
+    openingSeed(params)
   );
+
+  /* A new URL that is not the one this hook last wrote is a link followed,
+     not an edit made here: the page opens on it again. Two states rather
+     than one, so the check holds whichever lands first, the write's own
+     state or the router's new URL. */
+  const [seen, setSeen] = React.useState(query);
+  const [written, setWritten] = React.useState<string | null>(null);
+  if (query !== seen) {
+    setSeen(query);
+    if (query !== written) setSeed(openingSeed(params));
+  }
 
   const filters = React.useMemo(
     () =>
@@ -67,6 +83,7 @@ export function useUrlFilters(
         next
       ).toString();
       if (qs === query) return;
+      setWritten(qs);
       // Built from this page's own pathname: nothing from the URL's contents
       // decides where this navigates.
       window.history.replaceState(

@@ -193,8 +193,12 @@ export function isComplete(field: FilterField, filter: Filter): boolean {
   }
 }
 
-/** Longest text a filter holds; the editor stops typing there too. */
-export const FILTER_TEXT_MAX = 200;
+/**
+ * Longest text a filter holds; the editor stops typing there too. The API's
+ * own cap on a search or text parameter (`MAX_SEARCH_LENGTH` in
+ * `apps/api/src/routes/list-filter.ts`), so what can be typed can be sent.
+ */
+export const FILTER_TEXT_MAX = 100;
 /** Most choices one filter holds. */
 export const FILTER_VALUES_MAX = 200;
 

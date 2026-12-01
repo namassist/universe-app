@@ -23,7 +23,17 @@ type Sent = string | boolean;
 
 export type QuerySpec =
   | { kind: "search" }
-  | { kind: "list"; param: string; emptyParam?: string }
+  | {
+      kind: "list";
+      param: string;
+      emptyParam?: string;
+      /**
+       * The values are ids the API checks as uuids: one that is not shaped
+       * like one (a hand-edited link) is left out rather than sent, since the
+       * API would refuse the whole list for it.
+       */
+      uuid?: boolean;
+    }
   | {
       kind: "pair";
       param: string;
@@ -38,6 +48,8 @@ export type QuerySpec =
 export type QuerySpecs = Readonly<Record<string, QuerySpec>>;
 
 export type ApiQuery = Record<string, Sent | string[]>;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** "Nothing can match": the one answer the API has no parameter for. */
 const IMPOSSIBLE = Symbol("impossible");
@@ -76,14 +88,16 @@ function oneQuery(
       if (filter.op === "contains") return { q: filter.value };
       if (filter.op === "ncontains") return { qNot: filter.value };
       return {};
-    case "list":
-      if ((filter.op === "any" || filter.op === "none") && filter.value.length)
-        return {
-          [filter.op === "any" ? spec.param : `${spec.param}Not`]: [
-            ...filter.value,
-          ],
-        };
-      return emptiness(spec.emptyParam, filter) ?? {};
+    case "list": {
+      if (filter.op !== "any" && filter.op !== "none")
+        return emptiness(spec.emptyParam, filter) ?? {};
+      const values = spec.uuid
+        ? filter.value.filter((v) => UUID.test(v))
+        : [...filter.value];
+      return values.length
+        ? { [filter.op === "any" ? spec.param : `${spec.param}Not`]: values }
+        : {};
+    }
     case "pair":
       return pairQuery(spec, filter);
     case "text":

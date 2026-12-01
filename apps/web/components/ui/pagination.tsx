@@ -56,6 +56,21 @@ function usePagination<T>(items: T[], defaultPer = "10") {
   };
 }
 
+/**
+ * The page of a list the server pages, back at 1 whenever `key` changes —
+ * the page's own filter edit and a link followed to the same route alike,
+ * which an event handler alone would miss. `key` names the result set (the
+ * filters as sent).
+ */
+function usePageFor(key: string): [number, (page: number) => void] {
+  const [state, setState] = React.useState({ key, page: 1 });
+  const setPage = React.useCallback(
+    (page: number) => setState({ key, page }),
+    [key]
+  );
+  return [state.key === key ? state.page : 1, setPage];
+}
+
 /* Kontrol lengkap footer tabel: baris-per-halaman + navigasi halaman */
 function Pagination({
   page,
@@ -150,4 +165,4 @@ function Pagination({
   );
 }
 
-export { Pagination, PageButton, usePagination };
+export { Pagination, PageButton, usePageFor, usePagination };
