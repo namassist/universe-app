@@ -2131,6 +2131,7 @@ export const id = {
   ttSearch: "Cari…",
   ttNoOption: "Tidak ada opsi yang cocok.",
   ttSelected: "{n} dipilih",
+  ttSelectedMax: "{n} dipilih, batas satu filter",
   ttPickEnd: "Pilih tanggal akhir",
   ttPickDate: "Pilih tanggal",
   ttSince: "sejak",

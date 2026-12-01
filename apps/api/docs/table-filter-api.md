@@ -375,10 +375,13 @@ picker adds the department to a name two departments share.
 4. ~~Make the exports accept the list query (§1.3). Record the change for
    Employees and Units in `docs/prd.md`.~~ Done 2026-12-01, with each endpoint
    in step 3.
-5. Web: move the seven pages to the toolbar. Then drop the API's `none`
+5. ~~Web: move the seven pages to the toolbar.~~ Done 2026-12-02, one
+   commit per page (Unit database, Employees, Roster data, Roster
+   corrections, Tickets, Monitoring tap, Report). Then drop the API's `none`
    sentinel once nothing sends it (dropped 2026-12-01, after Unit database
-   moved). (Tickets' `department` name parameter went
-   with the Tickets change.)
+   moved). (Tickets' `department` name parameter went with the Tickets
+   change.) The web caps a filter at the API's limits: 100 characters of
+   text and 50 choices.
 6. ~~Docs: `apps/api/docs/architecture.md` (the filter convention), `docs/prd.md`
    (the export change, and the Report header rule), and `docs/domain-map.md`
    for the Tickets endpoint change.~~ Done 2026-12-01; the convention is also

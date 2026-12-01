@@ -2135,6 +2135,7 @@ export const en: Dict = {
   ttSearch: "Search…",
   ttNoOption: "No matching option.",
   ttSelected: "{n} selected",
+  ttSelectedMax: "{n} selected, the most one filter holds",
   ttPickEnd: "Pick an end date",
   ttPickDate: "Pick a date",
   ttSince: "since",

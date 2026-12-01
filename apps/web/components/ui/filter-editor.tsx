@@ -7,6 +7,7 @@ import { formatRange, rangeIssue, type PresetKey } from "@/lib/date-range";
 import { fmt, useI18n, type Dict } from "@/lib/i18n";
 import {
   FILTER_TEXT_MAX,
+  FILTER_VALUES_MAX,
   isComplete,
   needsValue,
   normalize,
@@ -268,6 +269,9 @@ function ChoiceList({
     o.label.toLowerCase().includes(needle)
   );
   const searchable = field.options.length > MULTI_SEARCH_MIN;
+  /* At the cap the rest wait: what is picked is what is sent, not a list
+     cut short without saying so. */
+  const full = !field.single && chosen.length >= FILTER_VALUES_MAX;
   const toggle = (value: string) =>
     onChange(
       field.single
@@ -317,6 +321,7 @@ function ChoiceList({
                 <label className="flex h-9.5 cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-medium text-(--text-secondary) hover:bg-(--fill-hover) hover:text-(--text-primary)">
                   <Checkbox
                     radio={field.single}
+                    disabled={full && !chosen.includes(option.value)}
                     name={field.single ? `filter-${field.key}` : undefined}
                     checked={chosen.includes(option.value)}
                     onChange={() => toggle(option.value)}
@@ -366,7 +371,14 @@ function EditorHint({
   if (draft.op === "any" || draft.op === "none")
     return (
       <span className={hint}>
-        {draft.value.length ? fmt(t.ttSelected, { n: draft.value.length }) : ""}
+        {draft.value.length
+          ? fmt(
+              draft.value.length >= FILTER_VALUES_MAX
+                ? t.ttSelectedMax
+                : t.ttSelected,
+              { n: draft.value.length }
+            )
+          : ""}
       </span>
     );
   if (draft.op !== "range" || field.type !== "date") return <span />;

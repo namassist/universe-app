@@ -199,8 +199,12 @@ export function isComplete(field: FilterField, filter: Filter): boolean {
  * `apps/api/src/routes/list-filter.ts`), so what can be typed can be sent.
  */
 export const FILTER_TEXT_MAX = 100;
-/** Most choices one filter holds. */
-export const FILTER_VALUES_MAX = 200;
+/**
+ * Most choices one filter holds: the API's own cap on a list parameter
+ * (`MAX_FILTER_VALUES` in `apps/api/src/routes/list-filter.ts`), so what
+ * can be picked can be sent. The editor stops offering more there.
+ */
+export const FILTER_VALUES_MAX = 50;
 
 /**
  * The draft as it is stored: trimmed, ordered, within the size limits the
