@@ -3521,7 +3521,12 @@ department beside a name two departments share), status and SIMPER type
 data** (2026-12-01): search, department, status and the period as a month. **Roster corrections** (2026-12-01): search, an
 open-ended date range, department, status (in force or withdrawn) and the
 code a day was corrected to. It still opens on the last seven days, but only
-for a link that names no filter: removing that chip shows every date.
+for a link that names no filter: removing that chip shows every date. **Tiket**
+(2026-12-02): one day (required, back to today when its chip is removed),
+search, department, type, shift, status, unit and printer. Department, type,
+unit and printer offer "kosong": a NIK the register does not know, a slip
+printed before the type line existed, a spare's slip with no seat, a slip
+that never reached a printer.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

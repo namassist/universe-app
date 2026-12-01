@@ -1834,12 +1834,7 @@ export const en: Dict = {
   tkSub:
     "Muster tickets issued that day. Filter by department, name, operator type or shift, and reprint one yourself if it never reached the person's hand.",
   tkSearchPh: "NIK or name",
-  tkSearchAria: "Search tickets",
-  tkRoleAria: "Operator type",
-  tkRoleAll: "All types",
   tkRoleStanding: "Standing",
-  tkShiftAll: "All shifts",
-  tkStatusAria: "Print status",
   tkStPrinted: "Printed",
   tkStFailed: "Failed",
   tkStDry: "Dry print",

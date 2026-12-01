@@ -15,9 +15,17 @@ import { fmt, menuLabel, useI18n } from "@/lib/i18n";
 import {
   ticketPrintersQueryOptions,
   ticketsQueryOptions,
-  type TicketFilters,
+  type TicketQuery,
 } from "@/lib/queries/tickets";
 import { siteDay } from "@/lib/site-clock";
+import {
+  canClear,
+  clearFilters,
+  type Filter,
+  type FilterField,
+} from "@/lib/table-filter";
+import { filtersToQuery, type QuerySpecs } from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,17 +37,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -50,10 +49,36 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
-/** The site's day, not UTC's: before 08:00 WITA those differ. */
-const today = () => siteDay();
+/**
+ * Which API parameter each toolbar field speaks
+ * (`apps/api/docs/table-filter-api.md` §2.5).
+ */
+const TICKET_QUERY: QuerySpecs = {
+  date: { kind: "day", param: "date" },
+  q: { kind: "search" },
+  department: {
+    kind: "list",
+    param: "departmentId",
+    emptyParam: "departmentEmpty",
+  },
+  role: { kind: "list", param: "role", emptyParam: "roleEmpty" },
+  shift: {
+    kind: "pair",
+    param: "shift",
+    values: { day: "day", night: "night" },
+  },
+  status: { kind: "list", param: "status" },
+  unit: {
+    kind: "text",
+    param: "unit",
+    isParam: "unitIs",
+    emptyParam: "unitEmpty",
+  },
+  printer: { kind: "list", param: "printerId", emptyParam: "printerEmpty" },
+};
 
 /**
  * The slips, and the ones still owed.
@@ -66,60 +91,136 @@ const today = () => siteDay();
 export function TicketsMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
-  const [date, setDate] = React.useState(today());
   const canW = mode === "manage";
   const queryClient = useQueryClient();
 
-  const [department, setDepartment] = React.useState("");
-  const [role, setRole] = React.useState("");
-  const [shift, setShift] = React.useState("");
-  const [status, setStatus] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [per, setPer] = React.useState("50");
+
+  /* The site's day, not UTC's: before 08:00 WITA those differ. Read once, so
+     midnight does not move a list somebody is reading. */
+  const [today] = React.useState(siteDay);
+
+  /* Every active printer, the same list a reprint chooses from. */
+  const printersQ = useQuery(ticketPrintersQueryOptions());
+
+  /* The department options come with the list (the whole day's, so picking
+     one does not empty the list you would pick another from), but the
+     fields are needed before the list is asked for: they are the last
+     answer's, held here. */
+  const [dayDepartments, setDayDepartments] = React.useState<
+    readonly { id: string; name: string }[]
+  >([]);
+
+  const fields = React.useMemo<FilterField[]>(
+    () => [
+      /* Always one day; removing the chip goes back to today. */
+      {
+        key: "date",
+        label: t.lblDate,
+        type: "date",
+        mode: "day",
+        max: today,
+        required: true,
+        default: {
+          key: "date",
+          op: "range",
+          value: { from: today, to: today },
+        },
+      },
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.tkSearchPh,
+      },
+      /* Empty for a NIK the register does not know. */
+      {
+        key: "department",
+        label: t.thDept,
+        type: "multi",
+        nullable: true,
+        options: dayDepartments.map((d) => ({ value: d.id, label: d.name })),
+      },
+      /* Empty on a slip printed before the line existed. */
+      {
+        key: "role",
+        label: t.thType,
+        type: "multi",
+        nullable: true,
+        options: [
+          { value: "standing", label: t.tkRoleStanding },
+          { value: "spare", label: t.cmSpare },
+        ],
+      },
+      {
+        key: "shift",
+        label: t.thShift,
+        type: "multi",
+        options: [
+          { value: "day", label: t.shiftDay },
+          { value: "night", label: t.shiftNight },
+        ],
+      },
+      {
+        key: "status",
+        label: t.thStatus,
+        type: "multi",
+        options: [
+          { value: "printed", label: t.tkStPrinted },
+          { value: "failed", label: t.tkStFailed },
+          { value: "dry", label: t.tkStDry },
+        ],
+      },
+      /* A spare's slip has no seat, so "kosong" finds the spares'. */
+      {
+        key: "unit",
+        label: t.cmUnit,
+        type: "text",
+        nullable: true,
+        ops: ["contains", "is", "empty", "filled"],
+      },
+      {
+        key: "printer",
+        label: t.cmPrinter,
+        type: "multi",
+        nullable: true,
+        options: (printersQ.data ?? []).map((p) => ({
+          value: p.id,
+          label: p.name,
+        })),
+      },
+    ],
+    [t, today, dayDepartments, printersQ.data]
+  );
+  const [filters, setUrlFilters] = useUrlFilters(fields);
 
   /* Paged by the API: a muster day is more than a thousand slips. Any change
      to what is asked for is a new result set, so it starts again at page 1 —
      set here rather than in an effect, which would fetch the old page once. */
-  const refilter = (set: (value: string) => void) => (value: string) => {
-    set(value);
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
     setPage(1);
-  };
-
-  /* The search runs server-side, so it is debounced rather than sent per
-     keystroke. */
-  const [typed, setTyped] = React.useState("");
-  const [q, setQ] = React.useState("");
-  React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setQ(typed.trim());
-      setPage(1);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [typed]);
-
-  /* An empty select means "all", which is an absent parameter rather than an
-     empty one — the API reads a blank string as a value to match. */
-  const filters: TicketFilters = React.useMemo(
-    () => ({
-      ...(q ? { q } : {}),
-      ...(department ? { departmentId: department } : {}),
-      ...(role ? { role: role as "standing" | "spare" } : {}),
-      ...(shift ? { shift: shift as "day" | "night" } : {}),
-      ...(status ? { status: status as "printed" | "failed" | "dry" } : {}),
-      page,
-      pageSize: Number(per),
-    }),
-    [q, department, role, shift, status, page, per]
-  );
+  }
+  const filtered = filtersToQuery(filters, TICKET_QUERY);
+  const query = filtered
+    ? ({ ...filtered, page, pageSize: Number(per) } as TicketQuery)
+    : null;
 
   /* The previous page stays on screen while the next loads, rather than the
      table blinking empty on every turn and every ten-second refresh. */
   const ticketsQ = useQuery({
-    ...ticketsQueryOptions(date, filters),
+    ...ticketsQueryOptions(query),
     placeholderData: keepPreviousData,
   });
   const tickets = ticketsQ.data;
   const pageCount = Math.max(1, Math.ceil((tickets?.total ?? 0) / Number(per)));
+
+  /* Kept from the last answer that asked the API: an impossible filter's
+     empty answer has no departments, and would take the field's away. */
+  const answered = query ? tickets?.departments : undefined;
+  if (answered && answered !== dayDepartments) setDayDepartments(answered);
 
   /* The ticket a reprint is being asked for, and where it should go. "" is
      the printer the slip first went to; anything else is a printer chosen
@@ -128,10 +229,6 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
     null
   );
   const [printerChoice, setPrinterChoice] = React.useState("");
-  const printersQ = useQuery({
-    ...ticketPrintersQueryOptions(),
-    enabled: reprintFor !== null,
-  });
 
   const reprint = useMutation({
     mutationFn: async (input: { id: string; printerId: string }) => {
@@ -159,71 +256,14 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
       <PageTitle title={menuLabel(t, "tiket")} sub={t.tkSub} />
 
       <Panel>
-        <Toolbar>
-          <ToolbarGroup>
-            <Input
-              type="date"
-              value={date}
-              max={today()}
-              onChange={(e) => refilter(setDate)(e.target.value || today())}
-              className="w-[170px]"
-            />
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.tkSearchPh}
-              aria-label={t.tkSearchAria}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              onClear={() => setTyped("")}
-            />
-            {/* Options come from the whole day, so picking one department does
-                not empty the list you would use to pick another. */}
-            <Select
-              wrapperClassName="w-[210px]"
-              value={department}
-              onChange={(e) => refilter(setDepartment)(e.target.value)}
-              aria-label={t.thDept}
-            >
-              <option value="">{t.allDepts}</option>
-              {(tickets?.departments ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              wrapperClassName="w-[170px]"
-              value={role}
-              onChange={(e) => refilter(setRole)(e.target.value)}
-              aria-label={t.tkRoleAria}
-            >
-              <option value="">{t.tkRoleAll}</option>
-              <option value="standing">{t.tkRoleStanding}</option>
-              <option value="spare">{t.cmSpare}</option>
-            </Select>
-            <Select
-              wrapperClassName="w-[150px]"
-              value={shift}
-              onChange={(e) => refilter(setShift)(e.target.value)}
-              aria-label={t.thShift}
-            >
-              <option value="">{t.tkShiftAll}</option>
-              <option value="day">{t.shiftDay}</option>
-              <option value="night">{t.shiftNight}</option>
-            </Select>
-            <Select
-              wrapperClassName="w-[170px]"
-              value={status}
-              onChange={(e) => refilter(setStatus)(e.target.value)}
-              aria-label={t.tkStatusAria}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="printed">{t.tkStPrinted}</option>
-              <option value="failed">{t.tkStFailed}</option>
-              <option value="dry">{t.tkStDry}</option>
-            </Select>
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={today}
+          />
+        </TableToolbar>
 
         <TicketsView
           data={tickets}
@@ -234,6 +274,11 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             setReprintFor(row);
           }}
           busy={reprint.isPending}
+          onClear={
+            canClear(fields, filters)
+              ? () => setFilters(clearFilters(fields))
+              : undefined
+          }
         />
 
         <PanelFoot>
@@ -252,7 +297,10 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             onPage={setPage}
             per={per}
             perOptions={["25", "50", "100"]}
-            onPer={refilter(setPer)}
+            onPer={(value) => {
+              setPer(value);
+              setPage(1);
+            }}
           />
         </PanelFoot>
       </Panel>
@@ -340,6 +388,7 @@ function TicketsView({
   canW,
   onReprint,
   busy,
+  onClear,
 }: {
   data?: {
     printing: boolean;
@@ -364,6 +413,8 @@ function TicketsView({
   canW: boolean;
   onReprint: (row: ReprintTarget) => void;
   busy: boolean;
+  /** Offered on an empty list when a filter can be taken away. */
+  onClear?: () => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = React.useState<string | null>(null);
@@ -375,7 +426,13 @@ function TicketsView({
         icon={<Printer className="text-(--text-tertiary)" />}
         title={t.tkEmptyT}
         body={loading ? t.cmLoading : t.tkEmptyB}
-      />
+      >
+        {!loading && onClear ? (
+          <Button variant="secondary" className="mx-auto" onClick={onClear}>
+            {t.ttClearAllFilters}
+          </Button>
+        ) : null}
+      </StateBox>
     );
 
   /* A failure is the only row that needs somebody to do something. */

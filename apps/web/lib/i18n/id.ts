@@ -1832,12 +1832,7 @@ export const id = {
   tkSub:
     "Tiket muster yang terbit hari itu. Saring per departemen, nama, jenis operator atau shift, lalu cetak ulang sendiri kalau ada yang tidak sampai ke tangan orangnya.",
   tkSearchPh: "NIK atau nama",
-  tkSearchAria: "Cari tiket",
-  tkRoleAria: "Jenis operator",
-  tkRoleAll: "Semua jenis",
   tkRoleStanding: "Tetap",
-  tkShiftAll: "Semua shift",
-  tkStatusAria: "Status cetak",
   tkStPrinted: "Tercetak",
   tkStFailed: "Gagal",
   tkStDry: "Cetak kering",

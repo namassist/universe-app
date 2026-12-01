@@ -208,6 +208,13 @@ is the state before the move.
 
 `components/menus/tickets.tsx` · the toolbar has no title
 
+**Moved to the Table Toolbar (2026-12-02).** Fields: date (one day,
+required, back to today when removed), search, department (the day's, with
+"kosong"), type (with "kosong" for pre-field slips), shift, status, unit
+(contains, is, "kosong" for the spares' slips) and printer (the active
+printers, with "kosong"); in the URL, sent as the API's paged list query.
+The table below is the state before the move.
+
 **Columns:** Jam absen · NIK · Nama · Departemen · Jenis · Shift · Unit · Status · Printer · Aksi.
 
 **Data:** `GET /v1/tickets?date&q&department&role&shift&status`. **All filters run on the server.** The list refreshes every 10 s, and the search is debounced by 300 ms.
