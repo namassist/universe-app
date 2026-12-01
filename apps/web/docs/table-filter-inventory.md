@@ -122,6 +122,11 @@ Note: when the table is empty, the page checks the other filters with the shift 
 
 `components/menus/employees.tsx` · panel title "Data Karyawan"
 
+**Moved to the Table Toolbar (2026-12-01).** Fields: search, department,
+position (by id; a shared name carries its department), status, SIMPER type
+(`kosong` for none); in the URL, and the export takes the same query. The
+table below is the state before the move.
+
 **Columns:** Nama · NIK · Departemen · Posisi · SIMPER · Status · Aksi.
 
 **Data:** `GET /v1/employees?q&departmentId&status`. **All filters run on the server.** The search is debounced (`SEARCH_DEBOUNCE_MS`).

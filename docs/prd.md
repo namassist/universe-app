@@ -3515,7 +3515,9 @@ list had "Aset global perusahaan"), class, type, model, brand, qualification
 code, status and FTW, and they live in the URL. Export writes the rows the
 filters leave. The choices come from the master catalogues, as the
 department list already did, so a role without a catalogue grant sees those
-fields with no options.
+fields with no options. **Employees** (2026-12-01): search, department, position (by id, with the
+department beside a name two departments share), status and SIMPER type
+(with "kosong"); the export writes the rows the filters leave.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

@@ -27,8 +27,8 @@ import {
 
 import { errorMessage, fetchBlob } from "@/lib/api";
 import { menuLabel, reportDescription, reportLabel, useI18n } from "@/lib/i18n";
+import { positionOptions } from "@/lib/position-choices";
 import {
-  positionOptions,
   reportDepartmentsQueryOptions,
   reportParams,
   reportQueryOptions,

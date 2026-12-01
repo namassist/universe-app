@@ -3,27 +3,38 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Download,
-  Eye,
-  Pencil,
-  Plus,
-  Search,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { Eye, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 
 import type { EmployeeStatus } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { positionOptions } from "@/lib/position-choices";
 import {
   employeesQueryOptions,
   photoUrl,
+  type EmployeeQuery,
   type EmployeeRow,
 } from "@/lib/queries/employees";
-import { masterQueryOptions } from "@/lib/queries/master";
+import {
+  masterQueryOptions,
+  recordParentId,
+  type MasterRecord,
+} from "@/lib/queries/master";
+import { siteDay } from "@/lib/site-clock";
+import {
+  canClear,
+  clearFilters,
+  type Filter,
+  type FilterField,
+} from "@/lib/table-filter";
+import {
+  filtersToQuery,
+  queryToParams,
+  type QuerySpecs,
+} from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -35,17 +46,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -56,10 +57,33 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
-/** Long enough not to fire on every keystroke, short enough to feel live. */
-const SEARCH_DEBOUNCE_MS = 250;
+/**
+ * Which API parameter each toolbar field speaks
+ * (`apps/api/docs/table-filter-api.md` §2.1).
+ */
+const EMPLOYEE_QUERY: QuerySpecs = {
+  q: { kind: "search" },
+  department: { kind: "list", param: "departmentId" },
+  position: { kind: "list", param: "positionId" },
+  status: { kind: "list", param: "status" },
+  simperType: {
+    kind: "list",
+    param: "simperTypeId",
+    emptyParam: "simperTypeEmpty",
+  },
+};
+
+/** A catalogue's active rows as a filter's choices. */
+const choices = (rows: readonly MasterRecord[] | undefined) =>
+  (rows ?? []).map((r) => ({ value: r.id, label: r.name }));
 
 /** How close to expiry a permit has to be before the badge says so. */
 const EXPIRING_DAYS = 60;
@@ -76,10 +100,11 @@ function simperVariant(exp: string): BadgeVariant {
 /**
  * The employee register.
  *
- * Search, the status filter, and the department filter are served by the API
- * rather than applied to a full list here (design D12): the search has to reach
- * the joined catalogue names, which the browser has no index for, and a real
- * site's register is hundreds to thousands of rows.
+ * The Table Toolbar's filters are served by the API rather than applied to a
+ * full list here (design D12): the search has to reach the joined catalogue
+ * names, which the browser has no index for, and a real site's register is
+ * hundreds to thousands of rows. They live in the URL, so a filtered view is a
+ * link.
  *
  * There is no `cuti` option any more (design D7). Leave is dated and belongs to
  * the roster; an employment status has no date and cannot answer "until when",
@@ -93,29 +118,78 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const base = `/employees`;
   const canW = mode === "manage";
 
-  const [q, setQ] = React.useState("");
-  const [debouncedQ, setDebouncedQ] = React.useState("");
-  const [status, setStatus] = React.useState("");
-  const [departmentId, setDepartmentId] = React.useState("");
   const [delTarget, setDelTarget] = React.useState<EmployeeRow | null>(null);
 
-  React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQ(q), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [q]);
-
-  const employeesQ = useQuery(
-    employeesQueryOptions({
-      ...(debouncedQ.trim() ? { q: debouncedQ.trim() } : {}),
-      ...(departmentId ? { departmentId } : {}),
-      ...(status ? { status: status as EmployeeStatus } : {}),
-    })
-  );
-  const rows = React.useMemo(() => employeesQ.data ?? [], [employeesQ.data]);
-
-  // Active rows only: a retired department is not something anyone filters for,
-  // and the employees still in it keep showing its name in their own column.
+  // Active rows only: a retired catalogue entry is not something anyone
+  // filters for, and the people still holding it keep showing its name in
+  // their own column.
   const departments = useQuery(masterQueryOptions("departemen", true));
+  const positions = useQuery(masterQueryOptions("jabatan", true));
+  const simperTypes = useQuery(masterQueryOptions("simper", true));
+  /* A choice in the URL is checked against its field's options, so the list
+     waits for them rather than asking once unfiltered and again filtered. */
+  const optionsSettled = [departments, positions, simperTypes].every(
+    (c) => !c.isPending
+  );
+
+  const fields = React.useMemo<FilterField[]>(() => {
+    const deptName = new Map(
+      (departments.data ?? []).map((d) => [d.id, d.name])
+    );
+    return [
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.searchEmp,
+      },
+      {
+        key: "department",
+        label: t.thDept,
+        type: "multi",
+        options: choices(departments.data),
+      },
+      {
+        key: "position",
+        label: t.thPos,
+        type: "multi",
+        /* By id; a name two departments share says which one it is. */
+        options: positionOptions(
+          (positions.data ?? []).map((p) => ({
+            id: p.id,
+            name: p.name,
+            department: deptName.get(recordParentId(p)) ?? "",
+          }))
+        ),
+      },
+      {
+        key: "status",
+        label: t.thStatus,
+        type: "multi",
+        options: [
+          { value: "aktif", label: t.stAktif },
+          { value: "standby", label: t.stStandby },
+          { value: "nonaktif", label: t.stNonaktif },
+        ],
+      },
+      {
+        key: "simperType",
+        label: t.cmSimper,
+        type: "multi",
+        nullable: true,
+        options: choices(simperTypes.data),
+      },
+    ];
+  }, [t, departments.data, positions.data, simperTypes.data]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const query = filtersToQuery(filters, EMPLOYEE_QUERY) as EmployeeQuery | null;
+
+  const employeesQ = useQuery({
+    ...employeesQueryOptions(query),
+    enabled: optionsSettled,
+  });
+  const rows = React.useMemo(() => employeesQ.data ?? [], [employeesQ.data]);
 
   const del = useMutation({
     mutationFn: async (row: EmployeeRow) => {
@@ -137,7 +211,11 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     try {
       // fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
       // mangles the workbook past recovery (lib/api.ts).
-      const blob = await fetchBlob("/v1/employees/export");
+      // The rows the filters leave, as the list shows them (§1.3).
+      const params = query ? queryToParams(query).toString() : "";
+      const blob = await fetchBlob(
+        `/v1/employees/export${params ? `?${params}` : ""}`
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -154,13 +232,13 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     }
   }
 
-  function resetFilters() {
-    setQ("");
-    setStatus("");
-    setDepartmentId("");
-  }
-
   const pg = usePagination(rows);
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   function statusBadge(row: EmployeeRow) {
     const map: Record<EmployeeStatus, { v: BadgeVariant; l: string }> = {
@@ -197,46 +275,14 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.empListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[280px]"
-              placeholder={t.searchEmp}
-              aria-label={t.searchEmp}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onClear={() => setQ("")}
-              clearLabel={t.clearSearch}
-            />
-            <Select
-              wrapperClassName="w-[190px]"
-              aria-label={t.allDepts}
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">{t.allDepts}</option>
-              {(departments.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              wrapperClassName="w-[160px]"
-              aria-label={t.thStatus}
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="aktif">{t.stAktif}</option>
-              <option value="standby">{t.stStandby}</option>
-              <option value="nonaktif">{t.stNonaktif}</option>
-            </Select>
-            <Button variant="secondary" onClick={exportSheet}>
-              <Download />
-              {t.export}
-            </Button>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+          <ToolbarActions>
             {/* A page of its own, as every other import is: the flow carries
                 two tables and should not push this list off the screen. */}
             {canW ? (
@@ -248,10 +294,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                 {t.udbImport}
               </Button>
             ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+            <ToolbarExport
+              rows={rows.length}
+              formats={["xlsx"]}
+              onExport={exportSheet}
+            />
+          </ToolbarActions>
+        </TableToolbar>
 
-        {employeesQ.isPending ? (
+        {employeesQ.isPending || !optionsSettled ? (
           <TableSkeleton rows={8} />
         ) : pg.rows.length ? (
           <Table>
@@ -346,13 +397,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
             title={t.noResTitle}
             body={t.empEmptyB}
           >
-            <Button
-              variant="secondary"
-              className="mx-auto"
-              onClick={resetFilters}
-            >
-              {t.empResetF}
-            </Button>
+            {canClear(fields, filters) ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => setFilters(clearFilters(fields))}
+              >
+                {t.empResetF}
+              </Button>
+            ) : null}
           </StateBox>
         )}
 

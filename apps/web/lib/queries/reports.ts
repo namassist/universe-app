@@ -66,27 +66,6 @@ export const reportParams = (filter: ReportFilter): URLSearchParams =>
     )
   );
 
-export type PositionChoice = { id: string; name: string; department: string };
-
-/**
- * The position picker's options. Two departments may each have a position of
- * the same name; only those get their department beside the name, so the
- * common case reads as before.
- */
-export function positionOptions(
-  positions: readonly PositionChoice[]
-): { value: string; label: string }[] {
-  const seen = new Map<string, number>();
-  for (const p of positions) seen.set(p.name, (seen.get(p.name) ?? 0) + 1);
-  return positions.map((p) => ({
-    value: p.id,
-    label:
-      seen.get(p.name)! > 1 && p.department
-        ? `${p.name} · ${p.department}`
-        : p.name,
-  }));
-}
-
 export const reportQueryOptions = (filter: ReportFilter) => {
   const query = reportQuery(filter);
   return queryOptions({
