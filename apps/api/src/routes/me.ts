@@ -26,6 +26,7 @@ import { requireSelf } from "../auth/macro";
 import { currentShift } from "../current-shift";
 import { db, schema } from "../db";
 import { myShift } from "../my-shift";
+import { NOT_ALLOCATED_REASONS } from "../not-allocated";
 import { attendanceRows, ftwListRows, lastSyncedAt } from "./ingest-sync";
 import { myNotifications } from "../person-notify";
 import { registerDevice, unregisterDevice } from "../push/devices";
@@ -91,6 +92,8 @@ export const MyShiftSchema = t.Object({
   status: t.UnionEnum(["holder", "spare", "off", "not-allocated"]),
   reason: t.Nullable(
     t.UnionEnum([
+      /* Only with `not-allocated`: which half of "allocatable" fails. */
+      ...NOT_ALLOCATED_REASONS,
       "breakdown",
       "not-in-fleet",
       "ineligible",

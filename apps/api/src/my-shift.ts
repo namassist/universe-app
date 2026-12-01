@@ -36,6 +36,7 @@ import {
 import { currentShift, type ShiftNow } from "./current-shift";
 import { db, schema } from "./db";
 import { takesPartInAllocation } from "./fleet-scope";
+import { notAllocatedReason, type NotAllocatedReason } from "./not-allocated";
 import { ftwDeadline, judgeFtw, type FtwVerdict } from "./readiness";
 import { rosterDayInForce } from "./roster-in-force";
 import {
@@ -93,8 +94,8 @@ export type ShownSeat = Seat & {
 };
 
 export type StandingInput = {
-  /** `aktif`, in a position allocation is about. */
-  allocatable: boolean;
+  /** Null when allocation is about this person; else which half fails. */
+  notAllocated: NotAllocatedReason | null;
   /** The roster in force says `D` (day) or `N` (night) for this shift. */
   rostered: boolean;
   plan: PlanFacts;
@@ -104,6 +105,7 @@ export type StandingInput = {
 };
 
 export type StandingReason =
+  | NotAllocatedReason
   | "breakdown"
   | "not-in-fleet"
   | "ineligible"
@@ -147,13 +149,16 @@ export function standing(input: StandingInput): Standing {
     refusal: string | null = null
   ): Standing => ({ phase, status, reason, refusal, planUnit, seat });
 
-  if (!input.allocatable) return answer("not-allocated");
-
   /* A seat on the board outranks the roster: a late arrival or a call-in
      reaches a unit only by hand, and the app must not read "off" while the
      board says otherwise (code review, 2026-10-17). */
   const boardSeat = input.board?.seat ?? null;
+  /* Off before not-allocated: not working today is true of anybody, and
+     hiding it behind not-allocated read "Masuk Shift D" to a standby
+     operator, or a clerk, on their OFF day (2026-12-01). */
   if (!input.rostered && !boardSeat) return answer("off");
+
+  if (input.notAllocated) return answer("not-allocated", input.notAllocated);
 
   if (input.board) {
     const seat = boardSeat;
@@ -281,10 +286,14 @@ export async function myShift(nik: string, now: Date): Promise<MyShift | null> {
     ? await personShift(person.id, running)
     : { target: running, roster: null, rostered: false };
 
-  const allocatable =
-    !!person &&
-    person.statusValue === "aktif" &&
-    person.fleetAllocation === true;
+  /* A NIK the register does not hold has no roster either, so it reads
+     off before this is asked. */
+  const notAllocated = person
+    ? notAllocatedReason({
+        status: person.statusValue,
+        fleetAllocation: person.fleetAllocation,
+      })
+    : "position-not-allocated";
 
   const [plan, board, secondFingerAt, ftwGate, ftwRow, tap, gates, withdrawn] =
     await Promise.all([
@@ -314,7 +323,7 @@ export async function myShift(nik: string, now: Date): Promise<MyShift | null> {
     !!secondFingerAt && localStamp(now) >= `${target.date} ${secondFingerAt}`;
 
   const stood = standing({
-    allocatable,
+    notAllocated,
     rostered,
     plan,
     board,

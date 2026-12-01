@@ -22,7 +22,7 @@ const seat = {
 const base = {
   placed: null,
   rostered: true,
-  spareEligible: true,
+  notAllocated: null,
   boardBuilt: false,
   ride: null,
 };
@@ -36,6 +36,7 @@ describe("where the card sends somebody", () => {
       area: "PONDOK KASTURI",
       bus: "UD BU 04",
       unitSource: "board",
+      unitReason: null,
     });
   });
 
@@ -47,6 +48,7 @@ describe("where the card sends somebody", () => {
       area: "PONDOK KASTURI",
       bus: "UD BU 04",
       unitSource: "plan",
+      unitReason: null,
     });
   });
 
@@ -72,6 +74,7 @@ describe("where the card sends somebody", () => {
       area: "POOL",
       bus: "BU 01, BU 02",
       unitSource: "board",
+      unitReason: null,
     });
   });
 
@@ -83,6 +86,7 @@ describe("where the card sends somebody", () => {
       area: null,
       bus: null,
       unitSource: "plan",
+      unitReason: null,
     });
   });
 
@@ -93,10 +97,42 @@ describe("where the card sends somebody", () => {
     expect(
       cardSeat({
         ...base,
-        spareEligible: false,
+        notAllocated: "position-not-allocated" as const,
         ride: { buses: ["BU 01"], area: "POOL" },
       })
-    ).toEqual({ unit: null, area: null, bus: null, unitSource: null });
+    ).toEqual({
+      unit: null,
+      area: null,
+      bus: null,
+      unitSource: null,
+      unitReason: "position-not-allocated",
+    });
+  });
+
+  /* An Operator DT on standby: the board never seats them, and the card says
+     why, so a supervisor can tell standby from a position outside allocation
+     (2026-12-01). */
+  test("a standby employee holds nothing, and the card says it is their status", () => {
+    expect(
+      cardSeat({ ...base, notAllocated: "employee-not-active" as const })
+    ).toEqual({
+      unit: null,
+      area: null,
+      bus: null,
+      unitSource: null,
+      unitReason: "employee-not-active",
+    });
+  });
+
+  /* Not working today comes first, as on the operator's own Home. */
+  test("off is named before not-allocated", () => {
+    expect(
+      cardSeat({
+        ...base,
+        rostered: false,
+        notAllocated: "employee-not-active" as const,
+      }).unitReason
+    ).toBe("off");
   });
 
   /* Off, travelling, on leave: the board never takes them, so neither SPARE
@@ -109,13 +145,25 @@ describe("where the card sends somebody", () => {
         boardBuilt: true,
         ride: { buses: ["BU 01"], area: "POOL" },
       })
-    ).toEqual({ unit: null, area: null, bus: null, unitSource: null });
+    ).toEqual({
+      unit: null,
+      area: null,
+      bus: null,
+      unitSource: null,
+      unitReason: "off",
+    });
   });
 
   test("not rostered, the plan's seat is not theirs today", () => {
     expect(
       cardSeat({ ...base, rostered: false, placed: { seat, source: "plan" } })
-    ).toEqual({ unit: null, area: null, bus: null, unitSource: null });
+    ).toEqual({
+      unit: null,
+      area: null,
+      bus: null,
+      unitSource: null,
+      unitReason: "off",
+    });
   });
 
   /* A call-in reaches a unit only by hand, and the board's word outranks the
@@ -134,6 +182,7 @@ describe("where the card sends somebody", () => {
         area: "PONDOK KASTURI",
         bus: "UD BU 04",
         unitSource: source,
+        unitReason: null,
       });
   });
 });

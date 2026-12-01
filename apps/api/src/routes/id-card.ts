@@ -25,6 +25,7 @@ import { currentShift } from "../current-shift";
 import { db, schema } from "../db";
 import { cardSeat, simperCodes } from "../id-card";
 import { personShift } from "../my-shift";
+import { notAllocatedReason } from "../not-allocated";
 import { rosterDayInForce } from "../roster-in-force";
 import type { ShiftKind } from "@universe/contracts";
 import { normalizeNik } from "../sources/nik";
@@ -177,6 +178,7 @@ export const idCardRoutes = new Elysia({
           upcomingRoster: [],
           unit: null,
           unitSource: null,
+          unitReason: null,
           unitClassName: null,
           unitTypeName: null,
           unitKind: null,
@@ -215,13 +217,10 @@ export const idCardRoutes = new Elysia({
           ),
       ]);
 
-      /* `=== true` because the join is a left one: a person whose position
-         row is missing reads null, which is not "allocation is about him". */
-      const spareEligible =
-        person.status === "aktif" && person.fleetAllocation === true;
+      const notAllocated = notAllocatedReason(person);
       /* The shift's board and the pool's ride are only asked for when the
          card can say SPARE: both are facts about the shift, not the person. */
-      const mayBeSpare = rostered && !seat && spareEligible;
+      const mayBeSpare = rostered && !seat && !notAllocated;
       const [boardBuilt, ride] = mayBeSpare
         ? await Promise.all([
             hasBoard(target.date, target.shift),
@@ -231,7 +230,7 @@ export const idCardRoutes = new Elysia({
       const seated = cardSeat({
         placed: seat,
         rostered,
-        spareEligible,
+        notAllocated,
         boardBuilt,
         ride,
       });

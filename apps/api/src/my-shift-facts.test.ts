@@ -395,7 +395,7 @@ describe("the plan's facts", () => {
     expect(facts!.refusal).toContain("SIMPER");
     expect(
       standing({
-        allocatable: true,
+        notAllocated: null,
         rostered: true,
         plan: facts,
         board: null,

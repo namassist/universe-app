@@ -30,7 +30,7 @@ const plan = (over: Partial<NonNullable<PlanFacts>> = {}): PlanFacts => ({
 });
 
 const before = (over: Partial<StandingInput> = {}): StandingInput => ({
-  allocatable: true,
+  notAllocated: null,
   rostered: true,
   plan: plan(),
   board: null,
@@ -107,10 +107,38 @@ describe("whoever the shift is not about", () => {
   });
 
   test("somebody allocation is not about holds nothing, not SPARE", () => {
-    expect(standing(before({ allocatable: false }))).toMatchObject({
+    expect(
+      standing(before({ notAllocated: "position-not-allocated" }))
+    ).toMatchObject({
       status: "not-allocated",
+      reason: "position-not-allocated",
       seat: null,
     });
+  });
+
+  /* An Operator DT on standby was told "your position is not allocated"
+     (2026-12-01): the reason is their status, and the app must say so. */
+  test("a standby employee is not allocated because of their status", () => {
+    expect(
+      standing(before({ notAllocated: "employee-not-active" }))
+    ).toMatchObject({
+      status: "not-allocated",
+      reason: "employee-not-active",
+      seat: null,
+    });
+  });
+
+  /* Off was hidden behind not-allocated: a standby operator, or anybody in a
+     position outside allocation, read "Masuk Shift D" on their OFF day
+     (2026-12-01). Not working today comes first, whoever they are. */
+  test("not rostered reads off, even for somebody not allocated", () => {
+    for (const notAllocated of [
+      "employee-not-active",
+      "position-not-allocated",
+    ] as const)
+      expect(standing(before({ notAllocated, rostered: false }))).toMatchObject(
+        { status: "off", reason: null, seat: null }
+      );
   });
 });
 

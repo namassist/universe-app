@@ -286,6 +286,8 @@ describe("what the card says", () => {
 describe("which shift the card is about", () => {
   const nikNext = digits();
   const nikOff = digits();
+  /* An Operator DT on standby, rostered to the running shift (2026-12-01). */
+  const nikStandby = digits();
   let running: ShiftNow;
   let next: ShiftNow;
   let positionId: string;
@@ -324,11 +326,13 @@ describe("which shift the card is about", () => {
     const people = await db
       .insert(schema.employees)
       .values(
-        [nikNext, nikOff].map((nik) => ({
+        [nikNext, nikOff, nikStandby].map((nik) => ({
           ...seed!,
           positionId,
           nik,
           name: `${tag} ${nik}`,
+          status:
+            nik === nikStandby ? ("standby" as const) : ("aktif" as const),
         }))
       )
       .returning({ id: schema.employees.id, nik: schema.employees.nik });
@@ -354,6 +358,13 @@ describe("which shift the card is about", () => {
         employeeId: idOf(nikNext),
         date: next.date,
         code: code(next),
+      },
+      /* Rostered and in an allocated position, but on standby. */
+      {
+        documentId: rosterId,
+        employeeId: idOf(nikStandby),
+        date: running.date,
+        code: code(running),
       },
       /* Off on both: the board never takes them. */
       {
@@ -396,6 +407,7 @@ describe("which shift the card is about", () => {
     roster: string | null;
     unit: string | null;
     unitSource: string | null;
+    unitReason: string | null;
     area: string | null;
     bus: string | null;
   };
@@ -421,6 +433,7 @@ describe("which shift the card is about", () => {
       .limit(1);
     expect(body.unit).toBe("SPARE");
     expect(body.unitSource).toBe(board ? "board" : "plan");
+    expect(body.unitReason).toBeNull();
   });
 
   test("a person off today is not called SPARE", async () => {
@@ -436,5 +449,19 @@ describe("which shift the card is about", () => {
       null,
       null,
     ]);
+    expect(body.unitReason).toBe("off");
+  });
+
+  /* The card said nothing at all for a standby operator: a supervisor could
+     not tell standby from a position outside allocation (2026-12-01). */
+  test("a standby operator holds nothing, and the card says it is their status", async () => {
+    const cookie = await makeUser("all");
+    const body = (await (
+      await get(`/id-card/${nikStandby}`, cookie)
+    ).json()) as Card;
+    expect(body.shift).toBe(running.shift);
+    expect(body.roster).toBe(running.shift === "day" ? "D" : "N");
+    expect(body.unit).toBeNull();
+    expect(body.unitReason).toBe("employee-not-active");
   });
 });

@@ -12,6 +12,7 @@
  */
 
 import { BOOTH_HEALTH } from "../fingerprint-health";
+import { NOT_ALLOCATED_REASONS } from "../not-allocated";
 import { t } from "elysia";
 import {
   ACCESS_MODES,
@@ -2186,6 +2187,12 @@ export const IdCardSchema = t.Object({
     t.UnionEnum(["board", "manual", "plan"] as const, {
       description:
         "Whose word `unit` is: `board` (the shift's board decided it, SPARE included), `manual` (placed by hand on the board), or `plan` (no board yet: the standing plan, not final). Null exactly when `unit` is.",
+    })
+  ),
+  unitReason: t.Nullable(
+    t.UnionEnum(["off", ...NOT_ALLOCATED_REASONS] as const, {
+      description:
+        "Why `unit` is null: `off` (not working on this shift: OFF, TRV, CR, leave…), `employee-not-active` (employee status standby or nonaktif), or `position-not-allocated` (a position allocation is not about). Checked in that order, as on the person's own /me/shift. Set exactly when `unit` is null and a shift is running; null otherwise.",
     })
   ),
   /** Null unless `unit` is a real unit: not `SPARE`, not null. */

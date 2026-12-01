@@ -9,6 +9,7 @@
  * Pure, so the tests never have to arrange a board or a clock.
  */
 
+import type { NotAllocatedReason } from "./not-allocated";
 import type { Seat } from "./ticket-rules";
 import type { SpareRide } from "./spare-ride";
 
@@ -19,21 +20,31 @@ import type { SpareRide } from "./spare-ride";
  */
 export type UnitSource = "board" | "manual" | "plan";
 
+/**
+ * Why the card names no unit: not working on the shift (`off`), or not in
+ * the running for one at all — the same reasons, in the same order, as the
+ * operator's own Home (`standing`).
+ */
+export type UnitReason = "off" | NotAllocatedReason;
+
 export type CardSeat = {
-  /** A unit code, "SPARE", or null when allocation is not about this person. */
+  /** A unit code, "SPARE", or null when the card names none. */
   unit: string | null;
   area: string | null;
   bus: string | null;
   /** Null exactly when `unit` is. */
   unitSource: UnitSource | null;
+  /** Set exactly when `unit` is null. */
+  unitReason: UnitReason | null;
 };
 
-const nothing: CardSeat = {
+const nothing = (unitReason: UnitReason): CardSeat => ({
   unit: null,
   area: null,
   bus: null,
   unitSource: null,
-};
+  unitReason,
+});
 
 /**
  * Where the card sends somebody, on the shift the card is about.
@@ -41,18 +52,19 @@ const nothing: CardSeat = {
  * Somebody not rostered to that shift — off, travelling, on leave — holds
  * neither SPARE nor their standing unit: the board never takes them (owner,
  * 2026-11-30). Only a seat the board itself gave them, a hand placement for
- * a call-in, still stands. A seat is its own unit, area and bus. Without one, an
- * operator the board could have used — active, in a position allocation is
+ * a call-in, still stands. A seat is its own unit, area and bus. Without one,
+ * an operator the board could have used — active, in a position allocation is
  * about — reads SPARE with the pool's buses and where they wait, exactly as
  * the slip prints it (owner, 2026-09-15); final once the shift's board exists,
- * the plan's word before. Everybody else holds nothing: a mechanic was never
- * in the running for a unit, and calling him SPARE would say the muster had
- * left him over.
+ * the plan's word before. Everybody else holds nothing, and the card says why:
+ * a standby operator and a mechanic were never in the running for a unit, and
+ * a supervisor has to tell the two apart (2026-12-01).
  */
 export function cardSeat(input: {
   placed: { seat: Seat; source: UnitSource } | null;
   rostered: boolean;
-  spareEligible: boolean;
+  /** Null when allocation is about this person: `notAllocatedReason`. */
+  notAllocated: NotAllocatedReason | null;
   boardBuilt: boolean;
   ride: SpareRide | null;
 }): CardSeat {
@@ -66,13 +78,16 @@ export function cardSeat(input: {
       area: placed.seat.area,
       bus: placed.seat.bus,
       unitSource: placed.source,
+      unitReason: null,
     };
-  if (!input.rostered || !input.spareEligible) return nothing;
+  if (!input.rostered) return nothing("off");
+  if (input.notAllocated) return nothing(input.notAllocated);
   return {
     unit: "SPARE",
     area: input.ride?.area ?? null,
     bus: input.ride?.buses.join(", ") || null,
     unitSource: input.boardBuilt ? "board" : "plan",
+    unitReason: null,
   };
 }
 

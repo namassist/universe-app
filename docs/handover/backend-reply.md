@@ -86,6 +86,20 @@ Label seperti "Rigid dump" untuk Status unit (Pengawas 6) bisa memakai `typeName
 - Orang yang tidak di-roster ke shift itu (`OFF`, `TRV`, `CR`, cuti, dan sebagainya) mendapat `unit: null`, bukan SPARE dan bukan unit PLAN-nya. Pengecualiannya adalah kursi yang benar-benar diberikan board, misalnya penempatan manual untuk orang yang dipanggil masuk. Kursi itu tetap tampil, sama seperti di Home-nya.
 - Field baru `unitSource` (nullable): `"board"` berarti sudah diputuskan board, termasuk SPARE. `"manual"` berarti ditempatkan admin di board. `"plan"` berarti board belum dibuat, unit masih dari PLAN dan belum final. Nilainya `null` tepat ketika `unit` null. Untuk `"plan"`, tampilkan "Rencana, belum final" seperti di Home, jangan "Final Validasi".
 
+## Alasan tidak dialokasikan (perbaikan 2026-12-01)
+
+Dua masalah ditemukan di lapangan pada 1 Des:
+
+- **Orang OFF terbaca "Masuk Shift D"** di Home kalau dia standby atau posisinya tidak dialokasi. Sekarang `/v1/me/shift` mengecek roster lebih dulu: siapa pun yang tidak masuk shift itu mendapat `status: "off"`. App tidak perlu diubah untuk perbaikan ini.
+- **Alasan `not-allocated` tidak dikirim**, sehingga app menulis "Posisimu tidak termasuk alokasi unit" ke semua Operator DT yang standby. Sekarang `reason` diisi bersama `status: "not-allocated"`:
+  - `employee-not-active`: status karyawan standby atau nonaktif. Usulan teks: "Status karyawan standby, belum dialokasikan".
+  - `position-not-allocated`: posisinya tidak termasuk alokasi unit. Teks yang sekarang tetap dipakai.
+  - Kalau keduanya berlaku, yang dikirim `employee-not-active`.
+
+Penting untuk build app lama: `reason` sekarang bisa berisi dua nilai baru, padahal dulu untuk `not-allocated` selalu `null`. Pastikan parser enum di app tidak crash saat menemui nilai yang belum dikenal, dan memperlakukannya seperti `null`.
+
+`GET /v1/id-card/{nik}` mendapat field baru `unitReason` (nullable). Field ini diisi tepat ketika `unit` null, dengan nilai `off`, `employee-not-active` atau `position-not-allocated` dan urutan yang sama seperti Home. Tampilkan teksnya di hasil scan saat tidak ada unit. Kasus `off` sudah ditangani app dari `roster`, jadi yang baru adalah dua alasan lainnya.
+
 ## Ditunda
 
 - Privasi, syarat & ketentuan, dan kontak bantuan: tetap dialog dummy sampai URL dan kontaknya ada.

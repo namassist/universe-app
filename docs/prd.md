@@ -1933,6 +1933,12 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   (decided, SPARE included once the shift's board exists), `manual` (placed by
   hand on the board) or `plan` (no board yet, not final). Null exactly when
   `unit` is. The app words `plan` "Rencana, belum final", as Home does.
+- **`unitReason`** (owner, 2026-12-01) says why the card names no unit:
+  `off` (not working on the shift), `employee-not-active` (status standby or
+  nonaktif) or `position-not-allocated` (a position allocation is not
+  about), checked in that order, the same order and words as Home's
+  `reason`. Set exactly when `unit` is null and a shift is running. Before
+  it, a standby Operator DT and a clerk read the same blank card.
 - **Check-in** is the first IN tap of that shift, read from the live taps, so
   it is right during the muster rather than a minute and a half late.
 - **Decoding** is the browser's own `BarcodeDetector` where it exists (Chrome
@@ -3163,10 +3169,17 @@ D14):
   the running shift if they are rostered to it, else the next one, so the
   evening before a day shift it is tomorrow's. It returns the phase (`plan`
   or `board`), the status (`holder`, `spare`, `off`, `not-allocated`), the
-  reason (`breakdown`, `not-in-fleet`, `ineligible` with the board's own
+  reason (`employee-not-active` or `position-not-allocated` with
+  `not-allocated`, naming which half of "allocatable" fails, 2026-12-01;
+  `breakdown`, `not-in-fleet`, `ineligible` with the board's own
   sentence, `partner-rostered`, `no-plan-seat`, `awaiting-second-finger`,
   `not-seated`), the standing unit, the seat, today's FTW verdict and the
   first tap. Null when the timeline cannot say which shift is running.
+  **`off` comes before `not-allocated`** (2026-12-01): not working today is
+  true of anybody, and checking allocation first read "Masuk Shift D" to a
+  standby operator, or a clerk, on their OFF day. A board seat still
+  outranks the roster. A NIK the register does not hold has no roster, so it
+  reads `off` too.
 - **`GET /v1/me/seats?from&to`**: past board seats, two months at most,
   only for shifts before the running one. The running shift and anything
   after it are `/me/shift`'s, held as the slip is.
