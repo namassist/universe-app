@@ -1893,6 +1893,14 @@ export const RosterCorrectionSchema = t.Object({
   revokedAt: t.Nullable(t.String()),
 });
 
+/** A page of corrections; `total` counts every one the filters match. */
+export const RosterCorrectionPageSchema = t.Object({
+  rows: t.Array(RosterCorrectionSchema),
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
+});
+
 /**
  * A page of the grid (design D8).
  *

@@ -25,6 +25,7 @@
 
 import {
   and,
+  count,
   desc,
   eq,
   gte,
@@ -47,6 +48,7 @@ import { localDate } from "../scheduler";
 import {
   ErrorSchema,
   RosterCodeSchema,
+  RosterCorrectionPageSchema,
   RosterCorrectionSchema,
   ValidationIssuesSchema,
 } from "./schemas";
@@ -60,8 +62,13 @@ const creator = alias(schema.users, "correction_creator");
 const revoker = alias(schema.users, "correction_revoker");
 
 const LIVE_INDEX = "roster_corrections_live_idx";
-/** The list is a working screen, not an archive; the newest are what matter. */
-const LIST_LIMIT = 500;
+/**
+ * The list pages rather than cuts: a month is several hundred corrections, and
+ * a cut list hid the oldest of a wide range without saying so. Same bounds as
+ * the roster grid.
+ */
+const DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 200;
 /** A picker, not a register: enough to find somebody by name or NIK. */
 const PEOPLE_LIMIT = 20;
 
@@ -201,23 +208,40 @@ export const rosterCorrectionRoutes = new Elysia({
     "/",
     async ({ query, principal }) => {
       const needle = query.q?.trim();
-      const rows = await correctionQuery()
-        .where(
-          and(
-            await scopeOf(principal),
-            query.from ? gte(fix.date, query.from) : undefined,
-            query.to ? lte(fix.date, query.to) : undefined,
-            needle
-              ? or(
-                  ilike(emp.nik, `%${needle}%`),
-                  ilike(emp.name, `%${needle}%`)
-                )
-              : undefined
-          )
-        )
-        .orderBy(desc(fix.date), desc(fix.createdAt))
-        .limit(LIST_LIMIT);
-      return rows.map(toWire);
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const where = and(
+        await scopeOf(principal),
+        query.from ? gte(fix.date, query.from) : undefined,
+        query.to ? lte(fix.date, query.to) : undefined,
+        needle
+          ? or(ilike(emp.nik, `%${needle}%`), ilike(emp.name, `%${needle}%`))
+          : undefined
+      );
+      const [rows, [counted]] = await Promise.all([
+        correctionQuery()
+          .where(where)
+          /* `id` last: one submission writes its rows with one creation
+             time, and without a tiebreak they could trade places between
+             two page requests — one row twice, another never. */
+          .orderBy(desc(fix.date), desc(fix.createdAt), desc(fix.id))
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        /* The same joins as the rows, so the count is of what they list. */
+        db
+          .select({ total: count() })
+          .from(fix)
+          .innerJoin(emp, eq(emp.id, fix.employeeId))
+          .innerJoin(dpt, eq(dpt.id, emp.departmentId))
+          .innerJoin(creator, eq(creator.id, fix.createdBy))
+          .where(where),
+      ]);
+      return {
+        rows: rows.map(toWire),
+        total: counted?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "roster-correction", mode: "view" },
@@ -225,9 +249,11 @@ export const rosterCorrectionRoutes = new Elysia({
         q: t.Optional(t.String()),
         from: t.Optional(t.String({ format: "date" })),
         to: t.Optional(t.String({ format: "date" })),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: MAX_PAGE_SIZE })),
       }),
       response: {
-        200: t.Array(RosterCorrectionSchema),
+        200: RosterCorrectionPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },

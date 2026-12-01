@@ -7,6 +7,9 @@ export type RosterCorrectionFilters = {
   /** `YYYY-MM-DD`, inclusive. */
   from?: string;
   to?: string;
+  /** 1-based; the API answers page 1 of 25 when these are left out. */
+  page?: number;
+  pageSize?: number;
 };
 
 /** The prefix every list key shares, for invalidating after a write. */
@@ -27,6 +30,8 @@ export const rosterCorrectionsQueryOptions = (
             ...(filters.q ? { q: filters.q } : {}),
             ...(filters.from ? { from: filters.from } : {}),
             ...(filters.to ? { to: filters.to } : {}),
+            ...(filters.page ? { page: filters.page } : {}),
+            ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
           },
         })
       ),
@@ -36,7 +41,7 @@ export type RosterCorrectionRow = Awaited<
   ReturnType<
     NonNullable<ReturnType<typeof rosterCorrectionsQueryOptions>["queryFn"]>
   >
->[number];
+>["rows"][number];
 
 /**
  * People a correction may name, with what their day reads now.

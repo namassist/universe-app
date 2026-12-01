@@ -71,6 +71,12 @@ type Correction = {
   revokedAt: string | null;
   revokedByName: string | null;
 };
+type CorrectionPage = {
+  rows: Correction[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
 
 async function addEmployee(departmentId: string) {
   const nik = nikOf();
@@ -478,13 +484,15 @@ describe("who may correct whom", () => {
         .status
     ).toBe(404);
 
-    const listed = (await (
-      await send(
-        "GET",
-        "/roster-corrections?from=1998-03-01&to=1998-03-31",
-        admin
-      )
-    ).json()) as Correction[];
+    const listed = (
+      (await (
+        await send(
+          "GET",
+          "/roster-corrections?from=1998-03-01&to=1998-03-31&pageSize=200",
+          admin
+        )
+      ).json()) as CorrectionPage
+    ).rows;
     expect(listed.some((c) => c.nik === own.nik)).toBe(true);
     expect(listed.some((c) => c.nik === other.nik)).toBe(false);
   });
@@ -508,6 +516,72 @@ describe("who may correct whom", () => {
         .status
     ).toBe(403);
     expect((await send("GET", "/roster-corrections")).status).toBe(401);
+  });
+});
+
+describe("listing a page at a time", () => {
+  /* A month of corrections is several hundred rows. The list pages rather
+     than cutting, so the oldest of a wide range are a page away, not gone. */
+  const PAGED_DAY = "1998-03-20";
+  const listOn = async (extra: string) =>
+    (await (
+      await send(
+        "GET",
+        `/roster-corrections?from=${PAGED_DAY}&to=${PAGED_DAY}${extra}`,
+        manager
+      )
+    ).json()) as CorrectionPage;
+
+  test("every row is on exactly one page, and the total counts them all", async () => {
+    const people = [
+      await addEmployee(deptA),
+      await addEmployee(deptA),
+      await addEmployee(deptA),
+    ];
+    for (const p of people) await rosterDay(docA, p.id, PAGED_DAY, "N");
+    /* One submission: the three share a creation time, which is what makes
+       an order without a tiebreak shuffle between pages. */
+    expect(
+      (
+        await submit(
+          manager,
+          PAGED_DAY,
+          people.map((p) => ({ nik: p.nik, code: "D" }))
+        )
+      ).status
+    ).toBe(200);
+
+    const first = await listOn("&pageSize=2&page=1");
+    const second = await listOn("&pageSize=2&page=2");
+
+    expect(first).toMatchObject({ total: 3, page: 1, pageSize: 2 });
+    expect(first.rows).toHaveLength(2);
+    expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+    expect(second.rows).toHaveLength(1);
+    expect(new Set([...first.rows, ...second.rows].map((r) => r.nik))).toEqual(
+      new Set(people.map((p) => p.nik))
+    );
+  });
+
+  test("the first page of 25 when none is asked for", async () => {
+    const body = await listOn("");
+    expect(body.page).toBe(1);
+    expect(body.pageSize).toBe(25);
+  });
+
+  test("a page past the end is empty but still counts the total", async () => {
+    const past = await listOn("&page=99");
+    expect(past.rows).toEqual([]);
+    expect(past.total).toBe((await listOn("")).total);
+  });
+
+  test("more than 200 a page is refused", async () => {
+    const response = await send(
+      "GET",
+      "/roster-corrections?pageSize=201",
+      manager
+    );
+    expect(response.status).toBe(422);
   });
 });
 

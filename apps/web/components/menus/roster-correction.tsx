@@ -2,7 +2,12 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Plus, Search, Undo2 } from "lucide-react";
 
 import type { AccessMode } from "@/lib/access";
@@ -23,7 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
   PageTitle,
@@ -82,11 +87,33 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
   const needle = React.useDeferredValue(q.trim());
   const [from, setFrom] = React.useState(() => localDay(-7));
   const [to, setTo] = React.useState("");
-  const listQ = useQuery(
-    rosterCorrectionsQueryOptions({ q: needle, from, to })
-  );
-  const rows = React.useMemo(() => listQ.data ?? [], [listQ.data]);
-  const pg = usePagination(rows, "25");
+  const [page, setPage] = React.useState(1);
+  const [per, setPer] = React.useState("25");
+
+  /* Paged by the API: a month is several hundred corrections. Any change to
+     what is asked for is a new result set, so it starts again at page 1 —
+     set here rather than in an effect, which would fetch the old page once. */
+  const refilter = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    setPage(1);
+  };
+
+  const listQ = useQuery({
+    ...rosterCorrectionsQueryOptions({
+      q: needle,
+      from,
+      to,
+      page,
+      pageSize: Number(per),
+    }),
+    placeholderData: keepPreviousData,
+  });
+  const rows = listQ.data?.rows ?? [];
+  const total = listQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / Number(per)));
+  const range = total
+    ? `${(page - 1) * Number(per) + 1}–${Math.min(total, page * Number(per))}`
+    : "0";
 
   const [revokeTarget, setRevokeTarget] =
     React.useState<RosterCorrectionRow | null>(null);
@@ -139,21 +166,21 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
               placeholder={t.rcSearch}
               aria-label={t.rcSearch}
               value={q}
-              onChange={(e) => setQ(e.target.value)}
+              onChange={(e) => refilter(setQ)(e.target.value)}
             />
             <Input
               type="date"
               className="w-[160px]"
               aria-label={t.rcFrom}
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => refilter(setFrom)(e.target.value)}
             />
             <Input
               type="date"
               className="w-[160px]"
               aria-label={t.rcTo}
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => refilter(setTo)(e.target.value)}
             />
           </ToolbarGroup>
         </Toolbar>
@@ -176,7 +203,7 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r) => (
+              {rows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="font-mono whitespace-nowrap tabular-nums">
                     {r.date}
@@ -240,15 +267,15 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
 
         <PanelFoot>
           <FootSum>
-            {t.rcSumA} <b>{pg.range}</b> {t.rcSumB} <b>{pg.total}</b> {t.rcSumC}
+            {t.rcSumA} <b>{range}</b> {t.rcSumB} <b>{total}</b> {t.rcSumC}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
+            page={page}
+            pageCount={pageCount}
+            onPage={setPage}
+            per={per}
             perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            onPer={refilter(setPer)}
           />
         </PanelFoot>
       </Panel>
