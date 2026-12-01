@@ -331,6 +331,19 @@ department part today. With "bukan" (`departmentNot[]`), the header names the
 departments the report **does** include, not the ones excluded. With no
 department filter it stays as today (all departments).
 
+**Done (2026-12-01).** `reportDepartments` resolves `department[]` and
+`departmentNot[]` against scope (the single-id `reportDepartment` that
+Peringkat Operator uses now wraps it), and the response carries
+`departments: {id, name}[] | null` in place of `department`. "Bukan" alone
+names every other department, so the rows are exactly those departments': a
+unit or person with no department is not on a sheet headed with names. A
+department-scoped caller who refuses their own department gets an empty
+report. An id naming no department is a 422 in either list. The position is
+asked for **by id** (`position[]`, `positionNot[]`): six position names in
+the register hold a comma, and Elysia splits an array value on it even when
+encoded (`%2C`). `positions` is now `{id, name, department}[]`, and the web
+picker adds the department to a name two departments share.
+
 ---
 
 ## 3. Order of work
@@ -351,7 +364,7 @@ department filter it stays as today (all departments).
    - ~~Roster corrections;~~ done 2026-12-01;
    - ~~Tickets (id switch);~~ done 2026-12-01, the name parameter dropped with it;
    - ~~Monitoring tap;~~ done 2026-12-01, export included;
-   - Report (scope and the header rule).
+   - ~~Report (scope and the header rule);~~ done 2026-12-01, positions by id.
 4. Make the exports accept the list query (§1.3). Record the change for Employees
    and Units in `docs/prd.md`.
 5. Web: move the seven pages to the toolbar. Then drop the API's `none`

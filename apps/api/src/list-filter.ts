@@ -47,8 +47,10 @@ export const escapeLike = (value: string): string =>
 export const containsPattern = (needle: string): string =>
   `%${escapeLike(needle)}%`;
 
-const present = <T extends string>(values: readonly T[] | undefined): T[] =>
-  (values ?? []).filter((v) => v !== "");
+/** The values given, blanks dropped. */
+export const present = <T extends string>(
+  values: readonly T[] | undefined
+): T[] => (values ?? []).filter((v) => v !== "");
 
 const filled = (value: string | undefined): string | undefined =>
   value?.trim() || undefined;

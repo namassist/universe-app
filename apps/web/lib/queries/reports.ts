@@ -24,21 +24,22 @@ export type ReportFilter = {
   date: string;
   /** Not sent for a today-only report, which is about the whole day. */
   shift: ShiftKind;
-  /** Empty for the whole site. */
+  /** A department id; empty for the whole site. */
   department: string;
   /**
-   * Empty for every position. Final Validation only (owner, 2026-10-11): it
-   * is never sent for another report, so a choice left over from it cannot
-   * narrow one silently.
+   * A position id; empty for every position. Final Validation only (owner,
+   * 2026-10-11): it is never sent for another report, so a choice left over
+   * from it cannot narrow one silently.
    */
   position: string;
 };
 
+/** Lists, as the API takes them; the page still picks one of each. */
 type ReportQuery = {
   date?: string;
   shift?: ShiftKind;
-  department?: string;
-  position?: string;
+  department?: string[];
+  position?: string[];
 };
 
 /**
@@ -51,15 +52,40 @@ const reportQuery = (filter: ReportFilter): ReportQuery => ({
   ...(REPORT_TODAY_ONLY[filter.kind]
     ? {}
     : { date: filter.date, shift: filter.shift }),
-  ...(filter.department ? { department: filter.department } : {}),
+  ...(filter.department ? { department: [filter.department] } : {}),
   ...(filter.kind === "final-validation" && filter.position
-    ? { position: filter.position }
+    ? { position: [filter.position] }
     : {}),
 });
 
 /** The query string both the report and its export are asked with. */
 export const reportParams = (filter: ReportFilter): URLSearchParams =>
-  new URLSearchParams(reportQuery(filter));
+  new URLSearchParams(
+    Object.entries(reportQuery(filter)).flatMap(([key, value]) =>
+      (Array.isArray(value) ? value : [value]).map((v) => [key, v])
+    )
+  );
+
+export type PositionChoice = { id: string; name: string; department: string };
+
+/**
+ * The position picker's options. Two departments may each have a position of
+ * the same name; only those get their department beside the name, so the
+ * common case reads as before.
+ */
+export function positionOptions(
+  positions: readonly PositionChoice[]
+): { value: string; label: string }[] {
+  const seen = new Map<string, number>();
+  for (const p of positions) seen.set(p.name, (seen.get(p.name) ?? 0) + 1);
+  return positions.map((p) => ({
+    value: p.id,
+    label:
+      seen.get(p.name)! > 1 && p.department
+        ? `${p.name} · ${p.department}`
+        : p.name,
+  }));
+}
 
 export const reportQueryOptions = (filter: ReportFilter) => {
   const query = reportQuery(filter);
@@ -72,8 +98,8 @@ export const reportQueryOptions = (filter: ReportFilter) => {
          midnight asks again rather than showing yesterday's from the cache. */
       filter.date,
       query.shift ?? "",
-      query.department ?? "",
-      query.position ?? "",
+      filter.department,
+      query.position?.[0] ?? "",
     ] as const,
     queryFn: () => unwrap(api.v1.reports({ kind: filter.kind }).get({ query })),
   });

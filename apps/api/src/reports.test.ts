@@ -12,7 +12,7 @@ import {
   equipmentNoOperatorRows,
   finalValidationRows,
   inductionOperatorRows,
-  narrowToPosition,
+  narrowToPositions,
   operatorNoEquipmentRows,
   operatorNoFingerRows,
   operatorNoFtwRows,
@@ -377,34 +377,61 @@ describe("Final Validation", () => {
   });
 });
 
-describe("narrowing a report to one position", () => {
+describe("narrowing a report by position", () => {
+  /* Two positions share a name in different departments: the choice is the
+     position, by id, never its name (`docs/table-filter-api.md` §2.7). */
+  const hdMining = {
+    id: "p1",
+    name: "HD 90-100T Operator",
+    department: "Mining",
+  };
+  const dozer = { id: "p2", name: "Dozer Operator", department: "Mining" };
+  const hdHauling = {
+    id: "p3",
+    name: "HD 90-100T Operator",
+    department: "Hauling",
+  };
   const rows = [
-    { name: "A", position: "HD 90-100T Operator" },
-    { name: "B", position: "Dozer Operator" },
-    { name: "C", position: "HD 90-100T Operator" },
-    { name: "D", position: "" },
+    { name: "A", position: hdMining },
+    { name: "B", position: dozer },
+    { name: "C", position: hdHauling },
+    { name: "D", position: hdMining },
+    { name: "E", position: undefined },
   ];
+  const positionOf = (r: (typeof rows)[number]) => r.position;
+  const narrow = (anyOf: string[] = [], noneOf: string[] = []) =>
+    narrowToPositions(rows, positionOf, { anyOf, noneOf });
 
-  test("offers every position the rows hold, once each, in order", () => {
-    expect(narrowToPosition(rows, null).positions).toEqual([
-      "Dozer Operator",
-      "HD 90-100T Operator",
+  test("offers every position the rows hold, once each, by name then department", () => {
+    expect(narrow().positions).toEqual([dozer, hdHauling, hdMining]);
+  });
+
+  test("any of keeps only the rows in the positions chosen", () => {
+    expect(narrow(["p1"]).rows.map((r) => r.name)).toEqual(["A", "D"]);
+    expect(narrow(["p1", "p3"]).rows.map((r) => r.name)).toEqual([
+      "A",
+      "C",
+      "D",
     ]);
   });
 
-  test("keeps only the rows in the position chosen", () => {
-    const { rows: kept } = narrowToPosition(rows, "HD 90-100T Operator");
-    expect(kept.map((r) => r.name)).toEqual(["A", "C"]);
+  test("none of drops them, and keeps a row with no position", () => {
+    expect(narrow([], ["p1"]).rows.map((r) => r.name)).toEqual(["B", "C", "E"]);
+  });
+
+  test("both are ANDed", () => {
+    expect(narrow(["p1", "p3"], ["p1"]).rows.map((r) => r.name)).toEqual(["C"]);
   });
 
   /* The choices are read before the narrowing: picking one must not make
      the others vanish from the list. */
   test("still offers every position once one is chosen", () => {
-    expect(narrowToPosition(rows, "Dozer Operator").positions).toHaveLength(2);
+    expect(narrow(["p2"]).positions).toHaveLength(3);
   });
 
-  test("no position chosen keeps every row", () => {
-    expect(narrowToPosition(rows, null).rows).toHaveLength(4);
+  test("nothing chosen, or only blanks, keeps every row", () => {
+    expect(narrow().rows).toHaveLength(5);
+    expect(narrow([""], [""]).rows).toHaveLength(5);
   });
 });
 

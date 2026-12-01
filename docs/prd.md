@@ -1987,7 +1987,9 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     position** with a searchable filter (`?position=`, applied to the
     workbook too); the choices are the positions the sheet holds, read
     before narrowing, and the choice resets when date, shift or department
-    changes.
+    changes. The position is sent **by id** (2026-12-01): some position
+    names hold a comma, and two departments may each have one of the same
+    name; the picker then adds the department to those names.
   - **Induction Operators** (owner, 2026-10-30): everyone on standby for
     today's induction, the first day back from leave (`induction-hold.ts`).
     The rule is the employee register's _Standby · Induksi_ badge (an open
@@ -3509,9 +3511,11 @@ Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and
 Monitoring tap default to the site's day, Roster corrections is paged instead
 of cut at 500), and the Unit database, Employees, Roster data, Roster
-corrections, Tickets and Monitoring tap endpoints, which take the toolbar's
-full query (Unit database, Employees and Monitoring tap in their exports too). The Tiket page now picks its department by
-id. The
-pages still send their old filters; the exports follow them once the pages move
+corrections, Tickets, Monitoring tap and Report endpoints, which take the
+toolbar's full query (Unit database, Employees, Monitoring tap and Report in
+their exports too). The Tiket page now picks its department by id, and the
+Report page its position. A Report narrowed to several departments heads its
+screen and workbook with their names joined by `, `; "all but" names every
+department it does include. The pages still send their old filters; the exports follow them once the pages move
 to the toolbar. The Roster data search also finds a document by its period
 (`2026-11`), as its placeholder already said.

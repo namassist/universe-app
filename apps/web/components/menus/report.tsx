@@ -28,6 +28,7 @@ import {
 import { errorMessage, fetchBlob } from "@/lib/api";
 import { menuLabel, reportDescription, reportLabel, useI18n } from "@/lib/i18n";
 import {
+  positionOptions,
   reportDepartmentsQueryOptions,
   reportParams,
   reportQueryOptions,
@@ -306,10 +307,7 @@ function ReportView({
               emptyText={t.rptPosNone}
               options={[
                 { value: "", label: t.rptPosAll },
-                ...(reportQ.data?.positions ?? []).map((p) => ({
-                  value: p,
-                  label: p,
-                })),
+                ...positionOptions(reportQ.data?.positions ?? []),
               ]}
             />
           ) : null}
