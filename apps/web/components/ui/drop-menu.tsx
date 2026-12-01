@@ -23,7 +23,11 @@ function DropMenuWrap({
   React.useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      // The path is fixed when the click is dispatched, so a click whose
+      // target removed itself (a list item that swaps the menu for the next
+      // step, a button that hides itself) still counts as inside — and a
+      // self-removing button elsewhere still counts as outside.
+      if (ref.current && !e.composedPath().includes(ref.current)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -43,19 +47,24 @@ function DropMenuWrap({
   );
 }
 
+/* `align` picks the trigger edge the menu hangs from: `end` (default) for the
+   header menus at the right of the screen, `start` for a popover that opens
+   under a control on the left, such as a Table Toolbar chip. */
 function DropMenu({
   open,
+  align = "end",
   className,
   role = "menu",
   ...props
-}: React.ComponentProps<"div"> & { open: boolean }) {
+}: React.ComponentProps<"div"> & { open: boolean; align?: "start" | "end" }) {
   if (!open) return null;
   return (
     <div
       role={role}
       data-slot="drop-menu"
       className={cn(
-        "absolute top-[calc(100%+10px)] right-0 z-80 w-70 rounded-icon border border-(--glass-2-border) bg-(--overlay-fill) p-2 shadow-(--shadow-modal)",
+        "absolute top-[calc(100%+10px)] z-80 w-70 rounded-icon border border-(--glass-2-border) bg-(--overlay-fill) p-2 shadow-(--shadow-modal)",
+        align === "start" ? "left-0" : "right-0",
         className
       )}
       {...props}
