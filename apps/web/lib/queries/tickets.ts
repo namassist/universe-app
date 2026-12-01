@@ -5,7 +5,8 @@ import { api, unwrap } from "@/lib/api";
 /** What the list is narrowed to. Every field optional; absent means "all". */
 export type TicketFilters = {
   q?: string;
-  department?: string;
+  /** By id: the API splits a list parameter on commas, and a name may hold one. */
+  departmentId?: string;
   role?: "standing" | "spare";
   shift?: "day" | "night";
   status?: "printed" | "failed" | "dry";
@@ -31,7 +32,21 @@ export const ticketsQueryOptions = (
 ) =>
   queryOptions({
     queryKey: ticketsKey(date, filters),
-    queryFn: () => unwrap(api.v1.tickets.get({ query: { date, ...filters } })),
+    queryFn: () =>
+      unwrap(
+        api.v1.tickets.get({
+          query: {
+            date,
+            ...(filters.q ? { q: filters.q } : {}),
+            ...(filters.departmentId
+              ? { departmentId: [filters.departmentId] }
+              : {}),
+            ...(filters.role ? { role: [filters.role] } : {}),
+            ...(filters.shift ? { shift: filters.shift } : {}),
+            ...(filters.status ? { status: [filters.status] } : {}),
+          },
+        })
+      ),
     refetchInterval: 10_000,
   });
 

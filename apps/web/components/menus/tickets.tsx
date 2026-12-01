@@ -82,7 +82,7 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
   const filters: TicketFilters = React.useMemo(
     () => ({
       ...(q ? { q } : {}),
-      ...(department ? { department } : {}),
+      ...(department ? { departmentId: department } : {}),
       ...(role ? { role: role as "standing" | "spare" } : {}),
       ...(shift ? { shift: shift as "day" | "night" } : {}),
       ...(status ? { status: status as "printed" | "failed" | "dry" } : {}),
@@ -158,8 +158,8 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             >
               <option value="">{t.allDepts}</option>
               {(tickets?.departments ?? []).map((d) => (
-                <option key={d} value={d}>
-                  {d}
+                <option key={d.id} value={d.id}>
+                  {d.name}
                 </option>
               ))}
             </Select>

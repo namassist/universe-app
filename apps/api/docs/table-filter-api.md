@@ -257,6 +257,12 @@ server is yesterday from 00:00 to 08:00. It is now `localDate()`, the site's day
 on Tickets and on all three Monitoring tap reads (list, devices, export). A
 blank `date` takes the default too.
 
+**Done (2026-12-01).** `TicketListQuery` and `ticketListWhere` in `tickets.ts`.
+`role` keeps the pre-field slips under "none of" (`roleEmpty=false` leaves them
+out); `unitIs` is a case-insensitive literal match. The `department` name
+parameter is gone: the web moved to `departmentId` in the same change, because
+`departments` changed shape, and nothing else calls the endpoint.
+
 ### 2.6 Monitoring tap — `GET /v1/monitoring-tap` and `/export`
 
 `src/routes/monitoring-tap.ts`, `tapsOn(date, q)`. 500-row limit (`PAGE`).
@@ -338,13 +344,14 @@ department filter it stays as today (all departments).
    - ~~Employees;~~ done 2026-12-01, export included;
    - ~~Roster;~~ done 2026-12-01;
    - ~~Roster corrections;~~ done 2026-12-01;
-   - Tickets (id switch);
+   - ~~Tickets (id switch);~~ done 2026-12-01, the name parameter dropped with it;
    - Monitoring tap;
    - Report (scope and the header rule).
 4. Make the exports accept the list query (§1.3). Record the change for Employees
    and Units in `docs/prd.md`.
-5. Web: move the seven pages to the toolbar. Then drop the API's `none` sentinel
-   and Tickets' `department` name parameter once nothing sends them.
+5. Web: move the seven pages to the toolbar. Then drop the API's `none`
+   sentinel once nothing sends it. (Tickets' `department` name parameter went
+   with the Tickets change.)
 6. Docs: `apps/api/docs/architecture.md` (the filter convention), `docs/prd.md`
    (the export change, and the Report header rule), and `docs/domain-map.md`
    for the Tickets endpoint change.

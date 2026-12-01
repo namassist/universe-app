@@ -297,6 +297,12 @@ listened to, because listening sends `enableDevice`.
 - Machine clocks are **local wall time**. `parseHexToTime` builds local
   components, and reading them as UTC was a real bug. Test with real-clock
   fixtures, not with the code's own construction.
+- **The Tiket list filters on the server**, by department **id**, never name
+  (a list parameter splits on commas). Its department is the register's, by
+  left join, so a NIK the register does not know counts as no department. The
+  kind and the unit live in the slip's stored `fields`; a slip from before the
+  kind was printed has none, and stays in "none of". `GET /v1/tickets` answers
+  `departments` as `{ id, name }` for the whole day, unfiltered.
 
 Code: `ticket-rules.ts` (`ticketFor`, pure; one test per row of the PRD table),
 `ticket-issue.ts` (`issueTicket`, `seatOf`, `planSeatHolds`, `cannotBeSeated`,

@@ -670,7 +670,7 @@ export const TicketListSchema = t.Object({
   /** Whether tickets are actually sent to printers on this deployment. */
   printing: t.Boolean(),
   /** Every department with a ticket today — the picker's options, unfiltered. */
-  departments: t.Array(t.String()),
+  departments: t.Array(t.Object({ id: t.String(), name: t.String() })),
   rows: t.Array(TicketRowSchema),
 });
 

@@ -45,7 +45,7 @@ type TicketList = {
   printed: number;
   failed: number;
   dry: number;
-  departments: string[];
+  departments: { id: string; name: string }[];
   rows: {
     nik: string;
     name: string | null;
@@ -226,7 +226,7 @@ describe("who the list shows", () => {
   });
 
   test("a department narrows it", async () => {
-    const body = await list({ department: miningName });
+    const body = await list({ departmentId: deptIds.get(miningName)! });
     expect(body.rows.map((r) => r.nik).sort()).toEqual([
       "ZZ70000001",
       "ZZ70000002",
@@ -259,7 +259,10 @@ describe("who the list shows", () => {
   });
 
   test("filters combine rather than replace one another", async () => {
-    const body = await list({ department: miningName, role: "standing" });
+    const body = await list({
+      departmentId: deptIds.get(miningName)!,
+      role: "standing",
+    });
     expect(body.rows.map((r) => r.nik)).toEqual(["ZZ70000001"]);
   });
 });
@@ -297,9 +300,14 @@ describe("what the list says about itself", () => {
   /* Otherwise picking a department empties the list you would use to pick a
      different one. */
   test("the department options survive a department filter", async () => {
-    const body = await list({ department: miningName });
-    expect(body.departments).toContain(miningName);
-    expect(body.departments).toContain(`${tag} PLANT`);
+    const body = await list({ departmentId: deptIds.get(miningName)! });
+    const names = body.departments.map((d) => d.name);
+    expect(names).toContain(miningName);
+    expect(names).toContain(`${tag} PLANT`);
+    expect(body.departments).toContainEqual({
+      id: deptIds.get(miningName)!,
+      name: miningName,
+    });
   });
 
   test("a slip carries the department, shift and kind it was issued under", async () => {
@@ -309,6 +317,121 @@ describe("what the list says about itself", () => {
       shift: "day",
       role: "spare",
     });
+  });
+});
+
+describe("filtering the list", () => {
+  /*
+   *      dept    role      status   unit     printer
+   * 01   MINING  standing  printed  —        —
+   * 02   MINING  spare     failed   —        —
+   * 03   PLANT   standing  dry      —        —
+   * 04   —       —         printed  DT-101   ours
+   *
+   * 04 tapped with a NIK the register does not know, on a slip from before
+   * the kind was printed, seated on a unit and sent to a printer.
+   */
+  let printerId = "";
+  const niks = async (params: Record<string, string>) =>
+    (await list(params)).rows.map((r) => r.nik).sort();
+
+  beforeAll(async () => {
+    const [printer] = await db
+      .insert(schema.printers)
+      .values({ name: `${tag} FILTER`, ip: "203.0.113.180", active: false })
+      .returning({ id: schema.printers.id });
+    printerId = printer!.id;
+    await db.insert(schema.tickets).values({
+      nik: "ZZ70000004",
+      date: DAY,
+      shift: "day",
+      ip,
+      printerId,
+      status: "printed",
+      contentHash: uid(),
+      preview: "x",
+      fields: { at: `${DAY} 05:01:00`, seat: { unit: "DT-101" } },
+    });
+  });
+
+  /* Its own, not in `made`: the reprint cases below take any ticket of
+     `made.niks` and expect one with no printer. */
+  afterAll(async () => {
+    await db.delete(schema.tickets).where(eq(schema.tickets.nik, "ZZ70000004"));
+    await db.delete(schema.printers).where(eq(schema.printers.id, printerId));
+  });
+
+  test("the department, by id, with the unknown NIK as empty", async () => {
+    const mining = deptIds.get(miningName)!;
+    expect(await niks({ departmentId: mining })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+    ]);
+    expect(await niks({ departmentIdNot: mining })).toEqual([
+      "ZZ70000003",
+      "ZZ70000004",
+    ]);
+    expect(await niks({ departmentEmpty: "true" })).toEqual(["ZZ70000004"]);
+  });
+
+  test("the kind, with a slip that has none kept by none of", async () => {
+    expect(await niks({ role: "spare" })).toEqual(["ZZ70000002"]);
+    expect(await niks({ roleNot: "standing" })).toEqual([
+      "ZZ70000002",
+      "ZZ70000004",
+    ]);
+    expect(await niks({ roleEmpty: "true" })).toEqual(["ZZ70000004"]);
+  });
+
+  test("several statuses, or all but one", async () => {
+    expect(await niks({ status: "printed,failed" })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000004",
+    ]);
+    expect(await niks({ statusNot: "printed" })).toEqual([
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+  });
+
+  test("the unit: contains, is, and empty for a slip with no seat", async () => {
+    expect(await niks({ unit: "t-1" })).toEqual(["ZZ70000004"]);
+    expect(await niks({ unitIs: "dt-101" })).toEqual(["ZZ70000004"]);
+    expect(await niks({ unitIs: "DT-10" })).toEqual([]);
+    expect(await niks({ unitEmpty: "true" })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+  });
+
+  test("the printer, with the unsent kept by none of", async () => {
+    expect(await niks({ printerId })).toEqual(["ZZ70000004"]);
+    expect(await niks({ printerIdNot: printerId })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+    expect(await niks({ printerEmpty: "true" })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+  });
+
+  test("does not contain drops a match on the name", async () => {
+    expect(await niks({ qNot: "Ahmad" })).toEqual([
+      "ZZ70000002",
+      "ZZ70000003",
+      "ZZ70000004",
+    ]);
+  });
+
+  test("the counts follow the filters", async () => {
+    const body = await list({ departmentEmpty: "true" });
+    expect(body.printed).toBe(1);
+    expect(body.failed).toBe(0);
   });
 });
 
