@@ -16,6 +16,7 @@ import { Elysia, t } from "elysia";
 
 import { requireAuth } from "../auth/macro";
 import { db, schema } from "../db";
+import { localDate } from "../scheduler";
 import { ErrorSchema, TicketListSchema } from "./schemas";
 import { reprintTicket } from "../ticket-issue";
 import { env } from "../env";
@@ -29,7 +30,7 @@ export const ticketRoutes = new Elysia({
   .get(
     "/",
     async ({ query }) => {
-      const date = query.date ?? new Date().toISOString().slice(0, 10);
+      const date = query.date || localDate(new Date());
 
       /*
        * Filtered in the database, not in the browser.

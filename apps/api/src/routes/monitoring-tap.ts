@@ -22,6 +22,7 @@ import { Elysia, t } from "elysia";
 
 import { requireAuth } from "../auth/macro";
 import { db, schema } from "../db";
+import { localDate } from "../scheduler";
 import { searchFilter } from "../list-filter";
 import {
   ActiveListenOneSchema,
@@ -221,7 +222,7 @@ export const monitoringTapRoutes = new Elysia({
   .get(
     "/",
     async ({ query }) => {
-      const date = query.date ?? new Date().toISOString().slice(0, 10);
+      const date = query.date || localDate(new Date());
       const rows = await tapsOn(date, query.q);
 
       /* Counted over the taps themselves rather than over the page, so the
@@ -374,7 +375,7 @@ export const monitoringTapRoutes = new Elysia({
   .get(
     "/devices",
     async ({ query }) => {
-      const date = query.date ?? new Date().toISOString().slice(0, 10);
+      const date = query.date || localDate(new Date());
       const rows = await deviceStatusOn(date);
 
       /* Only active machines are listed, and every one of them is collected
@@ -410,7 +411,7 @@ export const monitoringTapRoutes = new Elysia({
   .get(
     "/export",
     async ({ query }) => {
-      const date = query.date ?? new Date().toISOString().slice(0, 10);
+      const date = query.date || localDate(new Date());
       const rows = await tapsOn(date, query.q);
       return new Response(new Uint8Array(await tapWorkbook(rows)), {
         headers: {

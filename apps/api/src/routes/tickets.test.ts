@@ -18,6 +18,8 @@ import { eq, inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../auth/session";
 import { db, schema } from "../db";
 import { env } from "../env";
+import { localDate } from "../scheduler";
+import { atSiteMidnight } from "../site-clock.testing";
 import { ticketRoutes } from "./tickets";
 
 const app = new Elysia().use(ticketRoutes);
@@ -260,6 +262,20 @@ describe("who the list shows", () => {
     const body = await list({ department: miningName, role: "standing" });
     expect(body.rows.map((r) => r.nik)).toEqual(["ZZ70000001"]);
   });
+});
+
+describe("which day it means when none is given", () => {
+  test("the site's local day", () =>
+    atSiteMidnight(async (now) => {
+      const response = await app.handle(
+        new Request("http://localhost/tickets", {
+          headers: { cookie: admin.cookie },
+        })
+      );
+      const body = (await response.json()) as { date: string };
+
+      expect(body.date).toBe(localDate(now));
+    }));
 });
 
 describe("what the list says about itself", () => {

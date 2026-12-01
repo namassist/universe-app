@@ -26,6 +26,8 @@ import { eq, inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../auth/session";
 import { db, schema } from "../db";
 import { redis } from "../redis";
+import { localDate } from "../scheduler";
+import { atSiteMidnight } from "../site-clock.testing";
 import { monitoringTapRoutes } from "./monitoring-tap";
 
 const app = new Elysia().use(monitoringTapRoutes);
@@ -152,6 +154,31 @@ describe("what the headline counts", () => {
     expect(b.people).toBe(1);
     expect(b.machines).toBe(1);
   });
+});
+
+describe("which day it means when none is given", () => {
+  test("the site's local day, on the list, the devices and the export", () =>
+    atSiteMidnight(async (now) => {
+      const today = localDate(now);
+      const get = (path: string) =>
+        app.handle(
+          new Request(`http://localhost/monitoring-tap${path}`, {
+            headers: { cookie: watcher },
+          })
+        );
+
+      const listed = (await (await get("")).json()) as { date: string };
+      const devices = (await (await get("/devices")).json()) as {
+        date: string;
+      };
+      const exported = await get("/export");
+
+      expect(listed.date).toBe(today);
+      expect(devices.date).toBe(today);
+      expect(exported.headers.get("content-disposition")).toContain(
+        `tap-${today}.xlsx`
+      );
+    }));
 });
 
 describe("what the search covers", () => {
