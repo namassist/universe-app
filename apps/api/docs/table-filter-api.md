@@ -184,8 +184,9 @@ Export: accept the same query (§1.3).
 
 ### 2.4 Roster corrections — `GET /v1/roster-corrections`
 
-`src/routes/roster-corrections.ts`. Scoped by `scopeOf`. **Returns at most 500
-rows (`LIST_LIMIT`), newest first, and does not say when it has cut the list.**
+`src/routes/roster-corrections.ts`. Scoped by `scopeOf`. Paged by the API:
+`page`/`pageSize` (default 25, at most 200), answered as
+`{ rows, total, page, pageSize }`, newest first.
 
 | Today                         | SQL today                    |
 | ----------------------------- | ---------------------------- |
@@ -200,10 +201,11 @@ rows (`LIST_LIMIT`), newest first, and does not say when it has cut the list.**
 | Status        | multi (2 values: aktif / dicabut) | `revoked` (boolean)                   | added    | `revoked_at IS NULL` / `IS NOT NULL` |
 | Roster        | multi (roster codes)              | `toCode[]`, `toCodeNot[]`             | added    | Column shown                         |
 
-**Fix with this work:** say when the list is cut. Either return
-`{ rows, truncated }` or page it as `GET /v1/roster` already does
-(`page`/`pageSize`, `MAX_PAGE_SIZE = 200`). Today a wide date range silently
-shows the newest 500.
+**Fixed (2026-12-01):** the list used to stop at the newest 500 rows without
+saying so, and a single month (November 2026: 712) is more than that. It is now
+paged by the API as `GET /v1/roster` is (owner's choice over a `truncated`
+flag), with `id` as the last sort key so rows created together keep their place
+between pages. The web pages through it.
 
 ### 2.5 Tickets — `GET /v1/tickets`
 
@@ -211,7 +213,7 @@ shows the newest 500.
 
 | Today                                   | SQL today                                                            |
 | --------------------------------------- | -------------------------------------------------------------------- |
-| `date` (defaults to today **in UTC**)   | `=`                                                                  |
+| `date` (defaults to the site's day)     | `=`                                                                  |
 | `q`                                     | `ILIKE` over NIK and employee name                                   |
 | `department` (**a name**)               | `departments.name =`                                                 |
 | `role` (`standing` / `spare`)           | `fields->>'role' =`. Tickets from before the field existed have none |
@@ -232,28 +234,28 @@ as the option list.
 | Unit          | text: berisi, adalah, kosong | `unit`, `unitIs`, `unitEmpty`                                | added    | The unit code lives in `fields->'seat'->>'unit'`; a spare's slip has no seat, so `kosong` finds the spares' slips                                                                       |
 | Printer       | multi: adalah, bukan, kosong | `printerId[]`, `printerIdNot[]`, `printerEmpty`              | added    | `tickets.printer_id` is nullable                                                                                                                                                        |
 
-**Fix with this work:** the default `date` is `new Date().toISOString().slice(0, 10)`,
-which is the UTC date. On a WITA server, between 00:00 and 08:00 local time it
-is yesterday. The web always sends `date`, so nothing shows it today. Use the
-site's local day, as the SQL elsewhere does with `'Asia/Makassar'`.
+**Fixed (2026-12-01):** the default `date` was the UTC date, which on a WITA
+server is yesterday from 00:00 to 08:00. It is now `localDate()`, the site's day,
+on Tickets and on all three Monitoring tap reads (list, devices, export). A
+blank `date` takes the default too.
 
 ### 2.6 Monitoring tap — `GET /v1/monitoring-tap` and `/export`
 
 `src/routes/monitoring-tap.ts`, `tapsOn(date, q)`. 500-row limit (`PAGE`).
 
-| Today                                 | How it filters today                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------- |
-| `date` (defaults to today **in UTC**) | SQL: `at` within the day                                                  |
-| `q`                                   | **JavaScript, after the 500-row limit**: NIK, employee name, machine name |
+| Today                               | How it filters today                                            |
+| ----------------------------------- | --------------------------------------------------------------- |
+| `date` (defaults to the site's day) | SQL: `at` within the day                                        |
+| `q`                                 | SQL, before the 500-row limit: NIK, employee name, machine name |
 
-**Bug to fix first:** `q` filters the newest 500 taps of the day, not the day.
-On a muster morning with more than 500 taps, searching for someone who tapped
-early returns nothing. Move the search into the SQL `where`, before `.limit()`.
-The export shares `tapsOn`, so it is fixed by the same change.
+**Fixed (2026-12-01):** `q` used to filter the newest 500 taps of the day in
+JavaScript, so on a muster morning somebody who tapped early was not found. It
+is now in the SQL `where` (`searchFilter`), before `.limit()`, and the export
+shares `tapsOn`.
 
 | Toolbar field | Type / operators           | Parameters                                               | Status   | Notes                                    |
 | ------------- | -------------------------- | -------------------------------------------------------- | -------- | ---------------------------------------- |
-| Tanggal       | date-range, mode day       | `date` (existing)                                        | required | Same UTC default issue as Tickets        |
+| Tanggal       | date-range, mode day       | `date` (existing)                                        | required | Defaults to the site's day               |
 | Pencarian     | text: berisi, tidak berisi | `q` (moved to SQL), **`qNot`**                           | required |                                          |
 | Departemen    | multi                      | `departmentId[]`, `departmentIdNot[]`, `departmentEmpty` | added    | Column shown; null for an unknown NIK    |
 | Arah          | multi (2 values: in / out) | `direction`                                              | added    | Two-value mapping                        |
@@ -304,12 +306,13 @@ department filter it stays as today (all departments).
 
 ## 3. Order of work
 
-1. Write `list-filter.ts`, the pure where builders, and their tests (TDD,
-   `bun test`).
-2. Make the fixes that stand on their own. Each is a `fix(api):` commit:
+1. ~~Write `list-filter.ts`, the pure where builders, and their tests.~~ Done
+   2026-12-01 (`8c7dfa8`).
+2. ~~Make the fixes that stand on their own.~~ Done 2026-12-01, one `fix(api):`
+   commit each:
    - Monitoring tap search before the limit (§2.6).
    - Local-day default for `date` on Tickets and Monitoring tap (§2.5).
-   - Roster corrections says when its list is cut (§2.4).
+   - Roster corrections paged by the API instead of cut at 500 (§2.4).
 3. Move each endpoint to the shared schema and builders. Add the required and
    the added parameters, and keep every existing parameter working, so the current
    web keeps running unchanged. Order:
