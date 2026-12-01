@@ -244,6 +244,14 @@ describe("a span of it", () => {
     expect(counts(g)).toEqual({ N: 1 });
   });
 
+  /* What is typed is what is looked for: `_` and `%` are characters, as in
+     every other search, not wildcards. */
+  test("a search takes `_` literally", async () => {
+    const g = await grid({ from: D1, to: D1, q: "99050000_" });
+
+    expect(g.total).toBe(0);
+  });
+
   test("a day the document has nothing for is empty, not an error", async () => {
     const g = await grid({ from: "1999-07-28", to: "1999-07-28" });
 

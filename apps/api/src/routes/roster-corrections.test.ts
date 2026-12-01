@@ -740,6 +740,25 @@ describe("finding the person to correct", () => {
     expect(await find(admin, own.nik)).toHaveLength(1);
     expect(await find(admin, other.nik)).toEqual([]);
   });
+
+  /* `_` and `%` are characters, as in every other search, not wildcards. */
+  test("takes `_` and `%` literally", async () => {
+    const own = await addEmployee(deptA);
+    const find = async (q: string) =>
+      (await (
+        await send(
+          "GET",
+          `/roster-corrections/people?q=${encodeURIComponent(q)}&date=${DAY}`,
+          manager
+        )
+      ).json()) as { nik: string }[];
+
+    expect(await find(own.nik)).toHaveLength(1);
+    expect(await find(`${own.nik.slice(0, -1)}_`)).toEqual([]);
+    expect(await find(`${own.nik.slice(0, 3)}%${own.nik.slice(-2)}`)).toEqual(
+      []
+    );
+  });
 });
 
 describe("several people on one date", () => {

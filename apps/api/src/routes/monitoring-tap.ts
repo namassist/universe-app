@@ -16,7 +16,7 @@
  * and remain the archive.
  */
 
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import ExcelJS from "exceljs";
 import { Elysia, t, type Static } from "elysia";
 
@@ -42,6 +42,18 @@ import {
 
 /** A page of taps, newest first — the end a supervisor reads. */
 const PAGE = 500;
+
+/**
+ * The taps of one site day: from its midnight up to, not including, the next.
+ * A tap keeps fractions of a second, so `<= 23:59:59` would drop one in the
+ * day's last second. Postgres reads `24:00:00` as the next midnight, as
+ * `derive.ts` relies on.
+ */
+const onDay = (date: string) =>
+  and(
+    gte(schema.deviceTaps.at, `${date} 00:00:00`),
+    lt(schema.deviceTaps.at, `${date} 24:00:00`)
+  );
 
 /**
  * The list's filters, shared by the list and its export so the two cannot
@@ -89,8 +101,7 @@ async function tapsOn(date: string, query: TapFilters) {
     )
     .where(
       and(
-        gte(schema.deviceTaps.at, `${date} 00:00:00`),
-        lte(schema.deviceTaps.at, `${date} 23:59:59`),
+        onDay(date),
         /* In the query, before the page is cut: every filter is asked of
            the day, and on a muster morning the day is more than one page. */
         searchFilter(
@@ -210,7 +221,7 @@ async function deviceStatusOn(date: string) {
     ),
     taps as (
       select ip, count(*)::int as taps from ${schema.deviceTaps}
-      where at >= ${`${date} 00:00:00`} and at <= ${`${date} 23:59:59`}
+      where at >= ${`${date} 00:00:00`} and at < ${`${date} 24:00:00`}
       group by ip
     )
     select m.ip, m.name, m.active,
@@ -264,12 +275,7 @@ export const monitoringTapRoutes = new Elysia({
           machines: sql<number>`count(distinct ${schema.deviceTaps.ip})::int`,
         })
         .from(schema.deviceTaps)
-        .where(
-          and(
-            gte(schema.deviceTaps.at, `${date} 00:00:00`),
-            lte(schema.deviceTaps.at, `${date} 23:59:59`)
-          )
-        );
+        .where(onDay(date));
 
       return {
         date,

@@ -117,6 +117,44 @@ describe("where a day begins and ends", () => {
     expect((body as { taps: number }).taps).toBe(2);
   });
 
+  /* A tap keeps fractions of a second; the day ends at the next midnight,
+     not at 23:59:59 sharp. */
+  test("a tap within the last second is in, on the list and the headline", async () => {
+    await addTap("223", `${DATE} 23:59:59.5`);
+
+    const { body } = await list(watcher);
+    const b = body as { taps: number; rows: { nik: string }[] };
+
+    expect(b.taps).toBe(1);
+    expect(b.rows.map((r) => r.nik)).toEqual(["223"]);
+  });
+
+  test("…and in the device view's count", async () => {
+    const [machine] = await db
+      .insert(schema.fingerprintMachines)
+      .values({ name: `${tag} ${IP}`, ip: IP, active: true })
+      .returning({ id: schema.fingerprintMachines.id });
+    try {
+      await addTap("224", `${DATE} 23:59:59.5`);
+
+      const response = await app.handle(
+        new Request(`http://localhost/monitoring-tap/devices?date=${DATE}`, {
+          headers: { cookie: watcher },
+        })
+      );
+      const body = (await response.json()) as {
+        rows: { ip: string; taps: number }[];
+      };
+
+      expect(body.rows.find((r) => r.ip === IP)?.taps).toBe(1);
+    } finally {
+      /* The search tests below expect this address to name no machine. */
+      await db
+        .delete(schema.fingerprintMachines)
+        .where(eq(schema.fingerprintMachines.id, machine!.id));
+    }
+  });
+
   test("the next day's first second is not", async () => {
     await addTap("333", "1999-04-05 00:00:00");
 

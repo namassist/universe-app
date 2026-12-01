@@ -24,11 +24,9 @@ import {
   eq,
   exists,
   gte,
-  ilike,
   inArray,
   isNull,
   lte,
-  or,
   sql,
   type SQL,
 } from "drizzle-orm";
@@ -491,7 +489,6 @@ export const rosterRoutes = new Elysia({
         MAX_PAGE_SIZE,
         Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE)
       );
-      const needle = query.q?.trim();
 
       const rowFilters = [
         eq(day.documentId, document.id),
@@ -499,9 +496,7 @@ export const rosterRoutes = new Elysia({
         // Scoped on the rows themselves, so a `self` caller who reached the
         // document sees its own line of it and nothing else.
         await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
-        needle
-          ? or(ilike(emp.nik, `%${needle}%`), ilike(emp.name, `%${needle}%`))
-          : undefined,
+        searchFilter([emp.nik, emp.name], query.q),
       ].filter((f) => f !== undefined);
 
       // The people on this page, and how many there are in total. `groupBy`

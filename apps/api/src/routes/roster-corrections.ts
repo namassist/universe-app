@@ -23,7 +23,7 @@
  * roster from then on; seating the person today is a manual placement.
  */
 
-import { and, count, desc, eq, ilike, inArray, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import type { RosterCode, SessionPrincipal } from "@universe/contracts";
@@ -275,7 +275,6 @@ export const rosterCorrectionRoutes = new Elysia({
   .get(
     "/people",
     async ({ query, principal }) => {
-      const needle = query.q.trim();
       const cell = and(
         eq(day.employeeId, emp.id),
         eq(day.date, query.date),
@@ -294,7 +293,7 @@ export const rosterCorrectionRoutes = new Elysia({
         .where(
           and(
             await scopeOf(principal),
-            or(ilike(emp.nik, `%${needle}%`), ilike(emp.name, `%${needle}%`))
+            searchFilter([emp.nik, emp.name], query.q)
           )
         )
         .orderBy(emp.name)
