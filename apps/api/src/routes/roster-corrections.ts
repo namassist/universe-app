@@ -23,18 +23,7 @@
  * roster from then on; seating the person today is a manual placement.
  */
 
-import {
-  and,
-  count,
-  desc,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  isNull,
-  lte,
-  or,
-} from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import type { RosterCode, SessionPrincipal } from "@universe/contracts";
@@ -42,12 +31,20 @@ import type { RosterCode, SessionPrincipal } from "@universe/contracts";
 import { requireAuth } from "../auth/macro";
 import { scopeWhere } from "../auth/scope";
 import { db, isUniqueViolation, schema } from "../db";
+import {
+  emptyFilter,
+  inFilter,
+  rangeFilter,
+  searchFilter,
+} from "../list-filter";
+import { anyOf, search, Uuid } from "./list-filter";
 import { reconcileInductionHolds } from "../induction-hold";
 import { rosterDayInForce } from "../roster-in-force";
 import { localDate } from "../scheduler";
 import {
   ErrorSchema,
   RosterCodeSchema,
+  RosterCodeUnion,
   RosterCorrectionPageSchema,
   RosterCorrectionSchema,
   ValidationIssuesSchema,
@@ -207,16 +204,18 @@ export const rosterCorrectionRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
       const page = query.page ?? 1;
       const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      // Scope first: a filter only narrows what the caller may already see.
       const where = and(
         await scopeOf(principal),
-        query.from ? gte(fix.date, query.from) : undefined,
-        query.to ? lte(fix.date, query.to) : undefined,
-        needle
-          ? or(ilike(emp.nik, `%${needle}%`), ilike(emp.name, `%${needle}%`))
-          : undefined
+        rangeFilter(fix.date, query.from, query.to),
+        inFilter(emp.departmentId, query.departmentId, query.departmentIdNot),
+        query.revoked === undefined
+          ? undefined
+          : emptyFilter(fix.revokedAt, !query.revoked),
+        inFilter(fix.toCode, query.toCode, query.toCodeNot),
+        searchFilter([emp.nik, emp.name], query.q, query.qNot)
       );
       const [rows, [counted]] = await Promise.all([
         correctionQuery()
@@ -246,9 +245,13 @@ export const rosterCorrectionRoutes = new Elysia({
     {
       auth: { menu: "roster-correction", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
+        ...search(),
         from: t.Optional(t.String({ format: "date" })),
         to: t.Optional(t.String({ format: "date" })),
+        ...anyOf("departmentId", Uuid),
+        /** `true` for the withdrawn, `false` for those still in force. */
+        revoked: t.Optional(t.Boolean()),
+        ...anyOf("toCode", RosterCodeUnion),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: MAX_PAGE_SIZE })),
       }),

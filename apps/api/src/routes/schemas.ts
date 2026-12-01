@@ -199,7 +199,8 @@ const RosterRevisionStatusUnion = t.Union([
  * code" into "day shift only", which is a filtered answer that looks like a
  * complete one. The assertion below fails the build if the list drifts.
  */
-const RosterCodeUnion = t.Union([
+/** Built with `t.Union`, so an optional use injects no default. */
+export const RosterCodeUnion = t.Union([
   t.Literal("D"),
   t.Literal("N"),
   t.Literal("R"),

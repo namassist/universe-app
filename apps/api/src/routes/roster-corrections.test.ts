@@ -585,6 +585,84 @@ describe("listing a page at a time", () => {
   });
 });
 
+describe("filtering the list", () => {
+  /*
+   *       dept  roster   withdrawn
+   * a     A     N → D    no
+   * b     A     D → N    yes
+   * c     B     D → N    no
+   */
+  const FILTER_DAY = "1998-03-25";
+  const who = { a: "", b: "", c: "" };
+
+  const listOn = async (extra: string) => {
+    const body = (await (
+      await send(
+        "GET",
+        `/roster-corrections?from=${FILTER_DAY}&to=${FILTER_DAY}&pageSize=200${extra}`,
+        manager
+      )
+    ).json()) as CorrectionPage;
+    return { niks: body.rows.map((r) => r.nik).sort(), total: body.total };
+  };
+  const sorted = (...niks: string[]) => [...niks].sort();
+
+  beforeAll(async () => {
+    const a = await addEmployee(deptA);
+    const b = await addEmployee(deptA);
+    const c = await addEmployee(deptB);
+    await rosterDay(docA, a.id, FILTER_DAY, "N");
+    await rosterDay(docA, b.id, FILTER_DAY, "D");
+    await rosterDay(docB, c.id, FILTER_DAY, "D");
+    const written = (await (
+      await submit(manager, FILTER_DAY, [
+        { nik: a.nik, code: "D" },
+        { nik: b.nik, code: "N" },
+        { nik: c.nik, code: "N" },
+      ])
+    ).json()) as Correction[];
+    const withdrawn = written.find((r) => r.nik === b.nik)!;
+    await send("POST", `/roster-corrections/${withdrawn.id}/revoke`, manager);
+    Object.assign(who, { a: a.nik, b: b.nik, c: c.nik });
+  });
+
+  test("any of a department, or none of one", async () => {
+    expect((await listOn(`&departmentId=${deptA}`)).niks).toEqual(
+      sorted(who.a, who.b)
+    );
+    expect((await listOn(`&departmentIdNot=${deptA}`)).niks).toEqual([who.c]);
+  });
+
+  test("withdrawn or still standing", async () => {
+    expect((await listOn("&revoked=true")).niks).toEqual([who.b]);
+    expect((await listOn("&revoked=false")).niks).toEqual(sorted(who.a, who.c));
+  });
+
+  test("the code the day was set to", async () => {
+    expect((await listOn("&toCode=N")).niks).toEqual(sorted(who.b, who.c));
+    expect((await listOn("&toCodeNot=N")).niks).toEqual([who.a]);
+    expect((await listOn("&toCode=D,N")).niks).toEqual(
+      sorted(who.a, who.b, who.c)
+    );
+  });
+
+  test("a code that is not a roster code is a 422", async () => {
+    expect(
+      (await send("GET", "/roster-corrections?toCode=X", manager)).status
+    ).toBe(422);
+  });
+
+  test("does not contain drops a match", async () => {
+    expect((await listOn(`&qNot=${who.a}`)).niks).toEqual(sorted(who.b, who.c));
+  });
+
+  test("the total counts what the filters match", async () => {
+    expect((await listOn(`&departmentId=${deptA}&revoked=false`)).total).toBe(
+      1
+    );
+  });
+});
+
 describe("the roster grid", () => {
   test("marks a corrected day on the document in force", async () => {
     const person = await addEmployee(deptA);

@@ -221,6 +221,10 @@ paged by the API as `GET /v1/roster` is (owner's choice over a `truncated`
 flag), with `id` as the last sort key so rows created together keep their place
 between pages. The web pages through it.
 
+**Filters done (2026-12-01).** `qNot`, `departmentId[]`/`departmentIdNot[]`,
+`revoked` and `toCode[]`/`toCodeNot[]`, after the scope; `total` counts what
+they match. The web sends none of them yet.
+
 ### 2.5 Tickets — `GET /v1/tickets`
 
 `src/routes/tickets.ts`. 500-row limit. Refetched every 10 s.
@@ -333,7 +337,7 @@ department filter it stays as today (all departments).
    - ~~Units (has the `kosong` case);~~ done 2026-12-01, export included;
    - ~~Employees;~~ done 2026-12-01, export included;
    - ~~Roster;~~ done 2026-12-01;
-   - Roster corrections;
+   - ~~Roster corrections;~~ done 2026-12-01;
    - Tickets (id switch);
    - Monitoring tap;
    - Report (scope and the header rule).
