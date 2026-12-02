@@ -4,11 +4,12 @@
  *
  * Three types, as in the reference the owner chose (2026-12-01):
  *
- *   text   berisi · tidak berisi · adalah · kosong · terisi
- *   date   a range, one day or one month (`DateMode`) · kosong · terisi
- *   multi  adalah (any of) · bukan (none of) · kosong · terisi
+ *   text   contains · does not contain · is · is empty · is not empty
+ *   date   a range, one day or one month (`DateMode`) · is empty · is not empty
+ *   multi  is (any of) · is not (none of) · is empty · is not empty
  *
- * "kosong" and "terisi" are offered only on a field that can be empty
+ * The operators read in English in both languages (owner, 2026-12-02).
+ * "is empty" and "is not empty" are offered only on a field that can be empty
  * (`nullable`). A field the page cannot do without is `required`: removing
  * its chip puts its default back instead of dropping it. A `locked` field is
  * fixed by the page (a department-scoped caller's own department) and has no

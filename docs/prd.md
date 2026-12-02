@@ -3453,12 +3453,16 @@ prototype):
   actions, such as Export, sit at the right of the same row. Export exports
   the filtered rows.
 - Three types:
-  - **text**: berisi, tidak berisi, adalah, kosong, terisi.
+  - **text**: contains, does not contain, is, is empty, is not empty.
   - **date**: one field type with three modes. `range` is a two-month
     calendar with presets, `day` a single day, and `month` a month grid.
     Leaderboard's week and month periods become presets of a range.
-  - **multi**: adalah (any of), bukan (none of), kosong, terisi.
-- **kosong** and **terisi** are offered only on a column that can be empty.
+  - **multi**: is (any of), is not (none of), is empty, is not empty.
+- **is empty** and **is not empty** are offered only on a column that can be
+  empty.
+- **The operators read in English in both languages** (owner, 2026-12-02):
+  the Indonesian screen says "is", "is not", "is empty", not "adalah",
+  "bukan", "kosong"; field names and values stay in the reader's language.
 - **The date is not locked.** A filter the page cannot do without, such as
   the date an endpoint requires, can still be removed. Removing it puts it
   back at its default (today, or the current shift). The chip hides its ×
