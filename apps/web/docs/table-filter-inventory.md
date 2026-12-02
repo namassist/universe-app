@@ -269,6 +269,28 @@ Every catalogue also has Status and Aksi columns.
 
 Each of these loads the whole list and filters on the client.
 
+**Moved to the Table Toolbar (2026-12-02).** One module,
+`components/menus/register-filters.ts`, holds every page's fields and row
+accessors. Still filtered on the client, in the URL; none of them exports.
+Fields:
+
+- Printers: search (name, IP) and status.
+- Running text: search (the text), Jenis, Warna and status.
+- Sound: search (name) and status.
+- Timeline: search (name, time, the action as labelled), Aksi, Shift (with
+  "kosong" for a stage with no shift) and status.
+- Fingerprint: search (name, IP, the printer's IP), Kesiapan and status.
+  Kesiapan is a `multi` with option groups: "Siap", "Bermasalah (semua)",
+  then the four details under "Rincian masalah". A machine carries the tags
+  it matches (`readinessTags` in `lib/booth-health.ts`), so "Bermasalah"
+  and a detail both hold for a machine with that problem, and an inactive
+  machine carries none. The bulk actions sit in the toolbar's right zone.
+- Display ×2: search (name, id, and the fleets or units the Tipe column
+  lists), Koneksi, Tipe (the layout, Display Fleet only) and status.
+
+The panels lose their title, as every toolbar page does. The table below is
+the state before the move.
+
 | Page         | Route / file                                                  | Title               | Columns                                                            | Search matches           | Other filters                     |
 | ------------ | ------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------ | ------------------------ | --------------------------------- |
 | Printers     | `/mesin-printer` · `printers.tsx`                             | menu label          | Nama Mesin · Alamat IP · Port · Status · Aksi                      | name, IP                 | Status (Aktif/Nonaktif)           |
@@ -282,7 +304,7 @@ Readiness (fingerprint) is a `Select` with an `optgroup`. Its options are "Siap"
 
 - The options are **hierarchical**: "Bermasalah (semua)" covers the four detail values.
 - As a `multi`, the toolbar needs either option groups, or a plain flat list where "Bermasalah" is dropped because choosing the four detail values covers it.
-- The logic lives in `lib/booth-health.ts` (`READINESS_FILTERS`, `matchesReadiness`).
+- The logic lived in `lib/booth-health.ts` (`READINESS_FILTERS`, `matchesReadiness`); it is now `READINESS_OPTIONS` and `readinessTags`, with option groups.
 
 The Status filter (Aktif/Nonaktif) is a `Select` with an empty value meaning all. It runs on the client and maps to a 2-option `multi`.
 

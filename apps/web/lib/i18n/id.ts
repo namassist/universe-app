@@ -487,7 +487,6 @@ export const id = {
     "TV yang menampilkan status mesin fingerprint. Pasangkan perangkat agar layarnya bisa dibuka.",
   dspCloseKiosk: "Tutup kiosk",
   dspPreview: "Pratinjau kiosk",
-  dspListTitle: "Display terdaftar",
   dspSearchPh: "Cari display / fleet…",
   dspAdd: "Tambah Display",
   dspEditT: "Edit Display",
@@ -1657,7 +1656,6 @@ export const id = {
   bhfSetting: "Tanpa / nonaktif printer",
   /* --- fingerprint machines: readiness filter, connection form --- */
   mfReadiness: "Kesiapan",
-  mfAllReadiness: "Semua kesiapan",
   mfProblemDetail: "Rincian masalah",
   mfComKey: "Com Key",
   mfPortHint: "Biarkan 0 dan 80 kecuali mesin ini memang disetel lain.",

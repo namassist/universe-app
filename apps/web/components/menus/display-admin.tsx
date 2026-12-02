@@ -45,6 +45,9 @@ import {
 } from "@/lib/queries/devices";
 import { fleetsQueryOptions } from "@/lib/queries/fleets";
 import { deviceRunTextsKey } from "@/lib/queries/run-texts";
+import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -59,15 +62,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import {
@@ -80,10 +75,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
 import { DisplayUnitPicker } from "./display-unit-picker";
 import { splitUnitPicks, unitWallName } from "./display-unit-picks";
+import { displayAccess, displayFields } from "./register-filters";
 
 /** A device's own ticker line. Same shape the API exchanges. */
 type CustomRunText = { text: string; color: RunTextColor };
@@ -152,22 +149,30 @@ export function DisplayAdminMenu({
     [unitOptionsQ.data]
   );
 
-  const [q, setQ] = React.useState("");
-  const [statusF, setStatusF] = React.useState("");
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link.
+     The search also finds a wall by the fleets and units its Tipe column
+     lists. */
+  const fields = React.useMemo(() => displayFields(t, kind), [t, kind]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const access = React.useMemo(
+    () => displayAccess((id) => fleetById.get(id)?.leaderCode),
+    [fleetById]
+  );
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: devicesKey(kind) });
 
-  const filtered = devices.filter((d) => {
-    const needle = q.trim().toLowerCase();
-    const okQ =
-      !needle ||
-      d.name.toLowerCase().includes(needle) ||
-      d.id.toLowerCase().includes(needle);
-    const okS = statusF === "" || d.active === (statusF === "1");
-    return okQ && okS;
-  });
+  const filtered = React.useMemo(
+    () => filterRows(devices, filters, access),
+    [devices, filters, access]
+  );
   const pg = usePagination(filtered, "5");
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   /* ------------------------------------------------------------ mutations */
 
@@ -556,28 +561,14 @@ export function DisplayAdminMenu({
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.dspListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-60"
-              placeholder={t.dspSearchPh}
-              aria-label={t.dspSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              wrapperClassName="w-[160px]"
-              aria-label={t.thStatus}
-              value={statusF}
-              onChange={(e) => setStatusF(e.target.value)}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+        </TableToolbar>
 
         {devicesQ.isPending ? (
           <TableSkeleton rows={5} />

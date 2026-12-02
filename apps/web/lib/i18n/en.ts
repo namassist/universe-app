@@ -490,7 +490,6 @@ export const en: Dict = {
     "The TV that shows fingerprint machine status. Pair a device so the screen can open.",
   dspCloseKiosk: "Close kiosk",
   dspPreview: "Kiosk preview",
-  dspListTitle: "Registered displays",
   dspSearchPh: "Search display / fleet…",
   dspAdd: "Add Display",
   dspEditT: "Edit Display",
@@ -1661,7 +1660,6 @@ export const en: Dict = {
   bhfSetting: "No / disabled printer",
   /* --- fingerprint machines: readiness filter, connection form --- */
   mfReadiness: "Readiness",
-  mfAllReadiness: "Any readiness",
   mfProblemDetail: "Problem detail",
   mfComKey: "Com Key",
   mfPortHint: "Leave 0 and 80 unless this machine is set up differently.",

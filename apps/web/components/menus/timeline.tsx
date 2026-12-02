@@ -28,7 +28,9 @@ import {
   timelineQueryOptions,
   type TimelineStageRow,
 } from "@/lib/queries/timeline";
-import { siteClock } from "@/lib/site-clock";
+import { siteClock, siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -42,16 +44,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
@@ -63,8 +56,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
+import { timelineAccess, timelineFields } from "./register-filters";
 import { SoundOffsetStepper } from "./timeline-sound-offset-stepper";
 
 /**
@@ -161,8 +156,10 @@ export function TimelineMenu({ mode }: { mode: AccessMode }) {
     [soundsQ.data]
   );
 
-  const [q, setQ] = React.useState("");
-  const [stF, setStF] = React.useState("");
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link. */
+  const fields = React.useMemo(() => timelineFields(t), [t]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const access = React.useMemo(() => timelineAccess(t), [t]);
   const [dlgOpen, setDlgOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<TimelineStageRow | null>(null);
   const [fName, setFName] = React.useState("");
@@ -284,18 +281,17 @@ export function TimelineMenu({ mode }: { mode: AccessMode }) {
       pushToast("error", t.mdDelT, errorMessage(error, t.loginErr)),
   });
 
-  const rows = entries.filter((r) => {
-    if (stF === "1" && !r.active) return false;
-    if (stF === "0" && r.active) return false;
-    const needle = q.trim().toLowerCase();
-    if (!needle) return true;
-    return (
-      r.name.toLowerCase().includes(needle) ||
-      r.at.includes(needle) ||
-      timelineActionText(t, r.action).toLowerCase().includes(needle)
-    );
-  });
+  const rows = React.useMemo(
+    () => filterRows(entries, filters, access),
+    [entries, filters, access]
+  );
   const pg = usePagination(rows);
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   function openAdd() {
     setEditing(null);
@@ -383,28 +379,14 @@ export function TimelineMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{menuLabel(t, "timeline")}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.mdSearchPh}
-              aria-label={t.mdSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              wrapperClassName="w-[160px]"
-              value={stF}
-              onChange={(e) => setStF(e.target.value)}
-              aria-label={t.allStatus}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+        </TableToolbar>
 
         {rows.length ? (
           <Table>

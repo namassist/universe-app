@@ -3544,6 +3544,19 @@ search covers the name, description, code and the owner as the table labels
 it; the equipment kind and the fleet flag are found through their own fields.
 An export with no filter is still the whole catalogue, and re-imports as
 unchanged.
+**Device and display-content registers** (2026-12-02): Printers, Running
+text, Sound, Timeline, Fingerprint and both Display lists. Each keeps its
+search and status, and every choice column the table shows becomes a field:
+the kind and colour of a running text, the action and shift of a timeline
+stage (with "kosong" for a stage that runs on no particular shift), a
+fingerprint machine's readiness, and a display's connection and, on Display
+Fleet, its type. Readiness offers "Siap", "Bermasalah (semua)" and the four
+problems under their heading; "Bermasalah" covers the four, and an inactive
+machine, which is never checked, matches no readiness. The fingerprint
+search also finds a machine by its printer's address, and the display search
+finds a wall by the fleets or units it shows, as its placeholder already
+said. The lists still load whole and filter in the browser, with the filters
+in the URL; none of them exports.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and
