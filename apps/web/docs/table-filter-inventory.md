@@ -60,6 +60,17 @@ Number of list tables (outside imports and dialogs) that use each filter type:
 
 `components/menus/attendance.tsx` · panel title "Log absensi"
 
+**Moved to the Table Toolbar (2026-12-02).** Fields: search (name and NIK,
+each on its own), date (`required`, today, `maxSpanDays` 62, `max` today),
+department (`multi`, the catalogue's names and the rows', `nullable`), roster
+(`multi` D/N, `nullable`, opening on `shiftNow` through `initial`), status
+(`multi`, derived: no tap, mismatch, late, on time) and company (`multi`,
+`hidden` below two options). Still only the dates go to the server; the rest
+filters on the client (`readiness-filters.ts`), in the URL. Export sits in
+the toolbar's right zone and posts the filters as a JSON body
+(`POST /v1/attendance/export`). The table below is the state before the
+move.
+
 **Columns:** Karyawan · Tanggal ↕ · Departemen · Posisi · Roster · Check-in ↕ (↕ = sortable).
 
 **Data:** `GET /v1/attendance?from&to`. Only the dates go to the server; every other filter runs on the client. The span is limited to `MAX_SPAN_DAYS = 62`.
@@ -80,6 +91,19 @@ Number of list tables (outside imports and dialogs) that use each filter type:
 ### 2.2 Fit to Work — `/fit-to-work`
 
 `components/menus/fit-to-work.tsx` · panel title "Log tidur operator"
+
+**Moved to the Table Toolbar (2026-12-02).** Fields: search, date
+(`required`, today, `maxSpanDays` 56 counting both ends, `max` today; it also
+drops the week fetched for the strip), status (`multi`: the four verdicts and
+"Upload telat"), company (`hidden` below two options), department (rows,
+narrowed to the chosen company, `dependsOn: ["company"]`) and shift (`multi`
+1/2, opening on `uploadShiftNow` through `initial`). The empty state still
+leaves the shift out to tell "nothing matches" from "no uploads in this half
+yet", and its button removes the shift chip. Still only the dates go to the
+server (`readiness-filters.ts`), in the URL. Export sits in the toolbar's
+right zone and posts the filters as a JSON body
+(`POST /v1/fit-to-work/export`). The table below is the state before the
+move.
 
 **Columns:** Operator · Perusahaan · Departemen · Posisi · Mess · Status Karyawan · Roster · Shift · Jam tidur ↕ · Status · FTW · Tanggal ↕ · Waktu kirim ↕ · Riwayat.
 
@@ -732,16 +756,16 @@ None of them **write** filter changes back to the URL. The new `useUrlFilters` w
 
 ### 4.5 Export
 
-| Page           | Placement               | Respects filters? |
-| -------------- | ----------------------- | ----------------- |
-| Attendance     | `PageTitle` beside Sync | yes (server)      |
-| Fit to Work    | `PageTitle` beside Sync | yes (server)      |
-| Monitoring tap | toolbar right           | date + search     |
-| Report         | toolbar                 | yes               |
-| Employees      | toolbar                 | **no**            |
-| Unit database  | toolbar                 | **no**            |
-| Master ×10     | toolbar                 | yes (2026-12-02)  |
-| Users, Roles   | toolbar (client CSV)    | **no**            |
+| Page           | Placement            | Respects filters? |
+| -------------- | -------------------- | ----------------- |
+| Attendance     | toolbar (2026-12-02) | yes (JSON body)   |
+| Fit to Work    | toolbar (2026-12-02) | yes (JSON body)   |
+| Monitoring tap | toolbar right        | date + search     |
+| Report         | toolbar              | yes               |
+| Employees      | toolbar              | **no**            |
+| Unit database  | toolbar              | **no**            |
+| Master ×10     | toolbar              | yes (2026-12-02)  |
+| Users, Roles   | toolbar (client CSV) | **no**            |
 
 The agreed toolbar puts Export in the right zone and exports the filtered rows. Five pages would change behaviour, so this needs to be said in the PRD when they are rolled out.
 

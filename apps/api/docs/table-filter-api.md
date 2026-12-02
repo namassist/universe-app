@@ -110,6 +110,8 @@ cannot drift.
 | `/v1/monitoring-tap/export` | `date`, `q`                 | Inherits §2.6                                                                            |
 | `/v1/reports/:kind/export`  | Same query as the list      | Inherits §2.7                                                                            |
 | `/v1/master/:kind/export`   | Everything, ignores filters | The screen's filters (§2.8). Done 2026-12-02                                             |
+| `/v1/attendance/export`     | One value per filter (GET)  | `POST`, the toolbar's filters in a JSON body (§2.9). Done 2026-12-02                     |
+| `/v1/fit-to-work/export`    | One value per filter (GET)  | Same (§2.9). Done 2026-12-02                                                             |
 
 CSV and PDF exports are a separate piece of work (the toolbar menu offers
 Excel, CSV and PDF). They are not specified here.
@@ -378,6 +380,36 @@ and the fleet flag are not searched; they have fields of their own.
 **Done (2026-12-02).** `MasterListQuery` and `catalogueWhere`. The export used
 to write the whole catalogue whatever the screen showed; with no parameter it
 still does, so a re-import of an untouched export reads as unchanged.
+
+### 2.9 Attendance and Fit to Work — `POST /v1/attendance/export`, `POST /v1/fit-to-work/export`
+
+`src/routes/ingest-sync.ts`. Not server-filtered pages: the lists take only
+`from` and `to`, and the screens filter the rest in the browser
+(`components/menus/readiness-filters.ts`). Only the export narrows here, so
+the file is the rows on screen (§1.3), through `readiness-export-filter.ts`,
+which repeats the web's predicates on the rows the caller's scope already
+allows.
+
+**A JSON body, not a query.** Company and department are the names the rows
+carry (savera's text on FTW), not ids, and two of the site's fourteen
+department names hold a comma that a query array would split (§1.1). The
+body uses the same names: `x`, `xNot`, `xEmpty`, `q`, `qNot`.
+
+| Field      | Parameters                                           | Attendance | FTW | Notes                                             |
+| ---------- | ---------------------------------------------------- | :--------: | :-: | ------------------------------------------------- |
+| Range      | `from`, `to`                                         |    yes     | yes | Required, at most 62 days                         |
+| Pencarian  | `q`, `qNot`                                          |    yes     | yes | Name and NIK, each on its own                     |
+| Company    | `company[]`, `companyNot[]`, `companyEmpty`          |    yes     | yes | Names, at most 200 characters                     |
+| Department | `department[]`, `departmentNot[]`, `departmentEmpty` |    yes     | yes | Names                                             |
+| Roster     | `roster[]`, `rosterNot[]`, `rosterEmpty`             |    yes     |  —  | `D`, `N`                                          |
+| Status     | `status[]`, `statusNot[]`                            |    yes     |  —  | `no-tap`, `mismatch`, `late`, `on-time` (derived) |
+| Shift      | `shift[]`, `shiftNot[]`                              |     —      | yes | `1`, `2`: the upload half (`ftwHalfOf`)           |
+| Category   | `category[]`, `categoryNot[]`                        |     —      | yes | `fit`, `istirahat`, `tidak`, `belum`, `late`      |
+
+"None of" keeps a row with no value; a filter cannot reach outside the scope,
+since it only narrows the scoped rows (`ingest-scope.test.ts`).
+
+**Done (2026-12-02).**
 
 ---
 

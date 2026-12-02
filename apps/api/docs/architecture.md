@@ -98,7 +98,9 @@ What holds across them:
 
 - **Values are ids or enum literals, never names.** Elysia splits an array
   parameter on commas, even an encoded `%2C`, and a name may hold one.
-  Report's positions moved to ids for that reason.
+  Report's positions moved to ids for that reason. The attendance and FTW
+  exports filter on names (the rows carry no ids), so they take the same
+  parameters in a JSON body instead (`POST`, `readiness-export-filter.ts`).
 - **Scope is the first `and()` term.** A filter only narrows what the caller
   may already see; on a list an out-of-scope id matches nothing. Report keeps
   its 403 for a department outside a `dept` role's own (`reportDepartments`).

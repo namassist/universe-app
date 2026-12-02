@@ -18,10 +18,21 @@ export const API_URL =
  * invalid byte sequence replaced with U+FFFD, which no amount of re-encoding
  * recovers. The file downloads, and then refuses to open. Eden is for the typed
  * JSON surface; anything binary goes through fetch.
+ *
+ * With a `body`, the request is a POST of that body as JSON: for an export
+ * whose filters cannot ride in a query (a name holding the comma Elysia
+ * splits a query array at).
  */
-export async function fetchBlob(path: string): Promise<Blob> {
+export async function fetchBlob(path: string, body?: unknown): Promise<Blob> {
   const response = await fetch(`${API_URL}${path}`, {
     credentials: "include",
+    ...(body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        }),
   });
   if (!response.ok) {
     let message = `Request failed (${response.status})`;

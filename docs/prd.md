@@ -3591,6 +3591,26 @@ replaces the two day selects; the calendar opens on that month. The filters
 live in the URL beside the document id and run on the server, so the tally
 still counts the whole filtered set. The file name, counts and status sit in
 the toolbar's right zone.
+**Attendance and Fit to Work** (2026-12-02). Attendance: search (name and
+NIK), date (required, today by default, at most 62 days, never past today:
+a future day listed every scheduled person as "no tap"), department (the
+catalogue's names and any the rows hold), roster (D or N, opening on the
+shift in progress; removing the chip means both), status (no tap, roster
+mismatch, late, on time, several at once) and company (only on a site with
+more than one). Fit to Work: search, date (required, today by default, at
+most 56 days, as the list is fetched six days wider for the history strip),
+status (Fit, Kurang tidur, Tidak boleh bekerja, Belum lapor, Upload telat),
+company, department (narrowed to the chosen company, and cleared when the
+company changes) and shift (the upload half, opening on the half in
+progress). When only the shift empties the table, the screen still says so
+and offers to show every shift. Both still ask the API for the date range
+only and filter the rest in the browser, with the filters in the URL. Export
+moves from beside Sync to the toolbar's right zone and writes the rows the
+filters leave, operators included: `POST /v1/attendance/export` and
+`POST /v1/fit-to-work/export` take the filters in a JSON body (they were
+`GET` with one value per filter), because company and department are names
+and two of the site's department names hold a comma, which a query array
+would split.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

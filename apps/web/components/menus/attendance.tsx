@@ -6,7 +6,6 @@ import {
   ChevronDown,
   ChevronsUpDown,
   ChevronUp,
-  Download,
   RefreshCcw,
   Search,
 } from "lucide-react";
@@ -19,10 +18,17 @@ import {
   attendanceQueryOptions,
   syncAttendance,
 } from "@/lib/queries/readiness";
+import { siteDay } from "@/lib/site-clock";
+import {
+  canClear,
+  clearFilters,
+  filterRows,
+  type Filter,
+} from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -31,11 +37,8 @@ import {
   Panel,
   PanelFoot,
   Toolbar,
-  ToolbarGroup,
   ToolbarTitle,
 } from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   IOCell,
@@ -48,7 +51,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
+
+import {
+  attendanceAccess,
+  attendanceExportBody,
+  attendanceFields,
+  attendanceOpening,
+  isAttendanceMismatch as isMismatch,
+} from "./readiness-filters";
 
 /**
  * One row per shift the morning is accountable for: every IN tap, plus every
@@ -65,13 +82,6 @@ import { useToast } from "@/components/ui/toast";
  * guess. It reports two contradictions and stops there: scheduled and absent,
  * or present and not scheduled.
  */
-
-const isoDate = (d: Date) => {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-
-const MAX_SPAN_DAYS = 62;
 
 /**
  * The shift the screen opens on, read off the wall clock at noon — the same
@@ -105,19 +115,6 @@ type AttRow = {
   late: boolean | null;
   rosterCode: string | null;
 };
-
-/**
- * Tapped in on a day the roster does not schedule — the highlighted anomaly.
- *
- * A null `rosterCode` is deliberately not one: two thirds of the taps come
- * from NIKs we hold no roster for and never will, and flagging them would
- * report a gap in our own records as though it were their contradiction.
- */
-const isMismatch = (r: AttRow): boolean =>
-  !!r.firstInAt &&
-  r.rosterCode !== null &&
-  r.rosterCode !== "D" &&
-  r.rosterCode !== "N";
 
 /**
  * Reading order: worst first (owner, 2026-08-30).
@@ -190,34 +187,34 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
-  const today = isoDate(new Date());
-  /* Today only: the screen is read to act on this morning, and a wider range
-     is a question you go and ask rather than the one you arrive with. */
-  const [from, setFrom] = React.useState(today);
-  const [to, setTo] = React.useState(today);
-  const [dept, setDept] = React.useState("");
-  const [company, setCompany] = React.useState("");
-  const [statusF, setStatusF] = React.useState("");
-  /* Only D and N are offered. The other twenty-seven codes describe why
-     somebody is *not* on shift, and a screen about who turned up this morning
-     has no question they answer. Opens on the shift in progress rather than on
-     everything: both shifts at once is a report, and this is a board. */
-  const [rosterF, setRosterF] = React.useState<string>(shiftNow);
-  const [q, setQ] = React.useState("");
+  /* The site's day, read once, so midnight does not move a list somebody is
+     reading. Today only by default: the screen is read to act on this
+     morning, and a wider range is a question you go and ask rather than the
+     one you arrive with. */
+  const [today] = React.useState(siteDay);
+  /* Opens on the shift in progress rather than on everything: both shifts at
+     once is a report, and this is a board. Removing the chip means both. */
+  const [opening] = React.useState<Filter[]>(() =>
+    attendanceOpening(shiftNow())
+  );
   const [sort, setSort] = React.useState<Sort>(null);
   const [exporting, setExporting] = React.useState(false);
 
-  const spanOk =
-    from <= to &&
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-      86_400_000 <
-      MAX_SPAN_DAYS;
-
   const deptsQ = useQuery(masterQueryOptions("departemen", true));
-  const listQ = useQuery({
-    ...attendanceQueryOptions(from, to),
-    enabled: spanOk,
-  });
+
+  /* The URL is read against the fields without the options the rows supply
+     (company, department): those are names, checked by matching, and a list
+     still loading cannot vouch for them. The toolbar gets the full fields. */
+  const urlFields = React.useMemo(
+    () => attendanceFields(t, { today, departments: [], rows: [] }),
+    [t, today]
+  );
+  const [filters, setFilters] = useUrlFilters(urlFields, { initial: opening });
+  const date = filters.find((f) => f.key === "date");
+  const from = date?.op === "range" ? (date.value.from ?? today) : today;
+  const to = date?.op === "range" ? (date.value.to ?? from) : today;
+
+  const listQ = useQuery(attendanceQueryOptions(from, to));
 
   const sync = useMutation({
     mutationFn: syncAttendance,
@@ -238,67 +235,63 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
       pushToast("error", t.navR4, errorMessage(error, t.attLoadErr)),
   });
 
-  // Memoized because `companyOptions` depends on it: a fresh array literal on
-  // every render would rebuild that list on every keystroke in the search box.
+  // Memoized because the toolbar's options are built from it.
   const all = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
 
-  const needle = q.trim().toLowerCase();
-  const rows = all
-    .filter((r) => {
-      if (dept && r.department !== dept) return false;
-      if (company && r.company !== company) return false;
-      if (rosterF && r.rosterCode !== rosterF) return false;
-      if (statusF === "late" && r.late !== true) return false;
-      if (statusF === "no-tap" && r.firstInAt) return false;
-      if (statusF === "mismatch" && !isMismatch(r)) return false;
-      if (statusF === "on-time" && r.late !== false) return false;
-      if (!needle) return true;
-      return (
-        (r.name ?? "").toLowerCase().includes(needle) || r.nik.includes(needle)
-      );
-    })
-    /* Newest day first, then worst first inside it — the same bargain the Fit
+  /* The department catalogue's names and the rows' own; the company only
+     when the rows hold more than one. */
+  const fields = React.useMemo(
+    () =>
+      attendanceFields(t, {
+        today,
+        departments: (deptsQ.data ?? []).map((d) => d.name),
+        rows: all,
+      }),
+    [t, today, deptsQ.data, all]
+  );
+
+  /* Memoized: a 62-day range is thousands of rows, and the page re-renders
+     on every sync and export toggle. */
+  const rows = React.useMemo(
+    () =>
+      filterRows(all, filters, attendanceAccess)
+        /* Newest day first, then worst first inside it — the same bargain the Fit
        To Work list strikes, for the same reason: a missed tap from six days
        ago must not sit above this morning's. A chosen column replaces that
        ordering rather than layering on top of it. */
-    .sort((a, b) => {
-      const byName = (a.name ?? "").localeCompare(b.name ?? "");
-      if (!sort)
-        return (
-          b.date.localeCompare(a.date) || severity(a) - severity(b) || byName
-        );
-      const dir = sort.dir === "asc" ? 1 : -1;
-      if (sort.key === "date")
-        return a.date.localeCompare(b.date) * dir || byName;
-      const av = a.firstInAt;
-      const bv = b.firstInAt;
-      // A row with no tap has nothing to sort by, so it sits at the end
-      // whichever way the column points rather than crowding the top.
-      if (!av || !bv) return av ? -1 : bv ? 1 : byName;
-      return av.localeCompare(bv) * dir || byName;
-    });
-  const pg = usePagination(rows);
-
-  const companyOptions = React.useMemo(
-    () =>
-      [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(),
-    [all]
+        .sort((a, b) => {
+          const byName = (a.name ?? "").localeCompare(b.name ?? "");
+          if (!sort)
+            return (
+              b.date.localeCompare(a.date) ||
+              severity(a) - severity(b) ||
+              byName
+            );
+          const dir = sort.dir === "asc" ? 1 : -1;
+          if (sort.key === "date")
+            return a.date.localeCompare(b.date) * dir || byName;
+          const av = a.firstInAt;
+          const bv = b.firstInAt;
+          // A row with no tap has nothing to sort by, so it sits at the end
+          // whichever way the column points rather than crowding the top.
+          if (!av || !bv) return av ? -1 : bv ? 1 : byName;
+          return av.localeCompare(bv) * dir || byName;
+        }),
+    [all, filters, sort]
   );
+  const pg = usePagination(rows);
 
   /**
    * Exports what is on screen, not what is in the table — every active filter
-   * travels with the request.
+   * travels with the request, in its body (`readiness-filters.ts`).
    */
   async function exportSheet() {
     setExporting(true);
     try {
-      const params = new URLSearchParams({ from, to });
-      if (company) params.set("company", company);
-      if (dept) params.set("department", dept);
-      if (rosterF) params.set("roster", rosterF);
-      if (statusF) params.set("status", statusF);
-      if (q.trim()) params.set("q", q.trim());
-      const blob = await fetchBlob(`/v1/attendance/export?${params}`);
+      const blob = await fetchBlob(
+        "/v1/attendance/export",
+        attendanceExportBody(filters)
+      );
       const url = URL.createObjectURL(blob);
       const name = `absensi-${from}${from === to ? "" : `-sd-${to}`}.xlsx`;
       const a = document.createElement("a");
@@ -346,28 +339,18 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
         }
       >
         <div className="flex flex-col items-end gap-2">
-          {/* Both act on the data as a whole, and Sync is what moves the clock
-              below it — a filter changes only the view. */}
-          <div className="flex items-center gap-2">
+          {/* Sync acts on the data as a whole and moves the clock below it;
+              the export sits with the filters, whose rows it writes. */}
+          {mode === "manage" ? (
             <Button
               variant="secondary"
-              onClick={exportSheet}
-              disabled={exporting || !rows.length}
+              onClick={() => sync.mutate()}
+              disabled={sync.isPending}
             >
-              <Download />
-              {t.export}
+              <RefreshCcw className={cn(sync.isPending && "animate-spin")} />
+              {t.ftwSync}
             </Button>
-            {mode === "manage" ? (
-              <Button
-                variant="secondary"
-                onClick={() => sync.mutate()}
-                disabled={sync.isPending}
-              >
-                <RefreshCcw className={cn(sync.isPending && "animate-spin")} />
-                {t.ftwSync}
-              </Button>
-            ) : null}
-          </div>
+          ) : null}
           <Fresh>
             {t.dataAsOf}&nbsp;
             <b className="font-mono text-(--text-secondary)">{syncedLabel}</b>
@@ -376,103 +359,28 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        {/* Two rows, because five filters and a search box no longer fit on
-            one. The search keeps the title's line — it is the one control you
-            reach for without having decided anything yet — and the filters
-            that narrow the set sit together below it, in the order they are
-            usually decided: which morning, whose department, which shift,
-            what went wrong. */}
-        <Toolbar className="mb-3">
+        <Toolbar>
           <ToolbarTitle>{t.attLog}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.searchEmp}
-              aria-label={t.searchEmp}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </ToolbarGroup>
         </Toolbar>
-
-        <ToolbarGroup className="mb-5 justify-start">
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="att-from"
-              className="text-xs text-(--text-tertiary)"
-            >
-              {t.lblDate}
-            </label>
-            <Input
-              id="att-from"
-              type="date"
-              className="w-[160px] font-mono"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={today}
+          />
+          <ToolbarActions>
+            {/* Every filtered row, not the page on screen. */}
+            <ToolbarExport
+              rows={rows.length}
+              formats={["xlsx"]}
+              busy={exporting}
+              onExport={exportSheet}
             />
-            <span className="text-(--text-tertiary)">–</span>
-            <Input
-              id="att-to"
-              type="date"
-              className="w-[160px] font-mono"
-              aria-label={t.lblDateTo}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </div>
-          <Select
-            aria-label={t.allDepts}
-            wrapperClassName="w-[180px]"
-            value={dept}
-            onChange={(e) => setDept(e.target.value)}
-          >
-            <option value="">{t.allDepts}</option>
-            {(deptsQ.data ?? []).map((d) => (
-              <option key={d.id}>{d.name}</option>
-            ))}
-          </Select>
-          <Select
-            aria-label={t.allRoster}
-            wrapperClassName="w-[150px]"
-            value={rosterF}
-            onChange={(e) => setRosterF(e.target.value)}
-          >
-            <option value="">{t.allRoster}</option>
-            <option value="D">{`D — ${t.rcD}`}</option>
-            <option value="N">{`N — ${t.rcN}`}</option>
-          </Select>
-          <Select
-            aria-label={t.allStatus}
-            wrapperClassName="w-[170px]"
-            value={statusF}
-            onChange={(e) => setStatusF(e.target.value)}
-          >
-            <option value="">{t.allStatus}</option>
-            <option value="no-tap">{t.attNoTap}</option>
-            <option value="mismatch">{t.attMismatch}</option>
-            <option value="late">{t.attLate}</option>
-            <option value="on-time">{t.attOnTime}</option>
-          </Select>
-          {/* Last, and only when there is a choice: one company on site is the
-              usual case, and a select with a single option is furniture. It
-              sits after the four that are always here so their order stays
-              the same on the sites where it does appear. */}
-          {companyOptions.length > 1 ? (
-            <Select
-              aria-label={t.allCompanies}
-              wrapperClassName="w-[200px]"
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-            >
-              <option value="">{t.allCompanies}</option>
-              {companyOptions.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-          ) : null}
-        </ToolbarGroup>
+          </ToolbarActions>
+        </TableToolbar>
 
-        {listQ.isPending && spanOk ? (
+        {listQ.isPending ? (
           <TableSkeleton rows={8} />
         ) : listQ.isError ? (
           <StateBox
@@ -583,7 +491,17 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
             icon={<Search className="text-(--color-primary-bright)" />}
             title={t.noResTitle}
             body={t.attEmptyB}
-          />
+          >
+            {canClear(fields, filters) ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => setFilters(clearFilters(fields))}
+              >
+                {t.ttClearAllFilters}
+              </Button>
+            ) : null}
+          </StateBox>
         )}
 
         <PanelFoot>

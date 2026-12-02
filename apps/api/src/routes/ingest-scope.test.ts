@@ -6,6 +6,9 @@
  * the login is reachable from the internet and every employee can claim an
  * account.
  *
+ * The exports hold to the same rows, and take the Table Toolbar's filters in
+ * a JSON body, where a department named with a comma stays one name.
+ *
  *   bun --env-file=.env test src/routes/ingest-scope.test.ts
  */
 
@@ -20,6 +23,9 @@ import { db, schema } from "../db";
 import { attendanceSyncRoutes, fitToWorkSyncRoutes } from "./ingest-sync";
 
 const app = new Elysia().use(fitToWorkSyncRoutes).use(attendanceSyncRoutes);
+
+/** Department A's name holds a comma, as two of the site's do. */
+const DEPT_A_SUFFIX = "A, Hauling";
 
 /** A date no source will emit again. */
 const DAY = "1998-02-03";
@@ -99,9 +105,22 @@ async function niksIn(path: string, cookie: string): Promise<string[]> {
   return ours(body.rows.map((r) => r.nik));
 }
 
-/** Every cell of the workbook that is one of the fixture's NIKs. */
-async function niksInWorkbook(path: string, cookie: string) {
-  const res = await get(path, cookie);
+const post = (path: string, cookie: string, body: unknown) =>
+  app.handle(
+    new Request(`http://localhost${path}`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    })
+  );
+
+/** Every cell of the exported workbook that is one of the fixture's NIKs. */
+async function niksInWorkbook(
+  path: string,
+  cookie: string,
+  filters: Record<string, unknown> = {}
+) {
+  const res = await post(path, cookie, { from: DAY, to: DAY, ...filters });
   expect(res.status).toBe(200);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await res.arrayBuffer());
@@ -116,6 +135,8 @@ async function niksInWorkbook(path: string, cookie: string) {
 
 const ftwList = `/fit-to-work/?from=${DAY}&to=${DAY}`;
 const attendanceList = `/attendance/?from=${DAY}&to=${DAY}`;
+const ftwExport = "/fit-to-work/export";
+const attendanceExport = "/attendance/export";
 
 beforeAll(async () => {
   const [company] = await db
@@ -127,7 +148,7 @@ beforeAll(async () => {
   const departments = await db
     .insert(schema.departments)
     .values([
-      { name: `${tag} A`, companyId: company!.id },
+      { name: `${tag} ${DEPT_A_SUFFIX}`, companyId: company!.id },
       { name: `${tag} B`, companyId: company!.id },
     ])
     .returning({ id: schema.departments.id });
@@ -234,6 +255,8 @@ beforeAll(async () => {
       nik,
       date: DAY,
       name: `${tag} ${nik}`,
+      // savera's own text, as the feed carries it.
+      department: `${tag} ${nik === ME ? DEPT_A_SUFFIX : "B"}`,
       sleepMinutes: 420,
       sleepCategory: "Dapat Bekerja",
       ftwDecision: "FTW aman",
@@ -306,12 +329,8 @@ describe("a self-scoped caller", () => {
 
   test("the exports hold to the same rows", async () => {
     const me = await caller("self", ME);
-    expect(
-      await niksInWorkbook(`/fit-to-work/export?from=${DAY}&to=${DAY}`, me)
-    ).toEqual([ME]);
-    expect(
-      await niksInWorkbook(`/attendance/export?from=${DAY}&to=${DAY}`, me)
-    ).toEqual([ME]);
+    expect(await niksInWorkbook(ftwExport, me)).toEqual([ME]);
+    expect(await niksInWorkbook(attendanceExport, me)).toEqual([ME]);
   });
 
   test("without a NIK, sees nothing rather than everything", async () => {
@@ -326,6 +345,47 @@ describe("a dept-scoped caller", () => {
     const admin = await caller("dept", ADMIN);
     expect(await niksIn(ftwList, admin)).toEqual([ME, COLLEAGUE]);
     expect(await niksIn(attendanceList, admin)).toEqual([ME, COLLEAGUE]);
+  });
+
+  test("exports only the rows the filters leave, inside that scope", async () => {
+    const admin = await caller("dept", ADMIN);
+    const deptA = [`${tag} ${DEPT_A_SUFFIX}`];
+    for (const path of [ftwExport, attendanceExport]) {
+      expect(await niksInWorkbook(path, admin, { department: deptA })).toEqual([
+        ME,
+        COLLEAGUE,
+      ]);
+      expect(
+        await niksInWorkbook(path, admin, { departmentNot: deptA })
+      ).toEqual([]);
+      expect(await niksInWorkbook(path, admin, { qNot: "colleague" })).toEqual([
+        ME,
+      ]);
+      // A filter cannot reach past the scope: department B stays out.
+      expect(
+        await niksInWorkbook(path, admin, { department: [`${tag} B`] })
+      ).toEqual([]);
+    }
+  });
+
+  test("refuses a filter value outside the toolbar's", async () => {
+    const admin = await caller("dept", ADMIN);
+    const body = { from: DAY, to: DAY };
+    expect(
+      (await post(ftwExport, admin, { ...body, category: ["nap"] })).status
+    ).toBe(422);
+    expect(
+      (await post(attendanceExport, admin, { ...body, status: ["away"] }))
+        .status
+    ).toBe(422);
+    expect(
+      (await post(attendanceExport, admin, { ...body, q: "x".repeat(101) }))
+        .status
+    ).toBe(422);
+    expect(
+      (await post(attendanceExport, admin, { from: DAY, to: "1998-06-30" }))
+        .status
+    ).toBe(422);
   });
 });
 

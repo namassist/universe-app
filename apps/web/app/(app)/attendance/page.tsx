@@ -1,7 +1,15 @@
+import { Suspense } from "react";
+
 import { MenuPage } from "@/components/menus/registry";
 
 export const metadata = { title: "Attendance" };
 
+/* The Suspense boundary is required: the page keeps its filters in the URL
+   (`useUrlFilters` reads `useSearchParams`). */
 export default function Page() {
-  return <MenuPage slug="attendance" />;
+  return (
+    <Suspense>
+      <MenuPage slug="attendance" />
+    </Suspense>
+  );
 }
