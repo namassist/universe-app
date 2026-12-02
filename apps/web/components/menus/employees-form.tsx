@@ -46,6 +46,7 @@ import {
   type CropSource,
 } from "@/components/menus/employee-photo-crop";
 import { useRole } from "@/components/providers/role-context";
+import { AsyncSelect, EMPTY_OPTION } from "@/components/ui/async-select";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -60,7 +61,6 @@ import { Dropzone } from "@/components/ui/dropzone";
 import { Field, FormGrid } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { PageTitle, Panel, SectionTitle } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateBox } from "@/components/ui/state-box";
 import { useToast } from "@/components/ui/toast";
@@ -751,19 +751,19 @@ function EmployeeFields({
                   required
                   helper={scoped ? t.efScopedPlacement : undefined}
                 >
-                  <Select
+                  <AsyncSelect
                     id="ef-comp"
                     value={effCompanyId}
                     disabled={scoped}
-                    onChange={(e) => pickCompany(e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {(companies.data ?? []).map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(o) => pickCompany(o?.value ?? "")}
+                    options={[
+                      EMPTY_OPTION,
+                      ...(companies.data ?? []).map((c) => ({
+                        value: c.id,
+                        label: c.name,
+                      })),
+                    ]}
+                  />
                 </Field>
                 <Field
                   label={t.thDept}
@@ -777,19 +777,19 @@ function EmployeeFields({
                         : t.efPickCompanyFirst
                   }
                 >
-                  <Select
+                  <AsyncSelect
                     id="ef-dept"
                     value={effDepartmentId}
                     disabled={scoped || !effCompanyId}
-                    onChange={(e) => pickDepartment(e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {departmentOptions.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(o) => pickDepartment(o?.value ?? "")}
+                    options={[
+                      EMPTY_OPTION,
+                      ...departmentOptions.map((d) => ({
+                        value: d.id,
+                        label: d.name,
+                      })),
+                    ]}
+                  />
                 </Field>
                 {/* Was a free `<Input>`, and its value is used to group and
                   filter — which is exactly what made two spellings of the same
@@ -800,19 +800,19 @@ function EmployeeFields({
                   required
                   helper={effDepartmentId ? undefined : t.efPickDeptFirst}
                 >
-                  <Select
+                  <AsyncSelect
                     id="ef-pos"
                     value={f.positionId}
                     disabled={!effDepartmentId}
-                    onChange={(e) => up("positionId", e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {positionOptions.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(o) => up("positionId", o?.value ?? "")}
+                    options={[
+                      EMPTY_OPTION,
+                      ...positionOptions.map((p) => ({
+                        value: p.id,
+                        label: p.name,
+                      })),
+                    ]}
+                  />
                 </Field>
                 <Field label={t.kJoin} htmlFor="ef-join">
                   <Input
@@ -827,17 +827,18 @@ function EmployeeFields({
                   (design D7), so it is not a value here. `standby` is —
                   on the payroll, but not given a unit. */}
                 <Field label={t.thStatus} htmlFor="ef-status">
-                  <Select
+                  <AsyncSelect
                     id="ef-status"
                     value={f.status}
-                    onChange={(e) =>
-                      up("status", e.target.value as EmployeeStatus)
-                    }
-                  >
-                    <option value="aktif">{t.stAktif}</option>
-                    <option value="standby">{t.stStandby}</option>
-                    <option value="nonaktif">{t.stNonaktif}</option>
-                  </Select>
+                    onChange={(o) => {
+                      if (o) up("status", o.value as EmployeeStatus);
+                    }}
+                    options={[
+                      { value: "aktif", label: t.stAktif },
+                      { value: "standby", label: t.stStandby },
+                      { value: "nonaktif", label: t.stNonaktif },
+                    ]}
+                  />
                 </Field>
               </FormGrid>
             </Panel>
@@ -850,21 +851,21 @@ function EmployeeFields({
             </SectionTitle>
             <FormGrid>
               <Field label={t.kSimperCat} htmlFor="ef-simkat">
-                <Select
+                {/* Permit type — whether this person may operate at all. A
+                    different catalogue from the qualification codes below
+                    (design D4). */}
+                <AsyncSelect
                   id="ef-simkat"
                   value={f.simperTypeId}
-                  onChange={(e) => up("simperTypeId", e.target.value)}
-                >
-                  <option value="">—</option>
-                  {/* Permit type — whether this person may operate at all. A
-                      different catalogue from the qualification codes below
-                      (design D4). */}
-                  {(simperTypes.data ?? []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} — {recordDescription(s)}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) => up("simperTypeId", o?.value ?? "")}
+                  options={[
+                    EMPTY_OPTION,
+                    ...(simperTypes.data ?? []).map((s) => ({
+                      value: s.id,
+                      label: `${s.name} — ${recordDescription(s)}`,
+                    })),
+                  ]}
+                />
               </Field>
               <Field label={t.kSimperNo} htmlFor="ef-simno">
                 <Input
@@ -923,18 +924,15 @@ function EmployeeFields({
             </SectionTitle>
             <FormGrid>
               <Field label={t.kMcu} htmlFor="ef-mcu">
-                <Select
+                <AsyncSelect
                   id="ef-mcu"
                   value={f.mcu}
-                  onChange={(e) => up("mcu", e.target.value)}
-                >
-                  <option value="">—</option>
-                  {MCU_RESULTS.map((m) => (
-                    <option key={m} value={m}>
-                      {m}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) => up("mcu", o?.value ?? "")}
+                  options={[
+                    EMPTY_OPTION,
+                    ...MCU_RESULTS.map((m) => ({ value: m, label: m })),
+                  ]}
+                />
               </Field>
               <Field label={t.kMcuExp} htmlFor="ef-mcuexp">
                 <Input
@@ -946,18 +944,15 @@ function EmployeeFields({
                 />
               </Field>
               <Field label={t.kBlood} htmlFor="ef-blood">
-                <Select
+                <AsyncSelect
                   id="ef-blood"
                   value={f.blood}
-                  onChange={(e) => up("blood", e.target.value)}
-                >
-                  <option value="">—</option>
-                  {BLOOD_TYPES.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) => up("blood", o?.value ?? "")}
+                  options={[
+                    EMPTY_OPTION,
+                    ...BLOOD_TYPES.map((b) => ({ value: b, label: b })),
+                  ]}
+                />
               </Field>
               <Field
                 label={t.kMedHistory}
@@ -982,18 +977,18 @@ function EmployeeFields({
             </SectionTitle>
             <FormGrid>
               <Field label={t.cmMess} htmlFor="ef-mess">
-                <Select
+                <AsyncSelect
                   id="ef-mess"
                   value={f.messId}
-                  onChange={(e) => up("messId", e.target.value)}
-                >
-                  <option value="">{t.optNoMess}</option>
-                  {(messes.data ?? []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) => up("messId", o?.value ?? "")}
+                  options={[
+                    { value: "", label: t.optNoMess },
+                    ...(messes.data ?? []).map((m) => ({
+                      value: m.id,
+                      label: m.name,
+                    })),
+                  ]}
+                />
               </Field>
               {/* Free text, deliberately (design D5): a block has no attributes
                   and participates in no matching, so validating it would cost a

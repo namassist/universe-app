@@ -28,6 +28,7 @@ import { siteDay } from "@/lib/site-clock";
 import { filterRows, type Filter, type FilterField } from "@/lib/table-filter";
 import { filtersToQuery, queryToParams } from "@/lib/table-filter-query";
 import { useUrlFilters } from "@/lib/use-url-filters";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -42,7 +43,6 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -806,46 +806,39 @@ export function MasterMenu({
                   {t.mdFleetHint}
                 </ToggleRow>
               ) : c.key === "unitKind" ? (
-                <Select
+                <AsyncSelect
                   id="md-f-unitKind"
                   value={fKind}
-                  onChange={(e) => setFKind(e.target.value as UnitKind)}
-                >
-                  {UNIT_KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {UNIT_KIND_LABELS[k]}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) => {
+                    if (o) setFKind(o.value as UnitKind);
+                  }}
+                  options={UNIT_KINDS.map((k) => ({
+                    value: k,
+                    label: UNIT_KIND_LABELS[k],
+                  }))}
+                />
               ) : c.key === "parent" ? (
-                <Select
+                <AsyncSelect
                   id="md-f-parent"
                   value={fParent}
                   // Set once, at creation. Changing it would move every
                   // employee filed under this row to somewhere nobody chose,
                   // and the API refuses it regardless.
                   disabled={Boolean(editing)}
-                  onChange={(e) => setFParent(e.target.value)}
-                >
-                  <option value="">{t.mdPickParent}</option>
-                  {(parentQ.data ?? []).map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {parentLabel(o.id)}
-                    </option>
-                  ))}
-                </Select>
+                  placeholder={t.mdPickParent}
+                  onChange={(o) => setFParent(o?.value ?? "")}
+                  options={(parentQ.data ?? []).map((o) => ({
+                    value: o.id,
+                    label: parentLabel(o.id),
+                  }))}
+                />
               ) : c.kind === "select" ? (
-                <Select
+                <AsyncSelect
                   id={`md-f-${c.key}`}
                   value={fieldValue(c.key)}
-                  onChange={(e) => setFieldValue(c.key, e.target.value)}
-                >
-                  {(c.opts ?? []).map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) => setFieldValue(c.key, o?.value ?? "")}
+                  options={(c.opts ?? []).map((o) => ({ value: o, label: o }))}
+                />
               ) : (
                 <Input
                   id={`md-f-${c.key}`}

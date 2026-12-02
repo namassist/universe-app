@@ -28,7 +28,11 @@ import {
 import { siteDay } from "@/lib/site-clock";
 import { filterRows, type Filter } from "@/lib/table-filter";
 import { useUrlFilters } from "@/lib/use-url-filters";
-import { AsyncSuggest, type AsyncOption } from "@/components/ui/async-select";
+import {
+  AsyncSelect,
+  AsyncSuggest,
+  type AsyncOption,
+} from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -43,7 +47,6 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -564,20 +567,19 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
                 htmlFor="um-role-default"
                 helper={t.umDefaultRoleHelp}
               >
-                <Select
+                <AsyncSelect
                   id="um-role-default"
                   value={fRole}
-                  onChange={(e) => {
-                    setFRole(e.target.value);
+                  onChange={(o) => {
+                    if (!o) return;
+                    setFRole(o.value);
                     setErr(null);
                   }}
-                >
-                  {fRoles.map((id) => (
-                    <option key={id} value={id}>
-                      {roleName(id)}
-                    </option>
-                  ))}
-                </Select>
+                  options={fRoles.map((id) => ({
+                    value: id,
+                    label: roleName(id),
+                  }))}
+                />
               </Field>
             ) : null}
             <ToggleRow className="mt-4" htmlFor="um-active">

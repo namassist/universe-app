@@ -11,12 +11,12 @@ import { api, errorMessage } from "@/lib/api";
 import { useI18n, type Dict } from "@/lib/i18n";
 import { masterQueryOptions, type MasterRecord } from "@/lib/queries/master";
 import { unitKey, unitQueryOptions } from "@/lib/queries/units";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
 import { Field, FormGrid } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PageTitle, Panel, SectionTitle } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
@@ -250,32 +250,36 @@ export function UnitForm({ code }: { code?: string }) {
                   htmlFor={`uf-${field.key}`}
                   required={field.required}
                 >
-                  <Select
+                  {/* An optional reference needs its blank to say what blank
+                      means. "—" reads as "not filled in yet" on a department
+                      that is deliberately empty. */}
+                  <AsyncSelect
                     id={`uf-${field.key}`}
                     value={resolved[field.key]}
-                    onChange={(e) =>
+                    onChange={(o) =>
                       setRefs((prev) => ({
                         ...prev,
-                        [field.key]: e.target.value,
+                        [field.key]: o?.value ?? "",
                       }))
                     }
-                  >
-                    {/* An optional reference needs its blank to say what blank
-                        means. "—" reads as "not filled in yet" on a department
-                        that is deliberately empty. */}
-                    {field.required ? null : (
-                      <option value="">
-                        {field.key === "departmentId"
-                          ? `— ${t.udbGlobal}`
-                          : "—"}
-                      </option>
-                    )}
-                    {options[field.key].map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {o.name}
-                      </option>
-                    ))}
-                  </Select>
+                    options={[
+                      ...(field.required
+                        ? []
+                        : [
+                            {
+                              value: "",
+                              label:
+                                field.key === "departmentId"
+                                  ? `— ${t.udbGlobal}`
+                                  : "—",
+                            },
+                          ]),
+                      ...options[field.key].map((o) => ({
+                        value: o.id,
+                        label: o.name,
+                      })),
+                    ]}
+                  />
                 </Field>
               ))}
 
