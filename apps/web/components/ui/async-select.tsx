@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils";
 
 import {
   controlLabel,
-  filterOptions,
-  groupRows,
+  EMPTY_OPTION,
+  localRows,
   placePopover,
   showsSearch,
   type AsyncOption,
@@ -24,9 +24,11 @@ import { ctrlClass } from "./input";
 
 export type { AsyncOption, AsyncOptionGroup };
 
-/* Permukaan panel dropdown — sama untuk AsyncSelect dan AsyncSuggest. */
+/* Permukaan panel dropdown — sama untuk AsyncSelect dan AsyncSuggest.
+   `--overlay-fill` nyaris opaque; blur menghapus sisa teks di belakangnya
+   (tombol dialog, isi kartu) yang tetap terbaca samar lewat panel. */
 const popSurface =
-  "rounded-icon border border-(--glass-2-border) bg-(--overlay-fill) p-2 shadow-(--shadow-modal)";
+  "rounded-icon border border-(--glass-2-border) bg-(--overlay-fill) p-2 shadow-(--shadow-modal) backdrop-blur-xl";
 
 /* AsyncSuggest: panel menempel di bawah input-nya. */
 const popClass = cn(
@@ -82,7 +84,7 @@ function AsyncSelect<T = unknown>({
   load?: (search: string) => Promise<AsyncOption<T>[]>;
   /** opsi lokal — dipakai bila `load` tidak diisi */
   options?: AsyncOption<T>[];
-  /** opsi lokal berkelompok (pengganti <optgroup>) — alternatif `options` */
+  /** opsi lokal berkelompok (pengganti <optgroup>), tampil di bawah `options` */
   groups?: AsyncOptionGroup<T>[];
   /** paksa kotak cari tampil/sembunyi; default menurut panjang daftar */
   searchable?: boolean;
@@ -118,9 +120,10 @@ function AsyncSelect<T = unknown>({
   }, [load]);
 
   const remote = Boolean(load);
-  const all: AsyncOption<T>[] = groups
-    ? groups.flatMap((g) => g.options)
-    : (options ?? []);
+  const all: AsyncOption<T>[] = [
+    ...(options ?? []),
+    ...(groups ?? []).flatMap((g) => g.options),
+  ];
   const search = showsSearch({ count: all.length, remote, searchable });
 
   /* klik di luar kontrol dan panel menutup (Escape ditangani di onKey) */
@@ -186,9 +189,7 @@ function AsyncSelect<T = unknown>({
   /* lokal: disaring saat render, bukan disalin ke state lewat effect */
   const rows: AsyncOptionRow<T>[] = remote
     ? opts.map((option) => ({ kind: "option", option }))
-    : groups
-      ? groupRows(groups, q)
-      : filterOptions(all, q).map((option) => ({ kind: "option", option }));
+    : localRows(options, groups, q);
   const picks = rows.flatMap((r) => (r.kind === "option" ? [r.option] : []));
   const optId = (i: number) => `${listId}-${i}`;
 
@@ -601,4 +602,4 @@ function AsyncSuggest<T = unknown>({
   );
 }
 
-export { AsyncSelect, AsyncSuggest };
+export { AsyncSelect, AsyncSuggest, EMPTY_OPTION };

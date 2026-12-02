@@ -12,6 +12,7 @@ import {
   filterOptions,
   groupRows,
   labelFor,
+  localRows,
   placePopover,
   POP_EDGE,
   POP_GAP,
@@ -214,5 +215,40 @@ describe("controlLabel", () => {
 
   test("is undefined when nothing names the value", () => {
     expect(controlLabel(shifts, "gone", undefined)).toBeUndefined();
+  });
+});
+
+describe("localRows", () => {
+  const none = opt("", "Tanpa transport");
+  const groups = [
+    { label: "Bus Malam", options: [opt("B01", "B01")] },
+    { label: "Bus Pagi", options: [opt("P01", "P01")] },
+  ];
+
+  test("loose options come first, then each group under its heading", () => {
+    expect(localRows([none], groups, "")).toEqual([
+      { kind: "option", option: none },
+      { kind: "heading", label: "Bus Malam" },
+      { kind: "option", option: opt("B01", "B01") },
+      { kind: "heading", label: "Bus Pagi" },
+      { kind: "option", option: opt("P01", "P01") },
+    ]);
+  });
+
+  test("the search narrows both parts", () => {
+    expect(localRows([none], groups, "p01")).toEqual([
+      { kind: "heading", label: "Bus Pagi" },
+      { kind: "option", option: opt("P01", "P01") },
+    ]);
+    expect(localRows([none], groups, "tanpa")).toEqual([
+      { kind: "option", option: none },
+    ]);
+  });
+
+  test("works with either part missing", () => {
+    expect(localRows(undefined, undefined, "")).toEqual([]);
+    expect(localRows([none], undefined, "")).toEqual([
+      { kind: "option", option: none },
+    ]);
   });
 });

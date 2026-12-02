@@ -24,6 +24,10 @@ export type AsyncOptionRow<T = unknown> =
   | { kind: "heading"; label: string }
   | { kind: "option"; option: AsyncOption<T> };
 
+/** Baris "—" untuk pilihan opsional yang boleh dikosongkan lagi — yang dulu
+    `<option value="">—</option>` di <select> native. */
+export const EMPTY_OPTION: AsyncOption<never> = { value: "", label: "—" };
+
 /* Sampai sebanyak ini opsi, daftar terbaca sekilas — kotak cari hanya
    menambah satu klik. Lebih dari itu, orang mulai menggulir mencari. */
 export const SEARCH_MIN_OPTIONS = 7;
@@ -78,6 +82,22 @@ export function groupRows<T>(
       ...keep.map((option) => ({ kind: "option" as const, option })),
     ];
   });
+}
+
+/** Daftar lokal yang ditampilkan: opsi lepas lebih dulu (mis. "Tanpa …"),
+    lalu tiap grup di bawah judulnya — keduanya tersaring kata cari. */
+export function localRows<T>(
+  options: AsyncOption<T>[] | undefined,
+  groups: AsyncOptionGroup<T>[] | undefined,
+  q: string
+): AsyncOptionRow<T>[] {
+  return [
+    ...filterOptions(options ?? [], q).map((option) => ({
+      kind: "option" as const,
+      option,
+    })),
+    ...groupRows(groups ?? [], q),
+  ];
 }
 
 /** Label nilai terpilih — termasuk nilai kosong, agar "Semua …" tetap
