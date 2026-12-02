@@ -232,6 +232,14 @@ The table below is the state before the move.
 
 `components/menus/master.tsx`.
 
+**Moved to the Table Toolbar (2026-12-02).** Fields: search (name,
+description, code and the owner as labelled; not the equipment kind or the
+fleet flag, which have their own fields), the owner on `departemen` and
+`jabatan`, Jenis Alat on `jenis-unit`, Alokasi Fleet on `jabatan`, and status.
+Still filtered on the client (`master-filter.ts`); in the URL, and the export
+takes the same filters (`apps/api/docs/table-filter-api.md` §2.8). The table
+below is the state before the move.
+
 **Routes:** `jenis-unit`, `model-unit`, `merk-unit`, `kelas-unit`, `simper`, `kode-simper`, `departemen`, `mess`, `perusahaan`, `jabatan`.
 
 **Columns per catalogue (`colsFor`):**
@@ -648,7 +656,7 @@ None of them **write** filter changes back to the URL. The new `useUrlFilters` w
 | Report         | toolbar                 | yes               |
 | Employees      | toolbar                 | **no**            |
 | Unit database  | toolbar                 | **no**            |
-| Master ×10     | toolbar                 | **no**            |
+| Master ×10     | toolbar                 | yes (2026-12-02)  |
 | Users, Roles   | toolbar (client CSV)    | **no**            |
 
 The agreed toolbar puts Export in the right zone and exports the filtered rows. Five pages would change behaviour, so this needs to be said in the PRD when they are rolled out.

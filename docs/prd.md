@@ -3534,7 +3534,16 @@ shift (always one: Siang or Malam), department (several, or "bukan") and,
 on Final Validation, position (several, cleared when the date, department
 or shift changes). They live in the URL and stay when another report card
 is chosen. Induction Operators shows today's date, fixed, and no shift; a
-department-scoped role sees its own department as a fixed chip.
+department-scoped role sees its own department as a fixed chip. **Master
+catalogues** (2026-12-02), all ten: search, the owner on Departemen
+(company) and Posisi (department), the equipment kind on Jenis Unit, the
+fleet flag on Posisi, and status. The list still loads the whole catalogue and
+filters in the browser; the filters live in the URL, and the export, which
+used to write the whole catalogue, writes the rows the filters leave. The
+search covers the name, description, code and the owner as the table labels
+it; the equipment kind and the fleet flag are found through their own fields.
+An export with no filter is still the whole catalogue, and re-imports as
+unchanged.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and
