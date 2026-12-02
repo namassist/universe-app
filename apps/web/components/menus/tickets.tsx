@@ -22,6 +22,7 @@ import { canClear, clearFilters, type FilterField } from "@/lib/table-filter";
 import { filtersToQuery, type QuerySpecs } from "@/lib/table-filter-query";
 import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,7 +35,6 @@ import {
 import { Field } from "@/components/ui/field";
 import { Pagination, usePageFor } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -324,21 +324,24 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             label={t.cmPrinter}
             htmlFor="tk-reprint-printer"
           >
-            <Select
+            <AsyncSelect
               id="tk-reprint-printer"
               value={printerChoice}
-              onChange={(e) => setPrinterChoice(e.target.value)}
-            >
-              <option value="">
-                {t.tkOrigin}
-                {reprintFor?.printer ? ` (${reprintFor.printer})` : ""}
-              </option>
-              {(printersQ.data ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.machine ?? p.name} — {p.ip}
-                </option>
-              ))}
-            </Select>
+              onChange={(o) => setPrinterChoice(o?.value ?? "")}
+              options={[
+                {
+                  value: "",
+                  label: reprintFor?.printer
+                    ? `${t.tkOrigin} (${reprintFor.printer})`
+                    : t.tkOrigin,
+                },
+                ...(printersQ.data ?? []).map((p) => ({
+                  value: p.id,
+                  label: p.machine ?? p.name,
+                  sub: p.ip,
+                })),
+              ]}
+            />
           </Field>
           <DialogActions>
             <Button

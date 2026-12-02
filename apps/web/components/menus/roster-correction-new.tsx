@@ -35,7 +35,6 @@ import {
   Toolbar,
   ToolbarTitle,
 } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -268,17 +267,17 @@ export function RosterCorrectionNew() {
             />
           </Field>
           <Field label={t.rcnChangeTo} htmlFor="rcn-code">
-            <Select
+            <AsyncSelect
               id="rcn-code"
               value={code}
-              onChange={(e) => setCode(e.target.value as RosterCode)}
-            >
-              {ROSTER_CODES.map((c) => (
-                <option key={c} value={c}>
-                  {c} — {rosterCodeLabel(t, c)}
-                </option>
-              ))}
-            </Select>
+              onChange={(o) => {
+                if (o) setCode(o.value as RosterCode);
+              }}
+              options={ROSTER_CODES.map((c) => ({
+                value: c,
+                label: `${c} — ${rosterCodeLabel(t, c)}`,
+              }))}
+            />
           </Field>
           <Field
             label={t.rcThReason}

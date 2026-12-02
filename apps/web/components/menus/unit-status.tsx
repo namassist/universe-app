@@ -19,6 +19,7 @@ import {
 import { siteDay } from "@/lib/site-clock";
 import { filterRows, type Filter } from "@/lib/table-filter";
 import { useUrlFilters } from "@/lib/use-url-filters";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -44,7 +45,6 @@ import {
   Panel,
   PanelFoot,
 } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
@@ -359,15 +359,18 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
         </DialogTitle>
         <DialogBody>{t.usDlgB}</DialogBody>
         <Field label={t.lblNewSt} htmlFor="st-new" required className="mt-4">
-          <Select
+          <AsyncSelect
             id="st-new"
             value={newSt}
-            onChange={(e) => setNewSt(e.target.value as UnitStatus)}
-          >
-            <option value="ready">{t.cmReady}</option>
-            <option value="breakdown">{t.cmBreakdown}</option>
-            <option value="standby">{t.cmStandby}</option>
-          </Select>
+            onChange={(o) => {
+              if (o) setNewSt(o.value as UnitStatus);
+            }}
+            options={[
+              { value: "ready", label: t.cmReady },
+              { value: "breakdown", label: t.cmBreakdown },
+              { value: "standby", label: t.cmStandby },
+            ]}
+          />
         </Field>
         <Field
           label={t.lblReason2}

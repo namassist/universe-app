@@ -8,6 +8,7 @@ import { ArrowLeft, Search } from "lucide-react";
 import { errorMessage } from "@/lib/api";
 import { fmt, useI18n } from "@/lib/i18n";
 import { ftwQueryOptions } from "@/lib/queries/readiness";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +23,6 @@ import {
   ToolbarTitle,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
@@ -77,19 +77,16 @@ function WindowPagination({
     <div className="flex items-center gap-5">
       <div className="flex items-center gap-2 text-xs text-(--text-tertiary)">
         {t.rppLabel}
-        <Select
+        <AsyncSelect
           value={per}
-          onChange={(e) => onPer(e.target.value)}
-          aria-label={t.rppLabel}
-          wrapperClassName="w-auto"
-          className="h-8 w-auto rounded-lg px-2 pr-8"
-        >
-          {["10", "25", "50"].map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </Select>
+          onChange={(o) => {
+            if (o) onPer(o.value);
+          }}
+          ariaLabel={t.rppLabel}
+          wrapperClassName="w-[76px]"
+          className="h-8 rounded-lg px-2"
+          options={["10", "25", "50"].map((o) => ({ value: o, label: o }))}
+        />
       </div>
       <div className="flex items-center gap-2">
         <PageButton
@@ -216,52 +213,52 @@ export function FitToWorkHistory() {
                 setPage(1);
               }}
             />
-            <Select
+            <AsyncSelect
               wrapperClassName="w-[250px]"
               value={fhOp}
-              onChange={(e) => {
-                setFhOp(e.target.value);
+              onChange={(o) => {
+                setFhOp(o?.value ?? "");
                 setPage(1);
               }}
-              aria-label={t.allOps}
-            >
-              <option value="">{t.allOps}</option>
-              {operators.map((o) => (
-                <option key={o.nik} value={o.nik}>
-                  {o.name} — {o.nik}
-                </option>
-              ))}
-            </Select>
-            <Select
+              ariaLabel={t.allOps}
+              options={[
+                { value: "", label: t.allOps },
+                ...operators.map((o) => ({
+                  value: o.nik,
+                  label: o.name,
+                  sub: o.nik,
+                })),
+              ]}
+            />
+            <AsyncSelect
               wrapperClassName="w-[190px]"
               value={cat}
-              onChange={(e) => {
-                setCat(e.target.value);
+              onChange={(o) => {
+                setCat(o?.value ?? "");
                 setPage(1);
               }}
-              aria-label={t.allStatus}
-            >
-              <option value="">{t.allStatus}</option>
-              {(Object.keys(catLabel) as FtwCatKey[]).map((key) => (
-                <option key={key} value={key}>
-                  {catLabel[key]}
-                </option>
-              ))}
-            </Select>
-            <Select
+              ariaLabel={t.allStatus}
+              options={[
+                { value: "", label: t.allStatus },
+                ...(Object.keys(catLabel) as FtwCatKey[]).map((key) => ({
+                  value: key,
+                  label: catLabel[key],
+                })),
+              ]}
+            />
+            <AsyncSelect
               wrapperClassName="w-[150px]"
               value={shift}
-              onChange={(e) => {
-                setShift(e.target.value);
+              onChange={(o) => {
+                setShift(o?.value ?? "");
                 setPage(1);
               }}
-              aria-label={t.allShift}
-            >
-              <option value="">{t.allShift}</option>
-              {shiftOptions.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </Select>
+              ariaLabel={t.allShift}
+              options={[
+                { value: "", label: t.allShift },
+                ...shiftOptions.map((s) => ({ value: s, label: s })),
+              ]}
+            />
             <div className="flex items-center gap-2">
               <Input
                 type="date"

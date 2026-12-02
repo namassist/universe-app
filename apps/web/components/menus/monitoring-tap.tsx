@@ -35,11 +35,11 @@ import {
 import { useUrlFilters } from "@/lib/use-url-filters";
 import { useUrlTab } from "@/lib/use-url-tab";
 import { cn } from "@/lib/utils";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Button } from "@/components/ui/button";
 import { Pagination, usePageFor } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -680,19 +680,18 @@ function LiveView({
     <div className="flex flex-col gap-4 px-4 py-4">
       {canW ? (
         <div className="flex flex-wrap items-end gap-3">
-          <Select
+          <AsyncSelect
             wrapperClassName="w-[280px]"
-            aria-label={t.cmMachine}
+            ariaLabel={t.cmMachine}
             value={picked}
-            onChange={(e) => setPicked(e.target.value)}
-          >
-            <option value="">{t.mtPickMachine}</option>
-            {free.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} — {m.ip}
-              </option>
-            ))}
-          </Select>
+            placeholder={t.mtPickMachine}
+            onChange={(o) => setPicked(o?.value ?? "")}
+            options={free.map((m) => ({
+              value: m.id,
+              label: m.name,
+              sub: m.ip,
+            }))}
+          />
           <Button disabled={!picked || busy} onClick={() => onStart(picked)}>
             <Play />
             {t.mtStart}

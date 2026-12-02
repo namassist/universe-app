@@ -14,6 +14,7 @@ import {
   leaderboardQueryOptions,
 } from "@/lib/queries/leaderboard";
 import { useRole } from "@/components/providers/role-context";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -26,7 +27,6 @@ import {
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
@@ -164,23 +164,23 @@ export function LeaderboardMenu() {
       <PageTitle title={menuLabel(t, "leaderboard")} sub={t.lbSub}>
         <ToolbarGroup className="w-full justify-start sm:w-auto sm:justify-end">
           <PeriodControls kind={kind} period={period} onChange={changePeriod} />
-          <Select
+          <AsyncSelect
             wrapperClassName="w-full sm:w-[220px]"
             value={department}
-            onChange={(e) => {
-              setDepartment(e.target.value);
+            onChange={(o) => {
+              setDepartment(o?.value ?? "");
               pg.setPage(1);
             }}
             disabled={!siteWide}
-            aria-label={t.allDepts}
-          >
-            {siteWide ? <option value="">{t.allDepts}</option> : null}
-            {(deptQ.data ?? []).map((d) => (
-              <option key={d.id} value={siteWide ? d.id : ""}>
-                {d.name} · {d.company}
-              </option>
-            ))}
-          </Select>
+            ariaLabel={t.allDepts}
+            options={[
+              ...(siteWide ? [{ value: "", label: t.allDepts }] : []),
+              ...(deptQ.data ?? []).map((d) => ({
+                value: siteWide ? d.id : "",
+                label: `${d.name} · ${d.company}`,
+              })),
+            ]}
+          />
         </ToolbarGroup>
       </PageTitle>
 

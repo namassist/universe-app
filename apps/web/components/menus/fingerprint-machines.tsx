@@ -26,6 +26,7 @@ import { printersQueryOptions } from "@/lib/queries/printers";
 import { siteDay } from "@/lib/site-clock";
 import { filterRows, type Filter } from "@/lib/table-filter";
 import { useUrlFilters } from "@/lib/use-url-filters";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -40,7 +41,6 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -577,29 +577,26 @@ export function FingerprintMachinesMenu({ mode }: { mode: AccessMode }) {
             label={t.mfTicketPrinter}
             htmlFor="mf-printer"
           >
-            <Select
+            <AsyncSelect
               id="mf-printer"
               value={fPrinterId}
-              onChange={(e) => setFPrinterId(e.target.value)}
-            >
-              <option value="">{t.bhNoPrinter}</option>
-              {(printersQ.data ?? [])
-                /* A printer already claimed by another booth is left out: one
-                   printer belongs to one machine, and offering a taken one
-                   would only produce a 409 after the click. */
-                .filter(
-                  (pr) =>
-                    (pr.active || pr.id === fPrinterId) &&
-                    !entries.some(
-                      (m) => m.printerId === pr.id && m.id !== editing?.id
-                    )
-                )
-                .map((pr) => (
-                  <option key={pr.id} value={pr.id}>
-                    {pr.name} — {pr.ip}
-                  </option>
-                ))}
-            </Select>
+              onChange={(o) => setFPrinterId(o?.value ?? "")}
+              options={[
+                { value: "", label: t.bhNoPrinter },
+                ...(printersQ.data ?? [])
+                  /* A printer already claimed by another booth is left out:
+                     one printer belongs to one machine, and offering a taken
+                     one would only produce a 409 after the click. */
+                  .filter(
+                    (pr) =>
+                      (pr.active || pr.id === fPrinterId) &&
+                      !entries.some(
+                        (m) => m.printerId === pr.id && m.id !== editing?.id
+                      )
+                  )
+                  .map((pr) => ({ value: pr.id, label: pr.name, sub: pr.ip })),
+              ]}
+            />
           </Field>
           <DialogActions>
             <Button
