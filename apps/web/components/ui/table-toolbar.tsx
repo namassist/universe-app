@@ -5,8 +5,8 @@ import {
   Calendar as CalendarIcon,
   ChevronDown,
   Download,
+  FilterIcon,
   List,
-  ListFilter,
   Lock,
   Search,
   Type,
@@ -235,7 +235,7 @@ function ToolbarFilters({
               (open?.kind === "pick" || newField) && pillOnClass
             )}
           >
-            <ListFilter />
+            <FilterIcon />
             {t.ttAdd}
           </button>
           <Popover open={open?.kind === "pick"} label={t.ttAdd}>
