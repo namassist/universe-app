@@ -22,6 +22,7 @@ import ExcelJS from "exceljs";
 import { Elysia, t, type Static } from "elysia";
 
 import { requireAuth } from "../auth/macro";
+import { nikInScope } from "../auth/scope";
 import { db, schema } from "../db";
 import { localDate } from "../scheduler";
 import { emptyFilter, inFilter, searchFilter } from "../list-filter";
@@ -75,9 +76,18 @@ type TapFilters = Static<typeof TapListQuery>;
  *
  * Every filter is in the query rather than applied to a page of rows, so the
  * page, its total and the export are all of the same set.
+ *
+ * Scope first (owner, 2026-12-02): a caller scoped to one department sees
+ * that department's taps, and asking for another department's id finds
+ * nothing rather than widening the view.
  */
-function tapsWhere(date: string, query: TapFilters): SQL | undefined {
+function tapsWhere(
+  scope: SQL,
+  date: string,
+  query: TapFilters
+): SQL | undefined {
   return and(
+    scope,
     onDay(date),
     searchFilter(
       [
@@ -118,13 +128,17 @@ const tapsJoined = <T extends PgSelect>(select: T) =>
     );
 
 /** How many taps the filters match, on every page. */
-async function tapCount(date: string, query: TapFilters): Promise<number> {
+async function tapCount(
+  scope: SQL,
+  date: string,
+  query: TapFilters
+): Promise<number> {
   const [row] = await tapsJoined(
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(schema.deviceTaps)
       .$dynamic()
-  ).where(tapsWhere(date, query));
+  ).where(tapsWhere(scope, date, query));
   return row?.n ?? 0;
 }
 
@@ -137,6 +151,7 @@ async function tapCount(date: string, query: TapFilters): Promise<number> {
  * afterwards must not rewrite what the machine said.
  */
 async function tapsOn(
+  scope: SQL,
   date: string,
   query: TapFilters,
   page?: { pageSize: number; offset: number }
@@ -156,7 +171,7 @@ async function tapsOn(
       .from(schema.deviceTaps)
       .$dynamic()
   )
-    .where(tapsWhere(date, query))
+    .where(tapsWhere(scope, date, query))
     /* `id` last, so two taps of one instant cannot trade places between two
        page requests. */
     .orderBy(desc(schema.deviceTaps.at), desc(schema.deviceTaps.id));
@@ -295,14 +310,16 @@ export const monitoringTapRoutes = new Elysia({
 
   .get(
     "/",
-    async ({ query }) => {
+    async ({ query, principal }) => {
       const date = query.date || localDate(new Date());
       /* Paged rather than cut: a muster day holds thousands of taps, and the
          old five hundred row cut dropped the earliest without saying so. */
       const { page, pageSize, offset } = pageOf(query);
+      const scope = await nikInScope(principal, schema.deviceTaps.nik);
 
       /* The headline is counted over the whole day rather than the filtered
-         set, so it does not change when somebody searches. */
+         set, so it does not change when somebody searches — the day the
+         caller may see, so a department caller counts their own. */
       const headline = db
         .select({
           taps: sql<number>`count(*)::int`,
@@ -310,10 +327,10 @@ export const monitoringTapRoutes = new Elysia({
           machines: sql<number>`count(distinct ${schema.deviceTaps.ip})::int`,
         })
         .from(schema.deviceTaps)
-        .where(onDay(date));
+        .where(and(scope, onDay(date)));
       const [rows, total, [totals]] = await Promise.all([
-        tapsOn(date, query, { pageSize, offset }),
-        tapCount(date, query),
+        tapsOn(scope, date, query, { pageSize, offset }),
+        tapCount(scope, date, query),
         headline,
       ]);
 
@@ -342,9 +359,9 @@ export const monitoringTapRoutes = new Elysia({
 
   .get(
     "/live",
-    async () => {
+    async ({ principal }) => {
       /* Newest first and capped: this is a testing log, read while somebody
-         taps, not a report. */
+         taps, not a report. Only the people the caller may see. */
       const rows = await db
         .select({
           nik: schema.deviceLiveEvents.nik,
@@ -363,6 +380,7 @@ export const monitoringTapRoutes = new Elysia({
           schema.fingerprintMachines,
           eq(schema.fingerprintMachines.ip, schema.deviceLiveEvents.ip)
         )
+        .where(await nikInScope(principal, schema.deviceLiveEvents.nik))
         .orderBy(desc(schema.deviceLiveEvents.receivedAt))
         .limit(200);
 
@@ -486,9 +504,10 @@ export const monitoringTapRoutes = new Elysia({
 
   .get(
     "/export",
-    async ({ query }) => {
+    async ({ query, principal }) => {
       const date = query.date || localDate(new Date());
-      const rows = await tapsOn(date, query);
+      const scope = await nikInScope(principal, schema.deviceTaps.nik);
+      const rows = await tapsOn(scope, date, query);
       return new Response(new Uint8Array(await tapWorkbook(rows)), {
         headers: {
           "content-type":

@@ -15,6 +15,7 @@ import { and, desc, eq, ilike, sql, type SQL } from "drizzle-orm";
 import { Elysia, t, type Static } from "elysia";
 
 import { requireAuth } from "../auth/macro";
+import { nikInScope } from "../auth/scope";
 import { db, schema } from "../db";
 import {
   emptyFilter,
@@ -86,14 +87,20 @@ const TicketListQuery = t.Object({
  *
  * The department is the register's, through a left join: a NIK the register
  * does not know has none, and stays in "none of" and answers "empty".
+ *
+ * Scope first (owner, 2026-12-02): a caller scoped to one department sees
+ * that department's slips, and the filters after it only narrow, so asking
+ * for another department's id finds nothing rather than widening the view.
  */
 function ticketListWhere(
+  scope: SQL,
   date: string,
   query: Static<typeof TicketListQuery>
 ): SQL | undefined {
   const tickets = schema.tickets;
   const unitIs = query.unitIs?.trim();
   return and(
+    scope,
     eq(tickets.date, date),
     query.shift ? eq(tickets.shift, query.shift) : undefined,
     inFilter(tickets.status, query.status, query.statusNot),
@@ -126,13 +133,14 @@ export const ticketRoutes = new Elysia({
 
   .get(
     "/",
-    async ({ query }) => {
+    async ({ query, principal }) => {
       const date = query.date || localDate(new Date());
       /* Paged rather than cut: a muster day holds more than a thousand
          slips, and the old five hundred row cut dropped the earliest of
          them without saying so. */
       const { page, pageSize, offset } = pageOf(query);
-      const where = ticketListWhere(date, query);
+      const scope = await nikInScope(principal, schema.tickets.nik);
+      const where = ticketListWhere(scope, date, query);
       const ofStatus = (status: "printed" | "failed" | "dry") =>
         sql<number>`count(*) filter (where ${schema.tickets.status} = ${status})::int`;
 
@@ -195,7 +203,8 @@ export const ticketRoutes = new Elysia({
 
       /* The picker's options come from the whole day, not from the filtered
          rows — otherwise choosing a department empties the list you would use
-         to choose a different one. */
+         to choose a different one. The day the caller may see, though: a
+         department caller is offered their own. */
       const departmentsQuery = db
         .selectDistinct({
           id: schema.departments.id,
@@ -210,7 +219,7 @@ export const ticketRoutes = new Elysia({
           schema.departments,
           eq(schema.departments.id, schema.employees.departmentId)
         )
-        .where(eq(schema.tickets.date, date))
+        .where(and(scope, eq(schema.tickets.date, date)))
         .orderBy(schema.departments.name);
 
       const [rows, [tally], departments] = await Promise.all([
@@ -323,10 +332,23 @@ export const ticketRoutes = new Elysia({
 
   .post(
     "/:id/reprint",
-    async ({ params, body, status }) => {
-      const result = await reprintTicket(params.id, {
-        printerId: body?.printerId,
-      });
+    async ({ params, body, principal, status }) => {
+      /* A slip outside the caller's scope is one they cannot see, so it is
+         not there for them either: the same 404 as a slip that is gone. */
+      const [visible] = await db
+        .select({ id: schema.tickets.id })
+        .from(schema.tickets)
+        .where(
+          and(
+            eq(schema.tickets.id, params.id),
+            await nikInScope(principal, schema.tickets.nik)
+          )
+        );
+      const result = visible
+        ? await reprintTicket(params.id, {
+            printerId: body?.printerId,
+          })
+        : ({ reprinted: false, reason: "ticket_not_found" } as const);
       if (result.reprinted) return { status: result.status };
       /* Each refusal names itself: a ticket that is gone, a printer that is
          not there, and printing switched off are different answers and

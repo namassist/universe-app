@@ -302,9 +302,15 @@ listened to, because listening sends `enableDevice`.
   left join, so a NIK the register does not know counts as no department. The
   kind and the unit live in the slip's stored `fields`; a slip from before the
   kind was printed has none, and stays in "none of". `GET /v1/tickets` answers
-  `departments` as `{ id, name }` for the whole day, unfiltered. It is paged
-  (`page`, `pageSize`, `total`), and its printed / failed / dry counts are of
-  every page of the filtered set.
+  `departments` as `{ id, name }` for the whole day the caller may see,
+  unfiltered. It is paged (`page`, `pageSize`, `total`), and its printed /
+  failed / dry counts are of every page of the filtered set.
+- **Tiket and Monitoring tap follow the caller's scope** (owner, 2026-12-02),
+  through `nikInScope` on the slip's or tap's NIK as the first `and()` term: a
+  `dept` role sees its department, `self` itself, `all` the site. A NIK the
+  register does not know is visible to `all` only. A reprint of a slip outside
+  scope is a 404. The machines view is not scoped. Test:
+  `routes/tickets-tap-scope.test.ts`.
 
 Code: `ticket-rules.ts` (`ticketFor`, pure; one test per row of the PRD table),
 `ticket-issue.ts` (`issueTicket`, `seatOf`, `planSeatHolds`, `cannotBeSeated`,

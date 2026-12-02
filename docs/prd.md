@@ -3552,3 +3552,14 @@ slips and a few thousand taps); the tap export writes the whole filtered day.
 The pages still send their old filters; the exports follow them once the pages move
 to the toolbar. The Roster data search also finds a document by its period
 (`2026-11`), as its placeholder already said.
+
+**Tiket and Monitoring tap follow the caller's scope** (owner, 2026-12-02).
+They answered every caller for the whole site, the menu grant being their
+only gate. A role scoped to one department now sees that department's slips
+and taps, a `self` role only its own, and only an `all` role the whole site;
+asking for another department's id finds nothing rather than widening the
+view. A NIK the register does not know is in no department, so only an `all`
+role sees it. The scope holds for the counts, the department choices, the tap
+headline, the export and the live log, and a slip outside it cannot be
+reprinted (404, as if it were gone). The machines view stays site-wide: it
+describes the machines, not people.
