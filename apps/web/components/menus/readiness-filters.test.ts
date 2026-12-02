@@ -260,6 +260,17 @@ describe("fit to work", () => {
     ]);
   });
 
+  test("the verdict reads savera's text whatever its case", () => {
+    const lower = [
+      { ...rows[0]!, nik: "2006", sleepCategory: "dapat bekerja" },
+    ];
+    expect(pick(lower, ftwAccess, any("status", "fit"))).toEqual(["2006"]);
+    const upper = [
+      { ...rows[0]!, nik: "2007", sleepCategory: "TIDAK BOLEH BEKERJA" },
+    ];
+    expect(pick(upper, ftwAccess, any("status", "tidak"))).toEqual(["2007"]);
+  });
+
   test("the shift is the half of the day, the unfiled by their roster", () => {
     expect(pick(rows, ftwAccess, day, any("shift", "1"))).toEqual([
       "2001",
