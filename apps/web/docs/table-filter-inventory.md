@@ -312,6 +312,15 @@ The Status filter (Aktif/Nonaktif) is a `Select` with an empty value meaning all
 
 `components/menus/fleet-setting.tsx` · panel title "Daftar formasi fleet".
 
+**Moved to the Table Toolbar (2026-12-02).** Fields: search (the leader,
+the member units and every ride, each on its own; member codes were not
+searched before), Lokasi kerja (a `multi` of the areas the formations hold)
+and status. The work area left the search for its own field. The three
+pinned entries hide whenever a filter is set, as they hid during a search,
+and the bulk delete sits in the toolbar's right zone. Still filtered on the
+client (`fleet-filters.ts`), in the URL; no export. The panel loses its
+title. The table below is the state before the move.
+
 **Columns:** ☐ · Fleet · Lokasi kerja · Angkutan per unit · Unit anggota · Status · Aksi. Pages hold 5 rows.
 
 | Filter | Control                              | Runs on | Toolbar type | Notes                                                              |
@@ -323,6 +332,14 @@ The page also has two unit lists in dialogs ("Unit tanpa fleet" and "Tambah supp
 ### 2.12 Unit status — `/unit-status`
 
 `components/menus/unit-status.tsx` · panel title "Daftar Unit"
+
+**Moved to the Table Toolbar (2026-12-02).** Fields: search (code, model,
+brand, class, type and location, each on its own, under its own placeholder
+`usSearchPh`: no SIMPER code, which the row does not carry) and status, a
+`multi` (Breakdown · Standby · Ready) where the segmented control took one.
+The sort (breakdown first) and the footer's breakdown count are unchanged.
+Still filtered on the client (`fleet-filters.ts`), in the URL; no export.
+The panel loses its title. The table below is the state before the move.
 
 **Columns:** Kode unit · Jenis · Status · Lokasi · Update terakhir · Aksi.
 

@@ -901,8 +901,7 @@ export const id = {
   flUnitsHelp:
     "Pilih dari Database Unit. Unit yang sudah dipakai fleet lain tidak muncul.",
   flUnitSearchPh: "Cari kode unit…",
-  flSearchPh: "Cari fleet / digger…",
-  flListTitle: "Daftar formasi fleet",
+  flSearchPh: "Cari fleet, unit, angkutan…",
   flErrLeader: "Digger wajib dipilih dan belum memimpin fleet lain.",
   flErrLoc: "Lokasi kerja wajib diisi.",
   flErrMax: "Maksimal 12 unit OHT dalam satu fleet (13 termasuk digger).",
@@ -1106,7 +1105,7 @@ export const id = {
   udbBulkHeld: "tertahan jadwal bus:",
   usSub:
     "Status operasional unit. Ubah status dengan alasan; riwayatnya ada di panel samping.",
-  usListTitle: "Daftar Unit",
+  usSearchPh: "Cari kode, kelas, jenis, model, merk, lokasi…",
   thLoc: "Lokasi",
   thLastUpd: "Update terakhir",
   btnHist: "Riwayat",
@@ -1690,7 +1689,6 @@ export const id = {
   /* --- fit to work: shared vocabulary --- */
   ftwShiftN: "Shift {n}",
   /* --- unit status --- */
-  usFilter: "Filter status",
   /* --- display walls: shared shell --- */
   wlDisconnected: "Koneksi terputus, data tidak diperbarui",
   wlStaleSince: "Menampilkan data terakhir {time} WITA. Menghubungkan ulang…",

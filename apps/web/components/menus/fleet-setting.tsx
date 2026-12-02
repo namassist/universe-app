@@ -32,6 +32,9 @@ import {
   type FleetRow,
 } from "@/lib/queries/fleets";
 import { unitsQueryOptions, type UnitRow } from "@/lib/queries/units";
+import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -45,15 +48,7 @@ import {
 import { Field, FormGrid } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import {
@@ -65,7 +60,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
+
+import { fleetAccess, fleetFields } from "./fleet-filters";
 
 /* ---- semua dropdown di-derive dari master (unit + area kerja) ---- */
 /**
@@ -349,23 +351,28 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     onSettled: () => invalidate(),
   });
 
-  const [listQ, setListQ] = React.useState("");
-  const listNeedle = listQ.trim().toLowerCase();
-  const listRows = listNeedle
-    ? fleets.filter(
-        (f) =>
-          f.leaderCode.toLowerCase().includes(listNeedle) ||
-          f.workArea.toLowerCase().includes(listNeedle) ||
-          f.units.some((u) =>
-            (u.transportCode ?? "").toLowerCase().includes(listNeedle)
-          )
-      )
-    : fleets;
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link.
+     The work areas are the formations' own. */
+  const fields = React.useMemo(() => fleetFields(t, fleets), [t, fleets]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const listRows = React.useMemo(
+    () => filterRows(fleets, filters, fleetAccess),
+    [fleets, filters]
+  );
+  /* The pinned entries are no formation: no area, no status, no rides to
+     search. A filtered list is a question about formations, and a fixed row
+     that ignored it would read as a result that does not match. */
+  const filtered = filters.length > 0;
   const pg = usePagination(listRows, "5");
 
-  // Resolved against the whole list rather than the filtered one, so typing in
-  // the search box does not silently drop formations already ticked on another
-  // page. Ids that no longer exist fall out here without needing to be pruned.
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
+
+  // Resolved against the whole list rather than the filtered one, so a filter
+  // does not silently drop formations already ticked on another page. Ids that no longer exist fall out here without needing to be pruned.
   const selectedIds = React.useMemo(
     () => fleets.filter((f) => sel.has(f.id)).map((f) => f.id),
     [fleets, sel]
@@ -614,26 +621,23 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.flListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-60"
-              placeholder={t.flSearchPh}
-              aria-label={t.flSearchPh}
-              value={listQ}
-              onChange={(e) => setListQ(e.target.value)}
-            />
-            {/* Appended rather than prepended so the search box keeps its
-                position when a selection appears and disappears. */}
-            {canW && selectedIds.length ? (
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+          {/* Only while a selection is held: the bulk action on it. */}
+          {canW && selectedIds.length ? (
+            <ToolbarActions>
               <Button variant="destructive" onClick={() => setBulkOpen(true)}>
                 <Trash2 />
                 {t.mdBulkDel} ({selectedIds.length})
               </Button>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+            </ToolbarActions>
+          ) : null}
+        </TableToolbar>
         <Table>
           <TableHeader>
             <tr>
@@ -666,10 +670,8 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                 stopped being true — the row said "not allocated" and 59 of its
                 239 units were being crewed.
 
-                Hidden while the list is being searched: the search is for a
-                formation, and a fixed row that ignored it would read as a
-                result that does not match. */}
-            {!listNeedle
+                Hidden while the list is filtered (see `filtered`). */}
+            {!filtered
               ? (
                   [
                     {
@@ -755,7 +757,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
             {/* Fleet Spare: where the operators whose slip reads SPARE are
                 picked up. No units and nothing to edit here — the import's
                 SPARE rows are the only way to set it (2026-09-15). */}
-            {!listNeedle ? (
+            {!filtered ? (
               <TableRow key="spare">
                 {canW ? <TableCell /> : null}
                 <TableCell>

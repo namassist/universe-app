@@ -904,8 +904,7 @@ export const en: Dict = {
   flUnitsHelp:
     "Pick from the Unit Database. Units already used by another fleet are hidden.",
   flUnitSearchPh: "Search unit code…",
-  flSearchPh: "Search fleet / digger…",
-  flListTitle: "Fleet formations",
+  flSearchPh: "Search fleet, unit, transport…",
   flErrLeader: "A digger is required and must not lead another fleet.",
   flErrLoc: "A work location is required.",
   flErrMax: "Maximum 12 OHT units in one fleet (13 incl. digger).",
@@ -1109,7 +1108,7 @@ export const en: Dict = {
   udbBulkHeld: "held by a bus schedule:",
   usSub:
     "Unit operational status. Change a status with a reason; the history is in the side panel.",
-  usListTitle: "Unit list",
+  usSearchPh: "Search code, class, type, model, brand, location…",
   thLoc: "Location",
   thLastUpd: "Last update",
   btnHist: "History",
@@ -1693,7 +1692,6 @@ export const en: Dict = {
   /* --- fit to work: shared vocabulary --- */
   ftwShiftN: "Shift {n}",
   /* --- unit status --- */
-  usFilter: "Filter status",
   /* --- display walls: shared shell --- */
   wlDisconnected: "Connection lost, data is not updating",
   wlStaleSince: "Showing the last data from {time} WITA. Reconnecting…",

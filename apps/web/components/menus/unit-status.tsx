@@ -16,6 +16,9 @@ import {
   unitStatusQueryOptions,
   type UnitStatusRow,
 } from "@/lib/queries/unit-status";
+import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,12 +43,7 @@ import {
   PageTitle,
   Panel,
   PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
 } from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -57,7 +55,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
+
+import { unitStatusAccess, unitStatusFields } from "./fleet-filters";
 
 const statusBadge: Record<
   UnitStatus,
@@ -96,7 +97,12 @@ function whenOf(iso: string) {
 const typeOf = (u: UnitStatusRow) => `${u.modelName} · ${u.brandName}`;
 const locOf = (u: UnitStatusRow) => u.location ?? "—";
 
-type FilterKey = "all" | UnitStatus;
+/* breakdown dulu — urutan terburuk-dulu dari vocabulary status */
+const ORDER: Record<UnitStatus, number> = {
+  breakdown: 0,
+  standby: 1,
+  ready: 2,
+};
 
 export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
@@ -107,8 +113,9 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   const listQ = useQuery(unitStatusQueryOptions());
   const units = React.useMemo(() => listQ.data ?? [], [listQ.data]);
 
-  const [filter, setFilter] = React.useState<FilterKey>("all");
-  const [q, setQ] = React.useState("");
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link. */
+  const fields = React.useMemo(() => unitStatusFields(t), [t]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
   const [freshTime, setFreshTime] = React.useState("");
 
   const [drawer, setDrawer] = React.useState<UnitStatusRow | null>(null);
@@ -158,29 +165,22 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
       pushToast("error", t.usDlgT, errorMessage(error, t.loginErr)),
   });
 
-  const needle = q.trim().toLowerCase();
-  /* breakdown dulu — urutan terburuk-dulu dari vocabulary status */
-  const order: Record<UnitStatus, number> = {
-    breakdown: 0,
-    standby: 1,
-    ready: 2,
-  };
-  const rows = units
-    .filter((u) => {
-      if (filter !== "all" && u.status !== filter) return false;
-      if (!needle) return true;
-      return (
-        u.code.toLowerCase().includes(needle) ||
-        typeOf(u).toLowerCase().includes(needle) ||
-        locOf(u).toLowerCase().includes(needle)
-      );
-    })
-    .sort(
-      (a, b) =>
-        order[a.status] - order[b.status] || a.code.localeCompare(b.code)
-    );
+  const rows = React.useMemo(
+    () =>
+      filterRows(units, filters, unitStatusAccess).sort(
+        (a, b) =>
+          ORDER[a.status] - ORDER[b.status] || a.code.localeCompare(b.code)
+      ),
+    [units, filters]
+  );
   const pg = usePagination(rows);
   const breakN = units.filter((u) => u.status === "breakdown").length;
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   function openDialog(row: UnitStatusRow) {
     setNewSt(row.status);
@@ -212,36 +212,14 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.usListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.searchUnit}
-              aria-label={t.searchUnit}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Segmented role="group" aria-label={t.usFilter}>
-              {(
-                [
-                  ["all", t.segAll],
-                  ["ready", t.cmReady],
-                  ["breakdown", t.cmBreakdown],
-                  ["standby", t.cmStandby],
-                ] as [FilterKey, string][]
-              ).map(([key, label]) => (
-                <SegmentedButton
-                  key={key}
-                  active={filter === key}
-                  onClick={() => setFilter(key)}
-                >
-                  {label}
-                </SegmentedButton>
-              ))}
-            </Segmented>
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+        </TableToolbar>
 
         {pg.rows.length ? (
           <Table>

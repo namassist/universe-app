@@ -3569,6 +3569,18 @@ allowed IPs) and status as the badge reads it (Aktif, Segera habis,
 Terjadwal, Kedaluwarsa, Dicabut; a revoked client is Dicabut whatever its
 dates). All three load whole and filter in the browser, with the filters in
 the URL.
+**Unit status and Fleet setting** (2026-12-02). Unit status: search (code,
+model, brand, class, type and location, each on its own; the old placeholder
+promised a SIMPER code the list does not carry) and status (Breakdown,
+Standby, Ready, several at once, where the segmented control allowed one).
+The list still sorts breakdowns first, and the footer still counts every
+breakdown. Fleet setting: search (the leader, the member units and every
+ride; member codes were not searched before), work area (the areas the
+formations hold) and status; the work area is no longer searched, as it has
+its own field. The three pinned entries (support, no-fleet, spare) hide
+whenever a filter is set, as they hid during a search. The bulk delete sits
+in the toolbar's right zone. Both load whole and filter in the browser, with
+the filters in the URL; neither exports.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and
