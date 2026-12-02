@@ -20,6 +20,7 @@
  */
 
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
 import { arrivalWindows, outIsArrival } from "./arrival-window";
@@ -150,20 +151,6 @@ export async function awaitsAllocation(
   return !!row;
 }
 
-/** Whether this person is rostered to this shift on this date, in force. */
-async function isRosteredTo(
-  nik: string,
-  date: string,
-  shift: ShiftKind
-): Promise<boolean> {
-  const [row] = await db
-    .select({ id: schema.employees.id })
-    .from(schema.employees)
-    .where(and(eq(schema.employees.nik, nik), rosteredTo(date, shift)))
-    .limit(1);
-  return !!row;
-}
-
 /**
  * The seat the paper should name, and whether FTW is asked for it.
  *
@@ -177,7 +164,12 @@ export async function seatOf(
   nik: string,
   date: string,
   shift: ShiftKind
-): Promise<{
+): Promise<SeatAnswer | null> {
+  return (await seatsOf([nik], date, shift)).get(nik) ?? null;
+}
+
+/** Where `seatOf` puts somebody: the seat, and whose word it is. */
+export type SeatAnswer = {
   seat: Seat;
   requiresFtw: boolean;
   /**
@@ -185,9 +177,25 @@ export async function seatOf(
    * is a board seat an admin placed by hand.
    */
   source: "board" | "manual" | "plan";
-} | null> {
-  const [fromBoard] = await db
+};
+
+/**
+ * `seatOf` for many people on one shift, in a fixed number of queries: a
+ * scanned card's list asks it for the whole register (2026-12-02). `seatOf`
+ * is this with one NIK, so the slip and the card cannot read a seat two ways.
+ * Somebody without a seat is absent from the map.
+ */
+export async function seatsOf(
+  niks: string[],
+  date: string,
+  shift: ShiftKind
+): Promise<Map<string, SeatAnswer>> {
+  const seats = new Map<string, SeatAnswer>();
+  if (!niks.length) return seats;
+
+  const fromBoard = await db
     .select({
+      nik: schema.employees.nik,
       unit: schema.units.code,
       bus: schema.fleetActualSlots.transportCode,
       area: schema.fleetActualSlots.workArea,
@@ -216,25 +224,26 @@ export async function seatOf(
       and(
         eq(schema.fleetActualDocuments.date, date),
         eq(schema.fleetActualDocuments.shift, shift),
-        eq(schema.employees.nik, nik),
+        inArray(schema.employees.nik, niks),
         /* The board never seats a standby employee, but one generated before
            the status changed still holds the old seat. */
         eq(schema.employees.status, "aktif")
       )
-    )
-    .limit(1);
+    );
 
-  if (fromBoard)
-    return {
-      seat: {
-        unit: fromBoard.unit,
-        bus: fromBoard.bus,
-        fleet: fromBoard.fleet,
-        area: fromBoard.area,
-      },
-      requiresFtw: fromBoard.requiresFtw,
-      source: fromBoard.slotSource === "manual" ? "manual" : "board",
-    };
+  /* The first row per person, as `.limit(1)` read it when this asked for one. */
+  for (const row of fromBoard)
+    if (!seats.has(row.nik))
+      seats.set(row.nik, {
+        seat: {
+          unit: row.unit,
+          bus: row.bus,
+          fleet: row.fleet,
+          area: row.area,
+        },
+        requiresFtw: row.requiresFtw,
+        source: row.slotSource === "manual" ? "manual" : "board",
+      });
 
   /*
    * Once the board exists, it is the only answer (2026-09-15).
@@ -244,17 +253,7 @@ export async function seatOf(
    * to a spare — a tap heard too late for the board, or a hand edit moving
    * him off it — and two people walked out holding the same unit.
    */
-  const [board] = await db
-    .select({ id: schema.fleetActualDocuments.id })
-    .from(schema.fleetActualDocuments)
-    .where(
-      and(
-        eq(schema.fleetActualDocuments.date, date),
-        eq(schema.fleetActualDocuments.shift, shift)
-      )
-    )
-    .limit(1);
-  if (board) return null;
+  if (seats.size || (await boardExists(date, shift))) return seats;
 
   /* The plan: their standing unit, its transport and area, and the formation
      it belongs to, named by its leader unit the way the board names one. */
@@ -271,8 +270,9 @@ export async function seatOf(
     )
     .as("leader");
 
-  const [fromPlan] = await db
+  const fromPlan = await db
     .select({
+      nik: schema.employees.nik,
       unit: schema.units.code,
       area: schema.units.workArea,
       bus: sql<string | null>`transport.code`,
@@ -292,7 +292,7 @@ export async function seatOf(
     .leftJoin(leader, eq(leader.unitId, schema.units.id))
     .where(
       and(
-        eq(schema.employees.nik, nik),
+        inArray(schema.employees.nik, niks),
         eq(schema.employees.status, "aktif"),
         seatable(),
         /* Rostered to this shift, as the board requires (2026-09-15). An
@@ -300,20 +300,39 @@ export async function seatOf(
            while the board gave it to a spare. */
         rosteredTo(date, shift)
       )
+    );
+
+  for (const row of fromPlan)
+    if (!seats.has(row.nik))
+      seats.set(row.nik, {
+        seat: {
+          unit: row.unit,
+          bus: row.bus ?? null,
+          fleet: row.fleet ?? null,
+          area: row.area ?? null,
+        },
+        requiresFtw: row.requiresFtw,
+        source: "plan",
+      });
+  return seats;
+}
+
+/** Whether the shift's board has been built: what makes a seat final. */
+export async function boardExists(
+  date: string,
+  shift: ShiftKind
+): Promise<boolean> {
+  const [board] = await db
+    .select({ id: schema.fleetActualDocuments.id })
+    .from(schema.fleetActualDocuments)
+    .where(
+      and(
+        eq(schema.fleetActualDocuments.date, date),
+        eq(schema.fleetActualDocuments.shift, shift)
+      )
     )
     .limit(1);
-
-  if (!fromPlan) return null;
-  return {
-    seat: {
-      unit: fromPlan.unit,
-      bus: fromPlan.bus ?? null,
-      fleet: fromPlan.fleet ?? null,
-      area: fromPlan.area ?? null,
-    },
-    requiresFtw: fromPlan.requiresFtw,
-    source: "plan",
-  };
+  return !!board;
 }
 
 /**
@@ -511,6 +530,15 @@ export async function roleOf(nik: string): Promise<TicketRole> {
 }
 
 /**
+ * Within the calendar day `date`, written as a half-open range so the `at`
+ * index answers it: `at::date = date` read every tap the people asked for
+ * had ever made (database review, 2026-12-02). The same rows, as `at` is a
+ * timestamp without a zone.
+ */
+const onDate = (at: AnyPgColumn, date: string) =>
+  sql`${at} >= ${date}::date and ${at} < ${date}::date + 1`;
+
+/**
  * The first tap of this shift, as the machine spelled it.
  *
  * Read from the taps themselves rather than from the derived reading, because
@@ -533,21 +561,40 @@ export async function firstTapOf(
   date: string,
   shift: ShiftKind
 ): Promise<string | null> {
+  return (await firstTapsOf([nik], date, shift)).get(nik) ?? null;
+}
+
+/**
+ * `firstTapOf` for many people on one shift, in a fixed number of queries
+ * (2026-12-02): a scanned card's list asks it for the whole register.
+ * `firstTapOf` is this with one NIK. Somebody with no arrival on the shift is
+ * absent from the map.
+ */
+export async function firstTapsOf(
+  niks: string[],
+  date: string,
+  shift: ShiftKind
+): Promise<Map<string, string>> {
+  const firsts = new Map<string, string>();
+  if (!niks.length) return firsts;
+
   const [live, pulled] = await Promise.all([
     db
       .select({
+        nik: schema.deviceLiveEvents.nik,
         at: schema.deviceLiveEvents.at,
         ip: schema.deviceLiveEvents.ip,
       })
       .from(schema.deviceLiveEvents)
       .where(
         and(
-          eq(schema.deviceLiveEvents.nik, nik),
-          sql`${schema.deviceLiveEvents.at}::date = ${date}::date`
+          inArray(schema.deviceLiveEvents.nik, niks),
+          onDate(schema.deviceLiveEvents.at, date)
         )
       ),
     db
       .select({
+        nik: schema.deviceTaps.nik,
         at: schema.deviceTaps.at,
         ip: schema.deviceTaps.ip,
         direction: schema.deviceTaps.direction,
@@ -555,28 +602,64 @@ export async function firstTapOf(
       .from(schema.deviceTaps)
       .where(
         and(
-          eq(schema.deviceTaps.nik, nik),
-          sql`${schema.deviceTaps.at}::date = ${date}::date`
+          inArray(schema.deviceTaps.nik, niks),
+          onDate(schema.deviceTaps.at, date)
         )
       ),
   ]);
 
-  /* Sorted here rather than in two queries: the union is what has to be
-     ordered, and both halves are a handful of rows for one person on one day. */
   /* The board's own reading of the same taps (`deriveDate`): an OUT the pull
      recorded is not an arrival, and a live tap the pull also holds takes the
      pull's direction — unless the OUT falls inside this muster's window and
      he is rostered to it (`arrival-window.ts`, 2026-11-14). Then the machine
      was simply left on *Pulang*, and the slip and the board both call it his
      arrival. */
-  /* Asked only when the pull holds an OUT: this is the live tap path, and
-     without one the answer cannot change. */
-  const [windows, rostered] = pulled.some((t) => t.direction === "out")
-    ? await Promise.all([arrivalWindows(), isRosteredTo(nik, date, shift)])
-    : [{}, false];
-  const arrives = (t: { at: string; direction: "in" | "out" }) =>
-    t.direction === "in" ||
-    outIsArrival(t.at, rostered ? shift : null, windows);
+  /* Asked only for people the pull holds an OUT for: this is the live tap
+     path, and without one the answer cannot change. */
+  const withOut = [
+    ...new Set(pulled.filter((t) => t.direction === "out").map((t) => t.nik)),
+  ];
+  const [windows, rostered] = withOut.length
+    ? await Promise.all([arrivalWindows(), rosteredAmong(withOut, date, shift)])
+    : [{}, new Set<string>()];
+
+  const byNik = <T extends { nik: string }>(rows: T[]) => {
+    const grouped = new Map<string, T[]>();
+    for (const row of rows) {
+      const mine = grouped.get(row.nik);
+      if (mine) mine.push(row);
+      else grouped.set(row.nik, [row]);
+    }
+    return grouped;
+  };
+  const liveOf = byNik(live);
+  const pulledOf = byNik(pulled);
+
+  for (const nik of new Set([...liveOf.keys(), ...pulledOf.keys()])) {
+    const first = firstArrival(
+      liveOf.get(nik) ?? [],
+      pulledOf.get(nik) ?? [],
+      (t) =>
+        t.direction === "in" ||
+        outIsArrival(t.at, rostered.has(nik) ? shift : null, windows),
+      shift
+    );
+    if (first) firsts.set(nik, first);
+  }
+  return firsts;
+}
+
+/**
+ * One person's earliest arrival on the shift from both tap tables. Sorted
+ * here rather than in the query: the union is what has to be ordered, and
+ * both halves are a handful of rows for one person on one day.
+ */
+function firstArrival(
+  live: { at: string; ip: string }[],
+  pulled: { at: string; ip: string; direction: "in" | "out" }[],
+  arrives: (t: { at: string; direction: "in" | "out" }) => boolean,
+  shift: ShiftKind
+): string | null {
   const outs = new Set(
     pulled.filter((t) => !arrives(t)).map((t) => `${t.at}|${t.ip}`)
   );
@@ -588,6 +671,19 @@ export async function firstTapOf(
     .filter((at) => inShift(at.slice(11, 19), shift))
     .sort();
   return mine[0] ?? null;
+}
+
+/** Which of these people are rostered to this shift on this date, in force. */
+async function rosteredAmong(
+  niks: string[],
+  date: string,
+  shift: ShiftKind
+): Promise<Set<string>> {
+  const rows = await db
+    .select({ nik: schema.employees.nik })
+    .from(schema.employees)
+    .where(and(inArray(schema.employees.nik, niks), rosteredTo(date, shift)));
+  return new Set(rows.map((r) => r.nik));
 }
 
 export type IssueResult =

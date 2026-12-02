@@ -378,35 +378,66 @@ export async function personShift(
   employeeId: string,
   running: ShiftNow
 ): Promise<PersonShift> {
-  const codes = await rosterCodes(employeeId, [
-    running.date,
-    following(running).date,
-  ]);
-  const rosteredTo = (s: ShiftNow) =>
-    codes.get(s.date) === (s.shift === "day" ? "D" : "N");
-  const target = pickShift(running, rosteredTo);
-  return {
-    target,
-    roster: codes.get(target.date) ?? null,
-    rostered: rosteredTo(target),
-  };
+  return (await personShifts([employeeId], running)).get(employeeId)!;
 }
 
+/**
+ * `personShift` for many people in one query (2026-12-02): a scanned card's
+ * list asks it for the whole register. `personShift` is this with one id.
+ * Every id asked for is in the map.
+ */
+export async function personShifts(
+  employeeIds: string[],
+  running: ShiftNow
+): Promise<Map<string, PersonShift>> {
+  const next = following(running);
+  const codes = await rosterCodes(employeeIds, [running.date, next.date]);
+  return new Map(
+    employeeIds.map((id) => {
+      const mine = codes.get(id);
+      const rosteredTo = (s: ShiftNow) =>
+        mine?.get(s.date) === (s.shift === "day" ? "D" : "N");
+      const target = pickShift(running, rosteredTo);
+      return [
+        id,
+        {
+          target,
+          roster: mine?.get(target.date) ?? null,
+          rostered: rosteredTo(target),
+        },
+      ];
+    })
+  );
+}
+
+/** The roster codes in force, by employee, then by date. */
 async function rosterCodes(
-  employeeId: string,
+  employeeIds: string[],
   dates: string[]
-): Promise<Map<string, string>> {
+): Promise<Map<string, Map<string, string>>> {
+  const byEmployee = new Map<string, Map<string, string>>();
+  if (!employeeIds.length) return byEmployee;
   const rows = await db
-    .select({ date: schema.rosterDays.date, code: schema.rosterDays.code })
+    .select({
+      employeeId: schema.rosterDays.employeeId,
+      date: schema.rosterDays.date,
+      code: schema.rosterDays.code,
+    })
     .from(schema.rosterDays)
     .where(
       and(
-        eq(schema.rosterDays.employeeId, employeeId),
+        inArray(schema.rosterDays.employeeId, employeeIds),
         inArray(schema.rosterDays.date, dates),
         rosterDayInForce
       )
     );
-  return new Map(rows.map((r) => [r.date, r.code]));
+  /* Built here and handed out whole: nothing else holds these maps yet. */
+  for (const r of rows) {
+    const mine = byEmployee.get(r.employeeId);
+    if (mine) mine.set(r.date, r.code);
+    else byEmployee.set(r.employeeId, new Map([[r.date, r.code]]));
+  }
+  return byEmployee;
 }
 
 export type Person = NonNullable<Awaited<ReturnType<typeof personByNik>>>;
