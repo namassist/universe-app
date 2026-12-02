@@ -29,6 +29,7 @@ import {
 import { siteClock } from "@/lib/site-clock";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,6 @@ import {
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
@@ -260,48 +260,48 @@ export function FleetAllocationDetail() {
               somebody who owns PSD's machines narrows to those first and then
               looks at formations inside them, never the other way round. */}
           {deptOptions.length ? (
-            <Select
-              aria-label={t.faDeptAll}
-              wrapperClassName="w-auto"
-              className="h-10 w-auto pr-9"
+            <AsyncSelect
+              ariaLabel={t.faDeptAll}
+              wrapperClassName="w-[220px] max-w-full"
+              className="h-10"
               value={deptF}
-              onChange={(e) => {
-                setDeptF(e.target.value);
+              onChange={(o) => {
+                if (!o) return;
+                setDeptF(o.value);
                 setPage(1);
               }}
-            >
-              <option value="all">{t.faDeptAll}</option>
-              {deptOptions.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </Select>
+              options={[
+                { value: "all", label: t.faDeptAll },
+                ...deptOptions.map((d) => ({ value: d, label: d })),
+              ]}
+            />
           ) : null}
-          <Select
-            aria-label={t.faFleetAll}
-            wrapperClassName="w-auto"
-            className="h-10 w-auto pr-9"
+          {/* Straight from the board, support group included — it is one of
+              the board's own groups, and leaving it out was what filed its
+              units under "no fleet" on the one screen that could tell them
+              apart. It has no leader to be named after. */}
+          <AsyncSelect
+            ariaLabel={t.faFleetAll}
+            wrapperClassName="w-[220px] max-w-full"
+            className="h-10"
             value={fleetF}
-            onChange={(e) => {
-              setFleetF(e.target.value);
+            onChange={(o) => {
+              if (!o) return;
+              setFleetF(o.value);
               setPage(1);
             }}
-          >
-            <option value="all">{t.faFleetAll}</option>
-            {/* Straight from the board, support group included — it is one of
-                the board's own groups, and leaving it out was what filed its
-                units under "no fleet" on the one screen that could tell them
-                apart. It has no leader to be named after. */}
-            {(boardQ.data?.fleets ?? []).map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.kind === "support"
-                  ? t.faSupport
-                  : fmt(t.cmFleetCode, { code: String(f.leaderCode) })}
-              </option>
-            ))}
-            <option value="none">{t.faActNoFleet}</option>
-          </Select>
+            options={[
+              { value: "all", label: t.faFleetAll },
+              ...(boardQ.data?.fleets ?? []).map((f) => ({
+                value: f.id,
+                label:
+                  f.kind === "support"
+                    ? t.faSupport
+                    : fmt(t.cmFleetCode, { code: String(f.leaderCode) }),
+              })),
+              { value: "none", label: t.faActNoFleet },
+            ]}
+          />
           <Segmented role="group" aria-label={t.filter}>
             {(
               [
@@ -658,47 +658,45 @@ function CandidatePicker({
           rostered operators the supervisor usually arrives knowing who they
           want, and the selects are for the times they do not. */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Select
-          aria-label={t.thStatus}
+        <AsyncSelect
+          ariaLabel={t.thStatus}
           wrapperClassName="min-w-[150px] flex-1"
-          className="h-10 w-full"
+          className="h-10"
           value={groupF}
-          onChange={(e) => setGroupF(e.target.value as "" | CandidateGroup)}
-        >
-          <option value="">{t.faActStatusAll}</option>
-          <option value="ready">{t.faActReady}</option>
-          <option value="other">{t.faActOnOther}</option>
-          <option value="blocked">{t.faActNotReady}</option>
-        </Select>
+          onChange={(o) => {
+            if (o) setGroupF(o.value as "" | CandidateGroup);
+          }}
+          options={[
+            { value: "", label: t.faActStatusAll },
+            { value: "ready", label: t.faActReady },
+            { value: "other", label: t.faActOnOther },
+            { value: "blocked", label: t.faActNotReady },
+          ]}
+        />
         {ftwOptions.length > 1 ? (
-          <Select
-            aria-label={t.faAuditFtw}
+          <AsyncSelect
+            ariaLabel={t.faAuditFtw}
             wrapperClassName="min-w-[150px] flex-1"
-            className="h-10 w-full"
+            className="h-10"
             value={ftwF}
-            onChange={(e) => setFtwF(e.target.value)}
-          >
-            <option value="">{t.faAuditFtwAll}</option>
-            {ftwOptions.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+            onChange={(o) => setFtwF(o?.value ?? "")}
+            options={[{ value: "", label: t.faAuditFtwAll }, ...ftwOptions]}
+          />
         ) : null}
-        <Select
-          aria-label={t.faActSort}
+        <AsyncSelect
+          ariaLabel={t.faActSort}
           wrapperClassName="min-w-[150px] flex-1"
-          className="h-10 w-full"
+          className="h-10"
           value={sort}
-          onChange={(e) =>
-            setSort(e.target.value as "tap" | "tapLate" | "name")
-          }
-        >
-          <option value="tap">{t.faActSortTap}</option>
-          <option value="tapLate">{t.faActSortTapLate}</option>
-          <option value="name">{t.faActSortName}</option>
-        </Select>
+          onChange={(o) => {
+            if (o) setSort(o.value as "tap" | "tapLate" | "name");
+          }}
+          options={[
+            { value: "tap", label: t.faActSortTap },
+            { value: "tapLate", label: t.faActSortTapLate },
+            { value: "name", label: t.faActSortName },
+          ]}
+        />
         <SearchInput
           className="w-auto min-w-[220px] flex-[2]"
           placeholder={t.faActSearch}
@@ -1087,29 +1085,29 @@ function AuditTable({ date, shift }: { date: string; shift: ShiftKind }) {
           screen instead of collapsing into unreadable stubs. */}
       <div className="mb-4 flex w-full flex-wrap items-center gap-2">
         {fleetOptions.length || hasUnfleeted ? (
-          <Select
-            aria-label={t.faAuditFleet}
+          <AsyncSelect
+            ariaLabel={t.faAuditFleet}
             wrapperClassName="min-w-[150px] flex-1"
-            className="h-10 w-full"
+            className="h-10"
             value={fleetF}
-            onChange={(e) => {
-              setFleetF(e.target.value);
+            onChange={(o) => {
+              setFleetF(o?.value ?? "");
               setPage(1);
             }}
-          >
-            <option value="">{t.faAuditFleetAll}</option>
-            {fleetOptions.map((code) => (
-              <option key={code} value={code}>
-                {fmt(t.cmFleetCode, { code })}
-              </option>
-            ))}
-            {hasSupport ? (
-              <option value={SUPPORT_ROW}>{t.faSupport}</option>
-            ) : null}
-            {hasUnfleeted ? (
-              <option value={NO_FLEET_ROW}>{t.faNoFleet}</option>
-            ) : null}
-          </Select>
+            options={[
+              { value: "", label: t.faAuditFleetAll },
+              ...fleetOptions.map((code) => ({
+                value: code,
+                label: fmt(t.cmFleetCode, { code }),
+              })),
+              ...(hasSupport
+                ? [{ value: SUPPORT_ROW, label: t.faSupport }]
+                : []),
+              ...(hasUnfleeted
+                ? [{ value: NO_FLEET_ROW, label: t.faNoFleet }]
+                : []),
+            ]}
+          />
         ) : null}
         {/* Beside the formation, because the two together are the question
             "who was this fleet's business today, and which of them arrived
@@ -1117,20 +1115,22 @@ function AuditTable({ date, shift }: { date: string; shift: ShiftKind }) {
             actually has both kinds — a filter with one answer is a control
             that can only ever empty the table. */}
         {hasSpare && hasPlanned ? (
-          <Select
-            aria-label={t.faAuditOpAll}
+          <AsyncSelect
+            ariaLabel={t.faAuditOpAll}
             wrapperClassName="min-w-[150px] flex-1"
-            className="h-10 w-full"
+            className="h-10"
             value={opF}
-            onChange={(e) => {
-              setOpF(e.target.value as "" | "spare" | "plan");
+            onChange={(o) => {
+              if (!o) return;
+              setOpF(o.value as "" | "spare" | "plan");
               setPage(1);
             }}
-          >
-            <option value="">{t.faAuditOpAll}</option>
-            <option value="spare">{t.faAuditOpSpare}</option>
-            <option value="plan">{t.faAuditOpPlan}</option>
-          </Select>
+            options={[
+              { value: "", label: t.faAuditOpAll },
+              { value: "spare", label: t.faAuditOpSpare },
+              { value: "plan", label: t.faAuditOpPlan },
+            ]}
+          />
         ) : null}
         {/* All three are sets, and each renders nothing when this board has
             no values for it — `CheckFilter` returns null on empty options, so

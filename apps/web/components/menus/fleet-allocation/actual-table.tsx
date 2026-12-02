@@ -14,6 +14,7 @@ import {
   actualListQueryOptions,
 } from "@/lib/queries/fleet-actual";
 import { siteClock } from "@/lib/site-clock";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +34,6 @@ import {
   ToolbarGroup,
   ToolbarTitle,
 } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -129,16 +129,17 @@ export function ActualTable({ canManage }: { canManage: boolean }) {
         <Toolbar>
           <ToolbarTitle>{t.fahTitle}</ToolbarTitle>
           <ToolbarGroup>
-            <Select
+            <AsyncSelect
               wrapperClassName="w-[150px]"
               value={shiftF}
-              onChange={(e) => setShiftF(e.target.value)}
-              aria-label={t.allShift}
-            >
-              <option value="">{t.allShift}</option>
-              <option value="day">{t.faShiftPagi}</option>
-              <option value="night">{t.faShiftMalam}</option>
-            </Select>
+              onChange={(o) => setShiftF(o?.value ?? "")}
+              ariaLabel={t.allShift}
+              options={[
+                { value: "", label: t.allShift },
+                { value: "day", label: t.faShiftPagi },
+                { value: "night", label: t.faShiftMalam },
+              ]}
+            />
             <div className="flex items-center gap-2">
               <Input
                 type="date"
@@ -304,13 +305,16 @@ export function ActualTable({ canManage }: { canManage: boolean }) {
           </label>
           <label className="flex flex-col gap-1.5 text-xs font-semibold text-(--text-secondary)">
             {t.thShift}
-            <Select
+            <AsyncSelect
               value={genShift}
-              onChange={(e) => setGenShift(e.target.value as ShiftKind)}
-            >
-              <option value="day">{t.faShiftPagi}</option>
-              <option value="night">{t.faShiftMalam}</option>
-            </Select>
+              onChange={(o) => {
+                if (o) setGenShift(o.value as ShiftKind);
+              }}
+              options={[
+                { value: "day", label: t.faShiftPagi },
+                { value: "night", label: t.faShiftMalam },
+              ]}
+            />
           </label>
         </div>
         <DialogActions>

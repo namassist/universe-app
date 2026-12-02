@@ -41,13 +41,12 @@ import {
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 
 import { FTW_CAT_BADGE, ftwCatOf } from "../fit-to-work-shared";
 import { inDialogView, simperBadges, type DialogView } from "./alloc-dialog";
 import { CheckFilter } from "./check-filter";
-import { CrewTable, RosterBadge } from "./crew-table";
+import { CrewTable, RosterBadge, shiftChoiceOptions } from "./crew-table";
 import {
   ACTUAL_UNITS,
   CANDIDATES,
@@ -948,18 +947,16 @@ export function AllocBoard({
           {/* The shift the vacancy is judged on — the same one the crew table
               uses, driven from either place. */}
           {mode === "plan" ? (
-            <Select
-              autoComplete="off"
-              aria-label={t.faCrewShiftAll}
-              wrapperClassName="w-auto"
-              className="h-10 w-auto pr-9"
+            <AsyncSelect
+              ariaLabel={t.faCrewShiftAll}
+              wrapperClassName="w-[160px] max-w-full"
+              className="h-10"
               value={shiftF}
-              onChange={(e) => setShiftF(e.target.value as ShiftChoice)}
-            >
-              <option value="all">{t.faCrewShiftAll}</option>
-              <option value="day">{shiftKindLabel(t, "day")}</option>
-              <option value="night">{shiftKindLabel(t, "night")}</option>
-            </Select>
+              onChange={(o) => {
+                if (o) setShiftF(o.value as ShiftChoice);
+              }}
+              options={shiftChoiceOptions(t)}
+            />
           ) : null}
         </div>
         <SearchInput
@@ -1281,23 +1278,21 @@ export function AllocBoard({
             </ToolbarTitle>
             <ToolbarGroup>
               {spareDepts.length ? (
-                <Select
-                  aria-label={t.faDeptAll}
-                  wrapperClassName="w-auto"
-                  className="h-10 w-auto pr-9"
+                <AsyncSelect
+                  ariaLabel={t.faDeptAll}
+                  wrapperClassName="w-[220px] max-w-full"
+                  className="h-10"
                   value={spareDeptF}
-                  onChange={(e) => {
-                    setSpareDeptF(e.target.value);
+                  onChange={(o) => {
+                    if (!o) return;
+                    setSpareDeptF(o.value);
                     setSparePage(1);
                   }}
-                >
-                  <option value="all">{t.faDeptAll}</option>
-                  {spareDepts.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </Select>
+                  options={[
+                    { value: "all", label: t.faDeptAll },
+                    ...spareDepts.map((d) => ({ value: d, label: d })),
+                  ]}
+                />
               ) : null}
               <CheckFilter
                 label={t.faSkillFilter}
