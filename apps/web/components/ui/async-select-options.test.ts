@@ -17,6 +17,7 @@ import {
   POP_EDGE,
   POP_GAP,
   POP_MAX_H,
+  POP_MAX_W,
   POP_MIN_H,
   POP_MIN_W,
   SEARCH_MIN_OPTIONS,
@@ -154,51 +155,76 @@ describe("placePopover", () => {
     top,
     bottom: top + height,
     left,
+    right: left + width,
     width,
   });
 
-  test("opens below the control, as wide as it", () => {
+  test("opens below the control, at least as wide as it", () => {
     expect(placePopover(anchor(100, 40), vw, vh)).toEqual({
       left: 40,
-      width: 300,
+      minWidth: 300,
+      maxWidth: POP_MAX_W,
       top: 140 + POP_GAP,
       maxHeight: POP_MAX_H,
     });
   });
 
   test("is never narrower than the minimum", () => {
-    expect(placePopover(anchor(100, 40, 120), vw, vh).width).toBe(POP_MIN_W);
+    expect(placePopover(anchor(100, 40, 120), vw, vh).minWidth).toBe(POP_MIN_W);
   });
 
-  test("opens upward when there is no room below and more above", () => {
-    const top = vh - 40 - (POP_MAX_H - 10);
-    expect(placePopover(anchor(top, 40), vw, vh)).toEqual({
-      left: 40,
-      width: 300,
-      bottom: vh - top + POP_GAP,
-      maxHeight: POP_MAX_H,
-    });
+  test("may grow past a narrow control to fit long labels", () => {
+    const place = placePopover(anchor(100, 353, 220), 1440, vh);
+    expect(place.minWidth).toBe(220);
+    expect(place.maxWidth).toBe(POP_MAX_W);
+    expect(place.left).toBe(353);
   });
 
-  test("stays below when the room above is smaller still", () => {
-    const short = 500;
-    const place = placePopover(anchor(200, 40), vw, short);
-    expect(place.top).toBe(240 + POP_GAP);
-    expect(place.bottom).toBeUndefined();
+  test("a control wider than the cap keeps its own width", () => {
+    const place = placePopover(anchor(100, 40, 506), vw, vh);
+    expect(place.minWidth).toBe(506);
+    expect(place.maxWidth).toBe(506);
   });
 
-  test("is pulled back inside the right edge of the viewport", () => {
-    expect(placePopover(anchor(100, 1200), vw, vh).left).toBe(
-      vw - 300 - POP_EDGE
-    );
+  test("near the right edge it hangs from the control's right side", () => {
+    // the leaderboard's department filter: 220px at the far right
+    const place = placePopover(anchor(120, 1196, 220), 1440, vh);
+    expect(place.left).toBeUndefined();
+    expect(place.right).toBe(1440 - 1416);
+    expect(place.maxWidth).toBe(POP_MAX_W);
+  });
+
+  test("a control past the right edge is pulled back inside", () => {
+    const place = placePopover(anchor(100, 1200), vw, vh);
+    expect(place.right).toBe(POP_EDGE);
   });
 
   test("is never pushed past the left edge", () => {
     expect(placePopover(anchor(100, -50), vw, vh).left).toBe(POP_EDGE);
   });
 
+  test("is never wider than the viewport", () => {
+    const place = placePopover(anchor(100, 0, 500), 360, vh);
+    expect(place.minWidth).toBe(360 - 2 * POP_EDGE);
+    expect(place.maxWidth).toBe(360 - 2 * POP_EDGE);
+  });
+
+  test("opens upward when there is no room below and more above", () => {
+    const top = vh - 40 - (POP_MAX_H - 10);
+    const place = placePopover(anchor(top, 40), vw, vh);
+    expect(place.bottom).toBe(vh - top + POP_GAP);
+    expect(place.top).toBeUndefined();
+    expect(place.maxHeight).toBe(POP_MAX_H);
+  });
+
+  test("stays below when the room above is smaller still", () => {
+    const place = placePopover(anchor(200, 40), vw, 500);
+    expect(place.top).toBe(240 + POP_GAP);
+    expect(place.bottom).toBeUndefined();
+  });
+
   test("shrinks to the room it has when neither side fits it", () => {
-    // 240px tall viewport, control in the middle: ~94px each side
+    // 240px tall viewport, control in the middle: ~100px each side
     const place = placePopover(anchor(100, 40), vw, 240);
     expect(place.maxHeight).toBe(240 - 140 - POP_GAP - POP_EDGE);
   });
@@ -206,12 +232,6 @@ describe("placePopover", () => {
   test("never shrinks below a usable height", () => {
     const place = placePopover(anchor(10, 40), vw, 60);
     expect(place.maxHeight).toBe(POP_MIN_H);
-  });
-
-  test("is never wider than the viewport", () => {
-    const place = placePopover(anchor(100, 0, 500), 360, vh);
-    expect(place.width).toBe(360 - 2 * POP_EDGE);
-    expect(place.left).toBe(POP_EDGE);
   });
 });
 

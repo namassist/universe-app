@@ -39,6 +39,9 @@ The search box shows only past seven options (`SEARCH_MIN_OPTIONS`) or for
 an option (`EMPTY_OPTION`, "—"); a required one uses `placeholder` instead.
 The panel renders into `<body>` at a fixed position, so a Drawer, a table or a
 glass panel cannot clip it, and it opens upward when there is no room below.
+It is at least as wide as its control and grows with its longest label up to
+400px (`POP_MAX_W`), as a native list did; near the right edge it grows
+leftward from the control's right side.
 Esc closes the panel only, not the Dialog or DropMenu around it. The list logic
 is pure and tested in `async-select-options.ts`.
 

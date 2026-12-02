@@ -319,7 +319,10 @@ function AsyncSelect<T = unknown>({
               className={cn("fixed z-150 flex flex-col", popSurface)}
               style={{
                 left: place.left,
-                width: place.width,
+                right: place.right,
+                width: "max-content",
+                minWidth: place.minWidth,
+                maxWidth: place.maxWidth,
                 top: place.top,
                 bottom: place.bottom,
                 maxHeight: place.maxHeight,

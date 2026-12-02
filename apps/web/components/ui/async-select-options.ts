@@ -122,6 +122,9 @@ export function controlLabel<T>(
 /* Geometri panel yang dirender lewat portal (posisi `fixed`, dalam px). */
 export const POP_GAP = 6;
 export const POP_MIN_W = 220;
+/** label panjang boleh memperlebar panel sampai sini (seperti <select>
+    native yang selebar opsi terpanjangnya) */
+export const POP_MAX_W = 400;
 /** jarak minimum panel dari tepi viewport */
 export const POP_EDGE = 8;
 /** tinggi terbesar panel: kotak cari + daftar max-h-56 + padding */
@@ -130,31 +133,62 @@ export const POP_MAX_H = 300;
 export const POP_MIN_H = 80;
 
 export type PopPlace = {
-  left: number;
-  width: number;
+  /** salah satu dari `left`/`right` — panel tumbuh menjauhi sisi itu */
+  left?: number;
+  right?: number;
+  /** selebar kontrol, minimal POP_MIN_W */
+  minWidth: number;
+  /** batas lebar saat label panjang memperlebar panel */
+  maxWidth: number;
   top?: number;
   bottom?: number;
   /** panel menyusut ke ruang yang ada; daftarnya yang menggulir */
   maxHeight: number;
 };
 
-/** Letak panel terhadap kontrolnya: di bawah, atau di atas bila ruang bawah
-    tak cukup dan ruang atas lebih lega; selebar kontrol (minimal POP_MIN_W,
-    maksimal selebar viewport) dan tidak keluar dari sisi kiri/kanan. Bila
-    kedua sisi sama-sama sempit, panel menyusut ke sisi yang dipilih. */
+/** Letak panel terhadap kontrolnya. Lebarnya mengikuti isi (CSS
+    `max-content`) di antara `minWidth` (selebar kontrol) dan `maxWidth`, jadi
+    label panjang tidak terpotong. Panel menggantung dari sisi kiri kontrol,
+    atau dari sisi kanannya bila kontrol terlalu dekat tepi kanan untuk
+    tumbuh ke kanan. Ke bawah, atau ke atas bila ruang bawah tak cukup dan
+    ruang atas lebih lega; bila keduanya sempit, panel menyusut. */
 export function placePopover(
-  anchor: { top: number; bottom: number; left: number; width: number },
+  anchor: {
+    top: number;
+    bottom: number;
+    left: number;
+    right: number;
+    width: number;
+  },
   vw: number,
   vh: number
 ): PopPlace {
-  const width = Math.min(Math.max(anchor.width, POP_MIN_W), vw - 2 * POP_EDGE);
-  const left = Math.max(POP_EDGE, Math.min(anchor.left, vw - width - POP_EDGE));
+  const minWidth = Math.min(
+    Math.max(anchor.width, POP_MIN_W),
+    vw - 2 * POP_EDGE
+  );
+  const fromRight = anchor.left + POP_MAX_W > vw - POP_EDGE;
+  const side = fromRight
+    ? { right: Math.max(POP_EDGE, vw - anchor.right) }
+    : {
+        left: Math.max(
+          POP_EDGE,
+          Math.min(anchor.left, vw - minWidth - POP_EDGE)
+        ),
+      };
+  const offset = fromRight ? side.right! : side.left!;
+  const maxWidth = Math.max(
+    minWidth,
+    Math.min(POP_MAX_W, vw - offset - POP_EDGE)
+  );
+
   const below = vh - anchor.bottom;
   const above = anchor.top;
   const up = below < POP_MAX_H && above > below;
   const room = (up ? above : below) - POP_GAP - POP_EDGE;
   const maxHeight = Math.max(POP_MIN_H, Math.min(POP_MAX_H, room));
-  return up
-    ? { left, width, bottom: vh - anchor.top + POP_GAP, maxHeight }
-    : { left, width, top: anchor.bottom + POP_GAP, maxHeight };
+  const vertical = up
+    ? { bottom: vh - anchor.top + POP_GAP }
+    : { top: anchor.bottom + POP_GAP };
+  return { ...side, minWidth, maxWidth, ...vertical, maxHeight };
 }
