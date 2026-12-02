@@ -70,7 +70,11 @@ src/
    as Elysia registers it, is lax (it takes `02/03/2026` and `2026-02-30`);
    a range a handler hands to SQL is checked with `isCalendarDay`
    (`calendar-day.ts`) first, as the attendance and FTW routes do.
-4. Non-2xx responses use the shared `ApiError` shape
+4. The server reads at most `MAX_REQUEST_BYTES` of a body
+   (`request-limits.ts`, Bun's `maxRequestBodySize`): the largest upload (an
+   employee photo) and its multipart frame. A bigger body gets 413 before
+   anything parses it.
+5. Non-2xx responses use the shared `ApiError` shape
    (`{ code, message }` from `@universe/contracts`).
 
 ## List filters

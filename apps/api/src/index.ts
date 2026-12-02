@@ -54,6 +54,7 @@ import { timelineRoutes } from "./routes/timeline";
 import { unitStatusRoutes } from "./routes/unit-status";
 import { busSchedulesRoutes, unitsRoutes } from "./routes/units";
 import { usersRoutes } from "./routes/users";
+import { MAX_REQUEST_BYTES } from "./request-limits";
 
 /**
  * Everything mounts under /v1 from day one.
@@ -103,7 +104,10 @@ const api = new Elysia({ prefix: `/${API_VERSION}` })
   .use(integrationClientRoutes)
   .use(integrationRoutes);
 
-export const app = new Elysia()
+export const app = new Elysia({
+  /* Bun reads up to 128 MB by default before any route sees the request. */
+  serve: { maxRequestBodySize: MAX_REQUEST_BYTES },
+})
   /* First, so its clock starts before CORS, auth and validation run — their
      time and their rejections are part of what the Operations Center shows. */
   .use(opsMetrics())
