@@ -496,7 +496,7 @@ export const rosterRoutes = new Elysia({
         // Scoped on the rows themselves, so a `self` caller who reached the
         // document sees its own line of it and nothing else.
         await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
-        searchFilter([emp.nik, emp.name], query.q),
+        searchFilter([emp.nik, emp.name], query.q, query.qNot),
       ].filter((f) => f !== undefined);
 
       // The people on this page, and how many there are in total. `groupBy`
@@ -627,7 +627,7 @@ export const rosterRoutes = new Elysia({
       auth: { menu: "roster-data", mode: "view" },
       params: t.Object({ id: t.String({ format: "uuid" }) }),
       query: t.Object({
-        q: t.Optional(t.String()),
+        ...search(),
         /** Span bounds, `YYYY-MM-DD`, inclusive. Omit both for the month. */
         from: t.Optional(t.String({ format: "date" })),
         to: t.Optional(t.String({ format: "date" })),

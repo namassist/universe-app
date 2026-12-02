@@ -198,6 +198,10 @@ is not a uuid.
 the scope. The search now reaches the period as `YYYY-MM`, as its placeholder
 promised. The web wraps its one department id in an array.
 
+**One document's grid — `GET /v1/roster/:id/days`** (2026-12-02): `qNot`
+beside `q` (NIK and name), through the shared `search()` schema, so `q` is
+capped at 100 characters like every other list. `from`/`to` are unchanged.
+
 ### 2.4 Roster corrections — `GET /v1/roster-corrections`
 
 `src/routes/roster-corrections.ts`. Scoped by `scopeOf`. Paged by the API:
