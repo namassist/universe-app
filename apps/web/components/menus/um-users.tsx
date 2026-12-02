@@ -6,7 +6,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
   CheckCircle2,
-  Download,
   KeyRound,
   Pencil,
   Plus,
@@ -27,6 +26,8 @@ import {
   type UserRow,
 } from "@/lib/queries/users";
 import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { AsyncSuggest, type AsyncOption } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -41,16 +42,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -62,8 +54,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
+import { userAccess, userFields } from "./um-filters";
 import {
   applySuggestion,
   suggestionOption,
@@ -80,27 +79,29 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
   const users = useQuery(usersQueryOptions);
   const roles = useQuery(rolesQueryOptions);
 
-  const [q, setQ] = React.useState("");
-  const [statusF, setStatusF] = React.useState("all");
-  const [roleF, setRoleF] = React.useState("all");
-
   const roleName = (id: string) =>
     roles.data?.find((r) => r.id === id)?.name ?? id;
 
-  const rows = (users.data ?? []).filter((u) => {
-    if (statusF === "on" && !u.active) return false;
-    if (statusF === "off" && u.active) return false;
-    if (roleF !== "all" && !u.roles.some((r) => r.id === roleF)) return false;
-    const needle = q.trim().toLowerCase();
-    if (!needle) return true;
-    return (
-      (u.email ?? "").toLowerCase().includes(needle) ||
-      u.name.toLowerCase().includes(needle) ||
-      (u.nik ?? "").toLowerCase().includes(needle)
-    );
-  });
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link.
+     The role choices are the catalogue's, so they follow it. */
+  const fields = React.useMemo(
+    () => userFields(t, roles.data ?? []),
+    [t, roles.data]
+  );
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const entries = React.useMemo(() => users.data ?? [], [users.data]);
+  const rows = React.useMemo(
+    () => filterRows(entries, filters, userAccess),
+    [entries, filters]
+  );
   const pg = usePagination(rows);
-  const activeN = (users.data ?? []).filter((u) => u.active).length;
+  const activeN = entries.filter((u) => u.active).length;
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   /* Mutations invalidate their key rather than router.refresh(): the refetch
      is scoped to the affected query instead of re-rendering the whole route. */
@@ -269,7 +270,8 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
 
   function exportCsv() {
     const head = "email;nik;nama;role;status";
-    const body = (users.data ?? [])
+    /* The rows the filters leave: with none, every account. */
+    const body = rows
       .map((u) =>
         [
           u.email ?? "",
@@ -300,39 +302,14 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.umUserListT}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.umSearchPh}
-              aria-label={t.umSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              wrapperClassName="w-[150px]"
-              aria-label={t.thStatus}
-              value={statusF}
-              onChange={(e) => setStatusF(e.target.value)}
-            >
-              <option value="all">{t.umFAll}</option>
-              <option value="on">{t.stAktif}</option>
-              <option value="off">{t.stNonaktif}</option>
-            </Select>
-            <Select
-              wrapperClassName="w-[170px]"
-              aria-label={t.cmRole}
-              value={roleF}
-              onChange={(e) => setRoleF(e.target.value)}
-            >
-              <option value="all">{t.umFAllRoles}</option>
-              {(roles.data ?? []).map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </Select>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+          <ToolbarActions>
             {/* A page of its own: the import is a multi-step flow with two
                 tables, and it should not push this list off the screen. */}
             {canW ? (
@@ -344,12 +321,13 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
                 {t.cmImport}
               </Button>
             ) : null}
-            <Button variant="secondary" onClick={exportCsv}>
-              <Download />
-              {t.cmExport}
-            </Button>
-          </ToolbarGroup>
-        </Toolbar>
+            <ToolbarExport
+              rows={rows.length}
+              formats={["csv"]}
+              onExport={exportCsv}
+            />
+          </ToolbarActions>
+        </TableToolbar>
 
         {users.isPending ? (
           <TableSkeleton rows={6} />

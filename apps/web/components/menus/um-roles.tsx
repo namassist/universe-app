@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
@@ -11,6 +11,7 @@ import { fmt, useI18n } from "@/lib/i18n";
 import type { Dict } from "@/lib/i18n/id";
 import { rolesKey, rolesQueryOptions, type RoleRow } from "@/lib/queries/roles";
 import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
 import {
   emptyPerms,
   MENU_SLUGS,
@@ -21,6 +22,7 @@ import {
   type UmPerm,
   type UmScope,
 } from "@/lib/um-data";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -40,10 +42,8 @@ import {
   Panel,
   PanelFoot,
   Toolbar,
-  ToolbarGroup,
   ToolbarTitle,
 } from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -55,7 +55,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
+
+import { roleAccess, roleFields } from "./um-filters";
 
 const SCOPE_LABEL_KEYS: Record<UmScope, keyof Dict> = {
   all: "umScopeAll",
@@ -72,7 +80,9 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
   const rolesQ = useQuery(rolesQueryOptions);
   const roles = React.useMemo(() => rolesQ.data ?? [], [rolesQ.data]);
 
-  const [q, setQ] = React.useState("");
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link. */
+  const fields = React.useMemo(() => roleFields(t), [t]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
   const [dlgOpen, setDlgOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<RoleRow | null>(null);
   const [fName, setFName] = React.useState("");
@@ -131,13 +141,18 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
     onError: (error) => setDelError(errorMessage(error, t.loginErr)),
   });
 
-  const rows = roles.filter(
-    (r) =>
-      !q ||
-      r.name.toLowerCase().includes(q.toLowerCase()) ||
-      r.description.toLowerCase().includes(q.toLowerCase())
+  /* The list filters; the RBAC matrix below always shows every role. */
+  const rows = React.useMemo(
+    () => filterRows(roles, filters, roleAccess),
+    [roles, filters]
   );
   const pg = usePagination(rows);
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
   const locked = !!editing?.locked;
   const sections = pageSections(t);
 
@@ -183,7 +198,8 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
 
   function exportCsv() {
     const head = ["role", "deskripsi", "lingkup", ...MENU_SLUGS].join(";");
-    const body = roles
+    /* The rows the filters leave: with none, every role. */
+    const body = rows
       .map((r) => {
         const perms = permsFromApi(r.permissions);
         return [
@@ -213,22 +229,21 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
 
       <div className="flex flex-col gap-6">
         <Panel>
-          <Toolbar>
-            <ToolbarTitle>{t.umRoleListT}</ToolbarTitle>
-            <ToolbarGroup>
-              <SearchInput
-                className="w-[240px]"
-                placeholder={t.umRoleSearchPh}
-                aria-label={t.umRoleSearchPh}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
+          <TableToolbar>
+            <ToolbarFilters
+              fields={fields}
+              value={filters}
+              onChange={setFilters}
+              today={siteDay()}
+            />
+            <ToolbarActions>
+              <ToolbarExport
+                rows={rows.length}
+                formats={["csv"]}
+                onExport={exportCsv}
               />
-              <Button variant="secondary" onClick={exportCsv}>
-                <Download />
-                {t.cmExport}
-              </Button>
-            </ToolbarGroup>
-          </Toolbar>
+            </ToolbarActions>
+          </TableToolbar>
 
           {rolesQ.isPending ? (
             <TableSkeleton rows={6} />

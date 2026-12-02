@@ -3557,6 +3557,18 @@ search also finds a machine by its printer's address, and the display search
 finds a wall by the fleets or units it shows, as its placeholder already
 said. The lists still load whole and filter in the browser, with the filters
 in the URL; none of them exports.
+**Users, roles and API clients** (2026-12-02). Users: search (email, name
+and NIK), role (a user matches when they hold the role, as their default or
+as an extra), password (still has to change it, or has) and status; the role
+is no longer searched, as it has its own field. Roles: search (name and
+description) and scope. The CSV export of each, which used to write the whole
+list, writes the rows the filters leave; with no filter it is the whole list
+and re-imports as before. The RBAC matrix still shows every role. API
+clients, which had no filter: search (name, token prefix, creator and the
+allowed IPs) and status as the badge reads it (Aktif, Segera habis,
+Terjadwal, Kedaluwarsa, Dicabut; a revoked client is Dicabut whatever its
+dates). All three load whole and filter in the browser, with the filters in
+the URL.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

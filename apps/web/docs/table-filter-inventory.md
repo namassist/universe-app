@@ -27,15 +27,15 @@ Each filter row records:
 
 Counted per component. Master is one component serving 10 routes, and Display serves 2.
 
-| Group                                                                                           | Tables | Filters | Notes                                                                                             |
-| ----------------------------------------------------------------------------------------------- | -----: | ------: | ------------------------------------------------------------------------------------------------- |
-| Operational lists (Attendance, FTW ×2, Roster ×2, Tickets, Monitoring tap, Report, Leaderboard) |      9 |      38 | Date-driven, mostly server-side, the main target                                                  |
-| Fleet allocation (Crew, Actual, Audit)                                                          |      3 |      16 | Densest toolbars, already use `CheckFilter` (multi)                                               |
-| Registers / settings (Employees, Units, Master, devices, content, Fleet setting, Unit status)   |     11 |      26 | Mostly `text` + active/inactive status, client-side                                               |
-| User management                                                                                 |      2 |       4 |                                                                                                   |
-| Import previews (4 components, 15 routes)                                                       |      8 |      13 | Segmented "kind" + search; transient data                                                         |
-| Tables inside dialogs                                                                           |      6 |       — | Pickers, not lists — out of scope                                                                 |
-| Tables with **no** filter                                                                       |     10 |       0 | Bus, Integrations, Ops ×4, Leaderboard breakdown, RBAC matrix, Dashboard, Roster correction entry |
+| Group                                                                                           | Tables | Filters | Notes                                                                               |
+| ----------------------------------------------------------------------------------------------- | -----: | ------: | ----------------------------------------------------------------------------------- |
+| Operational lists (Attendance, FTW ×2, Roster ×2, Tickets, Monitoring tap, Report, Leaderboard) |      9 |      38 | Date-driven, mostly server-side, the main target                                    |
+| Fleet allocation (Crew, Actual, Audit)                                                          |      3 |      16 | Densest toolbars, already use `CheckFilter` (multi)                                 |
+| Registers / settings (Employees, Units, Master, devices, content, Fleet setting, Unit status)   |     11 |      26 | Mostly `text` + active/inactive status, client-side                                 |
+| User management                                                                                 |      2 |       4 |                                                                                     |
+| Import previews (4 components, 15 routes)                                                       |      8 |      13 | Segmented "kind" + search; transient data                                           |
+| Tables inside dialogs                                                                           |      6 |       — | Pickers, not lists — out of scope                                                   |
+| Tables with **no** filter                                                                       |      9 |       0 | Bus, Ops ×4, Leaderboard breakdown, RBAC matrix, Dashboard, Roster correction entry |
 
 Number of list tables (outside imports and dialogs) that use each filter type:
 
@@ -337,6 +337,15 @@ The page also has two unit lists in dialogs ("Unit tanpa fleet" and "Tambah supp
 
 `um-users.tsx`, `um-roles.tsx`. Both load the whole list and filter on the client.
 
+**Moved to the Table Toolbar (2026-12-02).** Users: search (email, name and
+NIK, each on its own; not the role, which has its own field), role (any role
+the user holds, the default or an extra; choices from the role catalogue),
+password (Wajib ganti · Sudah diganti, from `mustChangePassword`) and status.
+Roles: search (name and description) and scope (Lingkup data orang). One
+module, `um-filters.ts`; in the URL. Each CSV export, which used to write the
+whole list, writes the rows the filters leave. The RBAC matrix still shows
+every role. The tables below are the state before the move.
+
 **Users:**
 
 - Columns: Email · Nama · NIK · Role · Status · Aksi.
@@ -517,6 +526,22 @@ Each import page has a **Preview** table and, after commit, a **Results / errors
 
 **Decided (owner, 2026-12-01): out of the toolbar.** They keep their segmented control and search. They are short-lived lists, a segmented control with a count is already enough, and URL sync makes no sense for an upload.
 
+### 2.21 API clients — `/integrations`
+
+`integrations.tsx` · panel title "Klien Terdaftar". Had no filter before.
+
+**Columns:** Nama · Token · Akses · IP Diizinkan · Dibuat · Terakhir Dipakai · Masa Berlaku · Status · Aksi.
+
+**Data:** `GET /v1/integration-clients`, the whole list, revoked clients included. No pagination and no export.
+
+**Added with the Table Toolbar (2026-12-02).** Fields: search (name, token
+prefix, creator and the allowed IPs, each on its own) and status (Aktif ·
+Segera habis · Terjadwal · Kedaluwarsa · Dicabut). The status is the Status
+badge's verdict on the site's day (`clientStatus` in
+`integration-filters.ts`): revoked first, whatever the dates; a client with
+no end date is Aktif. No access field while there is one scope. Filtered on
+the client; in the URL.
+
 ---
 
 ## 3. Controls that are not table filters
@@ -561,15 +586,14 @@ These are pickers inside a dialog, where a toolbar of chips would be heavier tha
 
 ### 3.4 Tables with no filter
 
-| Table                      | File                                 | Why                                                                   |
-| -------------------------- | ------------------------------------ | --------------------------------------------------------------------- |
-| Bus schedule               | `bus.tsx`                            | One row per bus unit, a short list                                    |
-| Integrations (API clients) | `integrations.tsx`                   | A handful of clients                                                  |
-| Ops panels ×4              | `app/ops/_components/ops-panels.tsx` | Live health tables (timeline, TVs, sessions, …)                       |
-| Leaderboard breakdown      | `leaderboard-breakdown.tsx`          | Filters come from the URL. Has pagination only                        |
-| RBAC matrix                | `um-roles.tsx`                       | A fixed matrix                                                        |
-| Dashboard chart tables     | `dashboard-charts.tsx`               | Summaries                                                             |
-| Roster correction entry    | `roster-correction-new.tsx`          | A form, not a list (its date, person and code inputs are form fields) |
+| Table                   | File                                 | Why                                                                   |
+| ----------------------- | ------------------------------------ | --------------------------------------------------------------------- |
+| Bus schedule            | `bus.tsx`                            | One row per bus unit, a short list                                    |
+| Ops panels ×4           | `app/ops/_components/ops-panels.tsx` | Live health tables (timeline, TVs, sessions, …)                       |
+| Leaderboard breakdown   | `leaderboard-breakdown.tsx`          | Filters come from the URL. Has pagination only                        |
+| RBAC matrix             | `um-roles.tsx`                       | A fixed matrix                                                        |
+| Dashboard chart tables  | `dashboard-charts.tsx`               | Summaries                                                             |
+| Roster correction entry | `roster-correction-new.tsx`          | A form, not a list (its date, person and code inputs are form fields) |
 
 ---
 

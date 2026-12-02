@@ -42,8 +42,12 @@ import {
 
 /* ------------------------------------------------------- shared fields */
 
-/** The search: berisi or tidak berisi; over several columns, never "adalah". */
-function searchField(t: Dict, placeholder: string): FilterField {
+/**
+ * The search: berisi or tidak berisi; over several columns, never "adalah".
+ * Shared with the other whole-list menus (`um-filters.ts`,
+ * `integration-filters.ts`).
+ */
+export function searchField(t: Dict, placeholder: string): FilterField {
   return {
     key: "q",
     label: t.ttSearchField,
@@ -53,7 +57,7 @@ function searchField(t: Dict, placeholder: string): FilterField {
   };
 }
 
-function statusField(t: Dict): MultiField {
+export function statusField(t: Dict): MultiField {
   return {
     key: "status",
     label: t.thStatus,
@@ -66,7 +70,7 @@ function statusField(t: Dict): MultiField {
 }
 
 type Switchable = { active: boolean };
-const statusOf = (row: Switchable) => (row.active ? "on" : "off");
+export const statusOf = (row: Switchable) => (row.active ? "on" : "off");
 
 /* ------------------------------------------------------------ printers */
 
