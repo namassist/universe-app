@@ -1,9 +1,11 @@
 /**
  * The employee register's filters (`docs/table-filter-api.md` §2.1): several
- * departments, statuses, positions and permit types, each also as "none of",
- * the permit type as empty, a search that can exclude, and an export that
+ * departments, statuses, positions, permit types and SIMPER codes, each also
+ * as "none of", the permit type and codes as empty, the SIMPER expiry as a
+ * range open at either end, a search that can exclude, and an export that
  * answers with the list's rows. Access scope comes first: a filter only
- * narrows what the caller may already see.
+ * narrows what the caller may already see. The list reads most recently
+ * edited first, with the inactive at the bottom.
  *
  * The dev register holds real people, so every assertion looks only at the
  * four made here. Needs the dev Postgres and Redis:
@@ -31,20 +33,27 @@ const made = {
   employees: [] as string[],
   positions: [] as string[],
   simperTypes: [] as string[],
+  simperCodes: [] as string[],
   departments: [] as string[],
   companies: [] as string[],
 };
 
 let everyone = "";
+let manager = "";
 let deptAdmin = "";
 let companyId = "";
 const dept = { a: "", b: "" };
 const pos = { a: "", a2: "", b: "" };
 let simper = "";
+const code = { x: "", y: "" };
 /** NIKs, by the role each person plays in the cases below. */
 const p = { one: "", two: "", three: "", four: "" };
 
-async function makeAccount(scope: "all" | "dept", nik: string | null) {
+async function makeAccount(
+  scope: "all" | "dept",
+  nik: string | null,
+  mode: "view" | "manage" = "view"
+) {
   const [role] = await db
     .insert(schema.roles)
     .values({ slug: `zz-emplist-${uid()}`, name: tag, scope })
@@ -52,7 +61,7 @@ async function makeAccount(scope: "all" | "dept", nik: string | null) {
   made.roles.push(role!.id);
   await db
     .insert(schema.rolePermissions)
-    .values({ roleId: role!.id, menuSlug: "employees", mode: "view" });
+    .values({ roleId: role!.id, menuSlug: "employees", mode });
   const [user] = await db
     .insert(schema.users)
     .values({
@@ -75,6 +84,9 @@ async function makeEmployee(values: {
   positionId: string;
   status?: "aktif" | "standby" | "nonaktif";
   simperTypeId?: string | null;
+  simperExp?: string | null;
+  simperCodeIds?: string[];
+  updatedAt?: string;
 }) {
   const nik = `ZZEL${values.label}${uid()}`;
   const [row] = await db
@@ -87,14 +99,26 @@ async function makeEmployee(values: {
       departmentId: values.departmentId,
       status: values.status ?? "aktif",
       simperTypeId: values.simperTypeId ?? null,
+      simperExp: values.simperExp ?? null,
+      ...(values.updatedAt ? { updatedAt: new Date(values.updatedAt) } : {}),
     })
     .returning({ id: schema.employees.id });
   made.employees.push(row!.id);
+  if (values.simperCodeIds?.length)
+    await db.insert(schema.employeeSkills).values(
+      values.simperCodeIds.map((simperCodeId) => ({
+        employeeId: row!.id,
+        simperCodeId,
+      }))
+    );
   return nik;
 }
 
-/** The NIKs of ours among the listed people, sorted. */
-async function listed(query: string, cookie = everyone): Promise<string[]> {
+/** The NIKs of ours among the listed people, in the order the API gave. */
+async function listedInOrder(
+  query: string,
+  cookie = everyone
+): Promise<string[]> {
   const response = await app.handle(
     new Request(`http://localhost/employees?${query}`, {
       headers: { cookie },
@@ -103,11 +127,12 @@ async function listed(query: string, cookie = everyone): Promise<string[]> {
   expect(response.status).toBe(200);
   const rows = (await response.json()) as { nik: string }[];
   const ours = new Set(Object.values(p));
-  return rows
-    .map((r) => r.nik)
-    .filter((nik) => ours.has(nik))
-    .sort();
+  return rows.map((r) => r.nik).filter((nik) => ours.has(nik));
 }
+
+/** The NIKs of ours among the listed people, sorted. */
+const listed = async (query: string, cookie = everyone) =>
+  (await listedInOrder(query, cookie)).sort();
 
 const status = async (query: string) =>
   (
@@ -156,25 +181,38 @@ beforeAll(async () => {
     .returning({ id: schema.simperTypes.id });
   simper = type!.id;
   made.simperTypes.push(simper);
+  for (const key of ["x", "y"] as const) {
+    const [row] = await db
+      .insert(schema.simperCodes)
+      .values({ name: `${tag} kode ${key}` })
+      .returning({ id: schema.simperCodes.id });
+    code[key] = row!.id;
+    made.simperCodes.push(row!.id);
+  }
 
   /*
-   *         dept position status    simper
-   * one     A    a        aktif     S
-   * two     A    a2       standby   —
-   * three   B    b        nonaktif  S
-   * four    B    b        aktif     —
+   *         dept position status    simper  exp         codes  updated
+   * one     A    a        aktif     S       2026-01-10  x, y   11-01
+   * two     A    a2       standby   —       —           x      11-20
+   * three   B    b        nonaktif  S       2027-06-01  y      11-30
+   * four    B    b        aktif     —       —           —      11-10
    */
   p.one = await makeEmployee({
     label: "Satu",
     departmentId: dept.a,
     positionId: pos.a,
     simperTypeId: simper,
+    simperExp: "2026-01-10",
+    simperCodeIds: [code.x, code.y],
+    updatedAt: "2026-11-01T00:00:00Z",
   });
   p.two = await makeEmployee({
     label: "Dua",
     departmentId: dept.a,
     positionId: pos.a2,
     status: "standby",
+    simperCodeIds: [code.x],
+    updatedAt: "2026-11-20T00:00:00Z",
   });
   p.three = await makeEmployee({
     label: "Tiga",
@@ -182,14 +220,19 @@ beforeAll(async () => {
     positionId: pos.b,
     status: "nonaktif",
     simperTypeId: simper,
+    simperExp: "2027-06-01",
+    simperCodeIds: [code.y],
+    updatedAt: "2026-11-30T00:00:00Z",
   });
   p.four = await makeEmployee({
     label: "Empat",
     departmentId: dept.b,
     positionId: pos.b,
+    updatedAt: "2026-11-10T00:00:00Z",
   });
 
   everyone = await makeAccount("all", null);
+  manager = await makeAccount("all", null, "manage");
   /* Department A's admin, through an employee record of their own there. */
   const clerk = await makeEmployee({
     label: "Clerk",
@@ -211,6 +254,7 @@ afterAll(async () => {
   for (const [table, list] of [
     [schema.positions, made.positions],
     [schema.simperTypes, made.simperTypes],
+    [schema.simperCodes, made.simperCodes],
     [schema.departments, made.departments],
     [schema.companies, made.companies],
   ] as const)
@@ -274,6 +318,65 @@ describe("the permit type", () => {
   });
 });
 
+describe("the SIMPER expiry", () => {
+  test("up to a day finds the permits expired by then", async () => {
+    expect(await listed("simperExpTo=2026-12-02")).toEqual([p.one]);
+  });
+
+  test("a closed range, and one open at its start", async () => {
+    expect(
+      await listed("simperExpFrom=2026-01-01&simperExpTo=2027-12-31")
+    ).toEqual(sorted(p.one, p.three));
+    expect(await listed("simperExpFrom=2027-01-01")).toEqual([p.three]);
+  });
+
+  test("a day that is not a date is a 422", async () => {
+    expect(await status("simperExpTo=2026-13-40")).toBe(422);
+  });
+});
+
+describe("the SIMPER code", () => {
+  test("any of one, or of two", async () => {
+    expect(await listed(`simperCodeId=${code.x}`)).toEqual(
+      sorted(p.one, p.two)
+    );
+    expect(await listed(`simperCodeId=${code.x},${code.y}`)).toEqual(
+      sorted(p.one, p.two, p.three)
+    );
+  });
+
+  test("none of one keeps the people who hold no code", async () => {
+    expect(await listed(`simperCodeIdNot=${code.y}`)).toEqual(
+      sorted(p.two, p.four)
+    );
+  });
+
+  test("empty, and not empty", async () => {
+    expect(await listed("simperCodeEmpty=true")).toEqual([p.four]);
+    expect(await listed("simperCodeEmpty=false")).toEqual(
+      sorted(p.one, p.two, p.three)
+    );
+  });
+});
+
+describe("the order", () => {
+  test("most recently edited first, the inactive last", async () => {
+    expect(await listedInOrder("")).toEqual([p.two, p.four, p.one, p.three]);
+  });
+
+  test("an edit brings a person to the top", async () => {
+    const response = await app.handle(
+      new Request(`http://localhost/employees/${p.one}`, {
+        method: "PATCH",
+        headers: { cookie: manager, "content-type": "application/json" },
+        body: JSON.stringify({ phone: "0811" }),
+      })
+    );
+    expect(response.status).toBe(200);
+    expect(await listedInOrder("")).toEqual([p.one, p.two, p.four, p.three]);
+  });
+});
+
 describe("the search", () => {
   test("does not contain drops a match in a joined name", async () => {
     const q = encodeURIComponent(tag);
@@ -312,9 +415,9 @@ describe("the export", () => {
   }
 
   test("answers with the rows the list does, for the same query", async () => {
-    const query = `statusNot=nonaktif&simperTypeEmpty=true`;
+    const query = `statusNot=nonaktif&simperTypeEmpty=true&simperCodeId=${code.x}`;
     expect(await exported(query)).toEqual(await listed(query));
-    expect(await exported(query)).toEqual(sorted(p.two, p.four));
+    expect(await exported(query)).toEqual([p.two]);
   });
 
   test("keeps the caller's scope", async () => {

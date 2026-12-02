@@ -24,7 +24,17 @@
  *   who silently matches the wrong units.
  */
 
-import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  not,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { Elysia, t, type Static } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
@@ -52,7 +62,13 @@ import {
   storedPhotoName,
   writePhoto,
 } from "../storage";
-import { emptyFilter, inFilter, searchFilter } from "../list-filter";
+import {
+  emptyFilter,
+  inFilter,
+  present,
+  rangeFilter,
+  searchFilter,
+} from "../list-filter";
 import { anyOf, emptiness, search, Uuid } from "./list-filter";
 import { holds } from "./master";
 import {
@@ -124,6 +140,7 @@ const employeeColumns = {
       and ${schema.inductionHolds.releasedAt} is null
   ))`,
   createdAt: emp.createdAt,
+  updatedAt: emp.updatedAt,
 };
 
 /**
@@ -151,7 +168,9 @@ type EmployeeJoinRow = Awaited<ReturnType<typeof employeeQuery>>[number];
 /**
  * The register's filters, shared by the list and its export so the two cannot
  * drift (`docs/table-filter-api.md` §2.1). Department and position are never
- * empty, so only the permit type has an `Empty` field.
+ * empty, so only the permit type and the SIMPER codes have an `Empty` field.
+ * The SIMPER expiry is a range open at either end, as Koreksi Roster's date
+ * is: "up to today" is the expired permits.
  */
 const EmployeeListQuery = t.Object({
   ...search(),
@@ -160,7 +179,60 @@ const EmployeeListQuery = t.Object({
   ...anyOf("positionId", Uuid),
   ...anyOf("simperTypeId", Uuid),
   ...emptiness("simperType"),
+  ...anyOf("simperCodeId", Uuid),
+  ...emptiness("simperCode"),
+  simperExpFrom: t.Optional(t.String({ format: "date" })),
+  simperExpTo: t.Optional(t.String({ format: "date" })),
 });
+
+/**
+ * The register's order (owner, 2026-12-02): the most recently edited first,
+ * active and standby alike, with the inactive at the bottom. `created_at`
+ * breaks the tie among rows the `updated_at` migration stamped together, and
+ * the name keeps the rest stable.
+ */
+const employeeListOrder = [
+  asc(sql`(${emp.status} = 'nonaktif')`),
+  desc(emp.updatedAt),
+  desc(emp.createdAt),
+  asc(emp.name),
+];
+
+/** Whether the person holds a SIMPER code — any of `ids`, or any at all. */
+function holdsCode(ids?: readonly string[]): SQL {
+  const held = eq(schema.employeeSkills.employeeId, emp.id);
+  return exists(
+    db
+      .select({ one: sql`1` })
+      .from(schema.employeeSkills)
+      .where(
+        ids ? and(held, inArray(schema.employeeSkills.simperCodeId, ids)) : held
+      )
+  );
+}
+
+/**
+ * The SIMPER code filter. Codes live in `employee_skills`, many to a person,
+ * so "any of" asks whether one of them is held, "none of" whether none is —
+ * which keeps the people who hold no code at all — and "empty" whether the
+ * person holds any.
+ */
+function simperCodeFilter(
+  query: Static<typeof EmployeeListQuery>
+): SQL | undefined {
+  const anyOfIds = present(query.simperCodeId);
+  const noneOfIds = present(query.simperCodeIdNot);
+  const empty = query.simperCodeEmpty;
+  return and(
+    anyOfIds.length ? holdsCode(anyOfIds) : undefined,
+    noneOfIds.length ? not(holdsCode(noneOfIds)) : undefined,
+    empty === undefined || empty === ""
+      ? undefined
+      : empty
+        ? not(holdsCode())
+        : holdsCode()
+  );
+}
 
 /**
  * Scope first (design D9): a `dept` caller resolves through their own
@@ -181,6 +253,8 @@ async function employeeListWhere(
       nullable: true,
     }),
     emptyFilter(emp.simperTypeId, query.simperTypeEmpty),
+    simperCodeFilter(query),
+    rangeFilter(emp.simperExp, query.simperExpFrom, query.simperExpTo),
     // The joined names as well as the person's own columns, because that is
     // what the operator sees in the table they are searching (design D12).
     searchFilter(
@@ -225,6 +299,7 @@ function toEmployee(row: EmployeeJoinRow, skills: Skill[]) {
   return {
     ...row,
     createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
     skills,
   };
 }
@@ -713,7 +788,7 @@ export const employeesRoutes = new Elysia({
     async ({ query, principal }) => {
       const rows = await employeeQuery()
         .where(await employeeListWhere(principal, query))
-        .orderBy(asc(emp.name));
+        .orderBy(...employeeListOrder);
       return withSkills(rows);
     },
     {
@@ -897,7 +972,10 @@ export const employeesRoutes = new Elysia({
             // An unchanged row is skipped rather than rewritten, which is what
             // makes re-importing an untouched export report zero changed.
             if (!row.changed) continue;
-            await tx.update(emp).set(values).where(eq(emp.id, row.current.id));
+            await tx
+              .update(emp)
+              .set({ ...values, updatedAt: new Date() })
+              .where(eq(emp.id, row.current.id));
             await replaceSkills(tx, row.current.id, p.skillIds);
             updated++;
           } else {
@@ -1220,6 +1298,7 @@ export const employeesRoutes = new Elysia({
                 ? { emergency: body.emergency.trim() }
                 : {}),
               ...(body.status !== undefined ? { status: body.status } : {}),
+              updatedAt: new Date(),
             })
             .where(eq(emp.nik, params.nik))
             .returning({ id: emp.id });
@@ -1500,7 +1579,7 @@ export const employeesRoutes = new Elysia({
       await writePhoto(fileName, await file.arrayBuffer());
       await db
         .update(emp)
-        .set({ photoFileName: fileName })
+        .set({ photoFileName: fileName, updatedAt: new Date() })
         .where(eq(emp.id, row.id));
       // The old file goes only once the row points at the new one, so a crash
       // in between leaves a photo that still resolves rather than a broken one.

@@ -136,19 +136,23 @@ Each section lists the toolbar fields the page will show.
 | `departmentId` (one uuid)                        | `=`                                                                  |
 | `status` (one of `aktif`, `standby`, `nonaktif`) | `=`                                                                  |
 
-| Toolbar field | Type / operators           | Parameters                                               | Status   | Notes                                                          |
-| ------------- | -------------------------- | -------------------------------------------------------- | -------- | -------------------------------------------------------------- |
-| Pencarian     | text: berisi, tidak berisi | `q`, **`qNot`**                                          | required |                                                                |
-| Departemen    | multi: adalah, bukan       | **`departmentId[]`, `departmentIdNot[]`**                | required | `employees.department_id` is `NOT NULL`, so no `kosong`        |
-| Status        | multi: adalah, bukan       | **`status[]`, `statusNot[]`**                            | required | Three values, so the two-value mapping does not apply          |
-| Posisi        | multi                      | `positionId[]`, `positionIdNot[]`                        | added    | Column shown; `position_id` is `NOT NULL` and indexed          |
-| SIMPER        | multi                      | `simperTypeId[]`, `simperTypeIdNot[]`, `simperTypeEmpty` | added    | Column shown; `simper_type_id` is nullable, so it has `kosong` |
+| Toolbar field | Type / operators           | Parameters                                               | Status   | Notes                                                                              |
+| ------------- | -------------------------- | -------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------- |
+| Pencarian     | text: berisi, tidak berisi | `q`, **`qNot`**                                          | required |                                                                                    |
+| Departemen    | multi: adalah, bukan       | **`departmentId[]`, `departmentIdNot[]`**                | required | `employees.department_id` is `NOT NULL`, so no `kosong`                            |
+| Status        | multi: adalah, bukan       | **`status[]`, `statusNot[]`**                            | required | Three values, so the two-value mapping does not apply                              |
+| Posisi        | multi                      | `positionId[]`, `positionIdNot[]`                        | added    | Column shown; `position_id` is `NOT NULL` and indexed                              |
+| SIMPER        | multi                      | `simperTypeId[]`, `simperTypeIdNot[]`, `simperTypeEmpty` | added    | Column shown; `simper_type_id` is nullable, so it has `kosong`                     |
+| Exp. SIMPER   | date: range, open-ended    | `simperExpFrom`, `simperExpTo`                           | added    | 2026-12-02. `employees.simper_exp`; `simperExpTo` alone = expired by then          |
+| Kode SIMPER   | multi                      | `simperCodeId[]`, `simperCodeIdNot[]`, `simperCodeEmpty` | added    | 2026-12-02. `EXISTS` over `employee_skills`; "none of" keeps those holding no code |
 
 Export: accept the same query (§1.3).
 
 **Done (2026-12-01).** `EmployeeListQuery` and `employeeListWhere` in
 `employees.ts` serve both the list and the export, with the caller's scope as
-the first term of both. The web wraps its one department and one status in
+the first term of both. The list is ordered by `employeeListOrder`: inactive
+last, then `updated_at` desc, `created_at` desc, name (2026-12-02); the export
+stays in NIK order. The web wraps its one department and one status in
 arrays, and changes nothing else yet.
 
 ### 2.2 Unit database — `GET /v1/units`

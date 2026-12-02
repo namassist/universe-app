@@ -1228,6 +1228,16 @@ export const employees = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /* When an admin last changed the record — the form (skills included), the
+       photo, or an import that changed the row. Set by those writers, not by
+       `$onUpdate`: the system's own status flips for an induction hold
+       (`induction-hold.ts`) are not an edit, and must not reshuffle the
+       register, which reads most recently edited first (owner, 2026-12-02).
+       Rows older than the column carry the migration's time, so the list
+       breaks the tie on `created_at`. */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     // The three the list filters and the scope predicate read, following the

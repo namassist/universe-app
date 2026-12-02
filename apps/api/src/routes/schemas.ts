@@ -1194,6 +1194,8 @@ export const EmployeeSchema = t.Object({
   /** What this person may operate. Empty for anyone who operates nothing. */
   skills: t.Array(EmployeeSkillSchema),
   createdAt: t.String(),
+  /** When an admin last changed the record; the register sorts on it. */
+  updatedAt: t.String(),
 });
 
 /**
