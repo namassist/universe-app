@@ -37,8 +37,6 @@ import {
   PageTitle,
   Panel,
   PanelFoot,
-  Toolbar,
-  ToolbarTitle,
 } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -426,9 +424,6 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.ftwLog}</ToolbarTitle>
-        </Toolbar>
         <TableToolbar>
           <ToolbarFilters
             fields={fields}

@@ -36,8 +36,6 @@ import {
   PageTitle,
   Panel,
   PanelFoot,
-  Toolbar,
-  ToolbarTitle,
 } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -359,9 +357,6 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.attLog}</ToolbarTitle>
-        </Toolbar>
         <TableToolbar>
           <ToolbarFilters
             fields={fields}
