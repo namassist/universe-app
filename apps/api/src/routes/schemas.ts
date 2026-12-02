@@ -2152,6 +2152,10 @@ export const IdCardSchema = t.Object({
   ),
   department: t.Nullable(t.String()),
   position: t.Nullable(t.String()),
+  status: t.UnionEnum(EMPLOYEE_STATUSES, {
+    description:
+      "The employee's status on the register: `aktif`, `standby` (on the payroll, not to be given a unit) or `nonaktif` (no longer working). Independent of the shift: somebody `nonaktif` who is OFF today still reads `unitReason: off`. Treat a value you do not know as not `aktif`: only `aktif` is ever allocated.",
+  }),
   /** The simper codes held, in code order; empty when there are none. */
   simper: t.Array(t.String()),
   simperNo: t.Nullable(t.String()),
@@ -2203,6 +2207,22 @@ export const IdCardSchema = t.Object({
   bus: t.Nullable(t.String()),
   /** "HH:MM:SS" of the first IN tap of that shift. */
   checkInAt: t.Nullable(t.String()),
+});
+
+/**
+ * Every card a reader may open, for scanning without signal (2026-12-02).
+ * Each item is `IdCardSchema` itself, so the list cannot drift from the scan.
+ */
+export const IdCardListSchema = t.Object({
+  generatedAt: t.String({
+    description:
+      "When this list was assembled, as an ISO instant. Not part of the ETag.",
+    examples: ["2026-12-02T21:41:00.000Z"],
+  }),
+  cards: t.Array(IdCardSchema, {
+    description:
+      "One card per person, in NIK order, each exactly what `GET /v1/id-card/{nik}` answers for them.",
+  }),
 });
 
 export const FitWorkDisplaySchema = t.Object({

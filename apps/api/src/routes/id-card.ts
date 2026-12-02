@@ -13,29 +13,22 @@
  * any NIK would be a way to walk the register, which is exactly what the
  * display routes were shaped to prevent.
  *
- * It reads and records nothing: scanning a card is looking, not an event.
+ * It reads and records nothing: scanning a card is looking, not an event. The
+ * card itself is assembled in `id-cards.ts`.
  */
 
-import { and, eq, inArray } from "drizzle-orm";
+import { createHash } from "node:crypto";
+import { and, eq } from "drizzle-orm";
 import { Elysia, file as elysiaFile, t } from "elysia";
 
 import { requireAuth } from "../auth/macro";
 import { scopeWhere } from "../auth/scope";
-import { currentShift } from "../current-shift";
 import { db, schema } from "../db";
-import { cardSeat, simperCodes } from "../id-card";
-import { personShift } from "../my-shift";
-import { notAllocatedReason } from "../not-allocated";
-import { rosterDayInForce } from "../roster-in-force";
-import type { ShiftKind } from "@universe/contracts";
+import { acceptsGzip, stillFresh } from "../http-cache";
+import { idCardsWhere } from "../id-cards";
 import { normalizeNik } from "../sources/nik";
-import { spareRideOf } from "../spare-ride";
-import { shiftGates } from "../stage-time";
 import { photoMimeType, photoPath } from "../storage";
-import { firstTapOf, seatOf } from "../ticket-issue";
-import { nextDates, UPCOMING_DAYS, upcomingRoster } from "../id-card";
-import { unitIdentityByCode } from "../unit-identity";
-import { ErrorSchema, IdCardSchema } from "./schemas";
+import { ErrorSchema, IdCardListSchema, IdCardSchema } from "./schemas";
 
 const notFound = {
   code: "employee_not_found",
@@ -47,83 +40,28 @@ const photoNotFound = {
   message: "Foto tidak ditemukan",
 };
 
+/** Everybody this reader may see, as a filter on `employees`. */
+const inScope = (principal: Parameters<typeof scopeWhere>[0]) =>
+  scopeWhere(principal, {
+    dept: schema.employees.departmentId,
+    self: schema.employees.nik,
+  });
+
 /**
- * The person a scanned card names, if this reader may see them.
- *
- * One query, scope included, so a card outside the caller's department is
- * indistinguishable from a card nobody holds.
+ * The photo file of the person a scanned card names, if this reader may see
+ * them. One query, scope included, so a card outside the caller's department
+ * is indistinguishable from a card nobody holds.
  */
-async function personOf(
+async function photoOf(
   principal: Parameters<typeof scopeWhere>[0],
   nik: string
-) {
+): Promise<string | null> {
   const [person] = await db
-    .select({
-      id: schema.employees.id,
-      nik: schema.employees.nik,
-      name: schema.employees.name,
-      photoFile: schema.employees.photoFileName,
-      status: schema.employees.status,
-      department: schema.departments.name,
-      position: schema.positions.name,
-      simperNo: schema.employees.simperNo,
-      simperTypeName: schema.simperTypes.name,
-      simperExp: schema.employees.simperExp,
-      /* Whether allocation is about this person at all — what decides
-         between SPARE and nothing when they hold no unit. */
-      fleetAllocation: schema.positions.fleetAllocation,
-    })
+    .select({ photoFile: schema.employees.photoFileName })
     .from(schema.employees)
-    .leftJoin(
-      schema.departments,
-      eq(schema.departments.id, schema.employees.departmentId)
-    )
-    .leftJoin(
-      schema.positions,
-      eq(schema.positions.id, schema.employees.positionId)
-    )
-    .leftJoin(
-      schema.simperTypes,
-      eq(schema.simperTypes.id, schema.employees.simperTypeId)
-    )
-    .where(
-      and(
-        eq(schema.employees.nik, nik),
-        await scopeWhere(principal, {
-          dept: schema.employees.departmentId,
-          self: schema.employees.nik,
-        })
-      )
-    )
+    .where(and(eq(schema.employees.nik, nik), await inScope(principal)))
     .limit(1);
-  return person ?? null;
-}
-
-/**
- * Where the phone fetches the face from, or null when none is on file.
- *
- * A ready path rather than a file name to assemble: the Kotlin client should
- * not know how this API lays out its routes. The file name rides along as
- * `?v=` so a replaced photo is a new URL and never comes back out of cache.
- */
-const photoUrlOf = (nik: string, photoFile: string | null) =>
-  photoFile
-    ? `/v1/id-card/${encodeURIComponent(nik)}/photo?v=${encodeURIComponent(photoFile)}`
-    : null;
-
-/** Whether the shift's board has been built: what makes a SPARE final. */
-async function hasBoard(date: string, shift: ShiftKind): Promise<boolean> {
-  const [board] = await db
-    .select({ id: schema.fleetActualDocuments.id })
-    .from(schema.fleetActualDocuments)
-    .where(
-      and(
-        eq(schema.fleetActualDocuments.date, date),
-        eq(schema.fleetActualDocuments.shift, shift)
-      )
-    )
-    .limit(1);
-  return !!board;
+  return person?.photoFile ?? null;
 }
 
 export const idCardRoutes = new Elysia({
@@ -131,6 +69,71 @@ export const idCardRoutes = new Elysia({
   tags: ["employees"],
 })
   .use(requireAuth)
+
+  /**
+   * Every card this reader may open, for scanning without signal (mobile,
+   * 2026-12-02). The pit has none for a whole shift, so the phone keeps the
+   * list and reads it there.
+   *
+   * The scope is the per-card route's own: the list never opens anybody the
+   * scan would not. Somebody off, on leave, standby or no longer working is
+   * on it too, because the scan answers for them as well.
+   *
+   * A phone re-checks it often and it seldom changes, so it is tagged and an
+   * unchanged list answers 304 with no body. The tag is a hash of the cards
+   * alone: `generatedAt` moves on every request and would make every tag new.
+   * It is weak because the same list leaves plain or gzipped. Every request
+   * still assembles the list — the cards turn with the shift as well as with
+   * the data — so a 304 saves the phone's quota, not the server's work.
+   */
+  .get(
+    "/",
+    async ({ principal, headers }) => {
+      const now = new Date();
+      const cards = JSON.stringify(
+        await idCardsWhere(await inScope(principal), now)
+      );
+      const tag = createHash("sha256").update(cards).digest("hex").slice(0, 32);
+      const cacheHeaders = {
+        etag: `W/"${tag}"`,
+        /* Personal data: no shared cache may keep it, and the phone always
+           asks again with its tag. */
+        "cache-control": "private, no-cache",
+        vary: "accept-encoding",
+      };
+      if (stillFresh(headers["if-none-match"], cacheHeaders.etag))
+        return new Response(null, { status: 304, headers: cacheHeaders });
+
+      /* Assembled as text rather than returned as an object, so the cards
+         hashed are the cards sent. That also puts the body past Elysia's
+         response check; the route's tests hold it to the schema instead. */
+      const body = `{"generatedAt":${JSON.stringify(now.toISOString())},"cards":${cards}}`;
+      const json = { ...cacheHeaders, "content-type": "application/json" };
+      return acceptsGzip(headers["accept-encoding"])
+        ? new Response(Bun.gzipSync(body), {
+            headers: { ...json, "content-encoding": "gzip" },
+          })
+        : new Response(body, { headers: json });
+    },
+    {
+      auth: { menu: "scan-id", mode: "view" },
+      /* No 304 here: Elysia publishes a bodiless schema as invalid
+         `content`, which a generated client would choke on. The description
+         names it instead, as the integration photo route does. */
+      response: {
+        200: IdCardListSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary:
+          "Every ID card this account may look up, for scanning without signal",
+        description:
+          'Each card is exactly what `GET /v1/id-card/{nik}` answers for that person, for everybody that route would open. Send `If-None-Match` with the last `ETag` (weak, `W/"…"`): an unchanged list answers **304 Not Modified** with no body, and the copy you hold stays current. Sent gzipped (`Content-Encoding: gzip`) when `Accept-Encoding` allows it. `Cache-Control: private, no-cache`.',
+      },
+    }
+  )
+
   .get(
     "/:nik",
     async ({ params, principal, status }) => {
@@ -138,119 +141,11 @@ export const idCardRoutes = new Elysia({
          and the register holds the plain number. The same recipe every other
          source is matched by. */
       const nik = normalizeNik(params.nik);
-      const person = await personOf(principal, nik);
-      if (!person) return status(404, notFound);
-
-      const skills = await db
-        .select({ name: schema.simperCodes.name })
-        .from(schema.employeeSkills)
-        .innerJoin(
-          schema.simperCodes,
-          eq(schema.simperCodes.id, schema.employeeSkills.simperCodeId)
-        )
-        .where(eq(schema.employeeSkills.employeeId, person.id))
-        .orderBy(schema.simperCodes.name);
-
-      /* Who the card names, whatever today holds. The SIMPER card is read
-         as the Profil screen reads it: an empty number is null, not "". */
-      const card = {
-        nik: person.nik,
-        name: person.name,
-        photoFile: person.photoFile,
-        photoUrl: photoUrlOf(person.nik, person.photoFile),
-        department: person.department,
-        position: person.position,
-        simper: simperCodes(skills),
-        simperNo: person.simperNo || null,
-        simperTypeName: person.simperTypeName,
-        simperExp: person.simperExp,
-      };
-
-      /* The shift the site is working now, the same boundary the walls turn
-         on. With a half-configured timeline there is no answer, and the card
-         says so by leaving today's half empty rather than guessing it. */
-      const now = currentShift(new Date(), await shiftGates());
-      if (!now)
-        return {
-          ...card,
-          shift: null,
-          roster: null,
-          upcomingRoster: [],
-          unit: null,
-          unitSource: null,
-          unitReason: null,
-          unitClassName: null,
-          unitTypeName: null,
-          unitKind: null,
-          area: null,
-          bus: null,
-          checkInAt: null,
-        };
-
-      /* The shift this card is about is the person's own, read exactly as
-         their Home reads it: the running one if they are rostered to it,
-         else the next one if they are rostered to that. The site's running
-         shift alone read a night operator in the afternoon as SPARE on the
-         day board (2026-11-30). */
-      const { target, roster, rostered } = await personShift(person.id, now);
-
-      const [seat, checkInAt, ahead] = await Promise.all([
-        /* Asked whatever the roster says: a hand placement on the board
-           outranks it. `seatOf`'s plan answer is roster-gated already. */
-        seatOf(person.nik, target.date, target.shift),
-        firstTapOf(person.nik, target.date, target.shift),
-        db
-          .select({
-            date: schema.rosterDays.date,
-            code: schema.rosterDays.code,
-          })
-          .from(schema.rosterDays)
-          .where(
-            and(
-              eq(schema.rosterDays.employeeId, person.id),
-              inArray(
-                schema.rosterDays.date,
-                nextDates(target.date, UPCOMING_DAYS)
-              ),
-              rosterDayInForce
-            )
-          ),
-      ]);
-
-      const notAllocated = notAllocatedReason(person);
-      /* The shift's board and the pool's ride are only asked for when the
-         card can say SPARE: both are facts about the shift, not the person. */
-      const mayBeSpare = rostered && !seat && !notAllocated;
-      const [boardBuilt, ride] = mayBeSpare
-        ? await Promise.all([
-            hasBoard(target.date, target.shift),
-            spareRideOf(target.date, target.shift),
-          ])
-        : [false, null];
-      const seated = cardSeat({
-        placed: seat,
-        rostered,
-        notAllocated,
-        boardBuilt,
-        ride,
-      });
-
-      /* `SPARE` and "nothing" are not units, so they have no identity. */
-      const identity = seated.unit
-        ? await unitIdentityByCode(seated.unit)
-        : null;
-
-      return {
-        ...card,
-        shift: target.shift,
-        roster,
-        upcomingRoster: upcomingRoster(target.date, ahead),
-        ...seated,
-        unitClassName: identity?.className ?? null,
-        unitTypeName: identity?.typeName ?? null,
-        unitKind: identity?.unitKind ?? null,
-        checkInAt: checkInAt ? checkInAt.slice(11, 19) : null,
-      };
+      const [card] = await idCardsWhere(
+        and(eq(schema.employees.nik, nik), await inScope(principal)),
+        new Date()
+      );
+      return card ?? status(404, notFound);
     },
     {
       auth: { menu: "scan-id", mode: "view" },
@@ -275,14 +170,14 @@ export const idCardRoutes = new Elysia({
   .get(
     "/:nik/photo",
     async ({ params, principal, set, status }) => {
-      const person = await personOf(principal, normalizeNik(params.nik));
-      if (!person?.photoFile) return status(404, photoNotFound);
+      const photoFile = await photoOf(principal, normalizeNik(params.nik));
+      if (!photoFile) return status(404, photoNotFound);
 
-      const path = photoPath(person.photoFile);
+      const path = photoPath(photoFile);
       // The row can outlive the file (design D8) — a 404 the screen falls
       // back from, not a 500.
       if (!(await Bun.file(path).exists())) return status(404, photoNotFound);
-      set.headers["content-type"] = photoMimeType(person.photoFile);
+      set.headers["content-type"] = photoMimeType(photoFile);
       return elysiaFile(path);
     },
     {

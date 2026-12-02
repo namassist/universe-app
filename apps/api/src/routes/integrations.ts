@@ -21,6 +21,7 @@ import { and, asc, count, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
 import { db, schema } from "../db";
+import { stillFresh } from "../http-cache";
 import { requireIntegration } from "../integrations/auth";
 import { photoMimeType, photoPath } from "../storage";
 import { ErrorSchema, OptionalEmployeeStatusSchema } from "./schemas";
@@ -109,19 +110,6 @@ const photoVersion = (fileName: string) =>
 /** `%`, `_` and `\` are pattern syntax to `ilike`; a search means them literally. */
 const literalPattern = (needle: string) =>
   `%${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-
-/**
- * Whether `If-None-Match` already names this ETag — as itself, weak
- * (`W/"…"`, which some proxies rewrite a strong tag into), one of a list, or
- * `*`. RFC 9110 compares weakly for this header, so all four are a match.
- */
-function stillFresh(header: string | undefined, etag: string): boolean {
-  if (!header) return false;
-  return header
-    .split(",")
-    .map((tag) => tag.trim().replace(/^W\//, ""))
-    .some((tag) => tag === "*" || tag === etag);
-}
 
 const photoUrl = (nik: string) =>
   `/v1/integrations/employees/${encodeURIComponent(nik)}/photo`;

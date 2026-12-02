@@ -10,7 +10,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { Elysia } from "elysia";
+import { Elysia, getSchemaValidator } from "elysia";
 import { and, eq, inArray, ne } from "drizzle-orm";
 
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
@@ -20,6 +20,7 @@ import { redis } from "../redis";
 import { shiftGates } from "../stage-time";
 import { deletePhoto, writePhoto } from "../storage";
 import { idCardRoutes } from "./id-card";
+import { IdCardSchema } from "./schemas";
 
 const app = new Elysia().use(idCardRoutes);
 
@@ -41,14 +42,23 @@ const nikA = digits();
 const nikB = digits();
 const photoFile = `zz-kartu-${uid()}.jpg`;
 
-const get = (path: string, cookie?: string) =>
+const get = (
+  path: string,
+  cookie?: string,
+  headers: Record<string, string> = {}
+) =>
   app.handle(
     new Request(`http://localhost${path}`, {
-      headers: cookie ? { cookie } : {},
+      headers: cookie ? { cookie, ...headers } : headers,
     })
   );
 
+/* An account's NIK is unique, so a reader with one is made once and reused. */
+const readers = new Map<string, string>();
+
 async function makeUser(scope: "all" | "dept", nik?: string) {
+  const key = `${scope}|${nik ?? ""}`;
+  if (nik && readers.has(key)) return readers.get(key)!;
   const [role] = await db
     .insert(schema.roles)
     .values({ slug: `zz-kartu-${uid()}`, name: tag, scope })
@@ -70,7 +80,9 @@ async function makeUser(scope: "all" | "dept", nik?: string) {
     .returning({ id: schema.users.id });
   made.users.push(user!.id);
   const session = await createSession("user", user!.id, "cookie");
-  return `${SESSION_COOKIE}=${session.id}`;
+  const cookie = `${SESSION_COOKIE}=${session.id}`;
+  if (nik) readers.set(key, cookie);
+  return cookie;
 }
 
 beforeAll(async () => {
@@ -275,6 +287,115 @@ describe("what the card says", () => {
 });
 
 /*
+ * Every card a reader may open, for scanning without signal (2026-12-02).
+ * What matters is that it is the per-card route many times over — the same
+ * people, the same shape, the same words — and that a phone re-checking an
+ * unchanged list is told so without downloading it again.
+ */
+describe("the list for scanning offline", () => {
+  type CardList = { generatedAt: string; cards: Record<string, unknown>[] };
+  const list = async (res: Response): Promise<CardList> =>
+    res.headers.get("content-encoding") === "gzip"
+      ? JSON.parse(
+          new TextDecoder().decode(
+            Bun.gunzipSync(new Uint8Array(await res.arrayBuffer()))
+          )
+        )
+      : ((await res.json()) as CardList);
+  const niksOf = (body: CardList) => body.cards.map((c) => c.nik as string);
+
+  test("no session gets 401, and a paired screen is not a reader", async () => {
+    expect((await get("/id-card/")).status).toBe(401);
+    const id = `ZZK${uid().toUpperCase()}`;
+    await db.insert(schema.devices).values({ id, name: tag, kind: "att" });
+    made.devices.push(id);
+    const session = await createSession("device", id, "cookie");
+    expect(
+      (await get("/id-card/", `${DEVICE_COOKIE}=${session.id}`)).status
+    ).toBe(403);
+  });
+
+  test("every card in the shape of the per-card route, in NIK order", async () => {
+    const cookie = await makeUser("all");
+    const res = await get("/id-card/", cookie);
+    expect(res.status).toBe(200);
+    const body = await list(res);
+    expect(Number.isNaN(Date.parse(body.generatedAt))).toBe(false);
+    expect(niksOf(body)).toContain(nikA);
+    expect(niksOf(body)).toContain(nikB);
+    expect(niksOf(body)).toEqual([...niksOf(body)].sort());
+    /* The body leaves as bytes, past Elysia's response check, so the shape
+       is held to the schema here. */
+    const shape = getSchemaValidator(IdCardSchema)!;
+    for (const card of body.cards) expect(shape.Check(card)).toBe(true);
+    for (const nik of [nikA, nikB]) {
+      const one = (await (
+        await get(`/id-card/${nik}`, cookie)
+      ).json()) as Record<string, unknown>;
+      expect(body.cards.find((c) => c.nik === nik)).toEqual(one);
+    }
+  });
+
+  test("a department scope lists its own people and nobody else's", async () => {
+    const cookie = await makeUser("dept", nikA);
+    const body = await list(await get("/id-card/", cookie));
+    expect(niksOf(body)).toContain(nikA);
+    expect(niksOf(body)).not.toContain(nikB);
+    const own = body.cards.find((c) => c.nik === nikA)!.department;
+    expect(body.cards.every((c) => c.department === own)).toBe(true);
+  });
+
+  test("a scope that resolves to nobody is an empty list, not a 404", async () => {
+    const cookie = await makeUser("dept", digits());
+    const res = await get("/id-card/", cookie);
+    expect(res.status).toBe(200);
+    expect((await list(res)).cards).toEqual([]);
+  });
+
+  test("an unchanged list answers 304, and a changed one a new ETag", async () => {
+    const cookie = await makeUser("dept", nikA);
+    const first = await get("/id-card/", cookie);
+    const etag = first.headers.get("etag")!;
+    expect(etag).toMatch(/^W\/"[0-9a-f]+"$/);
+    expect(first.headers.get("cache-control")).toBe("private, no-cache");
+
+    /* `generatedAt` moves on every request; the tag must not. */
+    const again = await get("/id-card/", cookie, { "if-none-match": etag });
+    expect(again.status).toBe(304);
+    expect(await again.text()).toBe("");
+    expect(again.headers.get("etag")).toBe(etag);
+
+    await db
+      .update(schema.employees)
+      .set({ name: `${tag} A diganti` })
+      .where(eq(schema.employees.nik, nikA));
+    try {
+      const changed = await get("/id-card/", cookie, { "if-none-match": etag });
+      expect(changed.status).toBe(200);
+      expect(changed.headers.get("etag")).not.toBe(etag);
+    } finally {
+      await db
+        .update(schema.employees)
+        .set({ name: `${tag} A` })
+        .where(eq(schema.employees.nik, nikA));
+    }
+  });
+
+  test("gzip when the phone accepts it, plain when it does not", async () => {
+    const cookie = await makeUser("dept", nikA);
+    const zipped = await get("/id-card/", cookie, {
+      "accept-encoding": "gzip, deflate",
+    });
+    expect(zipped.headers.get("content-encoding")).toBe("gzip");
+    expect(zipped.headers.get("vary")).toContain("accept-encoding");
+    const plain = await get("/id-card/", cookie);
+    expect(plain.headers.get("content-encoding")).toBeNull();
+    expect(zipped.headers.get("etag")).toBe(plain.headers.get("etag"));
+    expect((await list(zipped)).cards).toEqual((await list(plain)).cards);
+  });
+});
+
+/*
  * The shift a card is about is the scanned person's own, not the site's
  * (2026-11-30). A night operator scanned at 15:12, while the site still ran
  * the day shift, read "Shift D", SPARE and the day board's ride — on the same
@@ -288,6 +409,9 @@ describe("which shift the card is about", () => {
   const nikOff = digits();
   /* An Operator DT on standby, rostered to the running shift (2026-12-01). */
   const nikStandby = digits();
+  /* Gone from the site, and off today: the card read "off" and nothing said
+     they no longer work here (mobile, 2026-12-02). */
+  const nikGone = digits();
   let running: ShiftNow;
   let next: ShiftNow;
   let positionId: string;
@@ -326,13 +450,17 @@ describe("which shift the card is about", () => {
     const people = await db
       .insert(schema.employees)
       .values(
-        [nikNext, nikOff, nikStandby].map((nik) => ({
+        [nikNext, nikOff, nikStandby, nikGone].map((nik) => ({
           ...seed!,
           positionId,
           nik,
           name: `${tag} ${nik}`,
           status:
-            nik === nikStandby ? ("standby" as const) : ("aktif" as const),
+            nik === nikStandby
+              ? ("standby" as const)
+              : nik === nikGone
+                ? ("nonaktif" as const)
+                : ("aktif" as const),
         }))
       )
       .returning({ id: schema.employees.id, nik: schema.employees.nik });
@@ -365,6 +493,13 @@ describe("which shift the card is about", () => {
         employeeId: idOf(nikStandby),
         date: running.date,
         code: code(running),
+      },
+      /* Off today, and no longer working here at all. */
+      {
+        documentId: rosterId,
+        employeeId: idOf(nikGone),
+        date: running.date,
+        code: "OFF" as const,
       },
       /* Off on both: the board never takes them. */
       {
@@ -463,5 +598,26 @@ describe("which shift the card is about", () => {
     expect(body.roster).toBe(running.shift === "day" ? "D" : "N");
     expect(body.unit).toBeNull();
     expect(body.unitReason).toBe("employee-not-active");
+  });
+
+  /* `unitReason` is about the shift, and an off day outranks the status, so
+     only `status` can say that somebody no longer works here (2026-12-02). */
+  test("the card names the employee status, whatever the shift says", async () => {
+    const cookie = await makeUser("all");
+    const gone = (await (
+      await get(`/id-card/${nikGone}`, cookie)
+    ).json()) as Card & { status: string };
+    expect(gone.status).toBe("nonaktif");
+    expect(gone.unitReason).toBe("off");
+
+    const standby = (await (
+      await get(`/id-card/${nikStandby}`, cookie)
+    ).json()) as Card & { status: string };
+    expect(standby.status).toBe("standby");
+
+    const active = (await (
+      await get(`/id-card/${nikOff}`, cookie)
+    ).json()) as Card & { status: string };
+    expect(active.status).toBe("aktif");
   });
 });

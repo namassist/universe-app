@@ -1941,6 +1941,29 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   it, a standby Operator DT and a clerk read the same blank card.
 - **Check-in** is the first IN tap of that shift, read from the live taps, so
   it is right during the muster rather than a minute and a half late.
+- **`status`** (2026-12-02, asked by mobile) is the employee's status on the
+  register — `aktif`, `standby` or `nonaktif` — whatever the shift says.
+  `unitReason` is about the shift and checks an off day first, so somebody
+  no longer working who is OFF today read `off` and "back on Thursday";
+  only `status` can say they no longer work here. Clients treat a value they
+  do not know as not `aktif`, the register's own rule.
+- **The list for scanning offline** (2026-12-02, asked by mobile,
+  `docs/handover/backend-offline-scan*.md`). The pit has no signal for a
+  whole shift, so the Pengawas's phone keeps every card it may open and reads
+  them there. `GET /v1/id-card/` returns `{ generatedAt, cards }`: each card
+  exactly what `GET /v1/id-card/:nik` answers, for everybody that route would
+  open — the same menu, the same scope, people off, on leave, standby or
+  `nonaktif` included — in NIK order. Both routes are one assembly
+  (`id-cards.ts`), so the list cannot say of anybody what the scan would not,
+  and it reads seats, taps and the board once per shift rather than once per
+  person: the whole register (2,759 people) in about 150 ms, 1.5 MB of JSON
+  and about 110 KB gzipped. A weak `ETag` hashes the cards alone, never
+  `generatedAt`; `If-None-Match` with it answers 304 with no body. Every
+  request still assembles the list, because the cards turn with the shift as
+  well as with the data. Gzipped when `Accept-Encoding` allows it;
+  `Cache-Control: private, no-cache`. No thumbnails and no `?since=` delta:
+  the photos are already small (600 px JPEG, 41 KB on average, 35 MB for all
+  of them) and the phone shrinks them itself.
 - **Decoding** is the browser's own `BarcodeDetector` where it exists (Chrome
   on Android) and a WebAssembly polyfill loaded on demand where it does not
   (Safari). Nothing is fetched until the camera is started.

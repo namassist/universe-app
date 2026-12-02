@@ -297,7 +297,12 @@ with the TV or the ops console:
 - **The Pengawas Lapangan reads what the web reads** (S5): unit status and
   its trail (`/unit-status`), and a scanned card (`/id-card/:nik` and its
   photo, scoped as every read of the register; the photo's 200 is published as
-  `image/*`). The spec publishes those GETs only; a status change and the
+  `image/*`). Since 2026-12-02 also every card it may open at once
+  (`GET /id-card/`, for scanning without signal), assembled by `id-cards.ts`
+  with the batched `seatsOf`, `firstTapsOf` and `personShifts` that the
+  one-person readers now call; tagged with a weak ETag (304 on a match, named
+  in the description rather than as a bodiless response, which Elysia would
+  publish as invalid `content`) and gzipped on request (`http-cache.ts`). The spec publishes those GETs only; a status change and the
   wall's photo feed stay out (test-asserted).
 - **The Superadmin acts through the web's own routes** (S6): the Actual
   tab's candidates and hand placement (with its FTW acknowledgement), account
