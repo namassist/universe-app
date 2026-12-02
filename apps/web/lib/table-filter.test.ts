@@ -14,6 +14,7 @@ import {
   canClear,
   chipValue,
   clearFilters,
+  columnSearch,
   ensureRequired,
   FILTER_TEXT_MAX,
   FILTER_VALUES_MAX,
@@ -601,5 +602,44 @@ describe("filterRows", () => {
     expect(names([{ key: "nope", op: "contains", value: "x" }])).toHaveLength(
       3
     );
+  });
+});
+
+describe("columnSearch", () => {
+  type Row = { name: string; ip: string };
+  const rows: Row[] = [
+    { name: "Booth Utara", ip: "10.0.0.11" },
+    { name: "Booth Selatan", ip: "10.0.0.12" },
+  ];
+  const access = {
+    q: columnSearch<Row>((r) => [r.name, r.ip]),
+  };
+  const names = (filter: Filter) =>
+    filterRows(rows, [filter], access).map((r) => r.name);
+
+  test("contains matches any one column, case-insensitively", () => {
+    expect(names({ key: "q", op: "contains", value: "UTARA" })).toEqual([
+      "Booth Utara",
+    ]);
+    expect(names({ key: "q", op: "contains", value: ".12" })).toEqual([
+      "Booth Selatan",
+    ]);
+  });
+
+  test("a needle never spans two columns", () => {
+    expect(names({ key: "q", op: "contains", value: "utara 10" })).toEqual([]);
+  });
+
+  test("does-not-contain keeps the rows no column holds it in", () => {
+    expect(names({ key: "q", op: "ncontains", value: "utara" })).toEqual([
+      "Booth Selatan",
+    ]);
+  });
+
+  test("an empty column is skipped, not matched", () => {
+    const sparse = { q: columnSearch<Row>((r) => [r.name, null]) };
+    expect(
+      filterRows(rows, [{ key: "q", op: "contains", value: "10." }], sparse)
+    ).toEqual([]);
   });
 });

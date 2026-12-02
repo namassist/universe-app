@@ -20,7 +20,7 @@ import {
   recordUnitKind,
   type MasterRecord,
 } from "@/lib/queries/master";
-import type { Filter, RowAccess } from "@/lib/table-filter";
+import { columnSearch, type RowAccess } from "@/lib/table-filter";
 import type { QuerySpecs } from "@/lib/table-filter-query";
 
 /** Which export parameter each toolbar field speaks. */
@@ -43,18 +43,7 @@ function searchTexts(
     recordDescription(row),
     recordCode(row),
     ...(owner ? [ownerLabel(owner)] : []),
-  ].map((text) => text.toLowerCase());
-}
-
-/**
- * Contains when one column holds the needle, does-not-contain when none does:
- * columns are matched one by one, so a needle never spans two of them.
- */
-function matchesSearch(texts: readonly string[], filter: Filter): boolean {
-  if (filter.op !== "contains" && filter.op !== "ncontains") return true;
-  const needle = filter.value.trim().toLowerCase();
-  const found = texts.some((text) => text.includes(needle));
-  return filter.op === "contains" ? found : !found;
+  ];
 }
 
 /** How each toolbar field reads a catalogue row. */
@@ -62,10 +51,7 @@ export function masterRowAccess(
   ownerLabel: (id: string) => string
 ): RowAccess<MasterRecord> {
   return {
-    q: {
-      match: (row, filter) =>
-        matchesSearch(searchTexts(row, ownerLabel), filter),
-    },
+    q: columnSearch((row) => searchTexts(row, ownerLabel)),
     owner: recordParentId,
     unitKind: recordUnitKind,
     status: (row) => (row.active ? "on" : "off"),

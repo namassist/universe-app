@@ -458,6 +458,27 @@ function matchOne<Row>(row: Row, filter: Filter, access: RowAccessor<Row>) {
 }
 
 /**
+ * A search over several columns, matched one by one: contains when one column
+ * holds the needle, does-not-contain when none does. A needle never spans two
+ * columns, as it would if they were joined into one text. Empty columns
+ * (`null`, `undefined`) are skipped.
+ */
+export function columnSearch<Row>(
+  texts: (row: Row) => readonly (string | null | undefined)[]
+): RowAccessor<Row> {
+  return {
+    match: (row, filter) => {
+      if (filter.op !== "contains" && filter.op !== "ncontains") return true;
+      const needle = filter.value.trim().toLowerCase();
+      const found = texts(row).some(
+        (text) => !!text && text.toLowerCase().includes(needle)
+      );
+      return filter.op === "contains" ? found : !found;
+    },
+  };
+}
+
+/**
  * The rows every filter holds for. A filter with no accessor is ignored rather
  * than emptying the table: a field the page offers but forgot to wire should
  * look like it did nothing, not like the data vanished.
