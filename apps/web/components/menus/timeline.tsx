@@ -31,6 +31,7 @@ import {
 import { siteClock, siteDay } from "@/lib/site-clock";
 import { filterRows, type Filter } from "@/lib/table-filter";
 import { useUrlFilters } from "@/lib/use-url-filters";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -46,7 +47,6 @@ import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -525,18 +525,20 @@ export function TimelineMenu({ mode }: { mode: AccessMode }) {
                 />
               </Field>
               <Field label={t.tlShift} htmlFor="tl-shift">
-                <Select
+                <AsyncSelect
                   id="tl-shift"
                   value={fShift}
-                  onChange={(e) => setFShift(e.target.value as ShiftKind | "")}
-                >
-                  <option value="">{t.tlShiftNone}</option>
-                  {SHIFT_KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {shiftKindLabel(t, k)}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) =>
+                    setFShift((o?.value ?? "") as ShiftKind | "")
+                  }
+                  options={[
+                    { value: "", label: t.tlShiftNone },
+                    ...SHIFT_KINDS.map((k) => ({
+                      value: k,
+                      label: shiftKindLabel(t, k),
+                    })),
+                  ]}
+                />
               </Field>
             </div>
             <p className="mt-2 text-xs text-(--text-tertiary)">
@@ -546,34 +548,34 @@ export function TimelineMenu({ mode }: { mode: AccessMode }) {
               {/* The option's value is the contract value; the label is only what
                 it reads as. Submitting the label would make dispatch depend on
                 the wording of a translation. */}
-              <Select
+              <AsyncSelect
                 id="tl-action"
                 value={fAction}
-                onChange={(e) => setFAction(e.target.value as TimelineAction)}
-              >
-                {TIMELINE_ACTIONS.map((a) => (
-                  <option key={a} value={a}>
-                    {timelineActionText(t, a)}
-                  </option>
-                ))}
-              </Select>
+                onChange={(o) => {
+                  if (o) setFAction(o.value as TimelineAction);
+                }}
+                options={TIMELINE_ACTIONS.map((a) => ({
+                  value: a,
+                  label: timelineActionText(t, a),
+                }))}
+              />
             </Field>
             {/* Optional, and most stages leave it empty. When it plays is the
               stage's own choice, five minutes either side (owner,
               2026-10-10); asked only once there is a sound to play. */}
             <Field className="mt-4" label={t.tlSound} htmlFor="tl-sound">
-              <Select
+              <AsyncSelect
                 id="tl-sound"
                 value={fSound}
-                onChange={(e) => setFSound(e.target.value)}
-              >
-                <option value="">{t.tlSoundNone}</option>
-                {sounds.map((sound) => (
-                  <option key={sound.id} value={sound.id}>
-                    {sound.name}
-                  </option>
-                ))}
-              </Select>
+                onChange={(o) => setFSound(o?.value ?? "")}
+                options={[
+                  { value: "", label: t.tlSoundNone },
+                  ...sounds.map((sound) => ({
+                    value: sound.id,
+                    label: sound.name,
+                  })),
+                ]}
+              />
             </Field>
             <p className="mt-2 text-xs text-(--text-tertiary)">
               {t.tlSoundHint}

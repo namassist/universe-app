@@ -49,6 +49,7 @@ import { siteDay } from "@/lib/site-clock";
 import { filterRows, type Filter } from "@/lib/table-filter";
 import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -64,7 +65,6 @@ import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import {
   NameCell,
   Table,
@@ -81,6 +81,12 @@ import { useToast } from "@/components/ui/toast";
 import { DisplayUnitPicker } from "./display-unit-picker";
 import { splitUnitPicks, unitWallName } from "./display-unit-picks";
 import { displayAccess, displayFields } from "./register-filters";
+
+/** Colours are their own names — the wall shows them as written. */
+const RUNTEXT_COLOR_OPTIONS = RUNTEXT_COLORS.map((c) => ({
+  value: c,
+  label: c,
+}));
 
 /** A device's own ticker line. Same shape the API exchanges. */
 type CustomRunText = { text: string; color: RunTextColor };
@@ -799,11 +805,12 @@ export function DisplayAdminMenu({
                 htmlFor="dsp-subject"
                 helper={unitWall ? t.dspSubjectHelpUnit : t.dspSubjectHelpFleet}
               >
-                <Select
+                <AsyncSelect
                   id="dsp-subject"
                   value={fSubject}
-                  onChange={(e) => {
-                    const next = e.target.value as DisplaySubject;
+                  onChange={(o) => {
+                    if (!o) return;
+                    const next = o.value as DisplaySubject;
                     setFSubject(next);
                     setUnitErr(false);
                     if (next === "unit") {
@@ -814,10 +821,11 @@ export function DisplayAdminMenu({
                       setFSlideGrid("6x2");
                     }
                   }}
-                >
-                  <option value="fleet">{t.dspSubjectFleet}</option>
-                  <option value="unit">{t.dspSubjectUnit}</option>
-                </Select>
+                  options={[
+                    { value: "fleet", label: t.dspSubjectFleet },
+                    { value: "unit", label: t.dspSubjectUnit },
+                  ]}
+                />
               </Field>
             ) : null}
 
@@ -836,15 +844,18 @@ export function DisplayAdminMenu({
                       : t.dspLayoutHelpSlide
                 }
               >
-                <Select
+                <AsyncSelect
                   id="dsp-layout"
                   value={fLayout}
-                  onChange={(e) => setFLayout(e.target.value as DisplayLayout)}
-                >
-                  <option value="slideshow">{t.dspLayoutSlideshow}</option>
-                  <option value="monitor-2">{t.dspLayoutMonitor2}</option>
-                  <option value="monitor-4">{t.dspLayoutMonitor4}</option>
-                </Select>
+                  onChange={(o) => {
+                    if (o) setFLayout(o.value as DisplayLayout);
+                  }}
+                  options={[
+                    { value: "slideshow", label: t.dspLayoutSlideshow },
+                    { value: "monitor-2", label: t.dspLayoutMonitor2 },
+                    { value: "monitor-4", label: t.dspLayoutMonitor4 },
+                  ]}
+                />
               </Field>
             ) : null}
 
@@ -860,14 +871,17 @@ export function DisplayAdminMenu({
                     : t.dspCardHelpOverlay
                 }
               >
-                <Select
+                <AsyncSelect
                   id="dsp-card-layout"
                   value={fCardLayout}
-                  onChange={(e) => setFCardLayout(e.target.value as CardLayout)}
-                >
-                  <option value="overlay">{t.dspCardOverlay}</option>
-                  <option value="identity">{t.dspCardIdentity}</option>
-                </Select>
+                  onChange={(o) => {
+                    if (o) setFCardLayout(o.value as CardLayout);
+                  }}
+                  options={[
+                    { value: "overlay", label: t.dspCardOverlay },
+                    { value: "identity", label: t.dspCardIdentity },
+                  ]}
+                />
               </Field>
             ) : null}
 
@@ -879,14 +893,17 @@ export function DisplayAdminMenu({
                 htmlFor="dsp-slide-grid"
                 helper={t.dspSlideGridHelp}
               >
-                <Select
+                <AsyncSelect
                   id="dsp-slide-grid"
                   value={fSlideGrid}
-                  onChange={(e) => setFSlideGrid(e.target.value as SlideGrid)}
-                >
-                  <option value="6x2">{t.dspSlideGrid2}</option>
-                  <option value="6x3">{t.dspSlideGrid3}</option>
-                </Select>
+                  onChange={(o) => {
+                    if (o) setFSlideGrid(o.value as SlideGrid);
+                  }}
+                  options={[
+                    { value: "6x2", label: t.dspSlideGrid2 },
+                    { value: "6x3", label: t.dspSlideGrid3 },
+                  ]}
+                />
               </Field>
             ) : null}
 
@@ -1102,20 +1119,16 @@ export function DisplayAdminMenu({
                         value={r.text}
                         onChange={(e) => updateRT(i, { text: e.target.value })}
                       />
-                      <Select
+                      <AsyncSelect
                         wrapperClassName="w-[130px] flex-none"
-                        aria-label={fmt(t.dspColorN, { n: i + 1 })}
+                        ariaLabel={fmt(t.dspColorN, { n: i + 1 })}
                         value={r.color}
-                        onChange={(e) =>
-                          updateRT(i, { color: e.target.value as RunTextColor })
-                        }
-                      >
-                        {RUNTEXT_COLORS.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </Select>
+                        onChange={(o) => {
+                          if (o)
+                            updateRT(i, { color: o.value as RunTextColor });
+                        }}
+                        options={RUNTEXT_COLOR_OPTIONS}
+                      />
                       <span
                         className="inline-block size-3 flex-none rounded-full"
                         style={{ background: COLOR_VAL[r.color] }}

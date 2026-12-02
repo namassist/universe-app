@@ -23,6 +23,7 @@ import {
 import { siteDay } from "@/lib/site-clock";
 import { filterRows, type Filter } from "@/lib/table-filter";
 import { useUrlFilters } from "@/lib/use-url-filters";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -37,7 +38,6 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -51,6 +51,12 @@ import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
 import { runTextAccess, runTextFields } from "./register-filters";
+
+/** Colours are their own names — the wall shows them as written. */
+const RUNTEXT_COLOR_OPTIONS = RUNTEXT_COLORS.map((c) => ({
+  value: c,
+  label: c,
+}));
 
 /**
  * The master running-text list — what every display shows unless it carries
@@ -325,31 +331,28 @@ export function RunTextsMenu({ mode }: { mode: AccessMode }) {
             htmlFor="rt-kind"
             helper={t.rtKindHelp}
           >
-            <Select
+            <AsyncSelect
               id="rt-kind"
               value={fKind}
-              onChange={(e) => setFKind(e.target.value as RunTextKind)}
-            >
-              {RUNTEXT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {runTextKindLabel(t, k)}
-                </option>
-              ))}
-            </Select>
+              onChange={(o) => {
+                if (o) setFKind(o.value as RunTextKind);
+              }}
+              options={RUNTEXT_KINDS.map((k) => ({
+                value: k,
+                label: runTextKindLabel(t, k),
+              }))}
+            />
           </Field>
           <Field className="mt-4" label={t.rtColor} htmlFor="rt-color">
             <div className="flex items-center gap-3">
-              <Select
+              <AsyncSelect
                 id="rt-color"
                 value={fColor}
-                onChange={(e) => setFColor(e.target.value as RunTextColor)}
-              >
-                {RUNTEXT_COLORS.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </Select>
+                onChange={(o) => {
+                  if (o) setFColor(o.value as RunTextColor);
+                }}
+                options={RUNTEXT_COLOR_OPTIONS}
+              />
               <span
                 className="inline-block size-4 flex-none rounded"
                 style={{ background: COLOR_VAL[fColor] }}

@@ -35,6 +35,7 @@ import { unitsQueryOptions, type UnitRow } from "@/lib/queries/units";
 import { siteDay } from "@/lib/site-clock";
 import { filterRows, type Filter } from "@/lib/table-filter";
 import { useUrlFilters } from "@/lib/use-url-filters";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -50,7 +51,6 @@ import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import {
   NameCell,
   Table,
@@ -162,6 +162,16 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   );
   const BUS_OPTS = React.useMemo(
     () => BUS_GROUPS.flatMap((g) => g.codes),
+    [BUS_GROUPS]
+  );
+  const noBusLabel = BUS_OPTS.length ? t.flNoTransport : t.flNoBusYet;
+  /** The same groups as picker groups — one heading per transport type. */
+  const busOptionGroups = React.useMemo(
+    () =>
+      BUS_GROUPS.map((g) => ({
+        label: g.name,
+        options: g.codes.map((c) => ({ value: c, label: c })),
+      })),
     [BUS_GROUPS]
   );
   /** Code → id at the submit edge; the API speaks ids, the operator codes. */
@@ -905,20 +915,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
               error={errLeader}
               errorMessage={t.flErrLeader}
             >
-              <Select
+              <AsyncSelect
                 id="fl-digger"
                 value={fLeader}
-                onChange={(e) => setFLeader(e.target.value)}
-              >
-                {editId && !leaderOpts.includes(fLeader) ? (
-                  <option value={fLeader}>{fLeader}</option>
-                ) : null}
-                {leaderOpts.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </Select>
+                onChange={(o) => setFLeader(o?.value ?? "")}
+                options={[
+                  ...(editId && !leaderOpts.includes(fLeader) ? [fLeader] : []),
+                  ...leaderOpts,
+                ].map((c) => ({ value: c, label: c }))}
+              />
             </Field>
             <Field
               label={t.flLoc}
@@ -1035,28 +1040,17 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                       <span className="min-w-0 flex-1 truncate text-xs text-(--text-tertiary)">
                         {UNIT_TYPE[code] ?? "—"}
                       </span>
-                      <Select
-                        aria-label={`${t.flBus} — ${code}`}
+                      <AsyncSelect
+                        ariaLabel={`${t.flBus} — ${code}`}
                         wrapperClassName="w-[220px] shrink-0"
                         className="h-9"
                         value={fBus[code] ?? ""}
-                        onChange={(e) =>
-                          setFBus({ ...fBus, [code]: e.target.value })
+                        onChange={(o) =>
+                          setFBus({ ...fBus, [code]: o?.value ?? "" })
                         }
-                      >
-                        <option value="">
-                          {BUS_OPTS.length ? t.flNoTransport : t.flNoBusYet}
-                        </option>
-                        {BUS_GROUPS.map((g) => (
-                          <optgroup key={g.name} label={g.name}>
-                            {g.codes.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </Select>
+                        options={[{ value: "", label: noBusLabel }]}
+                        groups={busOptionGroups}
+                      />
                     </div>
                   ))}
                 </div>
@@ -1305,28 +1299,17 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                             maxLength={120}
                             autoComplete="off"
                           />
-                          <Select
-                            aria-label={`${t.flBus} — ${u.code}`}
+                          <AsyncSelect
+                            ariaLabel={`${t.flBus} — ${u.code}`}
                             wrapperClassName="w-[200px] shrink-0"
                             className="h-9"
                             value={supBus[u.id] ?? ""}
-                            onChange={(e) =>
-                              setSupBus({ ...supBus, [u.id]: e.target.value })
+                            onChange={(o) =>
+                              setSupBus({ ...supBus, [u.id]: o?.value ?? "" })
                             }
-                          >
-                            <option value="">
-                              {BUS_OPTS.length ? t.flNoTransport : t.flNoBusYet}
-                            </option>
-                            {BUS_GROUPS.map((g) => (
-                              <optgroup key={g.name} label={g.name}>
-                                {g.codes.map((c) => (
-                                  <option key={c} value={c}>
-                                    {c}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            ))}
-                          </Select>
+                            options={[{ value: "", label: noBusLabel }]}
+                            groups={busOptionGroups}
+                          />
                         </div>
                       ))}
                   </div>
