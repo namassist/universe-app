@@ -3581,6 +3581,12 @@ its own field. The three pinned entries (support, no-fleet, spare) hide
 whenever a filter is set, as they hid during a search. The bulk delete sits
 in the toolbar's right zone. Both load whole and filter in the browser, with
 the filters in the URL; neither exports.
+**Roster detail** (2026-12-02): search (NIK and name, berisi or tidak
+berisi) and the date, an open-ended span inside the document's month that
+replaces the two day selects; the calendar opens on that month. The filters
+live in the URL beside the document id and run on the server, so the tally
+still counts the whole filtered set. The file name, counts and status sit in
+the toolbar's right zone.
 
 Backend phase so far: the shared parameter convention and its builders, the
 three standalone fixes (the tap search covers the whole day, Tickets and

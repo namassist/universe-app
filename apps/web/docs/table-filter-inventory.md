@@ -185,6 +185,27 @@ asks the same unfiltered query. The table below is the state before the move.
 | Status     | `Select`                                            | static: Aktif · Arsip    | all        | server  | `multi`                    |                                                   |
 | Month      | `Input type=month`                                  | —                        | none (all) | server  | `date-range`, mode `month` | A year-month. A document covers exactly one month |
 
+### 2.6.1 Roster detail — `/roster-data/detail?p=`
+
+`components/menus/roster-detail.tsx` · one document's grid, paged by the API
+
+**Moved to the Table Toolbar (2026-12-02).** Fields: search (berisi, tidak
+berisi) and date (an open-ended range inside the document's month: the
+calendar cannot leave it, and one end alone runs to the month's edge); in
+the URL beside `?p=`. The calendar opens on the document's month, not on
+today's. The file name, counts and status badge sit in the toolbar's right
+zone. The server prefetch still matches a link with no filter. The table
+below is the state before the move.
+
+**Data:** `GET /v1/roster/:id/days?q&qNot&from&to&page&pageSize`. **All
+filters run on the server**; the tally above the grid counts the filtered
+set, not the page.
+
+| Filter | Control                               | Options               | Default     | Runs on | Toolbar type              | Notes                                    |
+| ------ | ------------------------------------- | --------------------- | ----------- | ------- | ------------------------- | ---------------------------------------- |
+| Search | `SearchInput` "Cari nama / NIK…"      | —                     | —           | server  | `text`                    | NIK and name                             |
+| Span   | 2× `Select` (the document's own days) | the days of the month | whole month | server  | `date-range`, `openEnded` | `min`/`max` = the month's first and last |
+
 ### 2.7 Roster corrections — `/roster-correction`
 
 `components/menus/roster-correction.tsx` · panel title "Daftar Koreksi"

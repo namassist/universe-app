@@ -47,6 +47,8 @@ export type RosterGridPage = {
   page: number;
   pageSize: number;
   q?: string;
+  /** People whose NIK and name both lack this text. */
+  qNot?: string;
   /** Span bounds within the document's month, `YYYY-MM-DD`, inclusive. */
   from?: string;
   to?: string;
@@ -72,6 +74,7 @@ export const rosterDaysQueryOptions = (id: string, page: RosterGridPage) =>
             page: page.page,
             pageSize: page.pageSize,
             ...(page.q ? { q: page.q } : {}),
+            ...(page.qNot ? { qNot: page.qNot } : {}),
             ...(page.from ? { from: page.from } : {}),
             ...(page.to ? { to: page.to } : {}),
           },
