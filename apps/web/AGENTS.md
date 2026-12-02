@@ -23,7 +23,7 @@ extend the existing components instead.
 | Routes        | `app/(app)/{menu}/page.tsx` | Thin wrappers only — set `metadata`, render a menu component. Never put logic here.                                     |
 | Pages         | `components/menus/*`        | One component per menu/sub-page. Owns local state, fetches through `lib/queries`. Registered in `menus/registry.tsx`.   |
 | Shell         | `components/layout/*`       | Sidebar, topbar, role shell. Filtered by `lib/access.ts` — never hardcode per-role UI here.                             |
-| Design system | `components/ui/*`           | 29 vendored compound components. **Backend/data-agnostic — never import from `menus/`, `lib/access`, or data modules.** |
+| Design system | `components/ui/*`           | 28 vendored compound components. **Backend/data-agnostic — never import from `menus/`, `lib/access`, or data modules.** |
 | Contexts      | `components/providers/*`    | Theme, i18n, toast, role. No data stores.                                                                               |
 | Data & rules  | `lib/*`                     | `api.ts`, `queries/*`, `access.ts` (re-export from contracts), `nav.ts`, `i18n/`. Full map: `docs/architecture.md`.     |
 
@@ -40,7 +40,7 @@ Compound examples already in the system — follow this shape:
    `components/ui/` first. If a component with a similar role exists, you MUST
    NOT create a duplicate — extend the existing one with a **variant** (a cva
    variant like `button.tsx`/`badge.tsx`, or a prop) instead. A new component
-   is only justified when nothing in the 24 existing ones covers the role even
+   is only justified when nothing in the 28 existing ones covers the role even
    with a new variant.
 2. **New components must match the existing architecture.** Compound
    sub-components in one file with a single named-export statement at the

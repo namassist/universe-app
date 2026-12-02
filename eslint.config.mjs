@@ -58,6 +58,13 @@ export default defineConfig([
           message:
             "Do not use arbitrary hex colors (e.g. bg-[#fff]). Use a design token from globals.css.",
         },
+        // One picker everywhere: the OS-drawn <select> looked different on
+        // every device and could not be searched.
+        {
+          selector: "JSXOpeningElement[name.name='select']",
+          message:
+            "Do not use a native <select>. Use AsyncSelect from components/ui/async-select (options, groups or load).",
+        },
       ],
     },
   },

@@ -4,6 +4,10 @@ Every table in `apps/web` and the filters on it. This is the input for the
 Table Toolbar revamp (text, date range and multi-select filters shown as chips,
 synced to the URL). Taken from the code on 2026-12-01 (`development` @ `3bb0a7b`).
 
+> **Since 2026-12-02 the native `Select` is gone.** Every row below that says
+> `Select` now renders `AsyncSelect` (see `docs/design.md`, "Picking one value").
+> The rest of this inventory is the snapshot as taken.
+
 Each filter row records:
 
 - **Control**: what renders today. `SearchInput`, `Select` (native),

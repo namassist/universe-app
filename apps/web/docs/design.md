@@ -4,11 +4,11 @@ Shadcn philosophy, vendored: owned code in `components/ui/`, not an npm
 library. Compound components, cva variants, `cn()` merging, design tokens.
 **No Radix or any headless UI library** — every primitive is hand-rolled.
 
-## The 29 components (`components/ui/`)
+## The 28 components (`components/ui/`)
 
 async-select, avatar, badge, button, calendar, checkbox, depth-scene, dialog,
 drawer, drop-menu, dropzone, field, filter-editor, input, logo, logo-3d,
-pagination, panel, progress, search-input, segmented, select, skeleton,
+pagination, panel, progress, search-input, segmented, skeleton,
 stat-card, state-box, table, table-skeleton, table-toolbar, toast.
 
 Compound shapes to imitate:
@@ -23,6 +23,24 @@ Compound shapes to imitate:
 
 One file per component, sub-components together, a single named-export
 statement at the bottom. Variants via cva (see `button.tsx`, `badge.tsx`).
+
+## Picking one value: `AsyncSelect`
+
+Every single-value pick is `AsyncSelect` (`async-select.tsx`); there is no
+native `<select>`, and ESLint refuses one. Give it the list one of three ways:
+
+- `options` — a list already on the page, filtered in place.
+- `groups` — headed groups in place of `<optgroup>`; loose `options`, if any,
+  sit above them (e.g. "(tanpa angkutan)" over the bus groups).
+- `load(search)` — options fetched from the server as the user types.
+
+The search box shows only past seven options (`SEARCH_MIN_OPTIONS`) or for
+`load`; `searchable` forces it either way. An optional pick keeps its blank as
+an option (`EMPTY_OPTION`, "—"); a required one uses `placeholder` instead.
+The panel renders into `<body>` at a fixed position, so a Drawer, a table or a
+glass panel cannot clip it, and it opens upward when there is no room below.
+Esc closes the panel only, not the Dialog or DropMenu around it. The list logic
+is pure and tested in `async-select-options.ts`.
 
 ## Tokens (`app/globals.css`, dark + light blocks — always both)
 
