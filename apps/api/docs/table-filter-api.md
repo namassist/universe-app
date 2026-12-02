@@ -109,6 +109,7 @@ cannot drift.
 | `/v1/units/export`          | Everything, ignores filters | Same. **Behaviour change, agreed**. Done 2026-12-01                                      |
 | `/v1/monitoring-tap/export` | `date`, `q`                 | Inherits §2.6                                                                            |
 | `/v1/reports/:kind/export`  | Same query as the list      | Inherits §2.7                                                                            |
+| `/v1/master/:kind/export`   | Everything, ignores filters | The screen's filters (§2.8). Done 2026-12-02                                             |
 
 CSV and PDF exports are a separate piece of work (the toolbar menu offers
 Excel, CSV and PDF). They are not specified here.
@@ -350,6 +351,29 @@ asked for **by id** (`position[]`, `positionNot[]`): six position names in
 the register hold a comma, and Elysia splits an array value on it even when
 encoded (`%2C`). `positions` is now `{id, name, department}[]`, and the web
 picker adds the department to a name two departments share.
+
+### 2.8 Master catalogues — `GET /v1/master/:kind/export`
+
+`src/routes/master.ts`. Not a server-filtered page: the list
+(`GET /v1/master/:kind`) still returns the whole catalogue, and the screen
+filters it in the browser (`components/menus/master-filter.ts`). Only the
+export narrows here, so the file is the rows on screen (§1.3).
+
+| Toolbar field | Type / operators           | Parameters                    | Catalogues          | Notes                                                                                                                        |
+| ------------- | -------------------------- | ----------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Pencarian     | text: berisi, tidak berisi | `q`, `qNot`                   | all                 | Name, description, code, and the owner as the screen labels it: a department's company name, a position's `UDU / DEPARTEMEN` |
+| Owner         | multi: adalah, bukan       | `parentId[]`, `parentIdNot[]` | departemen, jabatan | The company of a department, the department of a position. `NOT NULL`, so no `kosong`                                        |
+| Jenis Alat    | multi: adalah, bukan       | `unitKind[]`, `unitKindNot[]` | jenis-unit          | Enum literals (`UNIT_KINDS`)                                                                                                 |
+| Alokasi Fleet | multi (2 values)           | `fleet`                       | jabatan             | Two-value mapping                                                                                                            |
+| Status        | multi (2 values)           | `active`                      | all                 | Two-value mapping                                                                                                            |
+
+One schema (`MasterListQuery`) for every kind: a parameter the kind has no
+column for is ignored, as the screen never offers it there. The equipment kind
+and the fleet flag are not searched; they have fields of their own.
+
+**Done (2026-12-02).** `MasterListQuery` and `catalogueWhere`. The export used
+to write the whole catalogue whatever the screen showed; with no parameter it
+still does, so a re-import of an untouched export reads as unchanged.
 
 ---
 

@@ -17,8 +17,8 @@
  * union alone would let `manage` on `kelas-unit` create a department.
  */
 
-import { asc, eq, inArray, sql } from "drizzle-orm";
-import { Elysia, t } from "elysia";
+import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { Elysia, t, type Static } from "elysia";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
   MASTER_IMPORT_PARENT_COLUMNS,
@@ -39,6 +39,8 @@ import {
   schema,
   type NamedCatalogue,
 } from "../db";
+import { inFilter, searchFilter, type FilterColumn } from "../list-filter";
+import { anyOf, search, Uuid } from "./list-filter";
 import {
   catalogueTarget,
   catalogueTemplate,
@@ -384,6 +386,82 @@ function holds(
   return mode === "view" ? true : held === "manage";
 }
 
+/* ------------------------------------------------------------ list filters */
+
+/**
+ * The Table Toolbar's filters, as the export takes them
+ * (`docs/table-filter-api.md` §2.8). The screen holds the whole catalogue and
+ * filters it in the browser; the export narrows the same way here, so the file
+ * is the rows the list shows.
+ *
+ * One schema for every kind: a filter whose column this catalogue does not
+ * have (`fleet` on a unit type) is ignored rather than refused, as the screen
+ * never offers it there.
+ */
+const MasterListQuery = t.Object({
+  ...search(),
+  /** The owner: a department's company, a position's department. */
+  ...anyOf("parentId", Uuid),
+  ...anyOf("unitKind", UnitKindInput),
+  active: t.Optional(t.Boolean()),
+  /** Positions only: whether the allocation engine may draw from it. */
+  fleet: t.Optional(t.Boolean()),
+});
+
+/** A column a catalogue may or may not carry, read off its table. */
+const columnOf = (config: KindConfig, name: string): AnyPgColumn =>
+  (config.table as unknown as Record<string, AnyPgColumn>)[name]!;
+
+/**
+ * The owner as the screen shows it, so a search finds what was read: a
+ * department under its company's name, a position as `UDU / MINING` (company
+ * code, then department). Correlated subqueries, so the projection stays the
+ * table's own.
+ */
+function ownerLabel(kind: MasterKind): SQL | undefined {
+  const { companies, departments, positions } = schema;
+  if (kind === "departemen")
+    return sql`(select ${companies.name} from ${companies} where ${companies.id} = ${departments.companyId})`;
+  if (kind === "jabatan")
+    return sql`(select ${companies.code} || ' / ' || ${departments.name} from ${departments} join ${companies} on ${companies.id} = ${departments.companyId} where ${departments.id} = ${positions.departmentId})`;
+  return undefined;
+}
+
+/** Every column the catalogue's table shows, for the search box. */
+function searchColumns(kind: MasterKind, config: KindConfig): FilterColumn[] {
+  const owner = ownerLabel(kind);
+  return [
+    config.table.name,
+    ...(config.extra === "description"
+      ? [columnOf(config, "description")]
+      : []),
+    ...(config.hasCode ? [columnOf(config, "code")] : []),
+    ...(owner ? [owner] : []),
+  ];
+}
+
+function catalogueWhere(
+  kind: MasterKind,
+  config: KindConfig,
+  query: Static<typeof MasterListQuery>
+): SQL | undefined {
+  return and(
+    query.active === undefined
+      ? undefined
+      : eq(config.table.active, query.active),
+    config.parent
+      ? inFilter(config.parent.column, query.parentId, query.parentIdNot)
+      : undefined,
+    config.hasUnitKind
+      ? inFilter(columnOf(config, "kind"), query.unitKind, query.unitKindNot)
+      : undefined,
+    config.hasFleetFlag && query.fleet !== undefined
+      ? eq(columnOf(config, "fleetAllocation"), query.fleet)
+      : undefined,
+    searchFilter(searchColumns(kind, config), query.q, query.qNot)
+  );
+}
+
 /* --------------------------------------------------------- import / export */
 
 /**
@@ -475,14 +553,19 @@ async function catalogueParents(kind: MasterKind): Promise<CatalogueShape> {
   return {};
 }
 
-/** Every row of a catalogue, in the shape the import engine compares against. */
+/**
+ * Every row of a catalogue, or those `where` leaves, in the shape the import
+ * engine compares against.
+ */
 async function catalogueRows(
   kind: MasterKind,
-  config: KindConfig
+  config: KindConfig,
+  where?: SQL
 ): Promise<CatalogueExisting[]> {
   const rows = (await db
     .select(projection(config))
     .from(config.table)
+    .where(where)
     .orderBy(asc(config.table.name))) as CatalogueRow[];
   const paths = await cataloguePaths(kind);
   return rows.map((r) => ({
@@ -676,12 +759,17 @@ export const masterRoutes = new Elysia({
 
   .get(
     "/:kind/export",
-    async ({ params, permissions, set, status }) => {
+    async ({ params, query, permissions, set, status }) => {
       if (!holds(permissions, params.kind, "view"))
         return status(403, forbidden(params.kind));
 
       const config = KIND_TABLES[params.kind];
-      const rows = await catalogueRows(params.kind, config);
+      // The rows the list's filters leave, as the screen shows them.
+      const rows = await catalogueRows(
+        params.kind,
+        config,
+        catalogueWhere(params.kind, config, query)
+      );
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
       set.headers["content-disposition"] =
@@ -693,10 +781,12 @@ export const masterRoutes = new Elysia({
     {
       auth: { menu: MASTER_MENUS, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
+      query: MasterListQuery,
       // Described by hand rather than with a `response` schema: the body is a
       // binary workbook, and TypeBox would try to validate it as an object.
       detail: {
-        summary: "Export a catalogue as a spreadsheet",
+        summary:
+          "Export a catalogue as a spreadsheet, narrowed by the list's filters",
         responses: {
           200: {
             description:
@@ -708,6 +798,7 @@ export const masterRoutes = new Elysia({
           },
           401: { description: "No session" },
           403: { description: "Lacks view on this catalogue's menu" },
+          422: { description: "A filter value of the wrong shape" },
         },
       },
     }
