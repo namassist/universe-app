@@ -173,13 +173,22 @@ export function LeaderboardMenu() {
             }}
             disabled={!siteWide}
             ariaLabel={t.allDepts}
-            options={[
-              ...(siteWide ? [{ value: "", label: t.allDepts }] : []),
-              ...(deptQ.data ?? []).map((d) => ({
-                value: siteWide ? d.id : "",
-                label: `${d.name} · ${d.company}`,
-              })),
-            ]}
+            /* Not site-wide: the control is locked and only names the
+               department; one option, so no two rows share the empty value. */
+            options={
+              siteWide
+                ? [
+                    { value: "", label: t.allDepts },
+                    ...(deptQ.data ?? []).map((d) => ({
+                      value: d.id,
+                      label: `${d.name} · ${d.company}`,
+                    })),
+                  ]
+                : (deptQ.data ?? []).slice(0, 1).map((d) => ({
+                    value: "",
+                    label: `${d.name} · ${d.company}`,
+                  }))
+            }
           />
         </ToolbarGroup>
       </PageTitle>
