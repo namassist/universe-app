@@ -126,27 +126,35 @@ export const POP_MIN_W = 220;
 export const POP_EDGE = 8;
 /** tinggi terbesar panel: kotak cari + daftar max-h-56 + padding */
 export const POP_MAX_H = 300;
+/** tinggi terkecil panel di layar yang sangat pendek — sekitar dua baris */
+export const POP_MIN_H = 80;
 
 export type PopPlace = {
   left: number;
   width: number;
   top?: number;
   bottom?: number;
+  /** panel menyusut ke ruang yang ada; daftarnya yang menggulir */
+  maxHeight: number;
 };
 
 /** Letak panel terhadap kontrolnya: di bawah, atau di atas bila ruang bawah
-    tak cukup dan ruang atas lebih lega; selebar kontrol (minimal POP_MIN_W)
-    dan tidak keluar dari sisi kiri/kanan viewport. */
+    tak cukup dan ruang atas lebih lega; selebar kontrol (minimal POP_MIN_W,
+    maksimal selebar viewport) dan tidak keluar dari sisi kiri/kanan. Bila
+    kedua sisi sama-sama sempit, panel menyusut ke sisi yang dipilih. */
 export function placePopover(
   anchor: { top: number; bottom: number; left: number; width: number },
   vw: number,
   vh: number
 ): PopPlace {
-  const width = Math.max(anchor.width, POP_MIN_W);
+  const width = Math.min(Math.max(anchor.width, POP_MIN_W), vw - 2 * POP_EDGE);
   const left = Math.max(POP_EDGE, Math.min(anchor.left, vw - width - POP_EDGE));
   const below = vh - anchor.bottom;
-  const up = below < POP_MAX_H && anchor.top > below;
+  const above = anchor.top;
+  const up = below < POP_MAX_H && above > below;
+  const room = (up ? above : below) - POP_GAP - POP_EDGE;
+  const maxHeight = Math.max(POP_MIN_H, Math.min(POP_MAX_H, room));
   return up
-    ? { left, width, bottom: vh - anchor.top + POP_GAP }
-    : { left, width, top: anchor.bottom + POP_GAP };
+    ? { left, width, bottom: vh - anchor.top + POP_GAP, maxHeight }
+    : { left, width, top: anchor.bottom + POP_GAP, maxHeight };
 }

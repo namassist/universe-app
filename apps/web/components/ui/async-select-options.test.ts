@@ -17,6 +17,7 @@ import {
   POP_EDGE,
   POP_GAP,
   POP_MAX_H,
+  POP_MIN_H,
   POP_MIN_W,
   SEARCH_MIN_OPTIONS,
   showsSearch,
@@ -161,6 +162,7 @@ describe("placePopover", () => {
       left: 40,
       width: 300,
       top: 140 + POP_GAP,
+      maxHeight: POP_MAX_H,
     });
   });
 
@@ -174,6 +176,7 @@ describe("placePopover", () => {
       left: 40,
       width: 300,
       bottom: vh - top + POP_GAP,
+      maxHeight: POP_MAX_H,
     });
   });
 
@@ -192,6 +195,23 @@ describe("placePopover", () => {
 
   test("is never pushed past the left edge", () => {
     expect(placePopover(anchor(100, -50), vw, vh).left).toBe(POP_EDGE);
+  });
+
+  test("shrinks to the room it has when neither side fits it", () => {
+    // 240px tall viewport, control in the middle: ~94px each side
+    const place = placePopover(anchor(100, 40), vw, 240);
+    expect(place.maxHeight).toBe(240 - 140 - POP_GAP - POP_EDGE);
+  });
+
+  test("never shrinks below a usable height", () => {
+    const place = placePopover(anchor(10, 40), vw, 60);
+    expect(place.maxHeight).toBe(POP_MIN_H);
+  });
+
+  test("is never wider than the viewport", () => {
+    const place = placePopover(anchor(100, 0, 500), 360, vh);
+    expect(place.width).toBe(360 - 2 * POP_EDGE);
+    expect(place.left).toBe(POP_EDGE);
   });
 });
 

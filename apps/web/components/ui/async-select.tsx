@@ -140,10 +140,15 @@ function AsyncSelect<T = unknown>({
   }, [open]);
 
   /* panel `fixed` mengikuti kontrolnya saat halaman/induknya digulir atau
-     jendela diubah ukurannya (capture: gulir di kontainer mana pun) */
+     jendela diubah ukurannya (capture: gulir di kontainer mana pun — kecuali
+     daftar di dalam panel itu sendiri, yang tidak menggeser kontrolnya) */
   React.useEffect(() => {
     if (!open) return;
-    const follow = () => setPlace(measure(triggerRef.current));
+    const follow = (e: Event) => {
+      if (e.target instanceof Node && popRef.current?.contains(e.target))
+        return;
+      setPlace(measure(triggerRef.current));
+    };
     window.addEventListener("scroll", follow, true);
     window.addEventListener("resize", follow);
     return () => {
@@ -191,6 +196,9 @@ function AsyncSelect<T = unknown>({
     ? opts.map((option) => ({ kind: "option", option }))
     : localRows(options, groups, q);
   const picks = rows.flatMap((r) => (r.kind === "option" ? [r.option] : []));
+  const pickIndex = new Map(picks.map((o, i) => [o, i]));
+  /* `hi` bisa melewati ujung bila daftarnya menyusut saat panel terbuka */
+  const cur = Math.min(hi, picks.length - 1);
   const optId = (i: number) => `${listId}-${i}`;
 
   /* baris yang disorot ikut terlihat saat dipindah dengan panah */
@@ -220,6 +228,9 @@ function AsyncSelect<T = unknown>({
   }
   function close(refocus: boolean) {
     setOpen(false);
+    /* fetch yang masih jalan dibuang (seq), jadi loading tak akan dimatikan */
+    seqRef.current++;
+    setLoading(false);
     if (refocus) triggerRef.current?.focus();
   }
   function pick(opt: AsyncOption<T> | null) {
@@ -240,7 +251,8 @@ function AsyncSelect<T = unknown>({
       e.nativeEvent.stopImmediatePropagation();
       close(true);
     } else if (e.key === "Tab") {
-      e.preventDefault();
+      /* fokus kembali ke kontrol lalu Tab bawaan browser melanjutkan dari
+         sana — satu Tab, seperti <select> native */
       close(true);
     } else if (e.key === "ArrowDown") {
       e.preventDefault();
@@ -250,7 +262,7 @@ function AsyncSelect<T = unknown>({
       setHi((i) => Math.max(i - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
-      if (picks[hi]) pick(picks[hi]);
+      if (picks[cur]) pick(picks[cur]);
     } else if (!search && isPrintable(e)) {
       jumpTo(e.key);
     }
@@ -266,7 +278,7 @@ function AsyncSelect<T = unknown>({
     }
   }
 
-  const activeId = open && picks[hi] ? optId(hi) : undefined;
+  const activeId = open && picks[cur] ? optId(cur) : undefined;
 
   return (
     <div ref={wrapRef} className={cn("relative w-full", wrapperClassName)}>
@@ -280,7 +292,7 @@ function AsyncSelect<T = unknown>({
         role="combobox"
         aria-label={ariaLabel}
         aria-expanded={open}
-        aria-controls={listId}
+        aria-controls={open ? listId : undefined}
         aria-haspopup="listbox"
         onClick={() => (open ? close(false) : openUp())}
         onKeyDown={onTriggerKey}
@@ -304,16 +316,17 @@ function AsyncSelect<T = unknown>({
         ? createPortal(
             <div
               ref={popRef}
-              className={cn("fixed z-150", popSurface)}
+              className={cn("fixed z-150 flex flex-col", popSurface)}
               style={{
                 left: place.left,
                 width: place.width,
                 top: place.top,
                 bottom: place.bottom,
+                maxHeight: place.maxHeight,
               }}
             >
               {search ? (
-                <div className="mb-1.5 flex h-9 items-center gap-2 rounded-control border border-(--border-input) bg-(--fill-input) px-2.5">
+                <div className="mb-1.5 flex h-9 flex-none items-center gap-2 rounded-control border border-(--border-input) bg-(--fill-input) px-2.5">
                   <Search className="size-[14px] flex-none text-(--text-tertiary)" />
                   <input
                     ref={inputRef}
@@ -341,7 +354,7 @@ function AsyncSelect<T = unknown>({
                 tabIndex={search ? undefined : -1}
                 aria-activedescendant={search ? undefined : activeId}
                 onKeyDown={search ? undefined : onKey}
-                className="flex max-h-56 list-none flex-col overflow-y-auto p-0 outline-none"
+                className="flex max-h-56 min-h-0 flex-1 list-none flex-col overflow-y-auto p-0 outline-none"
               >
                 {clearLabel ? (
                   <li>
@@ -357,11 +370,11 @@ function AsyncSelect<T = unknown>({
                     </button>
                   </li>
                 ) : null}
-                {rows.map((r) => {
+                {rows.map((r, row) => {
                   if (r.kind === "heading")
                     return (
                       <li
-                        key={`h:${r.label}`}
+                        key={`h:${row}:${r.label}`}
                         role="presentation"
                         className="px-3 pt-2 pb-1 text-xs font-semibold tracking-[.05em] text-(--text-tertiary) uppercase"
                       >
@@ -369,9 +382,9 @@ function AsyncSelect<T = unknown>({
                       </li>
                     );
                   const o = r.option;
-                  const i = picks.indexOf(o);
+                  const i = pickIndex.get(o) ?? -1;
                   return (
-                    <li key={o.value} role="presentation">
+                    <li key={`o:${row}:${o.value}`} role="presentation">
                       <button
                         type="button"
                         id={optId(i)}
@@ -382,7 +395,7 @@ function AsyncSelect<T = unknown>({
                         onClick={() => pick(o)}
                         className={cn(
                           "flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-3 text-left text-[13px] font-medium tracking-(--tracking-brand)",
-                          i === hi
+                          i === cur
                             ? "bg-(--fill-hover) text-(--text-primary)"
                             : "text-(--text-secondary)",
                           o.value === value && "text-(--color-primary-bright)"
