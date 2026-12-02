@@ -26,6 +26,7 @@ import {
   usersQueryOptions,
   type UserRow,
 } from "@/lib/queries/users";
+import { siteDay } from "@/lib/site-clock";
 import { AsyncSuggest, type AsyncOption } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -281,7 +282,8 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
         ].join(";")
       )
       .join("\n");
-    const name = `users_${new Date().toISOString().slice(0, 10)}.csv`;
+    /* The site's day: before 08:00 WITA the UTC one is yesterday. */
+    const name = `users_${siteDay()}.csv`;
     downloadCsv(name, `${head}\n${body}`);
     pushToast("success", t.umToastExp, name);
   }

@@ -10,6 +10,7 @@ import { downloadCsv } from "@/lib/csv";
 import { fmt, useI18n } from "@/lib/i18n";
 import type { Dict } from "@/lib/i18n/id";
 import { rolesKey, rolesQueryOptions, type RoleRow } from "@/lib/queries/roles";
+import { siteDay } from "@/lib/site-clock";
 import {
   emptyPerms,
   MENU_SLUGS,
@@ -193,7 +194,8 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
         ].join(";");
       })
       .join("\n");
-    const name = `roles_${new Date().toISOString().slice(0, 10)}.csv`;
+    /* The site's day: before 08:00 WITA the UTC one is yesterday. */
+    const name = `roles_${siteDay()}.csv`;
     downloadCsv(name, `${head}\n${body}`);
     pushToast("success", t.umToastExp, name);
   }
