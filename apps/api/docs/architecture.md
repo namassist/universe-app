@@ -66,7 +66,10 @@ src/
    (menu × mode × scope) and rejects before the handler runs. The web proxy
    and shell are user experience; **this macro is the boundary**.
 3. Handlers validate with TypeBox (`body`, `params`, `response` — all three,
-   always) and talk to Postgres through Drizzle.
+   always) and talk to Postgres through Drizzle. TypeBox's `format: "date"`,
+   as Elysia registers it, is lax (it takes `02/03/2026` and `2026-02-30`);
+   a range a handler hands to SQL is checked with `isCalendarDay`
+   (`calendar-day.ts`) first, as the attendance and FTW routes do.
 4. Non-2xx responses use the shared `ApiError` shape
    (`{ code, message }` from `@universe/contracts`).
 

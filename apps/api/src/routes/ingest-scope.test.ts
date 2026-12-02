@@ -387,6 +387,23 @@ describe("a dept-scoped caller", () => {
         .status
     ).toBe(422);
   });
+
+  test("refuses a day the calendar does not have, or another format", async () => {
+    const admin = await caller("dept", ADMIN);
+    for (const from of ["1998-02-30", "02/03/1998"]) {
+      const to = "1998-03-01";
+      expect(
+        (await get(`/fit-to-work/?from=${from}&to=${to}`, admin)).status
+      ).toBe(422);
+      expect(
+        (await get(`/attendance/?from=${from}&to=${to}`, admin)).status
+      ).toBe(422);
+      expect((await post(ftwExport, admin, { from, to })).status).toBe(422);
+      expect((await post(attendanceExport, admin, { from, to })).status).toBe(
+        422
+      );
+    }
+  });
 });
 
 describe("an all-scoped caller", () => {

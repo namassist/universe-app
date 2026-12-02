@@ -36,6 +36,7 @@ import ExcelJS from "exceljs";
 import { Elysia, t } from "elysia";
 
 import { requireAuth } from "../auth/macro";
+import { isCalendarDay } from "../calendar-day";
 import { nikInScope } from "../auth/scope";
 import { db, schema } from "../db";
 import { rosterDayInForce } from "../roster-in-force";
@@ -470,12 +471,20 @@ const attendanceScope = (principal: SessionPrincipal) =>
 
 const MAX_RANGE_DAYS = 62;
 
+/** A span the lists answer: at least a day, at most `MAX_RANGE_DAYS`. */
+const inRangeLimit = (span: number) => span >= 1 && span <= MAX_RANGE_DAYS;
+
 const invalidRange = {
   code: "invalid_range",
-  message: `Rentang tanggal terbalik atau lebih dari ${MAX_RANGE_DAYS} hari`,
+  message: `Tanggal tidak valid, rentang terbalik, atau lebih dari ${MAX_RANGE_DAYS} hari`,
 };
 
+/**
+ * Days in the range, both ends counted; `NaN` when either end is not a day
+ * the calendar has (`isCalendarDay`), which no range check lets through.
+ */
 function rangeDays(from: string, to: string): number {
+  if (!isCalendarDay(from) || !isCalendarDay(to)) return Number.NaN;
   const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
   return ms / (24 * 60 * 60 * 1000) + 1;
 }
@@ -536,7 +545,7 @@ export const fitToWorkSyncRoutes = new Elysia({
     async ({ query, principal, status }) => {
       const { from, to } = query;
       const span = rangeDays(from, to);
-      if (span < 1 || span > MAX_RANGE_DAYS) return status(422, invalidRange);
+      if (!inRangeLimit(span)) return status(422, invalidRange);
 
       return {
         rows: await ftwListRows(from, to, await ftwScope(principal)),
@@ -571,7 +580,7 @@ export const fitToWorkSyncRoutes = new Elysia({
     async ({ body, principal, status }) => {
       const { from, to } = body;
       const span = rangeDays(from, to);
-      if (span < 1 || span > MAX_RANGE_DAYS) return status(422, invalidRange);
+      if (!inRangeLimit(span)) return status(422, invalidRange);
 
       const rows = (
         await ftwListRows(from, to, await ftwScope(principal))
@@ -969,7 +978,7 @@ export const attendanceSyncRoutes = new Elysia({
     async ({ query, principal, status }) => {
       const { from, to } = query;
       const span = rangeDays(from, to);
-      if (span < 1 || span > MAX_RANGE_DAYS) return status(422, invalidRange);
+      if (!inRangeLimit(span)) return status(422, invalidRange);
 
       return {
         rows: await attendanceRows(from, to, await attendanceScope(principal)),
@@ -998,7 +1007,7 @@ export const attendanceSyncRoutes = new Elysia({
     async ({ body, principal, status }) => {
       const { from, to } = body;
       const span = rangeDays(from, to);
-      if (span < 1 || span > MAX_RANGE_DAYS) return status(422, invalidRange);
+      if (!inRangeLimit(span)) return status(422, invalidRange);
 
       const rows = (
         await attendanceRows(from, to, await attendanceScope(principal))
