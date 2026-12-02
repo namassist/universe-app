@@ -439,6 +439,12 @@ API's paged list query, and the export takes the same filters. Perangkat
 shows only the date chip; the other filters wait for Tap mentah. Live has no
 filters. The tables below are the state before the move.
 
+**View switch moved to the title (2026-12-02).** The `Segmented` now sits in
+the `PageTitle`, right of the title as on Unit No-Operator, and the view is
+in the URL as `?view=devices` / `?view=live` (Tap mentah is the default and
+writes nothing), so a copied link opens on the same view with its filters.
+Live shows no toolbar at all.
+
 **Views:** a `Segmented` control switches between "Tap mentah", "Perangkat" and "Live", each with its own table.
 
 | View       | Columns                                                                   |
@@ -612,15 +618,15 @@ the client; in the URL.
 
 These controls look like filters, but they pick **which table or board** is shown. Turning them into removable chips would let someone "remove" the page they are on.
 
-| Page                  | Control                                 | Why it is not a filter                                     |
-| --------------------- | --------------------------------------- | ---------------------------------------------------------- |
-| Monitoring tap        | Segmented Tap mentah / Perangkat / Live | Each option renders a different table                      |
-| Fleet allocation      | Segmented Plan / Actual (`?mode`)       | Different page content                                     |
-| Leaderboard           | Unit-type tabs                          | Changes the columns and the podium                         |
-| Leaderboard           | Period kind (Minggu / Bulan / Kustom)   | The kind is how the period value is entered, not a filter  |
-| Report                | Report cards                            | Picks the report, and with it the columns                  |
-| List pages with pages | Rows per page                           | Pagination, not a filter                                   |
-| Several tables        | Column sorting (Attendance, FTW, Audit) | Sorting. Could sync to the URL later, but it is not a chip |
+| Page                  | Control                                           | Why it is not a filter                                     |
+| --------------------- | ------------------------------------------------- | ---------------------------------------------------------- |
+| Monitoring tap        | Segmented Tap mentah / Perangkat / Live (`?view`) | Each option renders a different table                      |
+| Fleet allocation      | Segmented Plan / Actual (`?mode`)                 | Different page content                                     |
+| Leaderboard           | Unit-type tabs                                    | Changes the columns and the podium                         |
+| Leaderboard           | Period kind (Minggu / Bulan / Kustom)             | The kind is how the period value is entered, not a filter  |
+| Report                | Report cards                                      | Picks the report, and with it the columns                  |
+| List pages with pages | Rows per page                                     | Pagination, not a filter                                   |
+| Several tables        | Column sorting (Attendance, FTW, Audit)           | Sorting. Could sync to the URL later, but it is not a chip |
 
 ### 3.2 Card boards with the same filter pattern (not tables)
 

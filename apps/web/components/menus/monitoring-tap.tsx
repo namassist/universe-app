@@ -33,6 +33,7 @@ import {
   type QuerySpecs,
 } from "@/lib/table-filter-query";
 import { useUrlFilters } from "@/lib/use-url-filters";
+import { useUrlTab } from "@/lib/use-url-tab";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Pagination, usePageFor } from "@/components/ui/pagination";
@@ -77,6 +78,9 @@ const TAP_QUERY: QuerySpecs = {
   machine: { kind: "list", param: "ip" },
 };
 
+/** The views, in the `view` parameter so a copied link opens on the same one. */
+const VIEWS = ["taps", "devices", "live"] as const;
+
 /** The one field the machines view reads: its counts are of a day too. */
 const DAY_ONLY = new Set(["date"]);
 
@@ -96,7 +100,7 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const [per, setPer] = React.useState("50");
-  const [view, setView] = React.useState<"taps" | "devices" | "live">("taps");
+  const [view, setView] = useUrlTab("view", VIEWS, "taps");
   const canW = mode === "manage";
   const queryClient = useQueryClient();
 
@@ -296,55 +300,59 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle title={menuLabel(t, "monitoring-tap")} sub={t.mtSub} />
+      {/* Beside the title, not in the toolbar: it picks the table, and the
+          toolbar holds what narrows it. */}
+      <PageTitle title={menuLabel(t, "monitoring-tap")} sub={t.mtSub}>
+        <Segmented role="group" aria-label={t.mtView}>
+          <SegmentedButton
+            active={view === "taps"}
+            onClick={() => setView("taps")}
+          >
+            {t.mtRawTaps}
+          </SegmentedButton>
+          {/* Not a report but an instrument: it answers "is anything down
+              right now", which is only worth asking while a muster runs. */}
+          <SegmentedButton
+            active={view === "devices"}
+            onClick={() => setView("devices")}
+          >
+            {t.mtDevices}
+          </SegmentedButton>
+          {/* A testing instrument: it holds a socket open, so it lives
+              behind its own tab rather than on by default. */}
+          <SegmentedButton
+            active={view === "live"}
+            onClick={() => setView("live")}
+          >
+            {t.cmLive}
+          </SegmentedButton>
+        </Segmented>
+      </PageTitle>
 
       <Panel>
-        <TableToolbar>
-          <Segmented role="group" aria-label={t.mtView} className="flex-none">
-            <SegmentedButton
-              active={view === "taps"}
-              onClick={() => setView("taps")}
-            >
-              {t.mtRawTaps}
-            </SegmentedButton>
-            {/* Not a report but an instrument: it answers "is anything down
-                right now", which is only worth asking while a muster runs. */}
-            <SegmentedButton
-              active={view === "devices"}
-              onClick={() => setView("devices")}
-            >
-              {t.mtDevices}
-            </SegmentedButton>
-            {/* A testing instrument: it holds a socket open, so it lives
-                behind its own tab rather than on by default. */}
-            <SegmentedButton
-              active={view === "live"}
-              onClick={() => setView("live")}
-            >
-              {t.cmLive}
-            </SegmentedButton>
-          </Segmented>
-          {/* The live log is not a day's list: nothing to filter. */}
-          {view !== "live" ? (
+        {/* The live log is not a day's list: nothing to filter, nothing to
+            export, so no toolbar at all. */}
+        {view !== "live" ? (
+          <TableToolbar>
             <ToolbarFilters
               fields={shownFields}
               value={shownFilters}
               onChange={setShownFilters}
               today={today}
             />
-          ) : null}
-          {view === "taps" ? (
-            <ToolbarActions>
-              {/* Every filtered tap, not the page on screen. */}
-              <ToolbarExport
-                rows={data?.total ?? 0}
-                formats={["xlsx"]}
-                busy={exporting}
-                onExport={exportExcel}
-              />
-            </ToolbarActions>
-          ) : null}
-        </TableToolbar>
+            {view === "taps" ? (
+              <ToolbarActions>
+                {/* Every filtered tap, not the page on screen. */}
+                <ToolbarExport
+                  rows={data?.total ?? 0}
+                  formats={["xlsx"]}
+                  busy={exporting}
+                  onExport={exportExcel}
+                />
+              </ToolbarActions>
+            ) : null}
+          </TableToolbar>
+        ) : null}
 
         {view === "live" ? (
           <LiveView

@@ -56,6 +56,9 @@ Missing a color? Add a token to **both** dark and light blocks in
   the field model in `lib/table-filter.ts` and the URL sync in
   `lib/use-url-filters.ts`. The tables still to move, and the API work some
   of them wait on, are listed in `table-filter-inventory.md`.
+- View switches (a `Segmented` that picks which table is shown) sit in the
+  `PageTitle`, right of the title, not in the toolbar: Unit No-Operator
+  (Plan / Actual) and Monitoring Tap (Tap mentah / Perangkat / Live).
 - Icons: lucide-react only.
 - Display walls (`app/display/*`) are dark-only (`data-theme="dark"` on the
   shell), so tokens there always resolve to their dark values. A fleet wall's

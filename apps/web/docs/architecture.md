@@ -97,6 +97,12 @@ nowhere.
   sent, so a new result set starts at page 1 whether a chip or a followed
   link changed it. The parameters are specified in
   `apps/api/docs/table-filter-api.md`.
+- A page with tabs that pick the table (not filters) can keep the tab in the
+  URL the same way, so a copied link opens on it: `useUrlTab(key, tabs,
+fallback)` (`lib/use-url-tab.ts`, pure parts in `lib/url-tab.ts` with a
+  `bun test`). An unknown value reads as the default, the default is left
+  out of the URL, and the filters' parameters are left where they are.
+  Monitoring Tap uses it (`?view=taps|devices|live`).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never
   add one. The fit-to-work menu, its history sub-page, and the attendance
