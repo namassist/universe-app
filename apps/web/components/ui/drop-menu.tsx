@@ -19,6 +19,11 @@ function DropMenuWrap({
   children: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
+  /* A click that travelled through this subtree in React's tree — which a
+     portal's content does (an AsyncSelect panel lives in <body>) even though
+     it is outside this div in the DOM. Cleared after the dispatch, so a click
+     whose propagation was stopped before `document` cannot linger. */
+  const clickedInTree = React.useRef(false);
 
   React.useEffect(() => {
     if (!open) return;
@@ -27,7 +32,10 @@ function DropMenuWrap({
       // target removed itself (a list item that swaps the menu for the next
       // step, a button that hides itself) still counts as inside — and a
       // self-removing button elsewhere still counts as outside.
-      if (ref.current && !e.composedPath().includes(ref.current)) onClose();
+      const inside =
+        clickedInTree.current ||
+        (ref.current !== null && e.composedPath().includes(ref.current));
+      if (!inside) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
@@ -41,7 +49,16 @@ function DropMenuWrap({
   }, [open, onClose]);
 
   return (
-    <div ref={ref} className={cn("relative", className)}>
+    <div
+      ref={ref}
+      onClickCapture={() => {
+        clickedInTree.current = true;
+        setTimeout(() => {
+          clickedInTree.current = false;
+        });
+      }}
+      className={cn("relative", className)}
+    >
       {children}
     </div>
   );
