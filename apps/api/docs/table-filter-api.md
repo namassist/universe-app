@@ -386,9 +386,14 @@ picker adds the department to a name two departments share.
    (the export change, and the Report header rule), and `docs/domain-map.md`
    for the Tickets endpoint change.~~ Done 2026-12-01; the convention is also
    rule 8 in `rules.md`.
-7. `database-reviewer` on the `IN`/`NOT IN` queries. All the filtered id columns
-   are already indexed (`employees_department_id_idx`,
-   `roster_documents_department_id_idx`, …).
+7. ~~`database-reviewer` on the `IN`/`NOT IN` queries.~~ Done 2026-12-02. The
+   SQL held (NULLs kept by "none of", no `IN ()`, wildcards escaped, scope
+   ANDed first, count and page on one where). Not every filtered id column was
+   indexed: migration `0068` adds `tickets_printer_id_idx`,
+   `units_department_id_idx`, `units_model_id_idx`, `units_simper_code_id_idx`
+   and `employees_simper_type_id_idx`. The review also found Tiket and
+   Monitoring tap unscoped; they now follow the caller's scope (owner,
+   2026-12-02, `docs/prd.md`).
 
 ## 4. Tests each endpoint needs
 
