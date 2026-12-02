@@ -16,8 +16,13 @@ const DATE: Filter = {
   value: { from: "2026-10-30", to: "2026-10-30" },
 };
 const SHIFT: Filter = { key: "shift", op: "any", value: ["day"] };
-const DEPT: Filter = { key: "department", op: "any", value: ["d-1"] };
-const POSITION: Filter = { key: "position", op: "any", value: ["p-1"] };
+/* Departments and positions are sent by id, and the API checks each as a
+   uuid, so one that is not shaped like one never leaves the page. */
+const D1 = "0b6c1d3e-1111-4a2b-8c3d-000000000001";
+const D2 = "0b6c1d3e-1111-4a2b-8c3d-000000000002";
+const P1 = "5f2e9a10-2222-4b3c-9d4e-000000000001";
+const DEPT: Filter = { key: "department", op: "any", value: [D1] };
+const POSITION: Filter = { key: "position", op: "any", value: [P1] };
 
 describe("reportQuery", () => {
   test("a per-shift report sends its date and shift", () => {
@@ -34,7 +39,7 @@ describe("reportQuery", () => {
   test("the today-only report keeps its department, never a position", () => {
     expect(
       reportQuery("induction-operators", [DATE, SHIFT, DEPT, POSITION])
-    ).toEqual({ department: ["d-1"] });
+    ).toEqual({ department: [D1] });
   });
 
   test("Final Validation sends its positions, by id", () => {
@@ -43,8 +48,8 @@ describe("reportQuery", () => {
     ).toEqual({
       date: "2026-10-30",
       shift: "day",
-      department: ["d-1"],
-      position: ["p-1"],
+      department: [D1],
+      position: [P1],
     });
   });
 
@@ -60,12 +65,23 @@ describe("reportQuery", () => {
       reportQuery("operator-no-ftw", [
         DATE,
         SHIFT,
-        { key: "department", op: "none", value: ["d-1", "d-2"] },
+        { key: "department", op: "none", value: [D1, D2] },
       ])
     ).toEqual({
       date: "2026-10-30",
       shift: "day",
-      departmentNot: ["d-1", "d-2"],
+      departmentNot: [D1, D2],
     });
+  });
+
+  test("an id not shaped like a uuid is left out, not sent for a 422", () => {
+    expect(
+      reportQuery("final-validation", [
+        DATE,
+        SHIFT,
+        { key: "department", op: "any", value: ["d-1", D1] },
+        { key: "position", op: "any", value: ["p-1"] },
+      ])
+    ).toEqual({ date: "2026-10-30", shift: "day", department: [D1] });
   });
 });
