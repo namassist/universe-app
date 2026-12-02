@@ -21,11 +21,11 @@ import {
 } from "@/lib/table-filter";
 import { cn } from "@/lib/utils";
 
+import { AsyncSelect } from "./async-select";
 import { Button } from "./button";
 import { Calendar, useRangeLabels } from "./calendar";
 import { Checkbox } from "./checkbox";
 import { Input } from "./input";
-import { Select } from "./select";
 
 /* Isi popover satu filter Table Toolbar: judul kolom, operator (select native
    bila lebih dari satu), nilai sesuai tipe, lalu Terapkan. Draft hidup di
@@ -134,20 +134,18 @@ function FilterEditor({
       </div>
 
       {ops.length > 1 ? (
-        <Select
-          aria-label={t.ttOperator}
+        <AsyncSelect
+          ariaLabel={t.ttOperator}
           wrapperClassName="mb-2"
           value={draft.op}
-          onChange={(e) =>
-            setDraft(withOp(field, draft, e.target.value as FilterOp))
-          }
-        >
-          {ops.map((op) => (
-            <option key={op} value={op}>
-              {opName(t, field, op)}
-            </option>
-          ))}
-        </Select>
+          onChange={(o) => {
+            if (o) setDraft(withOp(field, draft, o.value as FilterOp));
+          }}
+          options={ops.map((op) => ({
+            value: op,
+            label: opName(t, field, op),
+          }))}
+        />
       ) : null}
 
       {needsValue(draft.op) ? (

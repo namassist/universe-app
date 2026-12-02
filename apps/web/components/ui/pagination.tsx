@@ -5,7 +5,7 @@ import * as React from "react";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-import { Select } from "./select";
+import { AsyncSelect } from "./async-select";
 
 /* Tombol halaman (pg) */
 function PageButton({
@@ -116,19 +116,16 @@ function Pagination({
     <div className={cn("flex items-center gap-5", className)}>
       <div className="flex items-center gap-2 text-xs text-(--text-tertiary)">
         {t.rppLabel}
-        <Select
+        <AsyncSelect
           value={per}
-          onChange={(e) => onPer(e.target.value)}
-          aria-label={t.rppLabel}
-          wrapperClassName="w-auto"
-          className="h-8 w-auto rounded-lg px-2 pr-8"
-        >
-          {perOptions.map((o) => (
-            <option key={o} value={o}>
-              {o}
-            </option>
-          ))}
-        </Select>
+          onChange={(o) => {
+            if (o) onPer(o.value);
+          }}
+          ariaLabel={t.rppLabel}
+          wrapperClassName="w-[76px]"
+          className="h-8 rounded-lg px-2"
+          options={perOptions.map((o) => ({ value: o, label: o }))}
+        />
       </div>
       <div className="flex items-center gap-2">
         <PageButton
