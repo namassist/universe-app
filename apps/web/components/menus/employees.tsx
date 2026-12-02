@@ -80,6 +80,13 @@ const EMPLOYEE_QUERY: QuerySpecs = {
     uuid: true,
     emptyParam: "simperTypeEmpty",
   },
+  simperCode: {
+    kind: "list",
+    param: "simperCodeId",
+    uuid: true,
+    emptyParam: "simperCodeEmpty",
+  },
+  simperExp: { kind: "range", from: "simperExpFrom", to: "simperExpTo" },
 };
 
 /** A catalogue's active rows as a filter's choices. */
@@ -100,6 +107,9 @@ function simperVariant(exp: string): BadgeVariant {
 
 /**
  * The employee register.
+ *
+ * Most recently edited first, active and standby alike, the inactive last —
+ * the API's order, kept as it comes (owner, 2026-12-02).
  *
  * The Table Toolbar's filters are served by the API rather than applied to a
  * full list here (design D12): the search has to reach the joined catalogue
@@ -127,11 +137,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const departments = useQuery(masterQueryOptions("departemen", true));
   const positions = useQuery(masterQueryOptions("jabatan", true));
   const simperTypes = useQuery(masterQueryOptions("simper", true));
+  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
   /* A choice in the URL is checked against its field's options, so the list
      waits for them rather than asking once unfiltered and again filtered. */
-  const optionsSettled = [departments, positions, simperTypes].every(
-    (c) => !c.isPending
-  );
+  const optionsSettled = [
+    departments,
+    positions,
+    simperTypes,
+    simperCodes,
+  ].every((c) => !c.isPending);
 
   const fields = React.useMemo<FilterField[]>(() => {
     const deptName = new Map(
@@ -181,8 +195,23 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
         nullable: true,
         options: choices(simperTypes.data),
       },
+      /* Either end may be left open, as on Koreksi Roster: up to today is
+         every permit already expired. */
+      {
+        key: "simperExp",
+        label: t.empFSimperExp,
+        type: "date",
+        openEnded: true,
+      },
+      {
+        key: "simperCode",
+        label: t.empFSimperCode,
+        type: "multi",
+        nullable: true,
+        options: choices(simperCodes.data),
+      },
     ];
-  }, [t, departments.data, positions.data, simperTypes.data]);
+  }, [t, departments.data, positions.data, simperTypes.data, simperCodes.data]);
   const [filters, setUrlFilters] = useUrlFilters(fields);
   const query = filtersToQuery(filters, EMPLOYEE_QUERY) as EmployeeQuery | null;
 
@@ -331,7 +360,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                       <button
                         type="button"
                         onClick={() => router.push(`${base}/${r.nik}`)}
-                        className="cursor-pointer font-semibold text-inherit hover:underline"
+                        className="cursor-pointer text-left font-semibold text-inherit hover:underline"
                       >
                         {r.name}
                       </button>

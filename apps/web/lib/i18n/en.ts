@@ -182,6 +182,8 @@ export const en: Dict = {
   empDel: "Delete",
   empEmptyB: "Try another keyword or clear the filters.",
   empResetF: "Clear search & filters",
+  empFSimperExp: "SIMPER expiry",
+  empFSimperCode: "SIMPER code",
   empSumB: "employees",
   rppLabel: "Rows per page",
   pgPrev: "Previous page",

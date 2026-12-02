@@ -148,8 +148,10 @@ Note: when the table is empty, the page checks the other filters with the shift 
 
 **Moved to the Table Toolbar (2026-12-01).** Fields: search, department,
 position (by id; a shared name carries its department), status, SIMPER type
-(`kosong` for none); in the URL, and the export takes the same query. The
-table below is the state before the move.
+(`kosong` for none); in the URL, and the export takes the same query. Added
+2026-12-02: Exp. SIMPER (open-ended date range) and Kode SIMPER (`kosong` for
+none). Rows come most recently edited first, inactive last. The table below
+is the state before the move.
 
 **Columns:** Nama · NIK · Departemen · Posisi · SIMPER · Status · Aksi.
 

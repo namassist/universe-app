@@ -3521,7 +3521,16 @@ filters leave. The choices come from the master catalogues, as the
 department list already did, so a role without a catalogue grant sees those
 fields with no options. **Employees** (2026-12-01): search, department, position (by id, with the
 department beside a name two departments share), status and SIMPER type
-(with "kosong"); the export writes the rows the filters leave. **Roster
+(with "kosong"); the export writes the rows the filters leave. Added
+2026-12-02 (owner): **Exp. SIMPER**, an open-ended date range as on Roster
+corrections, so "up to today" lists the expired permits; and **Kode SIMPER**,
+the qualification codes a person holds (any of, none of, or "kosong" for
+someone who holds none). **The register reads most recently edited first**,
+active and standby mixed by that alone, with the inactive at the bottom.
+"Edited" is `employees.updated_at`, stamped when an admin saves the form
+(skills included), changes the photo, or an import changes the row; the
+system's own standby for an induction hold does not count. The export keeps
+its NIK order. **Roster
 data** (2026-12-01): search, department, status and the period as a month. **Roster corrections** (2026-12-01): search, an
 open-ended date range, department, status (in force or withdrawn) and the
 code a day was corrected to. It still opens on the last seven days, but only

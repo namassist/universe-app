@@ -180,6 +180,8 @@ export const id = {
   empDel: "Hapus",
   empEmptyB: "Coba kata kunci lain atau bersihkan filter.",
   empResetF: "Bersihkan pencarian & filter",
+  empFSimperExp: "Exp. SIMPER",
+  empFSimperCode: "Kode SIMPER",
   empSumB: "karyawan",
   rppLabel: "Baris per halaman",
   pgPrev: "Halaman sebelumnya",
