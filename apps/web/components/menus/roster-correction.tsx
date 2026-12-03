@@ -2,17 +2,35 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Plus, Search, Undo2 } from "lucide-react";
+
+import { ROSTER_CODES } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
+import { masterQueryOptions } from "@/lib/queries/master";
 import {
   rosterCorrectionsQueryOptions,
   rosterCorrectionsRoot,
+  type RosterCorrectionQuery,
   type RosterCorrectionRow,
 } from "@/lib/queries/roster-corrections";
+import { siteDay } from "@/lib/site-clock";
+import {
+  canClear,
+  clearFilters,
+  type Filter,
+  type FilterField,
+} from "@/lib/table-filter";
+import { filtersToQuery, type QuerySpecs } from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import {
@@ -22,18 +40,8 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
+import { Pagination, usePageFor } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -43,6 +51,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
 /** The site's calendar day, `YYYY-MM-DD` — the browser is on site time. */
@@ -51,6 +60,25 @@ const localDay = (offsetDays = 0) => {
   d.setDate(d.getDate() + offsetDays);
   return d.toLocaleDateString("sv-SE");
 };
+
+/**
+ * Which API parameter each toolbar field speaks
+ * (`apps/api/docs/table-filter-api.md` §2.4).
+ */
+const CORRECTION_QUERY: QuerySpecs = {
+  q: { kind: "search" },
+  date: { kind: "range", from: "from", to: "to" },
+  department: { kind: "list", param: "departmentId", uuid: true },
+  status: {
+    kind: "pair",
+    param: "revoked",
+    values: { active: false, revoked: true },
+  },
+  toCode: { kind: "list", param: "toCode" },
+};
+
+/** The window the list opens on: the last seven days, onwards. */
+const OPENING_DAYS = 7;
 
 const stamp = (iso: string) =>
   new Date(iso).toLocaleString("id-ID", {
@@ -78,15 +106,82 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
   const canW = mode === "manage";
   const router = useRouter();
 
-  const [q, setQ] = React.useState("");
-  const needle = React.useDeferredValue(q.trim());
-  const [from, setFrom] = React.useState(() => localDay(-7));
-  const [to, setTo] = React.useState("");
-  const listQ = useQuery(
-    rosterCorrectionsQueryOptions({ q: needle, from, to })
+  const [per, setPer] = React.useState("25");
+
+  /* Read from the catalogue; a role without it gets no department field
+     rather than one with nothing to choose. */
+  const departments = useQuery(masterQueryOptions("departemen", true));
+  const fields = React.useMemo<FilterField[]>(
+    () => [
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.rcSearch,
+      },
+      /* Either end may be left open: "since last week" is the usual ask. */
+      { key: "date", label: t.rcThDate, type: "date", openEnded: true },
+      {
+        key: "department",
+        label: t.thDept,
+        type: "multi",
+        hidden: !departments.data?.length,
+        options: (departments.data ?? []).map((d) => ({
+          value: d.id,
+          label: d.name,
+        })),
+      },
+      {
+        key: "status",
+        label: t.thStatus,
+        type: "multi",
+        options: [
+          { value: "active", label: t.rcStActive },
+          { value: "revoked", label: t.rcStRevoked },
+        ],
+      },
+      {
+        key: "toCode",
+        label: t.rcThToCode,
+        type: "multi",
+        options: ROSTER_CODES.map((code) => ({ value: code, label: code })),
+      },
+    ],
+    [t, departments.data]
   );
-  const rows = React.useMemo(() => listQ.data ?? [], [listQ.data]);
-  const pg = usePagination(rows, "25");
+  /* Opens on the last week, as it always has; removing that chip means every
+     date (`useUrlFilters`, `initial`). Read once, so midnight does not move
+     a window somebody is reading. */
+  const [opening] = React.useState<Filter[]>(() => [
+    {
+      key: "date",
+      op: "range",
+      value: { from: localDay(-OPENING_DAYS), to: null },
+    },
+  ]);
+  const [filters, setFilters] = useUrlFilters(fields, { initial: opening });
+
+  const filtered = filtersToQuery(filters, CORRECTION_QUERY);
+  /* Paged by the API: a month is several hundred corrections. Another filter or page size is
+     another result set, which starts at page 1 however it came about. */
+  const [page, setPage] = usePageFor(`${JSON.stringify(filtered)}|${per}`);
+  const query = filtered
+    ? ({ ...filtered, page, pageSize: Number(per) } as RosterCorrectionQuery)
+    : null;
+
+  const listQ = useQuery({
+    ...rosterCorrectionsQueryOptions(query),
+    placeholderData: keepPreviousData,
+    /* A department in the URL is checked against the catalogue. */
+    enabled: !departments.isPending,
+  });
+  const rows = listQ.data?.rows ?? [];
+  const total = listQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / Number(per)));
+  const range = total
+    ? `${(page - 1) * Number(per) + 1}–${Math.min(total, page * Number(per))}`
+    : "0";
 
   const [revokeTarget, setRevokeTarget] =
     React.useState<RosterCorrectionRow | null>(null);
@@ -131,32 +226,14 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.rcListT}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.rcSearch}
-              aria-label={t.rcSearch}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Input
-              type="date"
-              className="w-[160px]"
-              aria-label={t.rcFrom}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-            <Input
-              type="date"
-              className="w-[160px]"
-              aria-label={t.rcTo}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+        </TableToolbar>
 
         {rows.length ? (
           <Table>
@@ -176,7 +253,7 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r) => (
+              {rows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="font-mono whitespace-nowrap tabular-nums">
                     {r.date}
@@ -235,20 +312,30 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
             body={
               listQ.isError ? errorMessage(listQ.error, t.loginErr) : t.rcEmptyB
             }
-          />
+          >
+            {!listQ.isError && canClear(fields, filters) ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => setFilters(clearFilters(fields))}
+              >
+                {t.ttClearAllFilters}
+              </Button>
+            ) : null}
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.rcSumA} <b>{pg.range}</b> {t.rcSumB} <b>{pg.total}</b> {t.rcSumC}
+            {t.rcSumA} <b>{range}</b> {t.rcSumB} <b>{total}</b> {t.rcSumC}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
+            page={page}
+            pageCount={pageCount}
+            onPage={setPage}
+            per={per}
             perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            onPer={setPer}
           />
         </PanelFoot>
       </Panel>

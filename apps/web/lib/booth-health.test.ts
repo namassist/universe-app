@@ -3,7 +3,10 @@ import { describe, expect, test } from "bun:test";
 import {
   boothHealthView,
   isBoothProblem,
-  matchesReadiness,
+  READINESS_OPTIONS,
+  readinessTags,
+  type BoothHealth,
+  type Readiness,
 } from "./booth-health";
 import { id } from "./i18n/id";
 
@@ -45,24 +48,14 @@ describe("how a booth's health reads on screen", () => {
   });
 });
 
-describe("the readiness filter on the registry page", () => {
-  const active = (
-    health: Parameters<typeof matchesReadiness>[0]["health"]
-  ) => ({
-    active: true,
-    health,
-  });
-
-  test("no filter shows every machine, inactive ones included", () => {
-    expect(matchesReadiness({ active: false, health: "unchecked" }, "")).toBe(
-      true
-    );
-    expect(matchesReadiness(active("offline"), "")).toBe(true);
-  });
+describe("the readiness tags the registry page filters on", () => {
+  const active = (health: BoothHealth) => ({ active: true, health });
+  const has = (health: BoothHealth, tag: Readiness) =>
+    readinessTags(active(health)).includes(tag);
 
   test("ready is the machine and its printer both answering, nothing else", () => {
-    expect(matchesReadiness(active("ready"), "ready")).toBe(true);
-    expect(matchesReadiness(active("printer_offline"), "ready")).toBe(false);
+    expect(readinessTags(active("ready"))).toEqual(["ready"]);
+    expect(has("printer_offline", "ready")).toBe(false);
   });
 
   test("problem gathers every way a tap does not become a slip", () => {
@@ -73,30 +66,48 @@ describe("the readiness filter on the registry page", () => {
       "no_printer",
       "unchecked",
     ] as const)
-      expect(matchesReadiness(active(h), "problem")).toBe(true);
-    expect(matchesReadiness(active("ready"), "problem")).toBe(false);
+      expect(has(h, "problem")).toBe(true);
+    expect(has("ready", "problem")).toBe(false);
   });
 
   /* The two halves of "online salah satu" are kept apart: they send a
      technician to different devices. */
   test("a dead machine and a dead printer are separate choices", () => {
-    expect(matchesReadiness(active("offline"), "offline")).toBe(true);
-    expect(matchesReadiness(active("printer_offline"), "offline")).toBe(false);
-    expect(matchesReadiness(active("printer_offline"), "printer_offline")).toBe(
-      true
-    );
+    expect(has("offline", "offline")).toBe(true);
+    expect(has("printer_offline", "offline")).toBe(false);
+    expect(has("printer_offline", "printer_offline")).toBe(true);
   });
 
   test("a missing or switched-off printer is one choice — a setting, not an outage", () => {
-    expect(matchesReadiness(active("no_printer"), "setting")).toBe(true);
-    expect(matchesReadiness(active("printer_inactive"), "setting")).toBe(true);
-    expect(matchesReadiness(active("printer_offline"), "setting")).toBe(false);
+    expect(has("no_printer", "setting")).toBe(true);
+    expect(has("printer_inactive", "setting")).toBe(true);
+    expect(has("printer_offline", "setting")).toBe(false);
+  });
+
+  test("a machine not yet probed is its own choice, and a problem", () => {
+    expect(readinessTags(active("unchecked"))).toEqual([
+      "problem",
+      "unchecked",
+    ]);
   });
 
   /* An inactive machine is not probed, so it has no readiness to match. */
-  test("any readiness choice leaves inactive machines out", () => {
-    const off = { active: false, health: "ready" as const };
-    for (const f of ["ready", "problem", "offline", "unchecked"] as const)
-      expect(matchesReadiness(off, f)).toBe(false);
+  test("an inactive machine carries no readiness at all", () => {
+    expect(readinessTags({ active: false, health: "ready" })).toEqual([]);
+    expect(readinessTags({ active: false, health: "offline" })).toEqual([]);
+  });
+
+  test("every tag is offered, the four details under one heading", () => {
+    expect(READINESS_OPTIONS.map((o) => o.value)).toEqual([
+      "ready",
+      "problem",
+      "offline",
+      "printer_offline",
+      "setting",
+      "unchecked",
+    ]);
+    expect(
+      READINESS_OPTIONS.filter((o) => o.detail).map((o) => o.value)
+    ).toEqual(["offline", "printer_offline", "setting", "unchecked"]);
   });
 });

@@ -27,6 +27,8 @@ import {
   integrationClientsQueryOptions,
   type IntegrationClientRow,
 } from "@/lib/queries/integration-clients";
+import { filterRows } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -39,14 +41,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -56,8 +51,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
+import { integrationAccess, integrationFields } from "./integration-filters";
 import {
   defaultValidity,
   siteToday,
@@ -107,7 +104,17 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
   const canW = mode === "manage";
 
   const listQ = useQuery(integrationClientsQueryOptions());
-  const rows = listQ.data ?? [];
+  const entries = React.useMemo(() => listQ.data ?? [], [listQ.data]);
+  const today = siteToday();
+
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link.
+     The status is the badge's verdict on the site's day. */
+  const fields = React.useMemo(() => integrationFields(t), [t]);
+  const [filters, setFilters] = useUrlFilters(fields);
+  const rows = React.useMemo(
+    () => filterRows(entries, filters, integrationAccess(today)),
+    [entries, filters, today]
+  );
   const live = rows.filter((r) => !r.revokedAt).length;
 
   const [adding, setAdding] = React.useState(false);
@@ -284,7 +291,6 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
   }
 
   const renewPending = redate.isPending || rotate.isPending;
-  const today = siteToday();
   const addProblemKey = validityProblem(validity, today);
   const addProblem = addProblemKey ? t[addProblemKey] : null;
   const renewProblemKey = renew ? validityProblem(renew.validity, today) : null;
@@ -338,9 +344,14 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.igListT}</ToolbarTitle>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={today}
+          />
+        </TableToolbar>
 
         {rows.length ? (
           <Table>
@@ -466,7 +477,11 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
             icon={<Search className="text-(--color-primary-bright)" />}
             title={listQ.isError ? t.igLoadFail : t.noResTitle}
             body={
-              listQ.isError ? errorMessage(listQ.error, t.loginErr) : t.igEmptyB
+              listQ.isError
+                ? errorMessage(listQ.error, t.loginErr)
+                : entries.length
+                  ? t.empEmptyB
+                  : t.igEmptyB
             }
           />
         )}

@@ -299,7 +299,9 @@ do not jitter.
 The console is a sidebar plus topbar shell (`components/layout/*`) around menu
 pages. A menu page is a stack of `PageTitle` then one or more `Panel`s. A
 list page is `Panel` → `Toolbar` (title left, controls right, wrapping) →
-`Table` → `PanelFoot` (summary left, pagination or actions right). Forms are a
+`Table` → `PanelFoot` (summary left, pagination or actions right). A list
+that filters uses `TableToolbar` in place of `Toolbar` (see _Table Toolbar_
+below). Forms are a
 `Panel` of `Field`s. Spacing follows Tailwind's 4px scale: 24px inside a
 panel, 20px inside a card, 20px between a toolbar or footer and the table, and
 8 to 12px between controls.
@@ -439,6 +441,43 @@ row of 12px uppercase labels with wide tracking on the Console Blue
 `--gradient-thead` wash, with its ends rounded to the control radius. Code and
 number cells use mono, and `NameCell` and `IOCell` carry identity and time
 pairs.
+
+### Table Toolbar
+
+The filter row above a list (`components/ui/table-toolbar.tsx`, owner
+2026-12-01). It has two zones. The left zone wraps, and holds **Tambah
+Filter**, then one chip per filter, then **Hapus semua**. The right zone
+keeps the table's actions, such as **Export ▾**. The panel carries no table
+title beside it.
+
+- **Controls:** 36px tall, 10px radius, the hover fill with a
+  `--border-btn-secondary` hairline, 13px text. When open, the border turns
+  cyan at 45% on the info fill.
+- **Chip:** `Field operator value` with a separate × button. The field is
+  semibold, the operator tertiary, and the value semibold Cyan Bright, cut
+  at 220px with an ellipsis. Two short choices read in full
+  (`Mining, HSE`); longer ones read as the first and a count (`Mining +2`).
+  Text values are quoted. A locked chip shows a lock and has no ×. A required
+  chip at its default hides its ×, because removing it would change nothing.
+- **Popover:** a `DropMenu` hung from the start of its trigger, 8px below
+  it, with a 25px backdrop blur. It is nudged back inside the viewport, and
+  rises in on open. The field picker and the editors are 284px wide; the
+  two-month calendar sizes to itself.
+- **Editor:** field name, then the operator as a native `Select` (only when
+  there is more than one; otherwise its name sits beside the field), then
+  the value. Text uses an `Input`. A choice list uses checkboxes with row
+  counts, and a search when there are more than five options. A date uses
+  `Calendar`. The footer holds a hint (`3 dipilih`, the range, or the span
+  limit in danger text), **Kosongkan** for choices, and **Terapkan**, which
+  stays disabled until the draft can apply.
+- **Calendar:** Monday first; days after `max` are disabled; today is
+  ringed. The range runs on the info fill, with solid cyan ends. Presets sit
+  above the calendar. Two months show side by side, or one below 620px. A
+  `month` field shows a grid of twelve months.
+- **Export menu:** 180px wide, right-aligned. It starts with the row count,
+  then one row per format with a tile in the badge tokens: XLSX success, CSV
+  info, PDF danger. With no rows every format is disabled, and a footer says
+  why.
 
 ### Dialogs
 

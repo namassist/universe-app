@@ -15,12 +15,7 @@ import {
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
-import {
-  boothHealthView,
-  matchesReadiness,
-  READINESS_FILTERS,
-  type ReadinessFilter,
-} from "@/lib/booth-health";
+import { boothHealthView } from "@/lib/booth-health";
 import { menuLabel, useI18n } from "@/lib/i18n";
 import {
   fingerprintMachinesKey,
@@ -28,6 +23,10 @@ import {
   type FingerprintMachineRow,
 } from "@/lib/queries/fingerprint-machines";
 import { printersQueryOptions } from "@/lib/queries/printers";
+import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -41,17 +40,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -61,9 +50,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
 import { NetcheckDialog } from "./fingerprint-netcheck-dialog";
+import { fingerprintAccess, fingerprintFields } from "./register-filters";
 
 /**
  * The same IPv4 shape the API enforces, checked here only so a typo is caught
@@ -90,9 +85,10 @@ export function FingerprintMachinesMenu({ mode }: { mode: AccessMode }) {
   const printersQ = useQuery(printersQueryOptions());
   const entries = React.useMemo(() => listQ.data ?? [], [listQ.data]);
 
-  const [q, setQ] = React.useState("");
-  const [stF, setStF] = React.useState("");
-  const [rdF, setRdF] = React.useState<ReadinessFilter>("");
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link.
+     Kesiapan is the column's own verdict, so the two never disagree. */
+  const fields = React.useMemo(() => fingerprintFields(t), [t]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
   const [dlgOpen, setDlgOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<FingerprintMachineRow | null>(
     null
@@ -207,18 +203,17 @@ export function FingerprintMachinesMenu({ mode }: { mode: AccessMode }) {
       pushToast("error", t.mdBulkDel, errorMessage(error, t.loginErr)),
   });
 
-  const rows = entries.filter((r) => {
-    if (stF === "1" && !r.active) return false;
-    if (stF === "0" && r.active) return false;
-    if (!matchesReadiness(r, rdF)) return false;
-    const needle = q.trim().toLowerCase();
-    if (!needle) return true;
-    return (
-      r.name.toLowerCase().includes(needle) ||
-      r.ip.toLowerCase().includes(needle)
-    );
-  });
+  const rows = React.useMemo(
+    () => filterRows(entries, filters, fingerprintAccess),
+    [entries, filters]
+  );
   const pg = usePagination(rows, "25");
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   // Resolved against the filtered list, so a machine ticked before a filter
   // hid it never reaches a request.
@@ -319,89 +314,52 @@ export function FingerprintMachinesMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{menuLabel(t, "mesin-fingerprint")}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-60"
-              placeholder={t.mdSearchPh}
-              aria-label={t.mdSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              wrapperClassName="w-[160px]"
-              value={stF}
-              onChange={(e) => setStF(e.target.value)}
-              aria-label={t.allStatus}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-            {/* The same verdict as the Kesiapan column and the wall, so a
-                filtered list never disagrees with either. */}
-            <Select
-              wrapperClassName="w-[200px]"
-              value={rdF}
-              onChange={(e) => setRdF(e.target.value as ReadinessFilter)}
-              aria-label={t.mfReadiness}
-            >
-              <option value="">{t.mfAllReadiness}</option>
-              {READINESS_FILTERS.slice(0, 2).map((f) => (
-                <option key={f.value} value={f.value}>
-                  {t[f.label]}
-                </option>
-              ))}
-              <optgroup label={t.mfProblemDetail}>
-                {READINESS_FILTERS.slice(2).map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {t[f.label]}
-                  </option>
-                ))}
-              </optgroup>
-            </Select>
-            {/* Appended so the controls before them keep their place when a
-                selection appears and disappears. */}
-            {canW && selectedRows.length ? (
-              <>
-                <Button
-                  variant="secondary"
-                  disabled={bulkActive.isPending}
-                  onClick={() =>
-                    bulkActive.mutate({
-                      ids: selectedRows.map((r) => r.id),
-                      active: true,
-                    })
-                  }
-                >
-                  <Power />
-                  {t.mfBulkOn}
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={bulkActive.isPending}
-                  onClick={() =>
-                    bulkActive.mutate({
-                      ids: selectedRows.map((r) => r.id),
-                      active: false,
-                    })
-                  }
-                >
-                  <PowerOff />
-                  {t.mfBulkOff}
-                </Button>
-                <Button
-                  variant="destructive"
-                  onClick={() => setBulkDelOpen(true)}
-                >
-                  <Trash2 />
-                  {t.mdBulkDel} ({selectedRows.length})
-                </Button>
-              </>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+          {/* Only while a selection is held: the bulk actions on it. */}
+          {canW && selectedRows.length ? (
+            <ToolbarActions>
+              <Button
+                variant="secondary"
+                disabled={bulkActive.isPending}
+                onClick={() =>
+                  bulkActive.mutate({
+                    ids: selectedRows.map((r) => r.id),
+                    active: true,
+                  })
+                }
+              >
+                <Power />
+                {t.mfBulkOn}
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={bulkActive.isPending}
+                onClick={() =>
+                  bulkActive.mutate({
+                    ids: selectedRows.map((r) => r.id),
+                    active: false,
+                  })
+                }
+              >
+                <PowerOff />
+                {t.mfBulkOff}
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => setBulkDelOpen(true)}
+              >
+                <Trash2 />
+                {t.mdBulkDel} ({selectedRows.length})
+              </Button>
+            </ToolbarActions>
+          ) : null}
+        </TableToolbar>
 
         {rows.length ? (
           <Table>
@@ -619,29 +577,26 @@ export function FingerprintMachinesMenu({ mode }: { mode: AccessMode }) {
             label={t.mfTicketPrinter}
             htmlFor="mf-printer"
           >
-            <Select
+            <AsyncSelect
               id="mf-printer"
               value={fPrinterId}
-              onChange={(e) => setFPrinterId(e.target.value)}
-            >
-              <option value="">{t.bhNoPrinter}</option>
-              {(printersQ.data ?? [])
-                /* A printer already claimed by another booth is left out: one
-                   printer belongs to one machine, and offering a taken one
-                   would only produce a 409 after the click. */
-                .filter(
-                  (pr) =>
-                    (pr.active || pr.id === fPrinterId) &&
-                    !entries.some(
-                      (m) => m.printerId === pr.id && m.id !== editing?.id
-                    )
-                )
-                .map((pr) => (
-                  <option key={pr.id} value={pr.id}>
-                    {pr.name} — {pr.ip}
-                  </option>
-                ))}
-            </Select>
+              onChange={(o) => setFPrinterId(o?.value ?? "")}
+              options={[
+                { value: "", label: t.bhNoPrinter },
+                ...(printersQ.data ?? [])
+                  /* A printer already claimed by another booth is left out:
+                     one printer belongs to one machine, and offering a taken
+                     one would only produce a 409 after the click. */
+                  .filter(
+                    (pr) =>
+                      (pr.active || pr.id === fPrinterId) &&
+                      !entries.some(
+                        (m) => m.printerId === pr.id && m.id !== editing?.id
+                      )
+                  )
+                  .map((pr) => ({ value: pr.id, label: pr.name, sub: pr.ip })),
+              ]}
+            />
           </Field>
           <DialogActions>
             <Button

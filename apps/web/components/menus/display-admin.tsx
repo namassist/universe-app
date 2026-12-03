@@ -45,7 +45,11 @@ import {
 } from "@/lib/queries/devices";
 import { fleetsQueryOptions } from "@/lib/queries/fleets";
 import { deviceRunTextsKey } from "@/lib/queries/run-texts";
+import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { cn } from "@/lib/utils";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -59,17 +63,8 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import {
   NameCell,
   Table,
@@ -80,10 +75,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
 import { DisplayUnitPicker } from "./display-unit-picker";
 import { splitUnitPicks, unitWallName } from "./display-unit-picks";
+import { displayAccess, displayFields } from "./register-filters";
+
+/** Colours are their own names — the wall shows them as written. */
+const RUNTEXT_COLOR_OPTIONS = RUNTEXT_COLORS.map((c) => ({
+  value: c,
+  label: c,
+}));
 
 /** A device's own ticker line. Same shape the API exchanges. */
 type CustomRunText = { text: string; color: RunTextColor };
@@ -152,22 +155,30 @@ export function DisplayAdminMenu({
     [unitOptionsQ.data]
   );
 
-  const [q, setQ] = React.useState("");
-  const [statusF, setStatusF] = React.useState("");
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link.
+     The search also finds a wall by the fleets and units its Tipe column
+     lists. */
+  const fields = React.useMemo(() => displayFields(t, kind), [t, kind]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const access = React.useMemo(
+    () => displayAccess((id) => fleetById.get(id)?.leaderCode),
+    [fleetById]
+  );
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: devicesKey(kind) });
 
-  const filtered = devices.filter((d) => {
-    const needle = q.trim().toLowerCase();
-    const okQ =
-      !needle ||
-      d.name.toLowerCase().includes(needle) ||
-      d.id.toLowerCase().includes(needle);
-    const okS = statusF === "" || d.active === (statusF === "1");
-    return okQ && okS;
-  });
+  const filtered = React.useMemo(
+    () => filterRows(devices, filters, access),
+    [devices, filters, access]
+  );
   const pg = usePagination(filtered, "5");
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   /* ------------------------------------------------------------ mutations */
 
@@ -556,28 +567,14 @@ export function DisplayAdminMenu({
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.dspListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-60"
-              placeholder={t.dspSearchPh}
-              aria-label={t.dspSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              wrapperClassName="w-[160px]"
-              aria-label={t.thStatus}
-              value={statusF}
-              onChange={(e) => setStatusF(e.target.value)}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+        </TableToolbar>
 
         {devicesQ.isPending ? (
           <TableSkeleton rows={5} />
@@ -808,11 +805,12 @@ export function DisplayAdminMenu({
                 htmlFor="dsp-subject"
                 helper={unitWall ? t.dspSubjectHelpUnit : t.dspSubjectHelpFleet}
               >
-                <Select
+                <AsyncSelect
                   id="dsp-subject"
                   value={fSubject}
-                  onChange={(e) => {
-                    const next = e.target.value as DisplaySubject;
+                  onChange={(o) => {
+                    if (!o) return;
+                    const next = o.value as DisplaySubject;
                     setFSubject(next);
                     setUnitErr(false);
                     if (next === "unit") {
@@ -823,10 +821,11 @@ export function DisplayAdminMenu({
                       setFSlideGrid("6x2");
                     }
                   }}
-                >
-                  <option value="fleet">{t.dspSubjectFleet}</option>
-                  <option value="unit">{t.dspSubjectUnit}</option>
-                </Select>
+                  options={[
+                    { value: "fleet", label: t.dspSubjectFleet },
+                    { value: "unit", label: t.dspSubjectUnit },
+                  ]}
+                />
               </Field>
             ) : null}
 
@@ -845,15 +844,18 @@ export function DisplayAdminMenu({
                       : t.dspLayoutHelpSlide
                 }
               >
-                <Select
+                <AsyncSelect
                   id="dsp-layout"
                   value={fLayout}
-                  onChange={(e) => setFLayout(e.target.value as DisplayLayout)}
-                >
-                  <option value="slideshow">{t.dspLayoutSlideshow}</option>
-                  <option value="monitor-2">{t.dspLayoutMonitor2}</option>
-                  <option value="monitor-4">{t.dspLayoutMonitor4}</option>
-                </Select>
+                  onChange={(o) => {
+                    if (o) setFLayout(o.value as DisplayLayout);
+                  }}
+                  options={[
+                    { value: "slideshow", label: t.dspLayoutSlideshow },
+                    { value: "monitor-2", label: t.dspLayoutMonitor2 },
+                    { value: "monitor-4", label: t.dspLayoutMonitor4 },
+                  ]}
+                />
               </Field>
             ) : null}
 
@@ -869,14 +871,17 @@ export function DisplayAdminMenu({
                     : t.dspCardHelpOverlay
                 }
               >
-                <Select
+                <AsyncSelect
                   id="dsp-card-layout"
                   value={fCardLayout}
-                  onChange={(e) => setFCardLayout(e.target.value as CardLayout)}
-                >
-                  <option value="overlay">{t.dspCardOverlay}</option>
-                  <option value="identity">{t.dspCardIdentity}</option>
-                </Select>
+                  onChange={(o) => {
+                    if (o) setFCardLayout(o.value as CardLayout);
+                  }}
+                  options={[
+                    { value: "overlay", label: t.dspCardOverlay },
+                    { value: "identity", label: t.dspCardIdentity },
+                  ]}
+                />
               </Field>
             ) : null}
 
@@ -888,14 +893,17 @@ export function DisplayAdminMenu({
                 htmlFor="dsp-slide-grid"
                 helper={t.dspSlideGridHelp}
               >
-                <Select
+                <AsyncSelect
                   id="dsp-slide-grid"
                   value={fSlideGrid}
-                  onChange={(e) => setFSlideGrid(e.target.value as SlideGrid)}
-                >
-                  <option value="6x2">{t.dspSlideGrid2}</option>
-                  <option value="6x3">{t.dspSlideGrid3}</option>
-                </Select>
+                  onChange={(o) => {
+                    if (o) setFSlideGrid(o.value as SlideGrid);
+                  }}
+                  options={[
+                    { value: "6x2", label: t.dspSlideGrid2 },
+                    { value: "6x3", label: t.dspSlideGrid3 },
+                  ]}
+                />
               </Field>
             ) : null}
 
@@ -1111,20 +1119,16 @@ export function DisplayAdminMenu({
                         value={r.text}
                         onChange={(e) => updateRT(i, { text: e.target.value })}
                       />
-                      <Select
+                      <AsyncSelect
                         wrapperClassName="w-[130px] flex-none"
-                        aria-label={fmt(t.dspColorN, { n: i + 1 })}
+                        ariaLabel={fmt(t.dspColorN, { n: i + 1 })}
                         value={r.color}
-                        onChange={(e) =>
-                          updateRT(i, { color: e.target.value as RunTextColor })
-                        }
-                      >
-                        {RUNTEXT_COLORS.map((c) => (
-                          <option key={c} value={c}>
-                            {c}
-                          </option>
-                        ))}
-                      </Select>
+                        onChange={(o) => {
+                          if (o)
+                            updateRT(i, { color: o.value as RunTextColor });
+                        }}
+                        options={RUNTEXT_COLOR_OPTIONS}
+                      />
                       <span
                         className="inline-block size-3 flex-none rounded-full"
                         style={{ background: COLOR_VAL[r.color] }}

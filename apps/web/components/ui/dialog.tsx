@@ -1,11 +1,28 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/utils";
 
+const noSubscribe = () => () => {};
+
+/** False while rendering on the server and hydrating, true after. */
+function useMounted(): boolean {
+  return React.useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false
+  );
+}
+
 /* Dialog G2-overlay: scrim blur + kartu nyaris opaque.
-   Tutup lewat klik scrim atau Escape (ditangani provider halaman). */
+   Tutup lewat klik scrim atau Escape (ditangani provider halaman).
+
+   Dirender ke <body> lewat portal. `fixed` tidak lepas dari induk yang punya
+   `backdrop-filter`, `filter` atau `transform` — `glass-panel` punya — jadi
+   dialog di dalam Panel terkurung di kotak panel dan z-index-nya kalah dari
+   elemen di luar panel (foto di Detail Karyawan). */
 function Dialog({
   open,
   onClose,
@@ -28,8 +45,10 @@ function Dialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
+  const mounted = useMounted();
+
+  if (!open || !mounted) return null;
+  return createPortal(
     <div
       role="presentation"
       onClick={(e) => {
@@ -50,7 +69,8 @@ function Dialog({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

@@ -23,17 +23,7 @@
  * roster from then on; seating the person today is a manual placement.
  */
 
-import {
-  and,
-  desc,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  isNull,
-  lte,
-  or,
-} from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import type { RosterCode, SessionPrincipal } from "@universe/contracts";
@@ -41,12 +31,21 @@ import type { RosterCode, SessionPrincipal } from "@universe/contracts";
 import { requireAuth } from "../auth/macro";
 import { scopeWhere } from "../auth/scope";
 import { db, isUniqueViolation, schema } from "../db";
+import {
+  emptyFilter,
+  inFilter,
+  rangeFilter,
+  searchFilter,
+} from "../list-filter";
+import { anyOf, pageOf, paging, search, Uuid } from "./list-filter";
 import { reconcileInductionHolds } from "../induction-hold";
 import { rosterDayInForce } from "../roster-in-force";
 import { localDate } from "../scheduler";
 import {
   ErrorSchema,
   RosterCodeSchema,
+  RosterCodeUnion,
+  RosterCorrectionPageSchema,
   RosterCorrectionSchema,
   ValidationIssuesSchema,
 } from "./schemas";
@@ -60,8 +59,6 @@ const creator = alias(schema.users, "correction_creator");
 const revoker = alias(schema.users, "correction_revoker");
 
 const LIVE_INDEX = "roster_corrections_live_idx";
-/** The list is a working screen, not an archive; the newest are what matter. */
-const LIST_LIMIT = 500;
 /** A picker, not a register: enough to find somebody by name or NIK. */
 const PEOPLE_LIMIT = 20;
 
@@ -200,34 +197,59 @@ export const rosterCorrectionRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
-      const rows = await correctionQuery()
-        .where(
-          and(
-            await scopeOf(principal),
-            query.from ? gte(fix.date, query.from) : undefined,
-            query.to ? lte(fix.date, query.to) : undefined,
-            needle
-              ? or(
-                  ilike(emp.nik, `%${needle}%`),
-                  ilike(emp.name, `%${needle}%`)
-                )
-              : undefined
-          )
-        )
-        .orderBy(desc(fix.date), desc(fix.createdAt))
-        .limit(LIST_LIMIT);
-      return rows.map(toWire);
+      /* Paged rather than cut: a month is several hundred corrections, and a
+         cut list hid the oldest of a wide range without saying so. */
+      const { page, pageSize, offset } = pageOf(query);
+      // Scope first: a filter only narrows what the caller may already see.
+      const where = and(
+        await scopeOf(principal),
+        rangeFilter(fix.date, query.from, query.to),
+        inFilter(emp.departmentId, query.departmentId, query.departmentIdNot),
+        query.revoked === undefined
+          ? undefined
+          : emptyFilter(fix.revokedAt, !query.revoked),
+        inFilter(fix.toCode, query.toCode, query.toCodeNot),
+        searchFilter([emp.nik, emp.name], query.q, query.qNot)
+      );
+      const [rows, [counted]] = await Promise.all([
+        correctionQuery()
+          .where(where)
+          /* `id` last: one submission writes its rows with one creation
+             time, and without a tiebreak they could trade places between
+             two page requests — one row twice, another never. */
+          .orderBy(desc(fix.date), desc(fix.createdAt), desc(fix.id))
+          .limit(pageSize)
+          .offset(offset),
+        /* The same joins as the rows, so the count is of what they list. */
+        db
+          .select({ total: count() })
+          .from(fix)
+          .innerJoin(emp, eq(emp.id, fix.employeeId))
+          .innerJoin(dpt, eq(dpt.id, emp.departmentId))
+          .innerJoin(creator, eq(creator.id, fix.createdBy))
+          .where(where),
+      ]);
+      return {
+        rows: rows.map(toWire),
+        total: counted?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "roster-correction", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
+        ...search(),
         from: t.Optional(t.String({ format: "date" })),
         to: t.Optional(t.String({ format: "date" })),
+        ...anyOf("departmentId", Uuid),
+        /** `true` for the withdrawn, `false` for those still in force. */
+        revoked: t.Optional(t.Boolean()),
+        ...anyOf("toCode", RosterCodeUnion),
+        ...paging(),
       }),
       response: {
-        200: t.Array(RosterCorrectionSchema),
+        200: RosterCorrectionPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
@@ -246,7 +268,6 @@ export const rosterCorrectionRoutes = new Elysia({
   .get(
     "/people",
     async ({ query, principal }) => {
-      const needle = query.q.trim();
       const cell = and(
         eq(day.employeeId, emp.id),
         eq(day.date, query.date),
@@ -265,7 +286,7 @@ export const rosterCorrectionRoutes = new Elysia({
         .where(
           and(
             await scopeOf(principal),
-            or(ilike(emp.nik, `%${needle}%`), ilike(emp.name, `%${needle}%`))
+            searchFilter([emp.nik, emp.name], query.q)
           )
         )
         .orderBy(emp.name)

@@ -3,15 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Download,
-  Pencil,
-  Plus,
-  Rows3,
-  Search,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { Pencil, Plus, Rows3, Search, Trash2, Upload } from "lucide-react";
 
 import {
   UNIT_KIND_LABELS,
@@ -32,6 +24,11 @@ import {
   recordUnitKind,
   type MasterRecord,
 } from "@/lib/queries/master";
+import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter, type FilterField } from "@/lib/table-filter";
+import { filtersToQuery, queryToParams } from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -45,17 +42,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -65,7 +52,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
+
+import { MASTER_QUERY, masterRowAccess } from "./master-filter";
 
 /**
  * The ten lookup catalogues, through one component and one route (design D3).
@@ -233,8 +228,76 @@ export function MasterMenu({
   const listQ = useQuery(masterQueryOptions(cat));
   const entries = React.useMemo(() => listQ.data ?? [], [listQ.data]);
 
-  const [q, setQ] = React.useState("");
-  const [stF, setStF] = React.useState("");
+  /**
+   * The Table Toolbar's fields, per catalogue: the search, the owner where
+   * there is one, the columns only one catalogue has, and the status. They
+   * live in the URL, so a filtered list is a link.
+   */
+  const fields = React.useMemo<FilterField[]>(
+    () => [
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.mdSearchPh,
+      },
+      ...(parent
+        ? [
+            {
+              key: "owner",
+              label: menuLabel(t, parent.kind),
+              type: "multi" as const,
+              options: (parentQ.data ?? []).map((o) => ({
+                value: o.id,
+                label: parentLabel(o.id),
+              })),
+            },
+          ]
+        : []),
+      ...(cat === "jenis-unit"
+        ? [
+            {
+              key: "unitKind",
+              label: t.mdUnitKind,
+              type: "multi" as const,
+              options: UNIT_KINDS.map((k) => ({
+                value: k,
+                label: UNIT_KIND_LABELS[k],
+              })),
+            },
+          ]
+        : []),
+      ...(cat === "jabatan"
+        ? [
+            {
+              key: "fleet",
+              label: t.mdFleet,
+              type: "multi" as const,
+              options: [
+                { value: "yes", label: t.mdFleetYes },
+                { value: "no", label: t.mdFleetNo },
+              ],
+            },
+          ]
+        : []),
+      {
+        key: "status",
+        label: t.thStatus,
+        type: "multi",
+        options: [
+          { value: "on", label: t.stAktif },
+          { value: "off", label: t.stNonaktif },
+        ],
+      },
+    ],
+    [t, cat, parent, parentQ.data, parentLabel]
+  );
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const access = React.useMemo(
+    () => masterRowAccess(parentLabel),
+    [parentLabel]
+  );
 
   const [dlgOpen, setDlgOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<MasterRecord | null>(null);
@@ -244,8 +307,6 @@ export function MasterMenu({
   const [fParent, setFParent] = React.useState("");
   const [fFleet, setFFleet] = React.useState(false);
   const [fKind, setFKind] = React.useState<UnitKind>("other");
-  /** Toolbar filter: which owner's rows to show. `""` is all of them. */
-  const [parentF, setParentF] = React.useState("");
   const [fActive, setFActive] = React.useState(true);
   const [errName, setErrName] = React.useState(false);
   const [errParent, setErrParent] = React.useState(false);
@@ -405,7 +466,13 @@ export function MasterMenu({
       // fetchBlob, not Eden: Treaty decodes an unrecognised body as text and
       // mangles every invalid UTF-8 byte, so the workbook downloads and then
       // refuses to open (lib/api.ts).
-      const blob = await fetchBlob(`/v1/master/${cat}/export`);
+      // The rows the filters leave, as the list shows them.
+      const query = filtersToQuery(filters, MASTER_QUERY);
+      if (!query) return;
+      const params = queryToParams(query).toString();
+      const blob = await fetchBlob(
+        `/v1/master/${cat}/export${params ? `?${params}` : ""}`
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -422,24 +489,17 @@ export function MasterMenu({
     }
   }
 
-  const rows = entries.filter((r) => {
-    if (stF === "1" && !r.active) return false;
-    if (stF === "0" && r.active) return false;
-    // A department belongs to one company and a position to one department, so
-    // "show me one owner's rows" is the question this list is most often opened
-    // with once there is more than one company on site.
-    if (parentF && recordParentId(r) !== parentF) return false;
-    const needle = q.trim().toLowerCase();
-    if (!needle) return true;
-    return cols.some((c) =>
-      // The owner column holds an id; searching it would match nothing a person
-      // could have typed, so it is searched by the name that is on screen.
-      (c.key === "parent" ? parentLabel(valueOf(r, c.key)) : valueOf(r, c.key))
-        .toLowerCase()
-        .includes(needle)
-    );
-  });
+  const rows = React.useMemo(
+    () => filterRows(entries, filters, access),
+    [entries, filters, access]
+  );
   const pg = usePagination(rows);
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   // The header checkbox governs the page, not the whole filtered set: ticking
   // one box and silently arming a delete over rows on four other pages is the
@@ -549,45 +609,22 @@ export function MasterMenu({
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{catLabel}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.mdSearchPh}
-              aria-label={t.mdSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            {parent ? (
-              <Select
-                wrapperClassName="w-[220px]"
-                value={parentF}
-                onChange={(e) => setParentF(e.target.value)}
-                aria-label={menuLabel(t, parent.kind)}
-              >
-                <option value="">{`${t.allPrefix} ${menuLabel(t, parent.kind)}`}</option>
-                {(parentQ.data ?? []).map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {parentLabel(o.id)}
-                  </option>
-                ))}
-              </Select>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+          <ToolbarActions>
+            {/* First in a right-aligned row, so the controls after it keep
+                their place when a selection appears and disappears. */}
+            {canW && selectedRows.length ? (
+              <Button variant="destructive" onClick={() => setBulkOpen(true)}>
+                <Trash2 />
+                {t.mdBulkDel} ({selectedRows.length})
+              </Button>
             ) : null}
-            <Select
-              wrapperClassName="w-[160px]"
-              value={stF}
-              onChange={(e) => setStF(e.target.value)}
-              aria-label={t.allStatus}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-            <Button variant="secondary" onClick={exportSheet}>
-              <Download />
-              {t.export}
-            </Button>
             {/* A page of its own, as the account import is: the flow carries
                 two tables and should not push this list off the screen. */}
             {canW ? (
@@ -599,16 +636,13 @@ export function MasterMenu({
                 {t.udbImport}
               </Button>
             ) : null}
-            {/* Appended rather than prepended so the controls either side keep
-                their position when a selection appears and disappears. */}
-            {canW && selectedRows.length ? (
-              <Button variant="destructive" onClick={() => setBulkOpen(true)}>
-                <Trash2 />
-                {t.mdBulkDel} ({selectedRows.length})
-              </Button>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+            <ToolbarExport
+              rows={rows.length}
+              formats={["xlsx"]}
+              onExport={exportSheet}
+            />
+          </ToolbarActions>
+        </TableToolbar>
 
         {rows.length ? (
           <Table>
@@ -772,46 +806,39 @@ export function MasterMenu({
                   {t.mdFleetHint}
                 </ToggleRow>
               ) : c.key === "unitKind" ? (
-                <Select
+                <AsyncSelect
                   id="md-f-unitKind"
                   value={fKind}
-                  onChange={(e) => setFKind(e.target.value as UnitKind)}
-                >
-                  {UNIT_KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {UNIT_KIND_LABELS[k]}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) => {
+                    if (o) setFKind(o.value as UnitKind);
+                  }}
+                  options={UNIT_KINDS.map((k) => ({
+                    value: k,
+                    label: UNIT_KIND_LABELS[k],
+                  }))}
+                />
               ) : c.key === "parent" ? (
-                <Select
+                <AsyncSelect
                   id="md-f-parent"
                   value={fParent}
                   // Set once, at creation. Changing it would move every
                   // employee filed under this row to somewhere nobody chose,
                   // and the API refuses it regardless.
                   disabled={Boolean(editing)}
-                  onChange={(e) => setFParent(e.target.value)}
-                >
-                  <option value="">{t.mdPickParent}</option>
-                  {(parentQ.data ?? []).map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {parentLabel(o.id)}
-                    </option>
-                  ))}
-                </Select>
+                  placeholder={t.mdPickParent}
+                  onChange={(o) => setFParent(o?.value ?? "")}
+                  options={(parentQ.data ?? []).map((o) => ({
+                    value: o.id,
+                    label: parentLabel(o.id),
+                  }))}
+                />
               ) : c.kind === "select" ? (
-                <Select
+                <AsyncSelect
                   id={`md-f-${c.key}`}
                   value={fieldValue(c.key)}
-                  onChange={(e) => setFieldValue(c.key, e.target.value)}
-                >
-                  {(c.opts ?? []).map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </Select>
+                  onChange={(o) => setFieldValue(c.key, o?.value ?? "")}
+                  options={(c.opts ?? []).map((o) => ({ value: o, label: o }))}
+                />
               ) : (
                 <Input
                   id={`md-f-${c.key}`}

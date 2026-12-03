@@ -39,7 +39,9 @@ the definition — when they disagree, the code wins. Change flow: edit
   the row), status, department, position, mess, blood type, MCU result, and
   an optional `email` (a company `@ungguldinamika.co.id` address, lowercased,
   not unique; the Users form copies it into an account, docs/prd.md →
-  _Accounts and roles_).
+  _Accounts and roles_), and `updated_at`, when an admin last changed the
+  record (form, photo or import; not the induction hold's status flip). The
+  register sorts on it.
 - `employee_skills` — employee × SIMPER code; what units they may operate.
 
 **Fleet**

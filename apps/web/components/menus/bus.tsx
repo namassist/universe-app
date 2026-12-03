@@ -13,6 +13,7 @@ import {
   busUnitsQueryOptions,
   type BusScheduleRow,
 } from "@/lib/queries/bus-schedules";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -33,7 +34,6 @@ import {
   Toolbar,
   ToolbarTitle,
 } from "@/components/ui/panel";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -261,22 +261,17 @@ export function BusMenu({ mode }: { mode: AccessMode }) {
           >
             {/* The unit a schedule belongs to is fixed once set: moving it would
                 be a different bus, which is a delete and a create. */}
-            <Select
+            <AsyncSelect
               id="bs-unit"
               value={fUnitId}
               disabled={!!editing}
-              onChange={(e) => setFUnitId(e.target.value)}
-            >
-              {editing ? (
-                <option value={editing.unitId}>{editing.unitCode}</option>
-              ) : (
-                available.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.code}
-                  </option>
-                ))
-              )}
-            </Select>
+              onChange={(o) => setFUnitId(o?.value ?? "")}
+              options={
+                editing
+                  ? [{ value: editing.unitId, label: editing.unitCode }]
+                  : available.map((u) => ({ value: u.id, label: u.code }))
+              }
+            />
           </Field>
           <Field className="mt-4" label={t.mdJam} htmlFor="bs-at">
             <Input

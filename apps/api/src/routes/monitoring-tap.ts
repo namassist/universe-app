@@ -16,12 +16,17 @@
  * and remain the archive.
  */
 
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql, type SQL } from "drizzle-orm";
+import type { PgSelect } from "drizzle-orm/pg-core";
 import ExcelJS from "exceljs";
-import { Elysia, t } from "elysia";
+import { Elysia, t, type Static } from "elysia";
 
 import { requireAuth } from "../auth/macro";
+import { nikInScope } from "../auth/scope";
 import { db, schema } from "../db";
+import { localDate } from "../scheduler";
+import { emptyFilter, inFilter, searchFilter } from "../list-filter";
+import { anyOf, emptiness, pageOf, paging, search, Uuid } from "./list-filter";
 import {
   ActiveListenOneSchema,
   DeviceStatusListSchema,
@@ -37,29 +42,81 @@ import {
   stopListening,
 } from "../live-listener";
 
-/** A page of taps, newest first — the end a supervisor reads. */
-const PAGE = 500;
+/**
+ * The taps of one site day: from its midnight up to, not including, the next.
+ * A tap keeps fractions of a second, so `<= 23:59:59` would drop one in the
+ * day's last second. Postgres reads `24:00:00` as the next midnight, as
+ * `derive.ts` relies on.
+ */
+const onDay = (date: string) =>
+  and(
+    gte(schema.deviceTaps.at, `${date} 00:00:00`),
+    lt(schema.deviceTaps.at, `${date} 24:00:00`)
+  );
 
 /**
- * Taps for a date, named and placed.
- *
- * Joined to the register and the machine list rather than stored with names:
- * a tap is a fact about a moment, and a person renamed or a machine moved
- * afterwards must not rewrite what the machine said.
+ * The list's filters, shared by the list and its export so the two cannot
+ * drift (`docs/table-filter-api.md` §2.6). The machine is asked for by the
+ * address it answers on, which is what a tap records.
  */
-async function tapsOn(date: string, q?: string) {
-  const rows = await db
-    .select({
-      nik: schema.deviceTaps.nik,
-      at: schema.deviceTaps.at,
-      direction: schema.deviceTaps.direction,
-      verified: schema.deviceTaps.verified,
-      ip: schema.deviceTaps.ip,
-      machine: schema.fingerprintMachines.name,
-      name: schema.employees.name,
-      department: schema.departments.name,
-    })
-    .from(schema.deviceTaps)
+const TapListQuery = t.Object({
+  date: t.Optional(t.String()),
+  ...search(),
+  ...anyOf("departmentId", Uuid),
+  ...emptiness("department"),
+  direction: t.Optional(t.Union([t.Literal("in"), t.Literal("out")])),
+  ...anyOf("ip", t.String({ format: "ipv4" })),
+  /** The list's page; the export ignores it and writes every tap. */
+  ...paging(),
+});
+type TapFilters = Static<typeof TapListQuery>;
+
+/**
+ * The taps the list and the export are about: the day, then the filters.
+ *
+ * Every filter is in the query rather than applied to a page of rows, so the
+ * page, its total and the export are all of the same set.
+ *
+ * Scope first (owner, 2026-12-02): a caller scoped to one department sees
+ * that department's taps, and asking for another department's id finds
+ * nothing rather than widening the view.
+ */
+function tapsWhere(
+  scope: SQL,
+  date: string,
+  query: TapFilters
+): SQL | undefined {
+  return and(
+    scope,
+    onDay(date),
+    searchFilter(
+      [
+        schema.deviceTaps.nik,
+        schema.employees.name,
+        schema.fingerprintMachines.name,
+      ],
+      query.q,
+      query.qNot
+    ),
+    /* The register's department, by left join: a NIK it does not know has
+       none, and stays in "none of" and answers "empty". */
+    inFilter(
+      schema.employees.departmentId,
+      query.departmentId,
+      query.departmentIdNot,
+      { nullable: true }
+    ),
+    emptyFilter(schema.employees.departmentId, query.departmentEmpty),
+    query.direction
+      ? eq(schema.deviceTaps.direction, query.direction)
+      : undefined,
+    inFilter(schema.deviceTaps.ip, query.ip, query.ipNot)
+  );
+}
+
+/** The joins the filters read: a tap's person and its machine. */
+const tapsJoined = <T extends PgSelect>(select: T) =>
+  select
     .leftJoin(
       schema.fingerprintMachines,
       eq(schema.fingerprintMachines.ip, schema.deviceTaps.ip)
@@ -68,37 +125,72 @@ async function tapsOn(date: string, q?: string) {
     .leftJoin(
       schema.departments,
       eq(schema.departments.id, schema.employees.departmentId)
-    )
-    .where(
-      and(
-        gte(schema.deviceTaps.at, `${date} 00:00:00`),
-        lte(schema.deviceTaps.at, `${date} 23:59:59`)
-      )
-    )
-    .orderBy(desc(schema.deviceTaps.at))
-    .limit(PAGE);
+    );
 
-  const needle = q?.trim().toLowerCase();
-  return rows
-    .filter(
-      (r) =>
-        !needle ||
-        r.nik.includes(needle) ||
-        (r.name ?? "").toLowerCase().includes(needle) ||
-        (r.machine ?? "").toLowerCase().includes(needle)
-    )
-    .map((r) => ({
-      nik: r.nik,
-      name: r.name,
-      department: r.department,
-      at: r.at,
-      direction: r.direction,
-      verified: r.verified,
-      ip: r.ip,
-      /* A machine that has since been removed from the registry still recorded
-         this tap; its address is what we have left to call it. */
-      machine: r.machine ?? r.ip,
-    }));
+/** How many taps the filters match, on every page. */
+async function tapCount(
+  scope: SQL,
+  date: string,
+  query: TapFilters
+): Promise<number> {
+  const [row] = await tapsJoined(
+    db
+      .select({ n: sql<number>`count(*)::int` })
+      .from(schema.deviceTaps)
+      .$dynamic()
+  ).where(tapsWhere(scope, date, query));
+  return row?.n ?? 0;
+}
+
+/**
+ * Taps for a date, named and placed, newest first: one page of them, or all
+ * of them for the export.
+ *
+ * Joined to the register and the machine list rather than stored with names:
+ * a tap is a fact about a moment, and a person renamed or a machine moved
+ * afterwards must not rewrite what the machine said.
+ */
+async function tapsOn(
+  scope: SQL,
+  date: string,
+  query: TapFilters,
+  page?: { pageSize: number; offset: number }
+) {
+  const ordered = tapsJoined(
+    db
+      .select({
+        nik: schema.deviceTaps.nik,
+        at: schema.deviceTaps.at,
+        direction: schema.deviceTaps.direction,
+        verified: schema.deviceTaps.verified,
+        ip: schema.deviceTaps.ip,
+        machine: schema.fingerprintMachines.name,
+        name: schema.employees.name,
+        department: schema.departments.name,
+      })
+      .from(schema.deviceTaps)
+      .$dynamic()
+  )
+    .where(tapsWhere(scope, date, query))
+    /* `id` last, so two taps of one instant cannot trade places between two
+       page requests. */
+    .orderBy(desc(schema.deviceTaps.at), desc(schema.deviceTaps.id));
+  const rows = await (page
+    ? ordered.limit(page.pageSize).offset(page.offset)
+    : ordered);
+
+  return rows.map((r) => ({
+    nik: r.nik,
+    name: r.name,
+    department: r.department,
+    at: r.at,
+    direction: r.direction,
+    verified: r.verified,
+    ip: r.ip,
+    /* A machine that has since been removed from the registry still recorded
+       this tap; its address is what we have left to call it. */
+    machine: r.machine ?? r.ip,
+  }));
 }
 
 type TapRow = Awaited<ReturnType<typeof tapsOn>>[number];
@@ -177,7 +269,7 @@ async function deviceStatusOn(date: string) {
     ),
     taps as (
       select ip, count(*)::int as taps from ${schema.deviceTaps}
-      where at >= ${`${date} 00:00:00`} and at <= ${`${date} 23:59:59`}
+      where at >= ${`${date} 00:00:00`} and at < ${`${date} 24:00:00`}
       group by ip
     )
     select m.ip, m.name, m.active,
@@ -218,25 +310,29 @@ export const monitoringTapRoutes = new Elysia({
 
   .get(
     "/",
-    async ({ query }) => {
-      const date = query.date ?? new Date().toISOString().slice(0, 10);
-      const rows = await tapsOn(date, query.q);
+    async ({ query, principal }) => {
+      const date = query.date || localDate(new Date());
+      /* Paged rather than cut: a muster day holds thousands of taps, and the
+         old five hundred row cut dropped the earliest without saying so. */
+      const { page, pageSize, offset } = pageOf(query);
+      const scope = await nikInScope(principal, schema.deviceTaps.nik);
 
-      /* Counted over the taps themselves rather than over the page, so the
-         headline does not change when somebody searches. */
-      const [totals] = await db
+      /* The headline is counted over the whole day rather than the filtered
+         set, so it does not change when somebody searches — the day the
+         caller may see, so a department caller counts their own. */
+      const headline = db
         .select({
           taps: sql<number>`count(*)::int`,
           people: sql<number>`count(distinct ${schema.deviceTaps.nik})::int`,
           machines: sql<number>`count(distinct ${schema.deviceTaps.ip})::int`,
         })
         .from(schema.deviceTaps)
-        .where(
-          and(
-            gte(schema.deviceTaps.at, `${date} 00:00:00`),
-            lte(schema.deviceTaps.at, `${date} 23:59:59`)
-          )
-        );
+        .where(and(scope, onDay(date)));
+      const [rows, total, [totals]] = await Promise.all([
+        tapsOn(scope, date, query, { pageSize, offset }),
+        tapCount(scope, date, query),
+        headline,
+      ]);
 
       return {
         date,
@@ -244,14 +340,14 @@ export const monitoringTapRoutes = new Elysia({
         people: totals?.people ?? 0,
         machines: totals?.machines ?? 0,
         rows,
+        total,
+        page,
+        pageSize,
       };
     },
     {
       auth: { menu: "monitoring-tap", mode: "view" },
-      query: t.Object({
-        date: t.Optional(t.String()),
-        q: t.Optional(t.String()),
-      }),
+      query: TapListQuery,
       response: {
         200: TapMonitorSchema,
         401: ErrorSchema,
@@ -263,9 +359,9 @@ export const monitoringTapRoutes = new Elysia({
 
   .get(
     "/live",
-    async () => {
+    async ({ principal }) => {
       /* Newest first and capped: this is a testing log, read while somebody
-         taps, not a report. */
+         taps, not a report. Only the people the caller may see. */
       const rows = await db
         .select({
           nik: schema.deviceLiveEvents.nik,
@@ -284,6 +380,7 @@ export const monitoringTapRoutes = new Elysia({
           schema.fingerprintMachines,
           eq(schema.fingerprintMachines.ip, schema.deviceLiveEvents.ip)
         )
+        .where(await nikInScope(principal, schema.deviceLiveEvents.nik))
         .orderBy(desc(schema.deviceLiveEvents.receivedAt))
         .limit(200);
 
@@ -372,7 +469,7 @@ export const monitoringTapRoutes = new Elysia({
   .get(
     "/devices",
     async ({ query }) => {
-      const date = query.date ?? new Date().toISOString().slice(0, 10);
+      const date = query.date || localDate(new Date());
       const rows = await deviceStatusOn(date);
 
       /* Only active machines are listed, and every one of them is collected
@@ -407,9 +504,10 @@ export const monitoringTapRoutes = new Elysia({
 
   .get(
     "/export",
-    async ({ query }) => {
-      const date = query.date ?? new Date().toISOString().slice(0, 10);
-      const rows = await tapsOn(date, query.q);
+    async ({ query, principal }) => {
+      const date = query.date || localDate(new Date());
+      const scope = await nikInScope(principal, schema.deviceTaps.nik);
+      const rows = await tapsOn(scope, date, query);
       return new Response(new Uint8Array(await tapWorkbook(rows)), {
         headers: {
           "content-type":
@@ -420,10 +518,7 @@ export const monitoringTapRoutes = new Elysia({
     },
     {
       auth: { menu: "monitoring-tap", mode: "view" },
-      query: t.Object({
-        date: t.Optional(t.String()),
-        q: t.Optional(t.String()),
-      }),
+      query: TapListQuery,
       detail: { summary: "The same taps, as a workbook" },
     }
   );

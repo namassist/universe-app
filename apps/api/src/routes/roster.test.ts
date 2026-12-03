@@ -244,6 +244,25 @@ describe("a span of it", () => {
     expect(counts(g)).toEqual({ N: 1 });
   });
 
+  /* The toolbar's "tidak berisi": everyone but the match, and the tally with
+     them. */
+  test("a search can leave the match out", async () => {
+    const all = await grid({ from: D1, to: D1 });
+    const g = await grid({ from: D1, to: D1, qNot: "990500004" });
+
+    expect(g.total).toBe(all.total - 1);
+    expect(g.rows.map((r) => r.nik)).not.toContain("990500004");
+    expect(counts(g).N ?? 0).toBe((counts(all).N ?? 0) - 1);
+  });
+
+  /* What is typed is what is looked for: `_` and `%` are characters, as in
+     every other search, not wildcards. */
+  test("a search takes `_` literally", async () => {
+    const g = await grid({ from: D1, to: D1, q: "99050000_" });
+
+    expect(g.total).toBe(0);
+  });
+
   test("a day the document has nothing for is empty, not an error", async () => {
     const g = await grid({ from: "1999-07-28", to: "1999-07-28" });
 

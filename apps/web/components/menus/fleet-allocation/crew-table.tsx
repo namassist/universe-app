@@ -18,7 +18,6 @@ import {
   ToolbarTitle,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -170,6 +169,18 @@ export function crewRows(board: PlanBoard | undefined): CrewRow[] {
     }))
     .sort((a, b) => a.crew[0]!.name.localeCompare(b.crew[0]!.name));
   return [...units, ...spares];
+}
+
+/** The shift filter's choices — the board and the crew table read the same
+    pairings, so they offer the same three. */
+export function shiftChoiceOptions(
+  t: Dict
+): { value: ShiftChoice; label: string }[] {
+  return [
+    { value: "all", label: t.faCrewShiftAll },
+    { value: "day", label: shiftKindLabel(t, "day") },
+    { value: "night", label: shiftKindLabel(t, "night") },
+  ];
 }
 
 /** How a fleet reads on screen: its leader's code, or the group's name. */
@@ -330,44 +341,46 @@ export function CrewTable({
           state), so the table would open filtered by whatever the last reader
           chose, with nothing on screen saying so. */}
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Select
-          autoComplete="off"
-          aria-label={t.faCrewKindAll}
+        <AsyncSelect
+          ariaLabel={t.faCrewKindAll}
           wrapperClassName="min-w-[150px] flex-1"
-          className="h-10 pr-9"
+          className="h-10"
           value={kindF}
-          onChange={(e) => setKindF(e.target.value)}
-        >
-          <option value="all">{t.faCrewKindAll}</option>
-          <option value="held">{t.faCrewHeld}</option>
-          <option value="spare">{t.faCrewSpare}</option>
-        </Select>
-        <Select
-          autoComplete="off"
-          aria-label={t.faCrewShiftAll}
+          onChange={(o) => {
+            if (o) setKindF(o.value);
+          }}
+          options={[
+            { value: "all", label: t.faCrewKindAll },
+            { value: "held", label: t.faCrewHeld },
+            { value: "spare", label: t.faCrewSpare },
+          ]}
+        />
+        <AsyncSelect
+          ariaLabel={t.faCrewShiftAll}
           wrapperClassName="min-w-[150px] flex-1"
-          className="h-10 pr-9"
+          className="h-10"
           value={shiftF}
-          onChange={(e) => setShiftF(e.target.value as ShiftChoice)}
-        >
-          <option value="all">{t.faCrewShiftAll}</option>
-          <option value="day">{shiftKindLabel(t, "day")}</option>
-          <option value="night">{shiftKindLabel(t, "night")}</option>
-        </Select>
+          onChange={(o) => {
+            if (o) setShiftF(o.value as ShiftChoice);
+          }}
+          options={shiftChoiceOptions(t)}
+        />
         {/* Vacancy is its own control now that the shift no longer removes
               units: the two read together as one sentence — "the morning
               shift, only the units nobody is on". */}
-        <Select
-          autoComplete="off"
-          aria-label={t.faCrewVacantAll}
+        <AsyncSelect
+          ariaLabel={t.faCrewVacantAll}
           wrapperClassName="min-w-[150px] flex-1"
-          className="h-10 pr-9"
+          className="h-10"
           value={vacantF}
-          onChange={(e) => setVacantF(e.target.value)}
-        >
-          <option value="all">{t.faCrewVacantAll}</option>
-          <option value="vacant">{t.faCrewVacantOnly}</option>
-        </Select>
+          onChange={(o) => {
+            if (o) setVacantF(o.value);
+          }}
+          options={[
+            { value: "all", label: t.faCrewVacantAll },
+            { value: "vacant", label: t.faCrewVacantOnly },
+          ]}
+        />
         <CheckFilter
           className="min-w-[150px] flex-1"
           label={t.faSkillFilter}

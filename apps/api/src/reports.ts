@@ -264,26 +264,47 @@ export function inductionOperatorRows(
     }));
 }
 
+/** A position a report can be narrowed to, and where it belongs. */
+export type PositionOption = { id: string; name: string; department: string };
+
+/** The positions asked for (any of) and refused (none of), by id. */
+export type PositionFilter = {
+  anyOf: readonly string[];
+  noneOf: readonly string[];
+};
+
+const optionOrder = (a: PositionOption, b: PositionOption) =>
+  a.name.localeCompare(b.name) || a.department.localeCompare(b.department);
+
 /**
- * A report narrowed to one position, and the positions it can be narrowed to
- * (owner, 2026-10-11).
+ * A report narrowed by position, and the positions it can be narrowed to
+ * (owner, 2026-10-11; several and "none of", `docs/table-filter-api.md` §2.7).
  *
- * The choices are read before the narrowing, so picking one never makes the
- * others vanish from the list; and only positions the rows actually hold are
- * offered, so every choice yields rows. A row with no position is never a
- * choice.
+ * By id, never by name: a name may hold a comma, which splits a query array,
+ * and two departments may each have a position of the same name. The choices
+ * are read before the narrowing, so picking one never makes the others vanish
+ * from the list; and only positions the rows actually hold are offered, so
+ * every choice yields rows. "None of" keeps a row whose position is unknown.
+ * A blank id means nothing, as on every list.
  */
-export function narrowToPosition<R extends { position?: string }>(
-  rows: R[],
-  position: string | null
-): { rows: R[]; positions: string[] } {
-  const positions = [
-    ...new Set(rows.map((r) => r.position ?? "").filter(Boolean)),
-  ].sort((a, b) => a.localeCompare(b));
-  return {
-    rows: position ? rows.filter((r) => r.position === position) : rows,
-    positions,
-  };
+export function narrowToPositions<R>(
+  rows: readonly R[],
+  positionOf: (row: R) => PositionOption | undefined,
+  filter: PositionFilter
+): { rows: R[]; positions: PositionOption[] } {
+  const offered = new Map<string, PositionOption>();
+  for (const row of rows) {
+    const position = positionOf(row);
+    if (position) offered.set(position.id, position);
+  }
+  const anyOf = new Set(filter.anyOf.filter(Boolean));
+  const noneOf = new Set(filter.noneOf.filter(Boolean));
+  const kept = rows.filter((row) => {
+    const id = positionOf(row)?.id;
+    if (anyOf.size && !(id && anyOf.has(id))) return false;
+    return !(id && noneOf.has(id));
+  });
+  return { rows: kept, positions: [...offered.values()].sort(optionOrder) };
 }
 
 /** Formations by leader code, then support, then no fleet. */

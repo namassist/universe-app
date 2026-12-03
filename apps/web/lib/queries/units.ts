@@ -2,24 +2,13 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api";
 
-/**
- * The value `departmentId` takes to mean "no department at all".
- *
- * Company-wide assets are a category worth filtering *for*, not an absence, and
- * a select cannot express "is null" with an id. No uuid can collide with it.
- */
-export const UNIT_UNASSIGNED = "none";
+/** The list's query as the API takes it (`apps/api/docs/table-filter-api.md` §2.2). */
+export type UnitQuery = NonNullable<
+  NonNullable<Parameters<typeof api.v1.units.get>[0]>["query"]
+>;
 
-export type UnitFilters = {
-  q?: string;
-  /** A department id, or `UNIT_UNASSIGNED` for the units nobody owns. */
-  departmentId?: string;
-  active?: boolean;
-  ftw?: boolean;
-};
-
-export const unitsKey = (filters: UnitFilters = {}) =>
-  ["units", filters] as const;
+export const unitsKey = (query: UnitQuery | null = {}) =>
+  ["units", query] as const;
 
 /**
  * Search and the filters are served by the API rather than applied to a full
@@ -27,23 +16,14 @@ export const unitsKey = (filters: UnitFilters = {}) =>
  * to a thousand at the site's real size, and the search has to reach the joined
  * catalogue names — code, class, type, model, brand, qualification code — which
  * the client does not index.
+ *
+ * `null` is a filter no unit can match (`filtersToQuery`): an empty list,
+ * without asking.
  */
-export const unitsQueryOptions = (filters: UnitFilters = {}) =>
+export const unitsQueryOptions = (query: UnitQuery | null = {}) =>
   queryOptions({
-    queryKey: unitsKey(filters),
-    queryFn: () =>
-      unwrap(
-        api.v1.units.get({
-          query: {
-            ...(filters.q ? { q: filters.q } : {}),
-            ...(filters.departmentId
-              ? { departmentId: filters.departmentId }
-              : {}),
-            ...(filters.active !== undefined ? { active: filters.active } : {}),
-            ...(filters.ftw !== undefined ? { ftw: filters.ftw } : {}),
-          },
-        })
-      ),
+    queryKey: unitsKey(query),
+    queryFn: async () => (query ? unwrap(api.v1.units.get({ query })) : []),
   });
 
 export const unitKey = (code: string) => ["unit", code] as const;

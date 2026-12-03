@@ -1,32 +1,45 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Fingerprint, Play, Square } from "lucide-react";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { Fingerprint, Play, Square } from "lucide-react";
 
 import { type AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
+import { masterQueryOptions } from "@/lib/queries/master";
 import {
   deviceStatusQueryOptions,
   liveLogKey,
   liveLogQueryOptions,
   tapMonitorQueryOptions,
+  type TapQuery,
 } from "@/lib/queries/monitoring-tap";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { siteDay } from "@/lib/site-clock";
 import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
+  canClear,
+  clearFilters,
+  type Filter,
+  type FilterField,
+} from "@/lib/table-filter";
+import {
+  filtersToQuery,
+  queryToParams,
+  type QuerySpecs,
+} from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
+import { useUrlTab } from "@/lib/use-url-tab";
+import { cn } from "@/lib/utils";
+import { AsyncSelect } from "@/components/ui/async-select";
+import { Button } from "@/components/ui/button";
+import { Pagination, usePageFor } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -36,9 +49,40 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarExport,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
-const today = () => new Date().toISOString().slice(0, 10);
+/**
+ * Which API parameter each toolbar field speaks
+ * (`apps/api/docs/table-filter-api.md` §2.6).
+ */
+const TAP_QUERY: QuerySpecs = {
+  date: { kind: "day", param: "date" },
+  q: { kind: "search" },
+  department: {
+    kind: "list",
+    param: "departmentId",
+    uuid: true,
+    emptyParam: "departmentEmpty",
+  },
+  direction: {
+    kind: "pair",
+    param: "direction",
+    values: { in: "in", out: "out" },
+  },
+  machine: { kind: "list", param: "ip" },
+};
+
+/** The views, in the `view` parameter so a copied link opens on the same one. */
+const VIEWS = ["taps", "devices", "live"] as const;
+
+/** The one field the machines view reads: its counts are of a day too. */
+const DAY_ONLY = new Set(["date"]);
 
 /**
  * Every tap, as the machines recorded it.
@@ -55,30 +99,131 @@ const today = () => new Date().toISOString().slice(0, 10);
 export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
-  const [date, setDate] = React.useState(today());
-  const [q, setQ] = React.useState("");
-  /* The search runs server-side, so it is debounced rather than sent per
-     keystroke to a table that can hold five hundred rows. */
-  const [typed, setTyped] = React.useState("");
-  React.useEffect(() => {
-    const timer = setTimeout(() => setQ(typed), 300);
-    return () => clearTimeout(timer);
-  }, [typed]);
-
-  const listQ = useQuery(tapMonitorQueryOptions(date, q));
-  const data = listQ.data;
-  const rows = data?.rows ?? [];
-
-  const [view, setView] = React.useState<"taps" | "devices" | "live">("taps");
+  const [per, setPer] = React.useState("50");
+  const [view, setView] = useUrlTab("view", VIEWS, "taps");
   const canW = mode === "manage";
   const queryClient = useQueryClient();
-  /* Polled whenever this tab is open, and only then: it is the one view whose
-     value is entirely in being current. */
+
+  /* The site's day, not UTC's: before 08:00 WITA those differ. Read once, so
+     midnight does not move a list somebody is reading. */
+  const [today] = React.useState(siteDay);
+
+  /* The machines, from this menu's own status endpoint, so choosing one needs
+     no grant on the machine register. Polled only while its tab is open: it
+     is the one view whose value is entirely in being current. */
+  const [machineDay, setMachineDay] = React.useState(today);
   const devicesQ = useQuery({
-    ...deviceStatusQueryOptions(date),
-    enabled: view === "devices",
+    ...deviceStatusQueryOptions(machineDay),
+    refetchInterval: view === "devices" ? 10_000 : false,
+    /* Another day's machines stay while this one's load, so a machine chip
+       keeps its name rather than showing its address for a moment. */
+    placeholderData: keepPreviousData,
   });
   const devices = devicesQ.data;
+
+  /* Read from the catalogue; a role without it gets no department field
+     rather than one with nothing to choose. */
+  const departments = useQuery(masterQueryOptions("departemen", true));
+
+  const fields = React.useMemo<FilterField[]>(
+    () => [
+      /* Always one day; removing the chip goes back to today. */
+      {
+        key: "date",
+        label: t.lblDate,
+        type: "date",
+        mode: "day",
+        max: today,
+        required: true,
+        default: {
+          key: "date",
+          op: "range",
+          value: { from: today, to: today },
+        },
+      },
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.mtSearchPh,
+      },
+      /* Empty for a NIK the register does not know. */
+      {
+        key: "department",
+        label: t.thDept,
+        type: "multi",
+        nullable: true,
+        hidden: !departments.data?.length,
+        options: (departments.data ?? []).map((d) => ({
+          value: d.id,
+          label: d.name,
+        })),
+      },
+      {
+        key: "direction",
+        label: t.mtDirection,
+        type: "multi",
+        options: [
+          { value: "in", label: t.mtIn },
+          { value: "out", label: t.mtOut },
+        ],
+      },
+      /* Asked for by address, which is what a tap records. */
+      {
+        key: "machine",
+        label: t.cmMachine,
+        type: "multi",
+        options: (devices?.rows ?? []).map((m) => ({
+          value: m.ip,
+          label: m.name,
+        })),
+      },
+    ],
+    [t, today, departments.data, devices?.rows]
+  );
+  const [filters, setFilters] = useUrlFilters(fields);
+
+  const filtered = filtersToQuery(filters, TAP_QUERY);
+  /* Paged by the API: a muster day is thousands of taps. Another filter or page size is
+     another result set, which starts at page 1 however it came about. */
+  const [page, setPage] = usePageFor(`${JSON.stringify(filtered)}|${per}`);
+  const query = filtered
+    ? ({ ...filtered, page, pageSize: Number(per) } as TapQuery)
+    : null;
+
+  /* The day the machines view counts taps for follows the date chip. */
+  /* Read off the date chip itself, not the query: a filter nothing can match
+     (`filtered` null) on the taps view says nothing about the day. */
+  const dateFilter = filters.find((f) => f.key === "date");
+  const day =
+    dateFilter?.op === "range" ? (dateFilter.value.from ?? today) : today;
+  if (day !== machineDay) setMachineDay(day);
+
+  /* The machines view holds only the date; the other filters wait, untouched,
+     for the taps view. */
+  const shownFields =
+    view === "taps" ? fields : fields.filter((f) => DAY_ONLY.has(f.key));
+  const shownFilters =
+    view === "taps" ? filters : filters.filter((f) => DAY_ONLY.has(f.key));
+  const setShownFilters = (next: readonly Filter[]) =>
+    setFilters(
+      view === "taps"
+        ? next
+        : [...next, ...filters.filter((f) => !DAY_ONLY.has(f.key))]
+    );
+
+  /* The previous page stays on screen while the next loads, rather than the
+     table blinking empty on every turn and every refresh. A department in
+     the URL is checked against the catalogue first. */
+  const listQ = useQuery({
+    ...tapMonitorQueryOptions(query),
+    placeholderData: keepPreviousData,
+    enabled: !departments.isPending,
+  });
+  const data = listQ.data;
+  const rows = data?.rows ?? [];
+  const pageCount = Math.max(1, Math.ceil((data?.total ?? 0) / Number(per)));
 
   /* Only while the tab is open: a held socket is not something to keep warm
      in the background. */
@@ -122,15 +267,16 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
   const [exporting, setExporting] = React.useState(false);
 
   async function exportExcel() {
+    if (!filtered) return;
     setExporting(true);
     try {
-      const params = new URLSearchParams({ date });
-      if (q) params.set("q", q);
+      /* The rows the filters leave, every page of them (§1.3). */
+      const params = queryToParams(filtered);
       /* fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
          mangles the workbook past recovery (lib/api.ts). */
       const blob = await fetchBlob(`/v1/monitoring-tap/export?${params}`);
       const url = URL.createObjectURL(blob);
-      const name = `tap-${date}.xlsx`;
+      const name = `tap-${day}.xlsx`;
       const a = document.createElement("a");
       a.href = url;
       a.download = name;
@@ -139,7 +285,7 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
       pushToast(
         "success",
         t.cmExport,
-        fmt(t.mtExportDone, { name, n: rows.length })
+        fmt(t.mtExportDone, { name, n: data?.total ?? rows.length })
       );
     } catch (error) {
       pushToast(
@@ -154,62 +300,59 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle title={menuLabel(t, "monitoring-tap")} sub={t.mtSub} />
+      {/* Beside the title, not in the toolbar: it picks the table, and the
+          toolbar holds what narrows it. */}
+      <PageTitle title={menuLabel(t, "monitoring-tap")} sub={t.mtSub}>
+        <Segmented role="group" aria-label={t.mtView}>
+          <SegmentedButton
+            active={view === "taps"}
+            onClick={() => setView("taps")}
+          >
+            {t.mtRawTaps}
+          </SegmentedButton>
+          {/* Not a report but an instrument: it answers "is anything down
+              right now", which is only worth asking while a muster runs. */}
+          <SegmentedButton
+            active={view === "devices"}
+            onClick={() => setView("devices")}
+          >
+            {t.mtDevices}
+          </SegmentedButton>
+          {/* A testing instrument: it holds a socket open, so it lives
+              behind its own tab rather than on by default. */}
+          <SegmentedButton
+            active={view === "live"}
+            onClick={() => setView("live")}
+          >
+            {t.cmLive}
+          </SegmentedButton>
+        </Segmented>
+      </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarGroup>
-            <Segmented role="group" aria-label={t.mtView}>
-              <SegmentedButton
-                active={view === "taps"}
-                onClick={() => setView("taps")}
-              >
-                {t.mtRawTaps}
-              </SegmentedButton>
-              {/* Not a report but an instrument: it answers "is anything down
-                  right now", which is only worth asking while a muster runs. */}
-              <SegmentedButton
-                active={view === "devices"}
-                onClick={() => setView("devices")}
-              >
-                {t.mtDevices}
-              </SegmentedButton>
-              {/* A testing instrument: it holds a socket open, so it lives
-                  behind its own tab rather than on by default. */}
-              <SegmentedButton
-                active={view === "live"}
-                onClick={() => setView("live")}
-              >
-                {t.cmLive}
-              </SegmentedButton>
-            </Segmented>
-            <Input
-              type="date"
-              value={date}
-              max={today()}
-              onChange={(e) => setDate(e.target.value || today())}
-              className="w-[170px]"
+        {/* The live log is not a day's list: nothing to filter, nothing to
+            export, so no toolbar at all. */}
+        {view !== "live" ? (
+          <TableToolbar>
+            <ToolbarFilters
+              fields={shownFields}
+              value={shownFilters}
+              onChange={setShownFilters}
+              today={today}
             />
-            <SearchInput
-              className={cn("w-[240px]", view !== "taps" && "hidden")}
-              placeholder={t.mtSearchPh}
-              aria-label={t.mtSearchAria}
-              value={typed}
-              onChange={(e) => setTyped(e.target.value)}
-              onClear={() => setTyped("")}
-            />
-          </ToolbarGroup>
-          <ToolbarGroup>
-            <Button
-              variant="ghost"
-              onClick={exportExcel}
-              disabled={exporting || rows.length === 0 || view !== "taps"}
-            >
-              <Download />
-              {t.rptExport}
-            </Button>
-          </ToolbarGroup>
-        </Toolbar>
+            {view === "taps" ? (
+              <ToolbarActions>
+                {/* Every filtered tap, not the page on screen. */}
+                <ToolbarExport
+                  rows={data?.total ?? 0}
+                  formats={["xlsx"]}
+                  busy={exporting}
+                  onExport={exportExcel}
+                />
+              </ToolbarActions>
+            ) : null}
+          </TableToolbar>
+        ) : null}
 
         {view === "live" ? (
           <LiveView
@@ -227,7 +370,17 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
             icon={<Fingerprint className="text-(--text-tertiary)" />}
             title={t.mtEmptyT}
             body={listQ.isLoading ? t.cmLoading : t.mtEmptyB}
-          />
+          >
+            {!listQ.isLoading && canClear(fields, filters) ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => setFilters(clearFilters(fields))}
+              >
+                {t.ttClearAllFilters}
+              </Button>
+            ) : null}
+          </StateBox>
         ) : (
           <Table>
             <TableHeader>
@@ -306,6 +459,16 @@ export function MonitoringTapMenu({ mode }: { mode: AccessMode }) {
                     })
                   : ""}
           </FootSum>
+          {view === "taps" ? (
+            <Pagination
+              page={page}
+              pageCount={pageCount}
+              onPage={setPage}
+              per={per}
+              perOptions={["25", "50", "100"]}
+              onPer={setPer}
+            />
+          ) : null}
         </PanelFoot>
       </Panel>
     </div>
@@ -517,19 +680,18 @@ function LiveView({
     <div className="flex flex-col gap-4 px-4 py-4">
       {canW ? (
         <div className="flex flex-wrap items-end gap-3">
-          <Select
+          <AsyncSelect
             wrapperClassName="w-[280px]"
-            aria-label={t.cmMachine}
+            ariaLabel={t.cmMachine}
             value={picked}
-            onChange={(e) => setPicked(e.target.value)}
-          >
-            <option value="">{t.mtPickMachine}</option>
-            {free.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} — {m.ip}
-              </option>
-            ))}
-          </Select>
+            placeholder={t.mtPickMachine}
+            onChange={(o) => setPicked(o?.value ?? "")}
+            options={free.map((m) => ({
+              value: m.id,
+              label: m.name,
+              sub: m.ip,
+            }))}
+          />
           <Button disabled={!picked || busy} onClick={() => onStart(picked)}>
             <Play />
             {t.mtStart}

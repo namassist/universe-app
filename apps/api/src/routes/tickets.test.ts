@@ -18,6 +18,8 @@ import { eq, inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../auth/session";
 import { db, schema } from "../db";
 import { env } from "../env";
+import { localDate } from "../scheduler";
+import { atSiteMidnight } from "../site-clock.testing";
 import { ticketRoutes } from "./tickets";
 
 const app = new Elysia().use(ticketRoutes);
@@ -40,10 +42,13 @@ const made = {
 let admin: { cookie: string };
 
 type TicketList = {
+  total: number;
+  page: number;
+  pageSize: number;
   printed: number;
   failed: number;
   dry: number;
-  departments: string[];
+  departments: { id: string; name: string }[];
   rows: {
     nik: string;
     name: string | null;
@@ -224,7 +229,7 @@ describe("who the list shows", () => {
   });
 
   test("a department narrows it", async () => {
-    const body = await list({ department: miningName });
+    const body = await list({ departmentId: deptIds.get(miningName)! });
     expect(body.rows.map((r) => r.nik).sort()).toEqual([
       "ZZ70000001",
       "ZZ70000002",
@@ -257,9 +262,26 @@ describe("who the list shows", () => {
   });
 
   test("filters combine rather than replace one another", async () => {
-    const body = await list({ department: miningName, role: "standing" });
+    const body = await list({
+      departmentId: deptIds.get(miningName)!,
+      role: "standing",
+    });
     expect(body.rows.map((r) => r.nik)).toEqual(["ZZ70000001"]);
   });
+});
+
+describe("which day it means when none is given", () => {
+  test("the site's local day", () =>
+    atSiteMidnight(async (now) => {
+      const response = await app.handle(
+        new Request("http://localhost/tickets", {
+          headers: { cookie: admin.cookie },
+        })
+      );
+      const body = (await response.json()) as { date: string };
+
+      expect(body.date).toBe(localDate(now));
+    }));
 });
 
 describe("what the list says about itself", () => {
@@ -281,9 +303,14 @@ describe("what the list says about itself", () => {
   /* Otherwise picking a department empties the list you would use to pick a
      different one. */
   test("the department options survive a department filter", async () => {
-    const body = await list({ department: miningName });
-    expect(body.departments).toContain(miningName);
-    expect(body.departments).toContain(`${tag} PLANT`);
+    const body = await list({ departmentId: deptIds.get(miningName)! });
+    const names = body.departments.map((d) => d.name);
+    expect(names).toContain(miningName);
+    expect(names).toContain(`${tag} PLANT`);
+    expect(body.departments).toContainEqual({
+      id: deptIds.get(miningName)!,
+      name: miningName,
+    });
   });
 
   test("a slip carries the department, shift and kind it was issued under", async () => {
@@ -293,6 +320,170 @@ describe("what the list says about itself", () => {
       shift: "day",
       role: "spare",
     });
+  });
+});
+
+describe("a page at a time", () => {
+  /* A muster day holds more slips than one screen; the API pages them, as it
+     does Roster corrections, rather than cutting the day at five hundred. */
+  const ours = {
+    departmentId: [deptIds.get(miningName)!, deptIds.get(`${tag} PLANT`)!].join(
+      ","
+    ),
+  };
+
+  test("pages hold every slip once, and say how many there are", async () => {
+    const first = await list({ ...ours, pageSize: "2", page: "1" });
+    const second = await list({ ...ours, pageSize: "2", page: "2" });
+
+    expect(first.rows).toHaveLength(2);
+    expect(second.rows).toHaveLength(1);
+    expect(first.total).toBe(3);
+    expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+    expect([...first.rows, ...second.rows].map((r) => r.nik).sort()).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+  });
+
+  test("the counts are of the whole filtered set, not the page", async () => {
+    const body = await list({ ...ours, pageSize: "1" });
+
+    expect(body.rows).toHaveLength(1);
+    expect(body.printed + body.failed + body.dry).toBe(3);
+  });
+
+  test("the first page of 25 when nothing is said", async () => {
+    const body = await list(ours);
+
+    expect(body).toMatchObject({ page: 1, pageSize: 25, total: 3 });
+  });
+
+  test("a page size over the bound, or page 0, is a 422", async () => {
+    for (const bad of ["pageSize=201", "page=0"]) {
+      const response = await app.handle(
+        new Request(`http://localhost/tickets?date=${DAY}&${bad}`, {
+          headers: { cookie: admin.cookie },
+        })
+      );
+      expect(response.status).toBe(422);
+    }
+  });
+});
+
+describe("filtering the list", () => {
+  /*
+   *      dept    role      status   unit     printer
+   * 01   MINING  standing  printed  —        —
+   * 02   MINING  spare     failed   —        —
+   * 03   PLANT   standing  dry      —        —
+   * 04   —       —         printed  DT-101   ours
+   *
+   * 04 tapped with a NIK the register does not know, on a slip from before
+   * the kind was printed, seated on a unit and sent to a printer.
+   */
+  let printerId = "";
+  const niks = async (params: Record<string, string>) =>
+    (await list(params)).rows.map((r) => r.nik).sort();
+
+  beforeAll(async () => {
+    const [printer] = await db
+      .insert(schema.printers)
+      .values({ name: `${tag} FILTER`, ip: "203.0.113.180", active: false })
+      .returning({ id: schema.printers.id });
+    printerId = printer!.id;
+    await db.insert(schema.tickets).values({
+      nik: "ZZ70000004",
+      date: DAY,
+      shift: "day",
+      ip,
+      printerId,
+      status: "printed",
+      contentHash: uid(),
+      preview: "x",
+      fields: { at: `${DAY} 05:01:00`, seat: { unit: "DT-101" } },
+    });
+  });
+
+  /* Its own, not in `made`: the reprint cases below take any ticket of
+     `made.niks` and expect one with no printer. */
+  afterAll(async () => {
+    await db.delete(schema.tickets).where(eq(schema.tickets.nik, "ZZ70000004"));
+    await db.delete(schema.printers).where(eq(schema.printers.id, printerId));
+  });
+
+  test("the department, by id, with the unknown NIK as empty", async () => {
+    const mining = deptIds.get(miningName)!;
+    expect(await niks({ departmentId: mining })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+    ]);
+    expect(await niks({ departmentIdNot: mining })).toEqual([
+      "ZZ70000003",
+      "ZZ70000004",
+    ]);
+    expect(await niks({ departmentEmpty: "true" })).toEqual(["ZZ70000004"]);
+  });
+
+  test("the kind, with a slip that has none kept by none of", async () => {
+    expect(await niks({ role: "spare" })).toEqual(["ZZ70000002"]);
+    expect(await niks({ roleNot: "standing" })).toEqual([
+      "ZZ70000002",
+      "ZZ70000004",
+    ]);
+    expect(await niks({ roleEmpty: "true" })).toEqual(["ZZ70000004"]);
+  });
+
+  test("several statuses, or all but one", async () => {
+    expect(await niks({ status: "printed,failed" })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000004",
+    ]);
+    expect(await niks({ statusNot: "printed" })).toEqual([
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+  });
+
+  test("the unit: contains, is, and empty for a slip with no seat", async () => {
+    expect(await niks({ unit: "t-1" })).toEqual(["ZZ70000004"]);
+    expect(await niks({ unitIs: "dt-101" })).toEqual(["ZZ70000004"]);
+    expect(await niks({ unitIs: "DT-10" })).toEqual([]);
+    expect(await niks({ unitEmpty: "true" })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+  });
+
+  test("the printer, with the unsent kept by none of", async () => {
+    expect(await niks({ printerId })).toEqual(["ZZ70000004"]);
+    expect(await niks({ printerIdNot: printerId })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+    expect(await niks({ printerEmpty: "true" })).toEqual([
+      "ZZ70000001",
+      "ZZ70000002",
+      "ZZ70000003",
+    ]);
+  });
+
+  test("does not contain drops a match on the name", async () => {
+    expect(await niks({ qNot: "Ahmad" })).toEqual([
+      "ZZ70000002",
+      "ZZ70000003",
+      "ZZ70000004",
+    ]);
+  });
+
+  test("the counts follow the filters", async () => {
+    const body = await list({ departmentEmpty: "true" });
+    expect(body.printed).toBe(1);
+    expect(body.failed).toBe(0);
   });
 });
 

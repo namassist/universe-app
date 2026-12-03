@@ -2,36 +2,54 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api";
 
-/** What the list is narrowed to. Every field optional; absent means "all". */
-export type TicketFilters = {
-  q?: string;
-  department?: string;
-  role?: "standing" | "spare";
-  shift?: "day" | "night";
-  status?: "printed" | "failed" | "dry";
+/**
+ * The list's query as the API takes it (`apps/api/docs/table-filter-api.md`
+ * §2.5): the day, the toolbar's filters, then the page (1-based; page 1 of 25
+ * when left out).
+ */
+export type TicketQuery = NonNullable<
+  NonNullable<Parameters<(typeof api.v1)["tickets"]["get"]>[0]>["query"]
+>;
+
+const fetchTickets = (query: TicketQuery) =>
+  unwrap(api.v1.tickets.get({ query }));
+
+type TicketList = Awaited<ReturnType<typeof fetchTickets>>;
+
+/* What a filter nothing can match shows. `printing` is left on so the
+   "printing is off" note does not appear for a list that was never asked. */
+const EMPTY_LIST: TicketList = {
+  date: "",
+  printed: 0,
+  failed: 0,
+  dry: 0,
+  printing: true,
+  departments: [],
+  rows: [],
+  total: 0,
+  page: 1,
+  pageSize: 0,
 };
 
-export const ticketsKey = (date: string, filters: TicketFilters = {}) =>
-  ["tickets", date, filters] as const;
+export const ticketsKey = (query: TicketQuery | null) =>
+  ["tickets", query] as const;
 
 /**
- * Tickets issued on one date, narrowed by whatever the toolbar holds.
+ * Tickets issued on one date, narrowed by whatever the toolbar holds; `null`
+ * is a filter nothing can match, an empty list without asking.
  *
- * The filters go to the server rather than being applied to the rows here: the
- * list is cut at five hundred, and narrowing after the cut would show a
- * different set than the counts underneath describe.
+ * The filters go to the server rather than being applied to the rows here: a
+ * muster day holds more than a thousand slips, paged by the API, and the
+ * counts underneath are of every page.
  *
  * Slower than the live log on purpose: a ticket is a thing that already
  * happened, and the only reason to watch it is a failure waiting for a
  * reprint.
  */
-export const ticketsQueryOptions = (
-  date: string,
-  filters: TicketFilters = {}
-) =>
+export const ticketsQueryOptions = (query: TicketQuery | null) =>
   queryOptions({
-    queryKey: ticketsKey(date, filters),
-    queryFn: () => unwrap(api.v1.tickets.get({ query: { date, ...filters } })),
+    queryKey: ticketsKey(query),
+    queryFn: async () => (query ? fetchTickets(query) : EMPTY_LIST),
     refetchInterval: 10_000,
   });
 

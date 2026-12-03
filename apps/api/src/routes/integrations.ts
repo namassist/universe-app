@@ -23,6 +23,7 @@ import { Elysia, t } from "elysia";
 import { db, schema } from "../db";
 import { stillFresh } from "../http-cache";
 import { requireIntegration } from "../integrations/auth";
+import { containsPattern } from "../list-filter";
 import { photoMimeType, photoPath } from "../storage";
 import { ErrorSchema, OptionalEmployeeStatusSchema } from "./schemas";
 
@@ -107,10 +108,6 @@ const PageSchema = t.Object({
 const photoVersion = (fileName: string) =>
   createHash("sha256").update(fileName).digest("hex").slice(0, 16);
 
-/** `%`, `_` and `\` are pattern syntax to `ilike`; a search means them literally. */
-const literalPattern = (needle: string) =>
-  `%${needle.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-
 const photoUrl = (nik: string) =>
   `/v1/integrations/employees/${encodeURIComponent(nik)}/photo`;
 
@@ -183,7 +180,7 @@ export const integrationRoutes = new Elysia({
       const filters: SQL[] = [];
       if (query.status) filters.push(eq(emp.status, query.status));
       if (needle) {
-        const pattern = literalPattern(needle);
+        const pattern = containsPattern(needle);
         const match = or(ilike(emp.nik, pattern), ilike(emp.name, pattern));
         if (match) filters.push(match);
       }

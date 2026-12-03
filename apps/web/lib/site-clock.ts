@@ -27,3 +27,14 @@ export function siteClock(iso: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
+
+/**
+ * Today at site, `YYYY-MM-DD`, by the machine's clock (on site time, like
+ * `siteClock`). Not `toISOString().slice(0, 10)`: that is the UTC day, and
+ * from midnight to eight in the morning WITA it is still yesterday — a screen
+ * opened on a muster morning would ask for the day before.
+ */
+export function siteDay(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}

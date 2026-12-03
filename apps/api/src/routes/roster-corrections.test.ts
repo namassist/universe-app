@@ -71,6 +71,12 @@ type Correction = {
   revokedAt: string | null;
   revokedByName: string | null;
 };
+type CorrectionPage = {
+  rows: Correction[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
 
 async function addEmployee(departmentId: string) {
   const nik = nikOf();
@@ -478,13 +484,15 @@ describe("who may correct whom", () => {
         .status
     ).toBe(404);
 
-    const listed = (await (
-      await send(
-        "GET",
-        "/roster-corrections?from=1998-03-01&to=1998-03-31",
-        admin
-      )
-    ).json()) as Correction[];
+    const listed = (
+      (await (
+        await send(
+          "GET",
+          "/roster-corrections?from=1998-03-01&to=1998-03-31&pageSize=200",
+          admin
+        )
+      ).json()) as CorrectionPage
+    ).rows;
     expect(listed.some((c) => c.nik === own.nik)).toBe(true);
     expect(listed.some((c) => c.nik === other.nik)).toBe(false);
   });
@@ -508,6 +516,150 @@ describe("who may correct whom", () => {
         .status
     ).toBe(403);
     expect((await send("GET", "/roster-corrections")).status).toBe(401);
+  });
+});
+
+describe("listing a page at a time", () => {
+  /* A month of corrections is several hundred rows. The list pages rather
+     than cutting, so the oldest of a wide range are a page away, not gone. */
+  const PAGED_DAY = "1998-03-20";
+  const listOn = async (extra: string) =>
+    (await (
+      await send(
+        "GET",
+        `/roster-corrections?from=${PAGED_DAY}&to=${PAGED_DAY}${extra}`,
+        manager
+      )
+    ).json()) as CorrectionPage;
+
+  test("every row is on exactly one page, and the total counts them all", async () => {
+    const people = [
+      await addEmployee(deptA),
+      await addEmployee(deptA),
+      await addEmployee(deptA),
+    ];
+    for (const p of people) await rosterDay(docA, p.id, PAGED_DAY, "N");
+    /* One submission: the three share a creation time, which is what makes
+       an order without a tiebreak shuffle between pages. */
+    expect(
+      (
+        await submit(
+          manager,
+          PAGED_DAY,
+          people.map((p) => ({ nik: p.nik, code: "D" }))
+        )
+      ).status
+    ).toBe(200);
+
+    const first = await listOn("&pageSize=2&page=1");
+    const second = await listOn("&pageSize=2&page=2");
+
+    expect(first).toMatchObject({ total: 3, page: 1, pageSize: 2 });
+    expect(first.rows).toHaveLength(2);
+    expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+    expect(second.rows).toHaveLength(1);
+    expect(new Set([...first.rows, ...second.rows].map((r) => r.nik))).toEqual(
+      new Set(people.map((p) => p.nik))
+    );
+  });
+
+  test("the first page of 25 when none is asked for", async () => {
+    const body = await listOn("");
+    expect(body.page).toBe(1);
+    expect(body.pageSize).toBe(25);
+  });
+
+  test("a page past the end is empty but still counts the total", async () => {
+    const past = await listOn("&page=99");
+    expect(past.rows).toEqual([]);
+    expect(past.total).toBe((await listOn("")).total);
+  });
+
+  test("more than 200 a page is refused", async () => {
+    const response = await send(
+      "GET",
+      "/roster-corrections?pageSize=201",
+      manager
+    );
+    expect(response.status).toBe(422);
+  });
+});
+
+describe("filtering the list", () => {
+  /*
+   *       dept  roster   withdrawn
+   * a     A     N → D    no
+   * b     A     D → N    yes
+   * c     B     D → N    no
+   */
+  const FILTER_DAY = "1998-03-25";
+  const who = { a: "", b: "", c: "" };
+
+  const listOn = async (extra: string) => {
+    const body = (await (
+      await send(
+        "GET",
+        `/roster-corrections?from=${FILTER_DAY}&to=${FILTER_DAY}&pageSize=200${extra}`,
+        manager
+      )
+    ).json()) as CorrectionPage;
+    return { niks: body.rows.map((r) => r.nik).sort(), total: body.total };
+  };
+  const sorted = (...niks: string[]) => [...niks].sort();
+
+  beforeAll(async () => {
+    const a = await addEmployee(deptA);
+    const b = await addEmployee(deptA);
+    const c = await addEmployee(deptB);
+    await rosterDay(docA, a.id, FILTER_DAY, "N");
+    await rosterDay(docA, b.id, FILTER_DAY, "D");
+    await rosterDay(docB, c.id, FILTER_DAY, "D");
+    const written = (await (
+      await submit(manager, FILTER_DAY, [
+        { nik: a.nik, code: "D" },
+        { nik: b.nik, code: "N" },
+        { nik: c.nik, code: "N" },
+      ])
+    ).json()) as Correction[];
+    const withdrawn = written.find((r) => r.nik === b.nik)!;
+    await send("POST", `/roster-corrections/${withdrawn.id}/revoke`, manager);
+    Object.assign(who, { a: a.nik, b: b.nik, c: c.nik });
+  });
+
+  test("any of a department, or none of one", async () => {
+    expect((await listOn(`&departmentId=${deptA}`)).niks).toEqual(
+      sorted(who.a, who.b)
+    );
+    expect((await listOn(`&departmentIdNot=${deptA}`)).niks).toEqual([who.c]);
+  });
+
+  test("withdrawn or still standing", async () => {
+    expect((await listOn("&revoked=true")).niks).toEqual([who.b]);
+    expect((await listOn("&revoked=false")).niks).toEqual(sorted(who.a, who.c));
+  });
+
+  test("the code the day was set to", async () => {
+    expect((await listOn("&toCode=N")).niks).toEqual(sorted(who.b, who.c));
+    expect((await listOn("&toCodeNot=N")).niks).toEqual([who.a]);
+    expect((await listOn("&toCode=D,N")).niks).toEqual(
+      sorted(who.a, who.b, who.c)
+    );
+  });
+
+  test("a code that is not a roster code is a 422", async () => {
+    expect(
+      (await send("GET", "/roster-corrections?toCode=X", manager)).status
+    ).toBe(422);
+  });
+
+  test("does not contain drops a match", async () => {
+    expect((await listOn(`&qNot=${who.a}`)).niks).toEqual(sorted(who.b, who.c));
+  });
+
+  test("the total counts what the filters match", async () => {
+    expect((await listOn(`&departmentId=${deptA}&revoked=false`)).total).toBe(
+      1
+    );
   });
 });
 
@@ -587,6 +739,25 @@ describe("finding the person to correct", () => {
     );
     expect(await find(admin, own.nik)).toHaveLength(1);
     expect(await find(admin, other.nik)).toEqual([]);
+  });
+
+  /* `_` and `%` are characters, as in every other search, not wildcards. */
+  test("takes `_` and `%` literally", async () => {
+    const own = await addEmployee(deptA);
+    const find = async (q: string) =>
+      (await (
+        await send(
+          "GET",
+          `/roster-corrections/people?q=${encodeURIComponent(q)}&date=${DAY}`,
+          manager
+        )
+      ).json()) as { nik: string }[];
+
+    expect(await find(own.nik)).toHaveLength(1);
+    expect(await find(`${own.nik.slice(0, -1)}_`)).toEqual([]);
+    expect(await find(`${own.nik.slice(0, 3)}%${own.nik.slice(-2)}`)).toEqual(
+      []
+    );
   });
 });
 

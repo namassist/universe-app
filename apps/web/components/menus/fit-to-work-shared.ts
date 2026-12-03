@@ -12,10 +12,13 @@ import type { BadgeVariant } from "@/components/ui/badge";
  */
 export type FtwCatKey = "fit" | "istirahat" | "tidak" | "belum";
 
+/* Case aside, as the API groups it for the export (`ftwCategoryKey`): the
+   labels are operator-configurable, and a screen and its file must agree. */
 export const ftwCatOf = (category: string | null): FtwCatKey => {
   if (!category) return "belum";
-  if (category.startsWith("Dapat")) return "fit";
-  if (category.startsWith("Tidak")) return "tidak";
+  const text = category.toLowerCase();
+  if (text.startsWith("dapat")) return "fit";
+  if (text.startsWith("tidak")) return "tidak";
   return "istirahat";
 };
 

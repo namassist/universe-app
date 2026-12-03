@@ -8,13 +8,13 @@
  *
  * **Scope is decided here, not by the query string.** A `dept` role (admin,
  * manajer) reads its own department whatever it asks for, and asking for
- * another is a 403 rather than a silent swap, so a screen that drifted out of
+ * another — alone or beside its own — is a 403 rather than a silent swap, so a screen that drifted out of
  * step with the server fails loudly instead of printing the wrong sheet under
  * the right heading. A `self` role has no department to read a shift's worth of
  * other people through, so it reads nothing.
  */
 
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
   REPORT_KINDS,
@@ -27,12 +27,14 @@ import {
 import { requireAuth } from "../auth/macro";
 import { departmentIdOfNik } from "../auth/scope";
 import { db, schema } from "../db";
+import { present } from "../list-filter";
 import {
   loadInductionReport,
   loadReport,
   type ReportData,
 } from "../report-data";
 import { localDate } from "../scheduler";
+import { anyOf, Uuid } from "./list-filter";
 import { reportWorkbook } from "./report-export";
 import {
   ErrorSchema,
@@ -67,29 +69,77 @@ type DepartmentScope =
   | { kind: "forbidden" }
   | { kind: "unknown" };
 
+type DepartmentsScope =
+  /** Null for the whole site; an empty list when every one was excluded. */
+  | { kind: "ok"; departments: Department[] | null }
+  | { kind: "forbidden" }
+  | { kind: "unknown" };
+
+const departmentColumns = {
+  id: schema.departments.id,
+  name: schema.departments.name,
+};
+
 async function departmentById(id: string): Promise<Department | null> {
   const [row] = await db
-    .select({ id: schema.departments.id, name: schema.departments.name })
+    .select(departmentColumns)
     .from(schema.departments)
     .where(eq(schema.departments.id, id))
     .limit(1);
   return row ?? null;
 }
 
+/** Every department, in the order the department filter offers them. */
+async function allDepartments(): Promise<Department[]> {
+  return db
+    .select(departmentColumns)
+    .from(schema.departments)
+    .innerJoin(
+      schema.companies,
+      eq(schema.companies.id, schema.departments.companyId)
+    )
+    .orderBy(asc(schema.departments.name), asc(schema.companies.code));
+}
+
 /**
- * The department a caller's report is narrowed to — never wider than theirs.
- * Peringkat Operator narrows by the same rule (`routes/leaderboard.ts`).
+ * The departments a caller's report is narrowed to — never wider than theirs
+ * (`docs/table-filter-api.md` §2.7).
+ *
+ * A site-wide role gets the ones asked for, in the order asked (the header
+ * prints them in that order), less the ones refused; refusing alone names
+ * every other department, so the header says what the report holds. An id
+ * that names no department is a 422 either way. A `dept` role gets its own
+ * department, or none when it refused it; asking for any other is a 403.
  */
-export async function reportDepartment(
+export async function reportDepartments(
   principal: SessionPrincipal,
-  requested: string | undefined
-): Promise<DepartmentScope> {
+  requested: readonly string[] = [],
+  refused: readonly string[] = []
+): Promise<DepartmentsScope> {
   if (principal.kind !== "user") return { kind: "forbidden" };
+  const wanted = [...new Set(present(requested))];
+  const unwanted = new Set(present(refused));
 
   if (principal.scope === "all") {
-    if (!requested) return { kind: "ok", department: null };
-    const department = await departmentById(requested);
-    return department ? { kind: "ok", department } : { kind: "unknown" };
+    if (!wanted.length && !unwanted.size)
+      return { kind: "ok", departments: null };
+    const named = [...new Set([...wanted, ...unwanted])];
+    const found = new Map(
+      (
+        await db
+          .select(departmentColumns)
+          .from(schema.departments)
+          .where(inArray(schema.departments.id, named))
+      ).map((d) => [d.id, d])
+    );
+    if (found.size < named.length) return { kind: "unknown" };
+    const base = wanted.length
+      ? wanted.map((id) => found.get(id)!)
+      : await allDepartments();
+    return {
+      kind: "ok",
+      departments: base.filter((d) => !unwanted.has(d.id)),
+    };
   }
 
   /* `self`, or a `dept` account whose NIK names nobody: closed, the way
@@ -97,9 +147,26 @@ export async function reportDepartment(
   if (principal.scope !== "dept" || !principal.nik)
     return { kind: "forbidden" };
   const own = await departmentIdOfNik(principal.nik);
-  if (!own || (requested && requested !== own)) return { kind: "forbidden" };
+  if (!own || wanted.some((id) => id !== own)) return { kind: "forbidden" };
   const department = await departmentById(own);
-  return department ? { kind: "ok", department } : { kind: "forbidden" };
+  if (!department) return { kind: "forbidden" };
+  return { kind: "ok", departments: unwanted.has(own) ? [] : [department] };
+}
+
+/**
+ * The one department a caller's view is narrowed to, by the same rule —
+ * Peringkat Operator narrows by it (`routes/leaderboard.ts`).
+ */
+export async function reportDepartment(
+  principal: SessionPrincipal,
+  requested: string | undefined
+): Promise<DepartmentScope> {
+  const scope = await reportDepartments(
+    principal,
+    requested ? [requested] : []
+  );
+  if (scope.kind !== "ok") return scope;
+  return { kind: "ok", department: scope.departments?.[0] ?? null };
 }
 
 /**
@@ -142,9 +209,9 @@ export async function departmentsFor(
 const ReportQuery = t.Object({
   date: t.Optional(t.String({ pattern: DATE_PATTERN })),
   shift: OptionalShiftQuerySchema,
-  department: t.Optional(t.String({ format: "uuid" })),
-  /** One position, as the report spells it (owner, 2026-10-11). */
-  position: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
+  ...anyOf("department", Uuid),
+  /** By id, never by name: a name may hold a comma (§2.7). */
+  ...anyOf("position", Uuid),
 });
 
 const ReportParams = t.Object({ kind: t.UnionEnum(REPORT_KINDS) });
@@ -170,26 +237,36 @@ const ReportRowSchema = t.Object({
 
 const DepartmentSchema = t.Object({ id: t.String(), name: t.String() });
 
+const PositionOptionSchema = t.Object({
+  id: t.String(),
+  name: t.String(),
+  /** The position's own department, to tell two of one name apart. */
+  department: t.String(),
+});
+
 const ReportSchema = t.Object({
   kind: t.UnionEnum(REPORT_KINDS),
   date: t.String(),
   /** Null for a report about the whole day (`REPORT_TODAY_ONLY`). */
   shift: t.Nullable(ShiftKindSchema),
-  /** The department the rows were narrowed to; null for the whole site. */
-  department: t.Nullable(DepartmentSchema),
+  /** The departments the rows were narrowed to, in the order the header
+   *  prints them; null for the whole site. */
+  departments: t.Nullable(t.Array(DepartmentSchema)),
   /** Whether the board for this date and shift has been built yet. Always
    *  false for a report about the whole day, which reads no board. */
   boardGenerated: t.Boolean(),
   rows: t.Array(ReportRowSchema),
   /** The positions the report can be narrowed to, whatever is chosen now. */
-  positions: t.Array(t.String()),
+  positions: t.Array(PositionOptionSchema),
 });
 
 type ReportQueryValue = {
   date?: string;
   shift?: ShiftKind;
-  department?: string;
-  position?: string;
+  department?: string[];
+  departmentNot?: string[];
+  position?: string[];
+  positionNot?: string[];
 };
 
 type Refusal = { code: string; message: string };
@@ -201,7 +278,7 @@ type ResolvedReport =
       date: string;
       /** Null for a report about the whole day. */
       shift: ShiftKind | null;
-      department: Department | null;
+      departments: Department[] | null;
       data: Extract<ReportData, { kind: "ok" }>;
     };
 
@@ -227,31 +304,32 @@ async function resolveReport(
   query: ReportQueryValue,
   principal: SessionPrincipal
 ): Promise<ResolvedReport> {
-  const scope = await reportDepartment(principal, query.department);
+  const scope = await reportDepartments(
+    principal,
+    query.department,
+    query.departmentNot
+  );
   if (scope.kind === "forbidden") return refuse(403, forbidden);
   if (scope.kind === "unknown") return refuse(422, unknownDepartment);
-  const department = scope.department;
-  const departmentId = department?.id ?? null;
+  const departments = scope.departments;
+  const departmentIds = departments?.map((d) => d.id) ?? null;
 
   if (kind === "induction-operators") {
     const today = localDate(new Date());
     if (query.date && query.date !== today) return refuse(422, todayOnly);
-    const data = await loadInductionReport(today, departmentId);
-    return { kind: "ok", date: today, shift: null, department, data };
+    const data = await loadInductionReport(today, departmentIds);
+    return { kind: "ok", date: today, shift: null, departments, data };
   }
 
   const { date, shift } = query;
   if (!date) return refuse(422, missingDate);
   if (!shift) return refuse(422, missingShift);
-  const data = await loadReport(
-    kind,
-    date,
-    shift,
-    departmentId,
-    query.position ?? null
-  );
+  const data = await loadReport(kind, date, shift, departmentIds, {
+    anyOf: query.position ?? [],
+    noneOf: query.positionNot ?? [],
+  });
   if (data.kind === "no-deadline") return refuse(422, noDeadline(shift));
-  return { kind: "ok", date, shift, department, data };
+  return { kind: "ok", date, shift, departments, data };
 }
 
 export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
@@ -288,7 +366,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
         kind: params.kind,
         date: report.date,
         shift: report.shift,
-        department: report.department,
+        departments: report.departments,
         boardGenerated: report.data.boardGenerated,
         rows: report.data.rows,
         positions: report.data.positions,
@@ -324,7 +402,8 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
         kind: params.kind,
         date: report.date,
         shift: report.shift,
-        department: report.department?.name ?? null,
+        /* Every name, in the header's order (owner, 2026-12-01). */
+        department: report.departments?.map((d) => d.name).join(", ") ?? null,
         rows: report.data.rows,
       });
       const shiftPart = report.shift

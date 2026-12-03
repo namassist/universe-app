@@ -52,6 +52,8 @@ const made = {
 };
 
 let deptA: string, deptB: string;
+/** Two positions of one name, one in each department. */
+let posA: string, posB: string;
 let nikPlaced: string, nikLeftA: string, nikLeftB: string;
 /** Spares the board left seatless whose SIMPERs reach only units that ask no
     FTW, or reach both kinds (owner, 2026-10-06). */
@@ -133,7 +135,7 @@ beforeAll(async () => {
     ])
     .returning({ id: schema.positions.id });
   made.positions.push(...positions.map((p) => p.id));
-  const [posA, posB] = positions.map((p) => p.id) as [string, string];
+  [posA, posB] = positions.map((p) => p.id) as [string, string];
 
   const [cl] = await db
     .insert(schema.unitClasses)
@@ -512,10 +514,10 @@ type Report = {
   kind: string;
   date: string;
   shift: string | null;
-  department: { id: string; name: string } | null;
+  departments: { id: string; name: string }[] | null;
   boardGenerated: boolean;
   rows: Record<string, string>[];
-  positions: string[];
+  positions: { id: string; name: string; department: string }[];
 };
 
 const read = async (res: Response) => (await res.json()) as Report;
@@ -559,7 +561,7 @@ describe("a department-scoped role", () => {
     );
     expect(res.status).toBe(200);
     const body = await read(res);
-    expect(body.department?.id).toBe(deptA);
+    expect(body.departments?.map((d) => d.id)).toEqual([deptA]);
     expect(body.rows.map((r) => r.unit)).toEqual([`${tag}-EA`]);
   });
 
@@ -592,7 +594,7 @@ describe("a department-scoped role", () => {
       );
       if (res.status === 422) return; // no deadline configured for the shift
       const body = await read(res);
-      expect(body.department?.id).toBe(deptA);
+      expect(body.departments?.map((d) => d.id)).toEqual([deptA]);
       expect(body.rows.map((r) => r.nik)).not.toContain(nikLeftB);
       expect(body.rows.every((r) => r.department === `${tag} Dept A`)).toBe(
         true
@@ -645,7 +647,7 @@ describe("the person reports", () => {
   test("Final Validation names the seat, or SPARE", async () => {
     const body = await person("final-validation", `&department=${deptA}`);
     if (!body) return;
-    expect(body.department).toEqual({ id: deptA, name: `${tag} Dept A` });
+    expect(body.departments).toEqual([{ id: deptA, name: `${tag} Dept A` }]);
     const byNik = new Map(body.rows.map((r) => [r.nik, r]));
     expect(byNik.get(nikPlaced)).toMatchObject({
       unit: `${tag}-P`,
@@ -660,27 +662,44 @@ describe("the person reports", () => {
     expect(byNik.has(nikLeftB)).toBe(false);
   });
 
-  /* Narrowed to one position, on screen and in the workbook alike (owner,
-     2026-10-11). The choices stay whole whatever is chosen. */
-  test("Final Validation narrows to one position, and offers them all", async () => {
-    const whole = await person("final-validation");
+  /* Narrowed by position, on screen and in the workbook alike (owner,
+     2026-10-11), by id: A and B each have a position of the same name. The
+     choices stay whole whatever is chosen. */
+  test("narrows by position id, and offers them all", async () => {
+    const whole = await person("operator-no-finger");
     if (!whole) return;
-    expect(whole.positions.length).toBeGreaterThan(0);
-    const chosen = whole.positions[0]!;
+    const ours = whole.positions.filter((p) => p.name === `${tag} Operator`);
+    expect(ours.map((p) => p.id).sort()).toEqual([posA, posB].sort());
+    expect(ours.map((p) => p.department).sort()).toEqual([
+      `${tag} Dept A`,
+      `${tag} Dept B`,
+    ]);
 
-    const narrowed = await person(
-      "final-validation",
-      `&position=${encodeURIComponent(chosen)}`
-    );
-    expect(narrowed!.rows.length).toBeGreaterThan(0);
-    expect(narrowed!.rows.every((r) => r.position === chosen)).toBe(true);
-    expect(narrowed!.positions).toEqual(whole.positions);
+    const onlyB = await person("operator-no-finger", `&position=${posB}`);
+    const mine = (b: Report) =>
+      b.rows
+        .map((r) => r.nik!)
+        .filter((n) => [nikPlaced, nikLeftA, nikLeftB].includes(n))
+        .sort();
+    expect(mine(onlyB!)).toEqual([nikLeftB]);
+    expect(onlyB!.positions).toEqual(whole.positions);
+
+    const notB = await person("operator-no-finger", `&positionNot=${posB}`);
+    expect(mine(notB!)).toEqual([nikPlaced, nikLeftA].sort());
 
     const sheet = await get(
-      `/reports/final-validation/export?date=${DATE}&shift=day&position=${encodeURIComponent(chosen)}`,
+      `/reports/operator-no-finger/export?date=${DATE}&shift=day&position=${posB}`,
       all
     );
     expect(sheet.status).toBe(200);
+  });
+
+  test("a position given by name is a 422", async () => {
+    const res = await get(
+      `/reports/final-validation?date=${DATE}&shift=day&position=${encodeURIComponent(`${tag} Operator`)}`,
+      all
+    );
+    expect(res.status).toBe(422);
   });
 
   /* Placed and Left A/B never tapped in: the unplaced are the No Finger
@@ -757,6 +776,125 @@ describe("the person reports", () => {
   });
 });
 
+describe("several departments", () => {
+  const seats = async (query: string, cookie = all) => {
+    const res = await get(
+      `/reports/equipment-no-operator?date=${DATE}&shift=day${query}`,
+      cookie
+    );
+    expect(res.status).toBe(200);
+    const body = await read(res);
+    return {
+      body,
+      units: body.rows
+        .map((r) => r.unit!)
+        .filter((u) => u.startsWith(tag))
+        .sort(),
+    };
+  };
+  const nameA = `${tag} Dept A`;
+  const nameB = `${tag} Dept B`;
+
+  test("any of two, as repeated keys or comma-separated, named in the order asked", async () => {
+    const repeated = await seats(`&department=${deptB}&department=${deptA}`);
+    expect(repeated.units).toEqual([`${tag}-EA`, `${tag}-EB`]);
+    expect(repeated.body.departments).toEqual([
+      { id: deptB, name: nameB },
+      { id: deptA, name: nameA },
+    ]);
+    const comma = await seats(`&department=${deptB},${deptA}`);
+    expect(comma.units).toEqual(repeated.units);
+  });
+
+  /* The header names what the report holds, so "not A" is every other
+     department by name, and a unit no department owns is not on it. */
+  test("none of one names every other department, and only theirs", async () => {
+    const { body, units } = await seats(`&departmentNot=${deptA}`);
+    expect(units).toEqual([`${tag}-EB`]);
+    const ids = body.departments!.map((d) => d.id);
+    expect(ids).toContain(deptB);
+    expect(ids).not.toContain(deptA);
+  });
+
+  test("a blank is no filter at all", async () => {
+    const { body, units } = await seats(`&department=&departmentNot=`);
+    expect(body.departments).toBeNull();
+    expect(units).toEqual([`${tag}-EA`, `${tag}-EB`, `${tag}-G`]);
+  });
+
+  test("a department that does not exist is a 422, either way", async () => {
+    const nobody = crypto.randomUUID();
+    for (const key of ["department", "departmentNot"]) {
+      const res = await get(
+        `/reports/equipment-no-operator?date=${DATE}&shift=day&${key}=${nobody}`,
+        all
+      );
+      expect(res.status).toBe(422);
+    }
+  });
+
+  test("the people reports narrow the same way", async () => {
+    const res = await get(
+      `/reports/operator-no-finger?date=${DATE}&shift=day&departmentNot=${deptA}`,
+      all
+    );
+    if (res.status === 422) return; // no deadline configured for the shift
+    const niks = (await read(res)).rows.map((r) => r.nik);
+    expect(niks).toContain(nikLeftB);
+    expect(niks).not.toContain(nikLeftA);
+  });
+
+  test("the workbook prints every name, joined", async () => {
+    const res = await get(
+      `/reports/equipment-no-operator/export?date=${DATE}&shift=day&department=${deptB}&department=${deptA}`,
+      all
+    );
+    expect(res.status).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await res.arrayBuffer());
+    expect(wb.worksheets[0]!.getCell("C5").value).toBe(`${nameB}, ${nameA}`);
+  });
+
+  test("Induction Operators takes them too", async () => {
+    const res = await get(
+      `/reports/induction-operators?department=${deptA}&department=${deptB}`,
+      all
+    );
+    const niks = (await read(res)).rows.map((r) => r.nik);
+    expect(niks).toContain(nikHeldA);
+    expect(niks).toContain(nikHeldB);
+    const notB = await get(
+      `/reports/induction-operators?departmentNot=${deptB}`,
+      all
+    );
+    const kept = (await read(notB)).rows.map((r) => r.nik);
+    expect(kept).toContain(nikHeldA);
+    expect(kept).not.toContain(nikHeldB);
+  });
+
+  describe("for a department-scoped role", () => {
+    test("asking for its own and another is still a 403", async () => {
+      const res = await get(
+        `/reports/equipment-no-operator?date=${DATE}&shift=day&department=${deptA}&department=${deptB}`,
+        deptAdmin
+      );
+      expect(res.status).toBe(403);
+    });
+
+    test("none of another changes nothing", async () => {
+      const { body, units } = await seats(`&departmentNot=${deptB}`, deptAdmin);
+      expect(units).toEqual([`${tag}-EA`]);
+      expect(body.departments).toEqual([{ id: deptA, name: nameA }]);
+    });
+
+    test("none of its own leaves nothing", async () => {
+      const { body, units } = await seats(`&departmentNot=${deptA}`, deptAdmin);
+      expect(units).toEqual([]);
+      expect(body.departments).toEqual([]);
+    });
+  });
+});
+
 describe("the export", () => {
   test("is the report as a workbook, named for what it holds", async () => {
     const res = await get(
@@ -826,7 +964,7 @@ describe("Induction Operators", () => {
 
   test("a department-scoped role reads only its own department", async () => {
     const body = await read(await induction("", deptAdmin));
-    expect(body.department?.id).toBe(deptA);
+    expect(body.departments?.map((d) => d.id)).toEqual([deptA]);
     const niks = body.rows.map((r) => r.nik);
     expect(niks).toContain(nikHeldA);
     expect(niks).not.toContain(nikHeldB);

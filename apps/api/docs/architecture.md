@@ -21,6 +21,8 @@ src/
   points-settle.ts # a closed shift's points onto operator_points
   leaderboard.ts  # month range + ranking for the leaderboard (pure)
   leaderboard-breakdown.ts # one operator's lines + the board's sums (pure)
+  list-filter.ts  # where builders for the toolbar's list filters (pure)
+  site-clock.testing.ts # tests: run a case at the site's midnight
   auth/
     macro.ts      # the auth macro — THE security boundary for every route;
                   # `self` (requireSelf) for /v1/me: a person, no menu (D13)
@@ -52,6 +54,7 @@ src/
   routes/
     *.ts          # one Elysia instance per domain; *.test.ts colocated
     schemas.ts    # TypeBox schemas shared between route modules
+    list-filter.ts # query schema builders for list filters (anyOf, …)
 ```
 
 ## Request flow
@@ -63,9 +66,64 @@ src/
    (menu × mode × scope) and rejects before the handler runs. The web proxy
    and shell are user experience; **this macro is the boundary**.
 3. Handlers validate with TypeBox (`body`, `params`, `response` — all three,
-   always) and talk to Postgres through Drizzle.
-4. Non-2xx responses use the shared `ApiError` shape
+   always) and talk to Postgres through Drizzle. TypeBox's `format: "date"`,
+   as Elysia registers it, is lax (it takes `02/03/2026` and `2026-02-30`);
+   a range a handler hands to SQL is checked with `isCalendarDay`
+   (`calendar-day.ts`) first, as the attendance and FTW routes do.
+4. The server reads at most `MAX_REQUEST_BYTES` of a body
+   (`request-limits.ts`, Bun's `maxRequestBodySize`): the largest upload (an
+   employee photo) and its multipart frame. A bigger body gets 413 before
+   anything parses it.
+5. Non-2xx responses use the shared `ApiError` shape
    (`{ code, message }` from `@universe/contracts`).
+
+## List filters
+
+The lists the web's Table Toolbar filters (Employees, Unit database, Roster
+data, Roster corrections, Tickets, Monitoring tap, Report) take one query
+shape, specified per endpoint in `table-filter-api.md`:
+
+| Filter            | Parameters                          | Where                                                                       |
+| ----------------- | ----------------------------------- | --------------------------------------------------------------------------- |
+| any of / none of  | `{field}=a&{field}=b`, `{field}Not` | `IN`, `NOT IN` (`OR IS NULL` on a nullable column)                          |
+| empty / not empty | `{field}Empty=true` / `false`       | `IS NULL` / `IS NOT NULL`                                                   |
+| contains / not    | `q`, `qNot`                         | `OR` of `ILIKE`, literal (`escapeLike`); `qNot` reads a null column as `''` |
+| a range of days   | `from`, `to`                        | `>=`, `<=`                                                                  |
+
+Two modules carry it, and an endpoint spreads both instead of writing its own:
+
+- `routes/list-filter.ts` builds the query schema: `anyOf(key, item)` gives
+  `{key, keyNot}` as bounded arrays (50 values), `emptiness(key)` gives
+  `{keyEmpty}`, `search()` gives `{q, qNot}` (100 characters). Every one also
+  accepts a blank.
+- `list-filter.ts` builds the `where`: `inFilter`, `emptyFilter`,
+  `searchFilter`, `rangeFilter`. Each returns `undefined` when its filter was
+  not asked for, and drops blanks, so "blank means absent" is one rule in one
+  place.
+
+What holds across them:
+
+- **Values are ids or enum literals, never names.** Elysia splits an array
+  parameter on commas, even an encoded `%2C`, and a name may hold one.
+  Report's positions moved to ids for that reason. The attendance and FTW
+  exports filter on names (the rows carry no ids), so they take the same
+  parameters in a JSON body instead (`POST`, `readiness-export-filter.ts`).
+- **Scope is the first `and()` term.** A filter only narrows what the caller
+  may already see; on a list an out-of-scope id matches nothing. Report keeps
+  its 403 for a department outside a `dept` role's own (`reportDepartments`).
+- **The export takes the list's query object and `where` function**, not a
+  copy, so the two cannot answer differently (Employees, Unit database,
+  Monitoring tap, Report).
+- **A list that can outgrow a screen is paged, never cut.** `paging()` and
+  `pageOf()` in `routes/list-filter.ts` give `page` and `pageSize` (25 by
+  default, 200 at most), and the answer carries `total`, `page` and
+  `pageSize` (Roster corrections, Tickets, Monitoring tap). Order with a unique
+  tiebreak (`id`) so a row cannot move between two pages. Counts shown under
+  the table are of the whole filtered set, not the page.
+- **A list's `where` is built once** and handed to everything that reads the
+  same rows: its page count (Roster corrections) and its export. Most are a
+  named function (`unitListWhere`, `employeeListWhere`, `ticketListWhere`,
+  `tapsOn`).
 
 ## Operations Center
 
@@ -212,3 +270,4 @@ share one mapping instead of drifting copies.
 - `schema.md` — database entities and relationships
 - `rules.md` — mandatory conventions (read before writing a route)
 - `design.md` — why it is built this way
+- `table-filter-api.md` — the list filters, endpoint by endpoint

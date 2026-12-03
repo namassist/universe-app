@@ -2,41 +2,40 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api";
 
-export type RosterCorrectionFilters = {
-  q?: string;
-  /** `YYYY-MM-DD`, inclusive. */
-  from?: string;
-  to?: string;
-};
+/**
+ * The list's query as the API takes it (`apps/api/docs/table-filter-api.md`
+ * §2.4): the toolbar's filters, then the page (1-based; page 1 of 25 when
+ * left out).
+ */
+export type RosterCorrectionQuery = NonNullable<
+  NonNullable<
+    Parameters<(typeof api.v1)["roster-corrections"]["get"]>[0]
+  >["query"]
+>;
 
 /** The prefix every list key shares, for invalidating after a write. */
 export const rosterCorrectionsRoot = ["roster-corrections"] as const;
 
-export const rosterCorrectionsKey = (filters: RosterCorrectionFilters = {}) =>
-  [...rosterCorrectionsRoot, filters] as const;
+export const rosterCorrectionsKey = (query: RosterCorrectionQuery | null) =>
+  [...rosterCorrectionsRoot, query] as const;
 
+const EMPTY_PAGE = { rows: [], total: 0, page: 1, pageSize: 0 };
+
+/** `null` is a filter nothing can match: an empty page, without asking. */
 export const rosterCorrectionsQueryOptions = (
-  filters: RosterCorrectionFilters = {}
+  query: RosterCorrectionQuery | null
 ) =>
   queryOptions({
-    queryKey: rosterCorrectionsKey(filters),
-    queryFn: () =>
-      unwrap(
-        api.v1["roster-corrections"].get({
-          query: {
-            ...(filters.q ? { q: filters.q } : {}),
-            ...(filters.from ? { from: filters.from } : {}),
-            ...(filters.to ? { to: filters.to } : {}),
-          },
-        })
-      ),
+    queryKey: rosterCorrectionsKey(query),
+    queryFn: async () =>
+      query ? unwrap(api.v1["roster-corrections"].get({ query })) : EMPTY_PAGE,
   });
 
 export type RosterCorrectionRow = Awaited<
   ReturnType<
     NonNullable<ReturnType<typeof rosterCorrectionsQueryOptions>["queryFn"]>
   >
->[number];
+>["rows"][number];
 
 /**
  * People a correction may name, with what their day reads now.

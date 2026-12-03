@@ -5,31 +5,23 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Eye, RefreshCw, Search } from "lucide-react";
 
-import type { RosterDocumentStatus } from "@universe/contracts";
-
 import type { AccessMode } from "@/lib/access";
 import { api, API_URL, errorMessage, fetchBlob, unwrap } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterQueryOptions, type MasterRecord } from "@/lib/queries/master";
 import {
   rosterDocumentsQueryOptions,
   type RosterDocumentRow,
+  type RosterQuery,
 } from "@/lib/queries/roster";
+import { siteDay } from "@/lib/site-clock";
+import type { Filter, FilterField } from "@/lib/table-filter";
+import { filtersToQuery, type QuerySpecs } from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
@@ -41,7 +33,27 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
+
+/**
+ * Which API parameter each toolbar field speaks
+ * (`apps/api/docs/table-filter-api.md` §2.3). A document is one month of one
+ * year, so the period is a `month` field, never a month-of-year.
+ */
+const ROSTER_QUERY: QuerySpecs = {
+  q: { kind: "search" },
+  department: { kind: "list", param: "departmentId", uuid: true },
+  status: {
+    kind: "pair",
+    param: "status",
+    values: { aktif: "aktif", arsip: "arsip" },
+  },
+  month: { kind: "month", param: "month" },
+};
+
+const choices = (rows: readonly MasterRecord[] | undefined) =>
+  (rows ?? []).map((r) => ({ value: r.id, label: r.name }));
 
 /** "2026-07-01" → "Juli 2026", the period an operator recognises. */
 function monthLabel(month: string, lang: string): string {
@@ -87,27 +99,57 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
 
   /* Every filter is sent to the API rather than applied to a loaded list: the
      search reaches the joined department and uploader names, which this side
-     holds only as rendered text. */
-  const [month, setMonth] = React.useState("");
-  const [departmentId, setDepartmentId] = React.useState("");
-  const [q, setQ] = React.useState("");
-  const [status, setStatus] = React.useState<RosterDocumentStatus | "">("");
-
-  const documentsQ = useQuery(
-    rosterDocumentsQueryOptions({
-      ...(q.trim() ? { q: q.trim() } : {}),
-      ...(departmentId ? { departmentId } : {}),
-      ...(month ? { month } : {}),
-      ...(status ? { status } : {}),
-    })
-  );
+     holds only as rendered text. The filters live in the URL. */
   const departmentsQ = useQuery(masterQueryOptions("departemen", true));
+  const fields = React.useMemo<FilterField[]>(
+    () => [
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.rdSearchPh,
+      },
+      {
+        key: "department",
+        label: t.thDept,
+        type: "multi",
+        options: choices(departmentsQ.data),
+      },
+      {
+        key: "status",
+        label: t.thStatus,
+        type: "multi",
+        options: [
+          { value: "aktif", label: t.stAktif },
+          { value: "arsip", label: t.stArsip },
+        ],
+      },
+      { key: "month", label: t.thPeriod, type: "date", mode: "month" },
+    ],
+    [t, departmentsQ.data]
+  );
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const query = filtersToQuery(filters, ROSTER_QUERY) as RosterQuery | null;
+
+  /* The department choice in the URL is checked against the catalogue, so the
+     list waits for it rather than asking once unfiltered. */
+  const documentsQ = useQuery({
+    ...rosterDocumentsQueryOptions(query),
+    enabled: !departmentsQ.isPending,
+  });
 
   const rows: RosterDocumentRow[] = React.useMemo(
     () => documentsQ.data ?? [],
     [documentsQ.data]
   );
   const pg = usePagination(rows);
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   /**
    * The document as a spreadsheet, generated from the stored days.
@@ -144,54 +186,16 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.rdListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.rdSearchPh}
-              aria-label={t.rdSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              aria-label={t.allDepts}
-              wrapperClassName="w-[180px]"
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">{t.allDepts}</option>
-              {(departmentsQ.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label={t.allStatus}
-              wrapperClassName="w-[170px]"
-              value={status}
-              onChange={(e) =>
-                setStatus(e.target.value as RosterDocumentStatus | "")
-              }
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="aktif">{t.stAktif}</option>
-              <option value="arsip">{t.stArsip}</option>
-            </Select>
-            {/* A month, not a month-of-year: a document is one month of one
-                year, and a bare "July" filter would mix 2026 with 2027. */}
-            <Input
-              type="month"
-              aria-label={t.lblMonth}
-              className="w-[170px]"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-            />
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+        </TableToolbar>
 
-        {documentsQ.isPending ? (
+        {documentsQ.isPending || departmentsQ.isPending ? (
           <TableSkeleton rows={6} />
         ) : pg.rows.length ? (
           <Table>
@@ -263,7 +267,7 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
             body={
               documentsQ.isError
                 ? errorMessage(documentsQ.error, t.rdLoadErr)
-                : q || departmentId || month || status
+                : filters.length
                   ? t.rdEmptyB
                   : t.rdEmptyNone
             }

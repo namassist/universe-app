@@ -12,6 +12,9 @@ import {
   printersQueryOptions,
   type PrinterRow,
 } from "@/lib/queries/printers";
+import { siteDay } from "@/lib/site-clock";
+import { filterRows, type Filter } from "@/lib/table-filter";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -25,17 +28,7 @@ import {
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -45,7 +38,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableToolbar, ToolbarFilters } from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
+
+import { printerAccess, printerFields } from "./register-filters";
 
 /** The same shape the API enforces, checked here only to catch a typo before
     a round trip. A duplicate address is still the server's call. */
@@ -67,8 +63,9 @@ export function PrintersMenu({ mode }: { mode: AccessMode }) {
   const listQ = useQuery(printersQueryOptions());
   const entries = React.useMemo(() => listQ.data ?? [], [listQ.data]);
 
-  const [q, setQ] = React.useState("");
-  const [stF, setStF] = React.useState("");
+  /* The Table Toolbar's fields, kept in the URL so a filtered list is a link. */
+  const fields = React.useMemo(() => printerFields(t), [t]);
+  const [filters, setUrlFilters] = useUrlFilters(fields);
   const [dlgOpen, setDlgOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<PrinterRow | null>(null);
   const [fName, setFName] = React.useState("");
@@ -156,17 +153,17 @@ export function PrintersMenu({ mode }: { mode: AccessMode }) {
       pushToast("error", t.mdDelT, errorMessage(error, t.loginErr)),
   });
 
-  const rows = entries.filter((r) => {
-    if (stF === "1" && !r.active) return false;
-    if (stF === "0" && r.active) return false;
-    const needle = q.trim().toLowerCase();
-    if (!needle) return true;
-    return (
-      r.name.toLowerCase().includes(needle) ||
-      r.ip.toLowerCase().includes(needle)
-    );
-  });
+  const rows = React.useMemo(
+    () => filterRows(entries, filters, printerAccess),
+    [entries, filters]
+  );
   const pg = usePagination(rows, "25");
+
+  /* A new result set starts on its first page. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    pg.setPage(1);
+  }
 
   function openAdd() {
     setEditing(null);
@@ -229,28 +226,14 @@ export function PrintersMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{menuLabel(t, "mesin-printer")}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.mdSearchPh}
-              aria-label={t.mdSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              wrapperClassName="w-[160px]"
-              value={stF}
-              onChange={(e) => setStF(e.target.value)}
-              aria-label={t.allStatus}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-          </ToolbarGroup>
-        </Toolbar>
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={siteDay()}
+          />
+        </TableToolbar>
 
         {rows.length ? (
           <Table>

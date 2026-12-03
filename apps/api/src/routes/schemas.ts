@@ -161,7 +161,8 @@ const NotificationToneUnion = t.Union([
 
 const ShiftKindUnion = t.Union([t.Literal("day"), t.Literal("night")]);
 
-const EmployeeStatusUnion = t.Union([
+/** Built with `t.Union`, so an optional use injects no default. */
+export const EmployeeStatusUnion = t.Union([
   t.Literal("aktif"),
   t.Literal("standby"),
   t.Literal("nonaktif"),
@@ -198,7 +199,8 @@ const RosterRevisionStatusUnion = t.Union([
  * code" into "day shift only", which is a filtered answer that looks like a
  * complete one. The assertion below fails the build if the list drifts.
  */
-const RosterCodeUnion = t.Union([
+/** Built with `t.Union`, so an optional use injects no default. */
+export const RosterCodeUnion = t.Union([
   t.Literal("D"),
   t.Literal("N"),
   t.Literal("R"),
@@ -563,7 +565,12 @@ export const TapMonitorSchema = t.Object({
   taps: t.Integer(),
   people: t.Integer(),
   machines: t.Integer(),
+  /** One page of the filtered taps, newest first. */
   rows: t.Array(TapRowSchema),
+  /** Every tap the filters match, on all pages. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
 });
 
 /**
@@ -668,8 +675,13 @@ export const TicketListSchema = t.Object({
   /** Whether tickets are actually sent to printers on this deployment. */
   printing: t.Boolean(),
   /** Every department with a ticket today — the picker's options, unfiltered. */
-  departments: t.Array(t.String()),
+  departments: t.Array(t.Object({ id: t.String(), name: t.String() })),
+  /** One page of the filtered slips, newest first. */
   rows: t.Array(TicketRowSchema),
+  /** Every slip the filters match, on all pages. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
 });
 
 export const LiveLogSchema = t.Object({
@@ -1182,6 +1194,8 @@ export const EmployeeSchema = t.Object({
   /** What this person may operate. Empty for anyone who operates nothing. */
   skills: t.Array(EmployeeSkillSchema),
   createdAt: t.String(),
+  /** When an admin last changed the record; the register sorts on it. */
+  updatedAt: t.String(),
 });
 
 /**
@@ -1891,6 +1905,14 @@ export const RosterCorrectionSchema = t.Object({
   createdAt: t.String(),
   revokedByName: t.Nullable(t.String()),
   revokedAt: t.Nullable(t.String()),
+});
+
+/** A page of corrections; `total` counts every one the filters match. */
+export const RosterCorrectionPageSchema = t.Object({
+  rows: t.Array(RosterCorrectionSchema),
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
 });
 
 /**

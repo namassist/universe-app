@@ -1,12 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import {
-  REPORT_TODAY_ONLY,
-  type ReportKind,
-  type ShiftKind,
-} from "@universe/contracts";
+import { REPORT_TODAY_ONLY, type ReportKind } from "@universe/contracts";
 
 import { api, unwrap } from "@/lib/api";
+import type { Filter } from "@/lib/table-filter";
+import { filtersToQuery, type QuerySpecs } from "@/lib/table-filter-query";
 
 /** The departments this caller may narrow a report to — scoped by the API. */
 export const reportDepartmentsQueryOptions = () =>
@@ -15,66 +13,64 @@ export const reportDepartmentsQueryOptions = () =>
     queryFn: () => unwrap(api.v1.reports.departments.get()),
   });
 
-export type ReportFilter = {
-  kind: ReportKind;
-  /**
-   * Not sent for a today-only report: the API reads its own today. The
-   * caller still sets it to today there, because the cache is keyed by it.
-   */
-  date: string;
-  /** Not sent for a today-only report, which is about the whole day. */
-  shift: ShiftKind;
-  /** Empty for the whole site. */
-  department: string;
-  /**
-   * Empty for every position. Final Validation only (owner, 2026-10-11): it
-   * is never sent for another report, so a choice left over from it cannot
-   * narrow one silently.
-   */
-  position: string;
-};
+/**
+ * A report's query as the API takes it (`apps/api/docs/table-filter-api.md`
+ * §2.7): the date and shift it is computed for, then the departments and
+ * positions it is narrowed to, by id.
+ */
+export type ReportQuery = NonNullable<
+  NonNullable<
+    Parameters<ReturnType<(typeof api.v1)["reports"]>["get"]>[0]
+  >["query"]
+>;
 
-type ReportQuery = {
-  date?: string;
-  shift?: ShiftKind;
-  department?: string;
-  position?: string;
+/** Which API parameter each toolbar field speaks. */
+const REPORT_QUERY: QuerySpecs = {
+  date: { kind: "day", param: "date" },
+  shift: {
+    kind: "pair",
+    param: "shift",
+    values: { day: "day", night: "night" },
+  },
+  department: { kind: "list", param: "department", uuid: true },
+  position: { kind: "list", param: "position", uuid: true },
 };
 
 /**
- * What a report is asked with — the report and its export alike. A
- * today-only report sends no date and no shift (owner, 2026-10-30): the API
+ * What a report is asked with — the report and its export alike.
+ *
+ * A today-only report sends no date and no shift (owner, 2026-10-30): the API
  * reads today by its own clock and refuses any other day, so a date carried
- * over from another report must not reach it.
+ * over from another report must not reach it. The position is Final
+ * Validation's alone (owner, 2026-10-11), so one left in the URL from it
+ * cannot narrow another report silently.
  */
-const reportQuery = (filter: ReportFilter): ReportQuery => ({
-  ...(REPORT_TODAY_ONLY[filter.kind]
-    ? {}
-    : { date: filter.date, shift: filter.shift }),
-  ...(filter.department ? { department: filter.department } : {}),
-  ...(filter.kind === "final-validation" && filter.position
-    ? { position: filter.position }
-    : {}),
-});
+export function reportQuery(
+  kind: ReportKind,
+  filters: readonly Filter[]
+): ReportQuery {
+  const todayOnly = REPORT_TODAY_ONLY[kind];
+  const sent = filters.filter(
+    (f) =>
+      !(todayOnly && (f.key === "date" || f.key === "shift")) &&
+      !(kind !== "final-validation" && f.key === "position")
+  );
+  /* A single-choice shift never asks for "none of both", so this is never
+     the impossible query. */
+  return (filtersToQuery(sent, REPORT_QUERY) ?? {}) as ReportQuery;
+}
 
-/** The query string both the report and its export are asked with. */
-export const reportParams = (filter: ReportFilter): URLSearchParams =>
-  new URLSearchParams(reportQuery(filter));
-
-export const reportQueryOptions = (filter: ReportFilter) => {
-  const query = reportQuery(filter);
-  return queryOptions({
-    queryKey: [
-      "reports",
-      filter.kind,
-      /* A today-only report sends no date, but its rows are still one day's:
-         keyed by the caller's today (`filter.date`), a page left open past
-         midnight asks again rather than showing yesterday's from the cache. */
-      filter.date,
-      query.shift ?? "",
-      query.department ?? "",
-      query.position ?? "",
-    ] as const,
-    queryFn: () => unwrap(api.v1.reports({ kind: filter.kind }).get({ query })),
+/**
+ * One report. Keyed by `day` as well as the query: a today-only report sends
+ * no date, but its rows are still one day's, and a page left open past
+ * midnight must ask again rather than show yesterday's from the cache.
+ */
+export const reportQueryOptions = (
+  kind: ReportKind,
+  query: ReportQuery,
+  day: string
+) =>
+  queryOptions({
+    queryKey: ["reports", kind, day, query] as const,
+    queryFn: () => unwrap(api.v1.reports({ kind }).get({ query })),
   });
-};

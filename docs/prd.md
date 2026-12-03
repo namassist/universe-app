@@ -2010,7 +2010,9 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     position** with a searchable filter (`?position=`, applied to the
     workbook too); the choices are the positions the sheet holds, read
     before narrowing, and the choice resets when date, shift or department
-    changes.
+    changes. The position is sent **by id** (2026-12-01): some position
+    names hold a comma, and two departments may each have one of the same
+    name; the picker then adds the department to those names.
   - **Induction Operators** (owner, 2026-10-30): everyone on standby for
     today's induction, the first day back from leave (`induction-hold.ts`).
     The rule is the employee register's _Standby · Induksi_ badge (an open
@@ -3459,3 +3461,213 @@ additions, the foundation and the operator; the rest follows.
 
 - None open. The route that answers the version check, the login throttle's
   limits, and the split-DNS setup are settled in the plan.
+
+## List pages — the Table Toolbar (component built, rollout pending)
+
+Every list used to grow its own filter row: a search box, a handful of native
+selects, one or two date inputs, each page in a different order. The Table
+Toolbar replaces them with one pattern (owner, 2026-12-01, after an agreed
+prototype):
+
+- **Tambah Filter** opens a searchable list of the columns not filtered yet.
+  Picking one opens its editor: an operator, a value, and **Terapkan**.
+- Each filter is a chip, `Field operator value ×`. Clicking the chip edits
+  it, and **Hapus semua** clears everything that can be cleared. A table's
+  actions, such as Export, sit at the right of the same row. Export exports
+  the filtered rows.
+- Three types:
+  - **text**: contains, does not contain, is, is empty, is not empty.
+  - **date**: one field type with three modes. `range` is a two-month
+    calendar with presets, `day` a single day, and `month` a month grid.
+    Leaderboard's week and month periods become presets of a range.
+  - **multi**: is (any of), is not (none of), is empty, is not empty.
+- **is empty** and **is not empty** are offered only on a column that can be
+  empty.
+- **The operators read in English in both languages** (owner, 2026-12-02):
+  the Indonesian screen says "is", "is not", "is empty", not "adalah",
+  "bukan", "kosong"; field names and values stay in the reader's language.
+- **The date is not locked.** A filter the page cannot do without, such as
+  the date an endpoint requires, can still be removed. Removing it puts it
+  back at its default (today, or the current shift). The chip hides its ×
+  while it is at the default, and **Hapus semua** resets it rather than
+  dropping it.
+- **Filters live in the URL**, so a filtered list is a link that can be
+  shared. They are synced on the client, not rendered on the server. A
+  required filter at its default is not written, so a link with no date
+  opens on the reader's today. The parameters are English and named after
+  the field (`?date=2026-11-25..2026-12-01&dept=mining&status.not=fit`).
+  The URL is untrusted input: unknown fields, operators and choices are
+  dropped.
+
+The rollout scope, from the inventory in
+`apps/web/docs/table-filter-inventory.md`:
+
+- **First, 18 tables that filter on the client.**
+  - Readiness: Attendance, Fit to Work and its history.
+  - Leaderboard.
+  - Fleet allocation: the Crew, Actual history and Audit tables.
+  - Registers: the master catalogues, printers, running texts, sounds,
+    timeline, fingerprint machines, displays, fleet setting and unit status.
+  - Accounts: users and roles.
+- **With the backend phase, seven pages that filter on the server.**
+  Employees, Unit database, Roster data, Roster corrections, Tickets,
+  Monitoring tap and Report keep their current filters until their
+  endpoints take several values, negation and emptiness. The API work, its
+  shared parameter convention and the fixes found on the way are in
+  `apps/api/docs/table-filter-api.md`. With it:
+  - **Exports follow the filters.** The Employees and Unit database
+    exports, which used to export everything whatever the screen showed,
+    take the list's query too (2026-12-01).
+  - **Several departments on a Report** print as their names joined with
+    `, `.
+  - **New filterable columns.** The columns those tables already show become
+    filterable in the same phase.
+- **Not moving.**
+  - Import previews and tables inside dialogs keep their segmented control
+    and search.
+  - The card boards (the Plan board, the spare list, the Actual detail) are
+    reconsidered after the tables. If they move, the Plan board's status
+    segments, whose counts are read at a glance during the muster, stay
+    outside the chips.
+
+Built so far: the components (`table-toolbar.tsx`, `filter-editor.tsx`,
+`calendar.tsx`), the model, the URL layer and the hook, with tests, and
+`table-filter-query.ts`, which turns the chips into the API's list query for
+the pages the API filters. The development page `/table-toolbar-demo` went
+when the first real table moved.
+
+Moved to the toolbar: **Unit database** (2026-12-01). Its filters are the
+search, department (with "kosong" for a company-wide asset, where the old
+list had "Aset global perusahaan"), class, type, model, brand, qualification
+code, status and FTW, and they live in the URL. Export writes the rows the
+filters leave. The choices come from the master catalogues, as the
+department list already did, so a role without a catalogue grant sees those
+fields with no options. **Employees** (2026-12-01): search, department, position (by id, with the
+department beside a name two departments share), status and SIMPER type
+(with "kosong"); the export writes the rows the filters leave. Added
+2026-12-02 (owner): **Exp. SIMPER**, an open-ended date range as on Roster
+corrections, so "up to today" lists the expired permits; and **Kode SIMPER**,
+the qualification codes a person holds (any of, none of, or "kosong" for
+someone who holds none). **The register reads most recently edited first**,
+active and standby mixed by that alone, with the inactive at the bottom.
+"Edited" is `employees.updated_at`, stamped when an admin saves the form
+(skills included), changes the photo, or an import changes the row; the
+system's own standby for an induction hold does not count. The export keeps
+its NIK order. **Roster
+data** (2026-12-01): search, department, status and the period as a month. **Roster corrections** (2026-12-01): search, an
+open-ended date range, department, status (in force or withdrawn) and the
+code a day was corrected to. It still opens on the last seven days, but only
+for a link that names no filter: removing that chip shows every date. **Tiket**
+(2026-12-02): one day (required, back to today when its chip is removed),
+search, department, type, shift, status, unit and printer. Department, type,
+unit and printer offer "kosong": a NIK the register does not know, a slip
+printed before the type line existed, a spare's slip with no seat, a slip
+that never reached a printer. **Monitoring tap** (2026-12-02): one day, search,
+department (with "kosong" for a NIK the register does not know), direction
+and machine, on the raw taps; the machines view keeps only the day. The
+export writes every tap the filters leave. **Report** (2026-12-02): the date, the
+shift (always one: Siang or Malam), department (several, or "bukan") and,
+on Final Validation, position (several, cleared when the date, department
+or shift changes). They live in the URL and stay when another report card
+is chosen. Induction Operators shows today's date, fixed, and no shift; a
+department-scoped role sees its own department as a fixed chip. **Master
+catalogues** (2026-12-02), all ten: search, the owner on Departemen
+(company) and Posisi (department), the equipment kind on Jenis Unit, the
+fleet flag on Posisi, and status. The list still loads the whole catalogue and
+filters in the browser; the filters live in the URL, and the export, which
+used to write the whole catalogue, writes the rows the filters leave. The
+search covers the name, description, code and the owner as the table labels
+it; the equipment kind and the fleet flag are found through their own fields.
+An export with no filter is still the whole catalogue, and re-imports as
+unchanged.
+**Device and display-content registers** (2026-12-02): Printers, Running
+text, Sound, Timeline, Fingerprint and both Display lists. Each keeps its
+search and status, and every choice column the table shows becomes a field:
+the kind and colour of a running text, the action and shift of a timeline
+stage (with "kosong" for a stage that runs on no particular shift), a
+fingerprint machine's readiness, and a display's connection and, on Display
+Fleet, its type. Readiness offers "Siap", "Bermasalah (semua)" and the four
+problems under their heading; "Bermasalah" covers the four, and an inactive
+machine, which is never checked, matches no readiness. The fingerprint
+search also finds a machine by its printer's address, and the display search
+finds a wall by the fleets or units it shows, as its placeholder already
+said. The lists still load whole and filter in the browser, with the filters
+in the URL; none of them exports.
+**Users, roles and API clients** (2026-12-02). Users: search (email, name
+and NIK), role (a user matches when they hold the role, as their default or
+as an extra), password (still has to change it, or has) and status; the role
+is no longer searched, as it has its own field. Roles: search (name and
+description) and scope. The CSV export of each, which used to write the whole
+list, writes the rows the filters leave; with no filter it is the whole list
+and re-imports as before. The RBAC matrix still shows every role. API
+clients, which had no filter: search (name, token prefix, creator and the
+allowed IPs) and status as the badge reads it (Aktif, Segera habis,
+Terjadwal, Kedaluwarsa, Dicabut; a revoked client is Dicabut whatever its
+dates). All three load whole and filter in the browser, with the filters in
+the URL.
+**Unit status and Fleet setting** (2026-12-02). Unit status: search (code,
+model, brand, class, type and location, each on its own; the old placeholder
+promised a SIMPER code the list does not carry) and status (Breakdown,
+Standby, Ready, several at once, where the segmented control allowed one).
+The list still sorts breakdowns first, and the footer still counts every
+breakdown. Fleet setting: search (the leader, the member units and every
+ride; member codes were not searched before), work area (the areas the
+formations hold) and status; the work area is no longer searched, as it has
+its own field. The three pinned entries (support, no-fleet, spare) hide
+whenever a filter is set, as they hid during a search. The bulk delete sits
+in the toolbar's right zone. Both load whole and filter in the browser, with
+the filters in the URL; neither exports.
+**Roster detail** (2026-12-02): search (NIK and name, berisi or tidak
+berisi) and the date, an open-ended span inside the document's month that
+replaces the two day selects; the calendar opens on that month. The filters
+live in the URL beside the document id and run on the server, so the tally
+still counts the whole filtered set. The file name, counts and status sit in
+the toolbar's right zone.
+**Attendance and Fit to Work** (2026-12-02). Attendance: search (name and
+NIK), date (required, today by default, at most 62 days, never past today:
+a future day listed every scheduled person as "no tap"), department (the
+catalogue's names and any the rows hold), roster (D or N, opening on the
+shift in progress; removing the chip means both), status (no tap, roster
+mismatch, late, on time, several at once) and company (only on a site with
+more than one). Fit to Work: search, date (required, today by default, at
+most 56 days, as the list is fetched six days wider for the history strip),
+status (Fit, Kurang tidur, Tidak boleh bekerja, Belum lapor, Upload telat),
+company, department (narrowed to the chosen company, and cleared when the
+company changes) and shift (the upload half, opening on the half in
+progress). When only the shift empties the table, the screen still says so
+and offers to show every shift. Both still ask the API for the date range
+only and filter the rest in the browser, with the filters in the URL. Export
+moves from beside Sync to the toolbar's right zone and writes the rows the
+filters leave, operators included: `POST /v1/attendance/export` and
+`POST /v1/fit-to-work/export` take the filters in a JSON body (they were
+`GET` with one value per filter), because company and department are names
+and two of the site's department names hold a comma, which a query array
+would split.
+
+Backend phase so far: the shared parameter convention and its builders, the
+three standalone fixes (the tap search covers the whole day, Tickets and
+Monitoring tap default to the site's day, Roster corrections is paged instead
+of cut at 500), and the Unit database, Employees, Roster data, Roster
+corrections, Tickets, Monitoring tap and Report endpoints, which take the
+toolbar's full query (Unit database, Employees, Monitoring tap and Report in
+their exports too). The Tiket page now picks its department by id, and the
+Report page its position. A Report narrowed to several departments heads its
+screen and workbook with their names joined by `, `; "all but" names every
+department it does include. Tickets and
+Monitoring tap are paged by the API like Roster corrections, where they used to
+cut the day at 500 rows without saying so (a muster day holds over a thousand
+slips and a few thousand taps); the tap export writes the whole filtered day.
+The pages still send their old filters; the exports follow them once the pages move
+to the toolbar. The Roster data search also finds a document by its period
+(`2026-11`), as its placeholder already said.
+
+**Tiket and Monitoring tap follow the caller's scope** (owner, 2026-12-02).
+They answered every caller for the whole site, the menu grant being their
+only gate. A role scoped to one department now sees that department's slips
+and taps, a `self` role only its own, and only an `all` role the whole site;
+asking for another department's id finds nothing rather than widening the
+view. A NIK the register does not know is in no department, so only an `all`
+role sees it. The scope holds for the counts, the department choices, the tap
+headline, the export and the live log, and a slip outside it cannot be
+reprinted (404, as if it were gone). The machines view stays site-wide: it
+describes the machines, not people.

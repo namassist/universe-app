@@ -94,7 +94,8 @@ export type ReportSheet = {
   date: string;
   /** Null for a report about the whole day — no Shift row is written. */
   shift: ShiftKind | null;
-  /** The department it was narrowed to, or null for the whole site. */
+  /** The departments it was narrowed to, as the header prints them
+   *  (names joined with ", "), or null for the whole site. */
   department: string | null;
   rows: ReportRow[];
 };

@@ -33,28 +33,33 @@ root `README.md` ("Conventions worth keeping").
    pulls Elysia into the browser bundle. Clients get types from Eden/OpenAPI.
 7. **Error responses use the `ApiError` shape** (`{ code, message }`) so the
    web can branch on `code`.
+8. **A list's filters use the shared builders** (`routes/list-filter.ts` for
+   the query, `list-filter.ts` for the `where`; see `architecture.md`, "List
+   filters"). Filter by id or enum literal, never by a name: an array
+   parameter splits on commas. Scope stays the first `and()` term, and an
+   export reuses its list's query schema and `where` function.
 
 ## Database
 
-8. **`isUniqueViolation(error, …)` from `src/db`, never `error.code`.**
+9. **`isUniqueViolation(error, …)` from `src/db`, never `error.code`.**
    Drizzle wraps the driver error; the Postgres `23505` sits on `.cause`, and
    a bare check turns every duplicate into a 500.
-9. **Migrations through drizzle-kit only**: edit `schema.ts`, then
-   `db:generate` → `db:migrate`. Never hand-edit `drizzle/` or
-   `drizzle/meta/`.
-10. **Files never go through Postgres.** Bytes land under
+10. **Migrations through drizzle-kit only**: edit `schema.ts`, then
+    `db:generate` → `db:migrate`. Never hand-edit `drizzle/` or
+    `drizzle/meta/`.
+11. **Files never go through Postgres.** Bytes land under
     `SOUND_DIR`/`PHOTO_DIR`/`IMPORT_DIR` and stream back with `Bun.file`;
     the row keeps the path.
 
 ## Framework
 
-11. **Consult Elysia sources before writing routes** — the `elysiajs` skill in
+12. **Consult Elysia sources before writing routes** — the `elysiajs` skill in
     `.claude/skills/elysiajs/` or `elysiajs.com/llms.txt`. The API surface
     moves fast; training data is stale.
 
 ## Tests
 
-12. Tests are colocated (`src/**/*.test.ts`) and run against the **dev**
+13. Tests are colocated (`src/**/*.test.ts`) and run against the **dev**
     Postgres and Redis: `bun --env-file=.env test [path]`. They drive the real
     route modules (no mocked db). Clean up what you create; never point
     `.env` at a database you care about.

@@ -41,48 +41,47 @@ export const isBoothProblem = (health: BoothHealth): boolean =>
   health !== "ready";
 
 /**
- * The registry page's readiness filter. "" is every machine.
+ * The registry page's readiness choices, as tags a machine carries.
  *
  * A dead machine and a dead printer are separate choices rather than one
  * "online on one side only": they send a technician to different devices. A
  * missing or switched-off printer is one choice — a setting, not an outage.
+ * "problem" is the four details together, so a machine with a detail carries
+ * "problem" too, and the toolbar's "adalah" and "bukan" read either.
  */
-export type ReadinessFilter =
-  | ""
-  | "ready"
-  | "problem"
-  | "offline"
-  | "printer_offline"
-  | "setting"
-  | "unchecked";
+export type Readiness =
+  "ready" | "problem" | "offline" | "printer_offline" | "setting" | "unchecked";
 
-export const READINESS_FILTERS: {
-  value: ReadinessFilter;
+export const READINESS_OPTIONS: {
+  value: Readiness;
   label: keyof Dict;
+  /** Listed under the "Rincian masalah" heading. */
+  detail?: true;
 }[] = [
   { value: "ready", label: "bhReady" },
   { value: "problem", label: "bhfProblem" },
-  { value: "offline", label: "bhfOffline" },
-  { value: "printer_offline", label: "bhPrinterOff" },
-  { value: "setting", label: "bhfSetting" },
-  { value: "unchecked", label: "bhUnchecked" },
+  { value: "offline", label: "bhfOffline", detail: true },
+  { value: "printer_offline", label: "bhPrinterOff", detail: true },
+  { value: "setting", label: "bhfSetting", detail: true },
+  { value: "unchecked", label: "bhUnchecked", detail: true },
 ];
 
-export function matchesReadiness(
-  machine: { active: boolean; health: BoothHealth },
-  filter: ReadinessFilter
-): boolean {
-  if (filter === "") return true;
+/** The detail choice each problem health falls under. */
+const DETAIL: Record<Exclude<BoothHealth, "ready">, Readiness> = {
+  offline: "offline",
+  printer_offline: "printer_offline",
+  printer_inactive: "setting",
+  no_printer: "setting",
+  unchecked: "unchecked",
+};
+
+/** The readiness choices a machine matches. */
+export function readinessTags(machine: {
+  active: boolean;
+  health: BoothHealth;
+}): Readiness[] {
   /* An inactive machine is not probed, so it has no readiness to match. */
-  if (!machine.active) return false;
-  switch (filter) {
-    case "problem":
-      return isBoothProblem(machine.health);
-    case "setting":
-      return (
-        machine.health === "no_printer" || machine.health === "printer_inactive"
-      );
-    default:
-      return machine.health === filter;
-  }
+  if (!machine.active) return [];
+  if (machine.health === "ready") return ["ready"];
+  return ["problem", DETAIL[machine.health]];
 }

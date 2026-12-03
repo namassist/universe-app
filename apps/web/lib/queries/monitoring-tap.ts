@@ -2,19 +2,46 @@ import { queryOptions } from "@tanstack/react-query";
 
 import { api, unwrap } from "@/lib/api";
 
-export const tapMonitorKey = (date: string, q: string) =>
-  ["monitoring-tap", date, q] as const;
+/**
+ * The list's query as the API takes it (`apps/api/docs/table-filter-api.md`
+ * §2.6): the day, the toolbar's filters, then the page (1-based; page 1 of 25
+ * when left out). The export takes the same, and ignores the page.
+ */
+export type TapQuery = NonNullable<
+  NonNullable<Parameters<(typeof api.v1)["monitoring-tap"]["get"]>[0]>["query"]
+>;
+
+const fetchTaps = (query: TapQuery) =>
+  unwrap(api.v1["monitoring-tap"].get({ query }));
+
+/* What a filter nothing can match shows: no rows, and no headline either —
+   the day's counts are not asked for when the list is not. */
+const EMPTY_LIST: Awaited<ReturnType<typeof fetchTaps>> = {
+  date: "",
+  taps: 0,
+  people: 0,
+  machines: 0,
+  rows: [],
+  total: 0,
+  page: 1,
+  pageSize: 0,
+};
+
+export const tapMonitorKey = (query: TapQuery | null) =>
+  ["monitoring-tap", "taps", query] as const;
 
 /**
- * Polled while somebody is watching a muster.
+ * Polled while somebody is watching a muster; `null` is a filter nothing can
+ * match, an empty list without asking.
  *
  * A minute is the freshness the collection itself offers — the machines cannot
  * push, so taps arrive on our cadence — and this only has to keep up with that.
+ * Paged by the API: a muster day is thousands of taps.
  */
-export const tapMonitorQueryOptions = (date: string, q: string) =>
+export const tapMonitorQueryOptions = (query: TapQuery | null) =>
   queryOptions({
-    queryKey: tapMonitorKey(date, q),
-    queryFn: () => unwrap(api.v1["monitoring-tap"].get({ query: { date, q } })),
+    queryKey: tapMonitorKey(query),
+    queryFn: async () => (query ? fetchTaps(query) : EMPTY_LIST),
     /* Half the collection cadence, so a tap is on screen within a cycle of
        landing rather than a cycle and a half. This screen is read while
        somebody is standing at a muster watching for a name. */

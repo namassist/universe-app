@@ -28,6 +28,8 @@ CLAUDE.local.md
 
 # Uploaded sound files (SOUND_DIR). Runtime data, not source.
 apps/api/storage/
+# Local backups of it (storage.bak-2026-12-01, storage.bak-local, …).
+apps/api/storage.bak*/
 
 .claude/
 .agents/

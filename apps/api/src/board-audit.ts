@@ -265,8 +265,8 @@ function byFormationThenDecision(a: AuditRow, b: AuditRow): number {
 }
 
 /**
- * The audit lines for one shift — for one department's operators only, when
- * `departmentId` is given.
+ * The audit lines for one shift — for the given departments' operators only,
+ * when `departmentIds` is given (an empty list is nobody's).
  *
  * The narrowing happens here, before a line is built, rather than being left
  * to each caller: a report route that forgot to filter would hand a
@@ -276,7 +276,7 @@ function byFormationThenDecision(a: AuditRow, b: AuditRow): number {
 export async function boardAudit(
   date: string,
   shift: ShiftKind,
-  departmentId: string | null = null
+  departmentIds: readonly string[] | null = null
 ): Promise<BoardAudit> {
   const deadline = await fingerInDeadline(shift);
   const uploadClose = await ftwDeadline(shift);
@@ -286,9 +286,11 @@ export async function boardAudit(
   // lines cannot list somebody the engine never considered.
   const pool = await candidates(date, shift, deadline, uploadClose);
   const actual = await placements(date, shift);
-  const ids = [...pool.keys()].filter(
-    (id) => !departmentId || pool.get(id)!.person.departmentId === departmentId
-  );
+  const ids = [...pool.keys()].filter((id) => {
+    if (!departmentIds) return true;
+    const own = pool.get(id)!.person.departmentId;
+    return own !== null && departmentIds.includes(own);
+  });
   if (!ids.length)
     return { kind: "ok", boardGenerated: actual !== null, lines: [] };
 

@@ -12,6 +12,7 @@ import {
   type Transaction,
 } from "../db";
 import { env } from "../env";
+import { containsPattern, escapeLike } from "../list-filter";
 import {
   extraRolesOf,
   isRoleSetFailure,
@@ -181,9 +182,6 @@ const SUGGEST_MIN = 2;
 const SUGGEST_MAX = 100;
 const SUGGEST_LIMIT = 8;
 
-/** `%`, `_` and the escape itself read as themselves in an ILIKE pattern. */
-const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
-
 /**
  * Employees whose NIK starts with `q` or whose email contains it, NIK matches
  * first. Unscoped like every `/users` read: an account admin sees everyone.
@@ -191,12 +189,11 @@ const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
 async function employeeSuggestions(q: string) {
   const emp = schema.employees;
   const users = schema.users;
-  const needle = escapeLike(q);
-  const byNik = ilike(emp.nik, `${needle}%`);
+  const byNik = ilike(emp.nik, `${escapeLike(q)}%`);
   const found = await db
     .select({ nik: emp.nik, name: emp.name, email: emp.email })
     .from(emp)
-    .where(or(byNik, ilike(emp.email, `%${needle}%`)))
+    .where(or(byNik, ilike(emp.email, containsPattern(q))))
     .orderBy(sql`case when ${byNik} then 0 else 1 end`, asc(emp.nik))
     .limit(SUGGEST_LIMIT);
   if (!found.length) return [];

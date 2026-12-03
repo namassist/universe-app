@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 
 import { serverApi } from "@/lib/api";
@@ -17,9 +18,13 @@ export const metadata = { title: "Data Roster" };
  * failed prefetch is deliberately not rethrown — the client query runs anyway,
  * and this screen's own error state is a better answer than a 500.
  *
- * The unfiltered key, because that is what the screen mounts with. Any filter
- * the operator then applies is a different key and a fresh request, which is
- * the whole point of filtering server-side.
+ * The unfiltered key, because that is what the screen mounts with when the
+ * link carries no filter (`filtersToQuery` of none is `{}`). A filtered link,
+ * or any filter the operator then applies, is a different key and a fresh
+ * request, which is the whole point of filtering server-side.
+ *
+ * The Suspense boundary is required: the page keeps its filters in the URL
+ * (`useUrlFilters` reads `useSearchParams`).
  */
 export default async function Page() {
   const queryClient = getQueryClient();
@@ -35,7 +40,9 @@ export default async function Page() {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <MenuPage slug="roster-data" />
+      <Suspense>
+        <MenuPage slug="roster-data" />
+      </Suspense>
     </HydrationBoundary>
   );
 }

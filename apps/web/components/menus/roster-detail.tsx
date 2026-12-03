@@ -14,20 +14,14 @@ import {
   rosterDocumentQueryOptions,
 } from "@/lib/queries/roster";
 import { rosterCodeColor, rosterCodeLabel } from "@/lib/roster-data";
+import { siteDay } from "@/lib/site-clock";
+import type { Filter, FilterField } from "@/lib/table-filter";
+import { filtersToQuery, type QuerySpecs } from "@/lib/table-filter-query";
+import { useUrlFilters } from "@/lib/use-url-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -38,9 +32,27 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
+import {
+  TableToolbar,
+  ToolbarActions,
+  ToolbarFilters,
+} from "@/components/ui/table-toolbar";
 import { useToast } from "@/components/ui/toast";
 
 import { RosterLegend } from "./roster-legend";
+
+/**
+ * Which API parameter each toolbar field speaks. The search reaches NIK and
+ * name on the server; the date is a span inside the document's month, either
+ * end optional.
+ */
+const ROSTER_DAYS_QUERY: QuerySpecs = {
+  q: { kind: "search" },
+  date: { kind: "range", from: "from", to: "to" },
+};
+
+/** The filter params `rosterDaysQueryOptions` takes. */
+type GridFilters = { q?: string; qNot?: string; from?: string; to?: string };
 
 /** Every day of the month a `YYYY-MM-01` names, as `YYYY-MM-DD`. */
 function monthDays(month: string): string[] {
@@ -102,59 +114,78 @@ export function RosterDetail() {
 
   const id = useSearchParams().get("p") ?? "";
 
-  const [q, setQ] = React.useState("");
-  const [from, setFrom] = React.useState("");
-  const [to, setTo] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [per, setPer] = React.useState("25");
-
-  /* A new search or a new page size is a new result set, so the page resets
-     with them — done here rather than in an effect, which would render the old
-     page once before correcting itself. */
-  const search = (next: string) => {
-    setQ(next);
-    setPage(1);
-  };
-  const resize = (next: string) => {
-    setPer(next);
-    setPage(1);
-  };
-  /*
-   * Picking a bound changes which people have a row at all, so the same reset
-   * applies — page 4 of a month is rarely a page of one of its weeks.
-   *
-   * The other bound follows rather than being validated: dragging `from` past
-   * `to` means the reader has moved on to a later span, and answering that
-   * with an error message would be answering the wrong thing.
-   */
-  const pickFrom = (next: string) => {
-    setFrom(next);
-    if (next && to && next > to) setTo(next);
-    setPage(1);
-  };
-  const pickTo = (next: string) => {
-    setTo(next);
-    if (next && from && next < from) setFrom(next);
-    setPage(1);
-  };
 
   const documentQ = useQuery({
     ...rosterDocumentQueryOptions(id),
     enabled: Boolean(id),
   });
+  const doc = documentQ.data;
+  const days = React.useMemo(() => (doc ? monthDays(doc.month) : []), [doc]);
+  const first = days[0];
+  const last = days[days.length - 1];
+
+  /*
+   * Search and the span, in the URL beside `?p=` so a narrowed grid can be
+   * shared. The span is the document's own month: the calendar cannot leave
+   * it, either end may stay open (one alone runs to the month's edge), and
+   * the field waits for the document, since until then there is no month.
+   */
+  const fields = React.useMemo<FilterField[]>(
+    () => [
+      {
+        key: "q",
+        label: t.ttSearchField,
+        type: "text",
+        ops: ["contains", "ncontains"],
+        placeholder: t.searchEmp,
+      },
+      {
+        key: "date",
+        label: t.lblDate,
+        type: "date",
+        openEnded: true,
+        min: first,
+        max: last,
+        hidden: !first,
+      },
+    ],
+    [t, first, last]
+  );
+  const [filters, setUrlFilters] = useUrlFilters(fields);
+  const gridFilters = (filtersToQuery(filters, ROSTER_DAYS_QUERY) ??
+    {}) as GridFilters;
+
+  /* The calendar opens on the month holding `today`; an archived month's
+     calendar should open on that month, not on one where every day is off. */
+  const now = siteDay();
+  const calendarToday =
+    first && last ? (now < first ? first : now > last ? last : now) : now;
+
+  /* A new filter set or a new page size is a new result set, so the page
+     resets with them — done here rather than in an effect, which would render
+     the old page once before correcting itself. Page 4 of a month is rarely a
+     page of one of its weeks. */
+  function setFilters(next: readonly Filter[]) {
+    setUrlFilters(next);
+    setPage(1);
+  }
+  const resize = (next: string) => {
+    setPer(next);
+    setPage(1);
+  };
+
   const gridQ = useQuery({
     ...rosterDaysQueryOptions(id, {
       page,
       pageSize: Number(per),
-      ...(q.trim() ? { q: q.trim() } : {}),
-      ...(from ? { from } : {}),
-      ...(to ? { to } : {}),
+      ...gridFilters,
     }),
     enabled: Boolean(id),
     placeholderData: keepPreviousData,
   });
 
-  const doc = documentQ.data;
   const grid = gridQ.data;
   const total = grid?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / Number(per)));
@@ -162,7 +193,6 @@ export function RosterDetail() {
     ? `${(page - 1) * Number(per) + 1}–${Math.min(total, page * Number(per))}`
     : "0";
 
-  const days = doc ? monthDays(doc.month) : [];
   const totals = shiftTotals(grid?.summary ?? []);
   const dayLabel = (d: string) =>
     new Date(`${d}T00:00:00Z`).toLocaleDateString(
@@ -173,9 +203,9 @@ export function RosterDetail() {
   /*
    * What the tally is about, said the way the reader chose it.
    *
-   * Read off `grid.days` rather than off the two selects: the server clamps
+   * Read off `grid.days` rather than off the date filter: the server clamps
    * the bounds to the month, so the columns are the truth about what was
-   * answered and the selects are only the request.
+   * answered and the filter is only the request.
    */
   const shown = grid?.days ?? [];
   const spanLabel = !shown.length
@@ -236,66 +266,32 @@ export function RosterDetail() {
       </PageTitle>
 
       <Panel>
-        <Toolbar className="mb-4">
-          <ToolbarTitle>{doc?.fileName ?? "—"}</ToolbarTitle>
-          <ToolbarGroup>
-            {/* The document's own days, not free date fields: a month is the
-                only range this grid has, and a picker that cannot leave it is
-                a picker that cannot come back empty by accident. Both bounds
-                are optional — one alone runs to the month's edge. */}
-            <Select
-              aria-label={t.rdFrom}
-              wrapperClassName="w-[175px]"
-              value={from}
-              disabled={!doc}
-              onChange={(e) => pickFrom(e.target.value)}
-            >
-              <option value="">{t.rdFromAny}</option>
-              {days.map((d) => (
-                <option key={d} value={d}>
-                  {dayLabel(d)}
-                </option>
-              ))}
-            </Select>
-            <span className="text-xs text-(--text-tertiary)">{t.rdToSep}</span>
-            <Select
-              aria-label={t.rdTo}
-              wrapperClassName="w-[175px]"
-              value={to}
-              disabled={!doc}
-              onChange={(e) => pickTo(e.target.value)}
-            >
-              <option value="">{t.rdToAny}</option>
-              {days.map((d) => (
-                <option key={d} value={d}>
-                  {dayLabel(d)}
-                </option>
-              ))}
-            </Select>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.searchEmp}
-              aria-label={t.searchEmp}
-              value={q}
-              onChange={(e) => search(e.target.value)}
-            />
-            {doc ? (
-              <span className="text-xs text-(--text-tertiary)">
-                {doc.employeeCount} {t.thEmpN.toLowerCase()} · {doc.dayCount}{" "}
-                {t.thRows.toLowerCase()} ·{" "}
+        <TableToolbar>
+          <ToolbarFilters
+            fields={fields}
+            value={filters}
+            onChange={setFilters}
+            today={calendarToday}
+          />
+          {doc ? (
+            <ToolbarActions>
+              <span
+                className="max-w-[360px] truncate text-xs text-(--text-tertiary)"
+                title={doc.fileName}
+              >
+                {doc.fileName} · {doc.employeeCount} {t.thEmpN.toLowerCase()} ·{" "}
+                {doc.dayCount} {t.thRows.toLowerCase()} ·{" "}
                 {doc.uploadedByName ?? t.rdSourceMirror}
               </span>
-            ) : null}
-            {doc ? (
               <Badge
                 variant={doc.status === "aktif" ? "success" : "neutral"}
                 dot
               >
                 {doc.status === "aktif" ? t.stAktif : t.stArsip}
               </Badge>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+            </ToolbarActions>
+          ) : null}
+        </TableToolbar>
 
         {/*
           The tally, over the whole filtered set rather than the page below it.

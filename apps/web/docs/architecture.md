@@ -11,7 +11,7 @@ React Query. Vendored shadcn-style design system (see `design.md`).
 | Pages         | `components/menus/*`        | One component per menu/sub-page; owns local state, fetches through `lib/queries`.                    |
 | Shell         | `components/layout/*`       | Sidebar, topbar, role shell — visibility from `RoleProvider` permissions.                            |
 | Auth pages    | `components/auth/*`         | Login and change-password forms.                                                                     |
-| Design system | `components/ui/*`           | 24 vendored compound components. Backend/data-agnostic.                                              |
+| Design system | `components/ui/*`           | 29 vendored compound components. Backend/data-agnostic.                                              |
 | Contexts      | `components/providers/*`    | Theme, role/permissions, React Query, i18n, toast. No data stores.                                   |
 | Data & rules  | `lib/*`                     | `api.ts`, `queries/*`, `access.ts` (re-export from contracts), `nav.ts`, `i18n/`, `query-client.ts`. |
 
@@ -77,6 +77,32 @@ nowhere.
 - React Query definitions per domain in `lib/queries/{domain}.ts`
   (`query-client.ts` holds defaults). Menus call these, never raw fetch.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
+- List filters live in the URL, so a filtered list can be shared as a link,
+  and it is synced on the client, not rendered on the server. A page
+  describes its fields (`FilterField[]` from `lib/table-filter.ts`, built in
+  `useMemo`). It reads and writes the filters through
+  `useUrlFilters(fields)` (`lib/use-url-filters.ts`), and filters its rows
+  with `filterRows`. The hook writes with `history.replaceState`, which
+  Next syncs into `useSearchParams` without a server round-trip. The route
+  wraps the page in `<Suspense>`. The parameter format and its validation
+  live in `lib/table-filter-url.ts`: the URL is untrusted input, so unknown
+  fields, operators and choices are dropped. Each of the three modules has
+  a `bun test`. A page whose filters run on the server sends the same
+  filters to its endpoint instead of calling `filterRows`: they become the
+  API's query through `filtersToQuery` (`lib/table-filter-query.ts`), whose
+  id lists leave out a value not shaped like a uuid rather than let a
+  hand-edited link 422 the list. Typed text stops at 100 characters, the
+  API's own cap. A list the server pages keeps its page in
+  `usePageFor(key)` (`components/ui/pagination.tsx`), keyed by the query
+  sent, so a new result set starts at page 1 whether a chip or a followed
+  link changed it. The parameters are specified in
+  `apps/api/docs/table-filter-api.md`.
+- A page with tabs that pick the table (not filters) can keep the tab in the
+  URL the same way, so a copied link opens on it: `useUrlTab(key, tabs,
+fallback)` (`lib/use-url-tab.ts`, pure parts in `lib/url-tab.ts` with a
+  `bun test`). An unknown value reads as the default, the default is left
+  out of the URL, and the filters' parameters are left where they are.
+  Monitoring Tap uses it (`?view=taps|devices|live`).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never
   add one. The fit-to-work menu, its history sub-page, and the attendance
