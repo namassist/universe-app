@@ -92,7 +92,6 @@ afterAll(async () => {
       .delete(schema.timelineStages)
       .where(inArray(schema.timelineStages.id, created));
   }
-  redis.disconnect();
 });
 
 const now = () => new Date();

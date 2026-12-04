@@ -16,7 +16,6 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
 import { currentShift, type ShiftNow } from "../current-shift";
 import { db, schema } from "../db";
-import { redis } from "../redis";
 import { shiftGates } from "../stage-time";
 import { deletePhoto, writePhoto } from "../storage";
 import { idCardRoutes } from "./id-card";
@@ -143,7 +142,6 @@ afterAll(async () => {
       .delete(schema.devices)
       .where(inArray(schema.devices.id, made.devices));
   await deletePhoto(photoFile);
-  redis.disconnect();
 });
 
 describe("who may read a card", () => {

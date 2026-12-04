@@ -17,7 +17,6 @@ import { and, inArray, isNotNull, ne } from "drizzle-orm";
 
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
 import { db, schema } from "../db";
-import { redis } from "../redis";
 import { ftwObliged } from "../ftw-obliged";
 import { localDate } from "../scheduler";
 import { deletePhoto, PHOTO_CACHE_CONTROL, writePhoto } from "../storage";
@@ -825,5 +824,4 @@ afterAll(async () => {
     await db
       .delete(schema.devices)
       .where(inArray(schema.devices.id, made.devices));
-  redis.disconnect();
 });
