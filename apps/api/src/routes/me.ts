@@ -685,7 +685,7 @@ export const meRoutes = new Elysia({ prefix: "/me", tags: ["me"] })
     {
       self: true,
       body: t.Object({
-        /** FCM's registration token, or the APNs device token. */
+        /** FCM's registration token, on iOS too: FCM forwards to APNs. */
         token: t.String({ minLength: 1, maxLength: 4096 }),
         platform: t.UnionEnum(PUSH_PLATFORMS),
       }),
