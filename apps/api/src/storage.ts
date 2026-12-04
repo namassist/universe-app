@@ -177,6 +177,20 @@ const PHOTO_TYPE_OF_EXTENSION: Record<string, string> = {
 export const photoMimeType = (fileName: string): string =>
   PHOTO_TYPE_OF_EXTENSION[extname(fileName).toLowerCase()] ?? "";
 
+/**
+ * How long a wall may keep a face it was sent (2026-12-04), for the fleet and
+ * the attendance walls' photo routes alike.
+ *
+ * Both walls ask for `?v=<file name>`, and a replaced photo gets a new file
+ * name, so a kept copy can never show the wrong face. Without this every wall
+ * fetched every face again at each slide, 700 MB an hour through the tunnel.
+ * `private` keeps it on the screen and out of Cloudflare's cache: the face sits
+ * behind a login. A day, not a year: the board or the shift decides who may be
+ * shown, and a copy kept for a shift and a half is enough to stop the
+ * refetching. Only a 200 carries it; a refusal is asked for again.
+ */
+export const PHOTO_CACHE_CONTROL = "private, max-age=86400, immutable";
+
 export const photoPath = (fileName: string) => pathIn(env.PHOTO_DIR, fileName);
 
 export const ensurePhotoDir = () => ensureDir(env.PHOTO_DIR);

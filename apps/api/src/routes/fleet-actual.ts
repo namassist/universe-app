@@ -42,7 +42,7 @@ import {
 } from "../readiness";
 import { clockOf, latestPlacements, placedAtOf } from "../board-card-facts";
 import { shiftGates, shiftGateTimes, type ShiftGateTimes } from "../stage-time";
-import { photoMimeType, photoPath } from "../storage";
+import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../storage";
 import { pairingRefusal } from "./fleet-allocation";
 import { localDate } from "../scheduler";
 import { announceBoardNow, announcePlacementNow } from "../person-notify";
@@ -1389,7 +1389,10 @@ export const fleetActualRoutes = new Elysia({
       // rather than a 500 it cannot.
       if (!(await file.exists())) return status(404, photoNotFound);
       return new Response(file, {
-        headers: { "content-type": photoMimeType(person.photoFileName) },
+        headers: {
+          "content-type": photoMimeType(person.photoFileName),
+          "cache-control": PHOTO_CACHE_CONTROL,
+        },
       });
     },
     {

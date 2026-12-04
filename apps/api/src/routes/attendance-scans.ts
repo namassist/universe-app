@@ -30,7 +30,7 @@ import { db, schema } from "../db";
 import { ticketTapOf } from "../live-listener";
 import { normalizeNik } from "../sources/nik";
 import { shiftGates } from "../stage-time";
-import { photoMimeType, photoPath } from "../storage";
+import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../storage";
 import { AttendanceScansSchema, ErrorSchema } from "./schemas";
 
 const wrongDevice = {
@@ -285,7 +285,10 @@ export const attendanceScanRoutes = new Elysia({
       // The row can outlive the file (design D8); a wall falls back from a 404.
       if (!(await file.exists())) return status(404, photoNotFound);
       return new Response(file, {
-        headers: { "content-type": photoMimeType(person.photoFileName) },
+        headers: {
+          "content-type": photoMimeType(person.photoFileName),
+          "cache-control": PHOTO_CACHE_CONTROL,
+        },
       });
     },
     {

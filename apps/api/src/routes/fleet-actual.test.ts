@@ -9,7 +9,14 @@
  *   bun --env-file=.env test src/routes/fleet-actual.test.ts
  */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 import { Elysia } from "elysia";
 import { and, eq, inArray } from "drizzle-orm";
 
@@ -23,6 +30,7 @@ import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
 import { db, schema } from "../db";
 import { redis } from "../redis";
 import { stageTimeOf } from "../stage-time";
+import { ensurePhotoDir, PHOTO_CACHE_CONTROL, photoPath } from "../storage";
 import {
   fleetActualRoutes,
   groupIntoFleets,
@@ -31,6 +39,9 @@ import {
   spareCrewOf,
   type WallSlot,
 } from "./fleet-actual";
+
+/** The site's clock (the deploy's `TZ`), for a test that needs its day. */
+const SITE_TZ = "Asia/Makassar";
 
 const app = new Elysia().use(fleetActualRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);
@@ -1912,6 +1923,64 @@ describe("an operator's photo on the wall", () => {
       wall.cookie
     );
     expect(res.status).toBe(404);
+  });
+
+  /*
+   * The cache rule (2026-12-04). Without one, every wall fetched every face
+   * again at each slide: 16,672 photos, 700 MB, in one hour through the
+   * tunnel, which filled the site's link and slowed every screen on it. The
+   * wall asks for `?v=<file name>`, a new URL whenever the photo is replaced,
+   * so a copy may be kept. `private`: a face behind a login is the screen's to
+   * keep, never Cloudflare's to hand out.
+   *
+   * Served only while the person is on the board a wall is showing now, so
+   * the clock is put at noon of the fixture board's own day.
+   */
+  test("serves a face on the board now with a cache rule the wall can keep", async () => {
+    const fileName = `zz-wall-${uid()}.png`;
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+    /* The route reads the NIK as digits only, and the fixture's carries hex
+       letters, so this one asks with a NIK of digits. */
+    const nik = `9919${String(Math.floor(Math.random() * 1e6)).padStart(6, "0")}`;
+    await ensurePhotoDir();
+    await Bun.write(photoPath(fileName), bytes);
+    await db
+      .update(schema.employees)
+      .set({ nik, photoFileName: fileName })
+      .where(eq(schema.employees.id, opOne));
+    const before = process.env.TZ;
+    process.env.TZ = SITE_TZ;
+    setSystemTime(new Date(`${DATE}T12:00:00+08:00`));
+    try {
+      const res = await send(
+        "GET",
+        `/fleet-allocation/actual/display/photo/${nik}?v=${fileName}`,
+        wall.cookie
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get("cache-control")).toBe(PHOTO_CACHE_CONTROL);
+      expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+    } finally {
+      setSystemTime();
+      process.env.TZ = before ?? "Etc/UTC";
+      await db
+        .update(schema.employees)
+        .set({ nik: nikOne, photoFileName: null })
+        .where(eq(schema.employees.id, opOne));
+      await Bun.file(photoPath(fileName))
+        .delete()
+        .catch(() => undefined);
+    }
+  });
+
+  test("a refusal carries no cache rule, so a later answer is asked for", async () => {
+    const res = await send(
+      "GET",
+      "/fleet-allocation/actual/display/photo/tidak-ada-nik",
+      wall.cookie
+    );
+    expect(res.status).toBe(404);
+    expect(res.headers.get("cache-control")).toBeNull();
   });
 });
 
