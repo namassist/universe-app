@@ -30,10 +30,9 @@ import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
 import { db, schema } from "../db";
 import { redis } from "../redis";
 import { stageTimeOf } from "../stage-time";
-import { ensurePhotoDir, photoPath } from "../storage";
+import { ensurePhotoDir, PHOTO_CACHE_CONTROL, photoPath } from "../storage";
 import {
   fleetActualRoutes,
-  PHOTO_CACHE_CONTROL,
   groupIntoFleets,
   groupIntoUnits,
   planSlots,

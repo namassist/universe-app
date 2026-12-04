@@ -49,9 +49,10 @@ Uploads (sounds, photos, import files) stream via `Bun.file`. Postgres never
 stores bytes. Consequence: on ephemeral containers the storage dirs must be
 mounted volumes or uploads vanish while rows survive.
 
-The fleet wall's photo (`GET /v1/fleet-allocation/actual/display/photo/:nik`)
-is sent with `Cache-Control: private, max-age=86400, immutable`
-(`PHOTO_CACHE_CONTROL`, 2026-12-04). The wall asks for it as `?v=<file name>`,
+The walls' photos (`GET /v1/fleet-allocation/actual/display/photo/:nik` and
+`GET /v1/attendance/display/photo/:nik`) are sent with
+`Cache-Control: private, max-age=86400, immutable` (`PHOTO_CACHE_CONTROL` in
+`storage.ts`, 2026-12-04). Both walls ask for them as `?v=<file name>`,
 and a replaced photo gets a new file name, so a kept copy can never be the
 wrong face. Before this, every wall fetched every face again at each slide:
 16,672 requests and 700 MB in one hour through the tunnel, enough to fill the

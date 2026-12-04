@@ -20,7 +20,7 @@ import { db, schema } from "../db";
 import { redis } from "../redis";
 import { ftwObliged } from "../ftw-obliged";
 import { localDate } from "../scheduler";
-import { deletePhoto, writePhoto } from "../storage";
+import { deletePhoto, PHOTO_CACHE_CONTROL, writePhoto } from "../storage";
 import {
   attendanceBoard,
   attendanceDisplayRoutes,
@@ -789,6 +789,9 @@ describe("the scan feed and its photos", () => {
     const res = await get(`/attendance/display/photo/${nik}`, att);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("image/");
+    /* The wall asks with `?v=<file name>`, so the screen may keep the face;
+       `private` keeps it out of Cloudflare's cache (2026-12-04). */
+    expect(res.headers.get("cache-control")).toBe(PHOTO_CACHE_CONTROL);
   });
 
   test("and nobody else's: the register is not browsable one NIK at a time", async () => {
@@ -808,6 +811,8 @@ describe("the scan feed and its photos", () => {
       att
     );
     expect(res.status).toBe(404);
+    // A refusal is not kept: the next ask gets a fresh answer.
+    expect(res.headers.get("cache-control")).toBeNull();
   });
 });
 
