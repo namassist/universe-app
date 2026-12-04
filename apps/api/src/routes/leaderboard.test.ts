@@ -252,7 +252,6 @@ afterAll(async () => {
   await db.delete(schema.users).where(inArray(schema.users.id, made.users));
   for (const id of made.roles)
     await db.delete(schema.roles).where(eq(schema.roles.id, id));
-  redis.disconnect();
 });
 
 const path = (query: string) => `/leaderboard?${MAY}${query}`;

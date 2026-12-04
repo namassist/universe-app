@@ -15,7 +15,6 @@ import { eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
 import { db, schema } from "../db";
-import { redis } from "../redis";
 import { attendanceSyncRoutes, fitToWorkSyncRoutes } from "./ingest-sync";
 
 const app = new Elysia().use(fitToWorkSyncRoutes).use(attendanceSyncRoutes);
@@ -75,7 +74,6 @@ afterAll(async () => {
     await db.delete(schema.users).where(inArray(schema.users.id, made.users));
   if (made.roles.length)
     await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
-  redis.disconnect();
 });
 
 describe("authorization", () => {
