@@ -49,6 +49,7 @@ const TIMELINE_ACTION: Record<TimelineAction, keyof Dict> = {
   "spare-validate": "tlaSpareValidate",
   "finger-second": "tlaFingerSecond",
   "bus-depart": "tlaBusDepart",
+  "plan-notice": "tlaPlanNotice",
   other: "tlaOther",
 };
 

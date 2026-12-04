@@ -176,8 +176,10 @@ export const MyShiftSchema = t.Object({
 const PersonNotificationSchema = t.Object({
   id: t.String(),
   kind: t.UnionEnum(PERSON_NOTIFICATION_KINDS),
+  /** The muster's date, or for a notice of no shift the day it was written. */
   date: t.String(),
-  shift: t.UnionEnum(SHIFT_KINDS),
+  /** Null for a notice about no one shift: a PLAN change, a SIMPER, a roster. */
+  shift: t.Nullable(t.UnionEnum(SHIFT_KINDS)),
   /** The kind's own facts (`@universe/contracts`); the app words them. */
   params: t.Record(t.String(), t.Unknown()),
   availableAt: t.String(),
@@ -683,7 +685,7 @@ export const meRoutes = new Elysia({ prefix: "/me", tags: ["me"] })
     {
       self: true,
       body: t.Object({
-        /** FCM's registration token, or the APNs device token. */
+        /** FCM's registration token, on iOS too: FCM forwards to APNs. */
         token: t.String({ minLength: 1, maxLength: 4096 }),
         platform: t.UnionEnum(PUSH_PLATFORMS),
       }),

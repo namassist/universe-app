@@ -1741,6 +1741,7 @@ export const id = {
   tlaRosterIngest: "Ambil roster unggul_att",
   tlaSpareValidate: "Validasi spare ke unit",
   tlaFingerSecond: "Finger in kedua (ambil tiket unit)",
+  tlaPlanNotice: "Kirim rencana unit ke HP",
   tlaBusDepart: "Bus berangkat",
   tlaOther: "Lainnya",
   rtkHazard: "Lokasi berbahaya",

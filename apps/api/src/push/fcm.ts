@@ -1,6 +1,8 @@
 /**
- * Pushes to Android phones through Firebase Cloud Messaging, HTTP v1
- * (docs/prd.md, Mobile app → Notifications on the phone).
+ * Pushes to phones through Firebase Cloud Messaging, HTTP v1 (docs/prd.md,
+ * Mobile app → Notifications on the phone). Android and iOS alike: FCM hands
+ * an iOS token's message to APNs, so this stays the one sender (owner,
+ * 2026-12-04).
  *
  * No SDK. The whole protocol is two requests: a JWT signed with the service
  * account's key, traded at Google's token endpoint for an hour's access
@@ -29,6 +31,13 @@ const ASSERTION_SECONDS = 3600;
 /** Renewed this long before Google says it expires, so a send never races it. */
 const RENEW_EARLY_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
+
+/**
+ * The Android notification channel the app creates for these notices. The
+ * app and this must name the same one, or Android files the push under a
+ * fallback channel the person never chose a sound for.
+ */
+export const ANDROID_CHANNEL_ID = "notices";
 
 const base64url = (bytes: Uint8Array | string) =>
   Buffer.from(bytes).toString("base64url");
@@ -152,7 +161,16 @@ export function fcmSender(
                 notification: { title: message.title, body: message.body },
                 data: message.data,
                 // Heard on a phone in doze, as a muster notice must be.
-                android: { priority: "HIGH" },
+                android: {
+                  priority: "HIGH",
+                  notification: { channel_id: ANDROID_CHANNEL_ID },
+                },
+                /* The same on iOS: delivered at once (10, not the
+                   power-saving 5), and with a sound. */
+                apns: {
+                  headers: { "apns-priority": "10" },
+                  payload: { aps: { sound: "default" } },
+                },
               },
             }),
             signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

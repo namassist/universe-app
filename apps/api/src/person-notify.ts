@@ -22,9 +22,10 @@
  */
 
 import { and, eq, gt, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
-import type { PersonNotificationKind, ShiftKind } from "@universe/contracts";
+import { SEAT_NOTIFICATION_KINDS, type ShiftKind } from "@universe/contracts";
 
 import { db, schema } from "./db";
+import { pushText, type PushTextRow } from "./notices/push-text";
 import { pushSender } from "./push/fcm";
 import { stageTimeOf } from "./stage-time";
 
@@ -128,7 +129,8 @@ export async function announceBoard(
   const seatKey = (employeeId: string, unit: string) => `${employeeId}|${unit}`;
   const seatedNow = new Set(seated.map((s) => seatKey(s.employeeId!, s.unit)));
 
-  /* What each person was last told about each unit on this shift. */
+  /* What each person was last told about each seat on this shift. The seat
+     kinds only: a plan reminder naming the same unit is not a seat. */
   const told = await db
     .select({
       id: schema.personNotifications.id,
@@ -141,7 +143,8 @@ export async function announceBoard(
     .where(
       and(
         eq(schema.personNotifications.date, date),
-        eq(schema.personNotifications.shift, shift)
+        eq(schema.personNotifications.shift, shift),
+        inArray(schema.personNotifications.kind, [...SEAT_NOTIFICATION_KINDS])
       )
     )
     .orderBy(schema.personNotifications.createdAt);
@@ -335,46 +338,26 @@ export async function announcePlacement(input: {
       .onConflictDoNothing({ target: schema.personNotifications.dedupeKey });
 }
 
-const MONTHS = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "Mei",
-  "Jun",
-  "Jul",
-  "Agu",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Des",
-];
-const shiftWord = (shift: ShiftKind) => (shift === "day" ? "siang" : "malam");
-const dayMonth = (date: string) =>
-  `${Number(date.slice(8, 10))} ${MONTHS[Number(date.slice(5, 7)) - 1]}`;
-
 /**
- * The words on the phone's lock screen. Composed here, at send time, because
- * an operating system's notification needs a finished sentence; the app's own
- * list words each row from its kind, as the web does.
+ * What a push carries besides its words: enough for the app to open the
+ * right screen and mark the right row read. FCM data values are strings
+ * only, so a notice of no shift sends `""`.
  */
-export function pushText(row: {
-  kind: PersonNotificationKind;
+export function pushData(row: {
+  id: string;
+  kind: string;
   date: string;
-  shift: ShiftKind;
-  params: Record<string, unknown>;
-}): { title: string; body: string } {
-  const when = `${shiftWord(row.shift)} ${dayMonth(row.date)}`;
-  const unit = String(row.params.unit ?? "");
-  if (row.kind === "seat-removed")
-    return {
-      title: "Penempatan berubah",
-      body: `Kamu tidak lagi di ${unit} untuk shift ${when}. Buka aplikasi untuk detail.`,
-    };
-  const parts = [`Shift ${when}`];
-  if (row.params.area) parts.push(`Area ${String(row.params.area)}`);
-  if (row.params.bus) parts.push(`Bus ${String(row.params.bus)}`);
-  return { title: `Unit kamu: ${unit}`, body: parts.join(" · ") };
+  shift: ShiftKind | null;
+  params: unknown;
+}): Record<string, string> {
+  const unit = (row.params as { unit?: unknown } | null)?.unit;
+  return {
+    id: row.id,
+    kind: row.kind,
+    date: row.date,
+    shift: row.shift ?? "",
+    unit: typeof unit === "string" ? unit : "",
+  };
 }
 
 /**
@@ -408,13 +391,10 @@ export async function deliverDue(
         eq(schema.employees.id, schema.personNotifications.employeeId)
       )
       .innerJoin(schema.users, eq(schema.users.nik, schema.employees.nik))
+      /* Every platform: an iOS token is an FCM token too (`fcm.ts`). */
       .innerJoin(
         schema.pushDevices,
-        and(
-          eq(schema.pushDevices.userId, schema.users.id),
-          /* iOS goes through APNs, which waits for the Apple account. */
-          eq(schema.pushDevices.platform, "android")
-        )
+        eq(schema.pushDevices.userId, schema.users.id)
       )
       .where(
         and(
@@ -459,7 +439,6 @@ export async function deliverDue(
       .where(
         and(
           reachable,
-          eq(schema.pushDevices.platform, "android"),
           inArray(schema.employees.id, [
             ...new Set(claimed.map((c) => c.employeeId)),
           ])
@@ -477,15 +456,9 @@ export async function deliverDue(
     for (let i = 0; i < sends.length; i += SEND_CONCURRENCY) {
       await Promise.all(
         sends.slice(i, i + SEND_CONCURRENCY).map(async ({ row, token }) => {
-          const params = row.params as Record<string, unknown>;
           const outcome = await sender.send(token, {
-            ...pushText({ ...row, params }),
-            data: {
-              kind: row.kind,
-              date: row.date,
-              shift: row.shift,
-              unit: String(params.unit ?? ""),
-            },
+            ...pushText(row as PushTextRow, now),
+            data: pushData(row),
           });
           if (outcome === "sent") {
             sent++;

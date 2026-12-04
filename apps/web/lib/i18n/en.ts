@@ -1743,6 +1743,7 @@ export const en: Dict = {
   tlaRosterIngest: "Pull the unggul_att roster",
   tlaSpareValidate: "Validate spares to units",
   tlaFingerSecond: "Second finger-in (collect unit ticket)",
+  tlaPlanNotice: "Send the unit plan to phones",
   tlaBusDepart: "Bus departs",
   tlaOther: "Other",
   rtkHazard: "Hazardous locations",

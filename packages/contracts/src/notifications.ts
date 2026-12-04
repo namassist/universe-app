@@ -69,10 +69,11 @@ export const DEVICE_REPORT_MOMENTS = ["start", "end"] as const;
 export type DeviceReportMoment = (typeof DEVICE_REPORT_MOMENTS)[number];
 
 /**
- * Notifications to one person about their own seat (docs/prd.md, Mobile app
- * → Notifications on the phone). Unlike the kinds above, which are one
- * shared row read by whoever runs the muster, each of these is addressed to
- * a single employee and delivered to their phone.
+ * A person's own notices (docs/prd.md, Mobile app → Notifications on the
+ * phone). Unlike the kinds above, which are one shared row read by whoever
+ * runs the muster, each of these is addressed to a single employee and
+ * delivered to their phone. Facts only, as above; the params of each kind are
+ * the types below.
  *
  * - `seat-assigned` — `{ unit, area, bus, fleet }` for the shift. A holder is
  *   told when the board is built, a spare at `finger-second`, as the slip is.
@@ -80,6 +81,15 @@ export type DeviceReportMoment = (typeof DEVICE_REPORT_MOMENTS)[number];
  *   longer holds, because the board was built again (`regenerated`) or a hand
  *   placement gave the unit to somebody else or cleared it (`manual`). Rows
  *   written before `cause` existed carry `{ unit }` alone.
+ * - `plan-changed` — the person's standing PLAN pairing changed. No shift.
+ * - `plan-reminder` — the evening before: what the PLAN says for the person's
+ *   next shift. Never final; the board decides at `spare-validate`.
+ * - `simper-expiring` — the person's SIMPER runs out in 30, 7, 3 or 1 days.
+ *   No shift.
+ * - `roster-changed` — a roster correction changed days still ahead. No shift.
+ * - `finger-open` — the first finger of the person's shift has opened.
+ * - `board-built`, `board-failed` — to the Pengawas Lapangan only: the
+ *   shift's board was built, or could not be.
  */
 export const SEAT_REMOVED_CAUSES = ["regenerated", "manual"] as const;
 export type SeatRemovedCause = (typeof SEAT_REMOVED_CAUSES)[number];
@@ -87,9 +97,93 @@ export type SeatRemovedCause = (typeof SEAT_REMOVED_CAUSES)[number];
 export const PERSON_NOTIFICATION_KINDS = [
   "seat-assigned",
   "seat-removed",
+  "plan-changed",
+  "plan-reminder",
+  "simper-expiring",
+  "roster-changed",
+  "finger-open",
+  "board-built",
+  "board-failed",
 ] as const;
 export type PersonNotificationKind = (typeof PERSON_NOTIFICATION_KINDS)[number];
 
-/** Where a phone receives a push. iOS waits for the Apple account (PRD). */
+/** The kinds that are about a seat on one shift's board. */
+export const SEAT_NOTIFICATION_KINDS = [
+  "seat-assigned",
+  "seat-removed",
+] as const satisfies readonly PersonNotificationKind[];
+
+export type SeatAssignedParams = {
+  unit: string;
+  area: string | null;
+  bus: string | null;
+  fleet: string | null;
+};
+export type SeatRemovedParams = { unit: string; cause?: SeatRemovedCause };
+
+/** Which PLAN write moved the pairing (the PLAN history's own sources). */
+export const PLAN_CHANGE_SOURCES = ["board", "reset", "generate"] as const;
+export type PlanChangeSource = (typeof PLAN_CHANGE_SOURCES)[number];
+/** Unit codes, net of the write: a unit both released and assigned is neither. */
+export type PlanChangedParams = {
+  assigned: string[];
+  released: string[];
+  source: PlanChangeSource;
+};
+
+/** `holder` names the unit the PLAN gives them; `spare` has none (`unit` null). */
+export const PLAN_REMINDER_ROLES = ["holder", "spare"] as const;
+export type PlanReminderRole = (typeof PLAN_REMINDER_ROLES)[number];
+export type PlanReminderParams = {
+  role: PlanReminderRole;
+  unit: string | null;
+};
+
+/**
+ * The marks before a SIMPER expires at which the person is told (owner,
+ * 2026-12-04). Each is told once per expiry date; a sweep that missed the
+ * day a mark was reached tells it on the next one.
+ */
+export const SIMPER_WARNING_DAYS = [30, 7, 3, 1] as const;
+export type SimperWarningDays = (typeof SIMPER_WARNING_DAYS)[number];
+export type SimperExpiringParams = {
+  /** `YYYY-MM-DD`. */
+  expires: string;
+  /** Whole days left when the person was told: the mark, or fewer. */
+  days: number;
+};
+
+/** A day's code before and after; null where the day had no code. */
+export type RosterChange = {
+  date: string;
+  from: string | null;
+  to: string | null;
+};
+export type RosterChangedParams = { changes: RosterChange[] };
+
+export type FingerOpenParams = Record<string, never>;
+
+export type BoardBuiltParams = {
+  crewed: number;
+  units: number;
+  spares: number;
+  /** Codes of the units left without an operator. */
+  uncrewed: string[];
+};
+export type BoardFailedParams = { reason: AllocationFailure };
+
+export type PersonNotificationParams = {
+  "seat-assigned": SeatAssignedParams;
+  "seat-removed": SeatRemovedParams;
+  "plan-changed": PlanChangedParams;
+  "plan-reminder": PlanReminderParams;
+  "simper-expiring": SimperExpiringParams;
+  "roster-changed": RosterChangedParams;
+  "finger-open": FingerOpenParams;
+  "board-built": BoardBuiltParams;
+  "board-failed": BoardFailedParams;
+};
+
+/** Where a phone receives a push. Both go through FCM, which forwards to APNs. */
 export const PUSH_PLATFORMS = ["android", "ios"] as const;
 export type PushPlatform = (typeof PUSH_PLATFORMS)[number];

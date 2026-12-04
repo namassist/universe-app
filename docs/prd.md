@@ -3179,9 +3179,48 @@ sees every formation (owner, 2026-10-17) and changes nothing.
     at 05:26 would name the unit two minutes before the paper does.
 - **A manual placement after the board tells the person placed** (owner,
   2026-10-17), or the app goes on showing a seat that is no longer true.
-- **Delivery is push**, FCM on Android and APNs on iOS, sent by the API. The
-  in-app list is the same rows, so a push that never arrives is still read
-  the next time the app opens.
+- **Delivery is push**, through FCM on both platforms: FCM forwards an iOS
+  token's message to APNs, so the API keeps one sender (owner, 2026-12-04).
+  The in-app list is the same rows, so a push that never arrives is still
+  read the next time the app opens.
+
+#### The notices beyond the seat (owner, 2026-12-04)
+
+The table stops being "about their own seat": it holds a person's notices in
+general. Every one keeps the rules above: the list is the record and the
+push a nudge; no seat is named ahead of the slip; a failure names a reason
+from a closed list, never the error; a notice is written after the work that
+caused it commits and can never fail it; each is written once (`dedupe_key`
+per person and event); facts in `params`, the sentence composed at send time.
+Only somebody with an active account is ever written to.
+
+| Kind              | To whom                                             | When                                                                                                                                                                                    |
+| ----------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `plan-changed`    | the person whose PLAN pairing moved                 | after every PLAN write: a pairing made or cleared on the board, Reset, Generate. One per person per write, net of it (`assigned`, `released`, `source`).                                |
+| `plan-reminder`   | everybody rostered `D`/`N` whom allocation is about | the `plan-notice` stage (19:00 for both shifts), about the **next start** of its shift: holder and unit, or spare, as "Unit saya" reads it; "belum final".                              |
+| `simper-expiring` | the person, not `nonaktif`                          | a daily sweep at 07:00 of everybody 1–30 days from `simper_exp`, told once per mark (30, 7, 3, 1) and expiry date with the days left; a missed sweep catches up, a renewal starts over. |
+| `roster-changed`  | the person corrected                                | a roster correction or its withdrawal, once per request, the days with `from → to`. Days already past are left out; today counts.                                                       |
+| `finger-open`     | everybody rostered to the shift that day            | `finger-ingest` (04:30 / 16:30), operators and Pengawas alike, while the phone is still in hand.                                                                                        |
+| `board-built`     | the Pengawas Lapangan                               | `spare-validate`, beside the shared `allocation-generated`: crewed, units, spares and the codes of the units left empty.                                                                |
+| `board-failed`    | the Pengawas Lapangan                               | `spare-validate` refused or threw, beside `allocation-failed`, with its reason from `ALLOCATION_FAILURES`.                                                                              |
+
+- **Who is the Pengawas** for `board-built` and `board-failed` is a grant,
+  not a role name: an active account with an employee NIK that holds,
+  through its default role or an extra one, a role viewing
+  `fleet-allocation` with scope `all` (owner, 2026-12-04, "role mana pun").
+  A role that _manages_ it (Superadmin, Manpower) does not count by itself,
+  and keeps the web bell; a role scoped to one department does not either.
+  A Superadmin account that also holds Pengawas Lapangan is told.
+- **A notice of no shift** (`plan-changed`, `simper-expiring`,
+  `roster-changed`) carries a null `shift`, and its `date` is the day it was
+  written. `GET /v1/me/notifications` returns `shift: null` for it.
+- **The push carries** `data { id, kind, date, shift, unit }`, strings, so
+  the app can open the right screen and mark the right row read; `shift` is
+  `""` for a notice of no shift. Android posts to channel `notices`, which
+  the app creates; iOS is sent with `apns-priority: 10` and a sound.
+- **One switch** on Profil, operator and Pengawas alike: on registers this
+  phone (`POST /v1/me/push-devices`), off removes it. No setting on the
+  server.
 
 ### What the API serves — built (stage 2, 2026-10-17)
 

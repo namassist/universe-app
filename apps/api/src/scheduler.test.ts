@@ -21,6 +21,7 @@ import {
   minutesOfDay,
   msUntilNextTick,
   stageMinutes,
+  sweepSimper,
   tick,
 } from "./scheduler";
 
@@ -244,5 +245,24 @@ describe("dispatch", () => {
     // Due now: fires on the next tick, and only that one.
     expect((await tick()).map((d) => d.stage.id)).toContain(stage.id);
     expect((await tick()).map((d) => d.stage.id)).not.toContain(stage.id);
+  });
+});
+
+describe("the daily SIMPER sweep", () => {
+  /* A date no other test claims, so the key is this test's alone. */
+  const DATE = "1998-12-02";
+  const at = (clock: string) => new Date(`${DATE}T${clock}`);
+  const key = `stage:simper-sweep:${DATE}`;
+
+  afterAll(async () => {
+    await redis.del(key);
+  });
+
+  test("waits for 07:00, then runs once that day however many ticks follow", async () => {
+    await redis.del(key);
+    expect(await sweepSimper(at("06:59:01"))).toBe(false);
+    expect(await sweepSimper(at("07:00:01"))).toBe(true);
+    expect(await sweepSimper(at("07:01:01"))).toBe(false);
+    expect(await redis.exists(key)).toBe(1);
   });
 });

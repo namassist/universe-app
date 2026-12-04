@@ -14,9 +14,9 @@ import {
   announcePlacement,
   deliverDue,
   myNotifications,
-  pushText,
   type PushSender,
 } from "./person-notify";
+import { pushText } from "./notices/push-text";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Notif ${uid()}`;
@@ -202,10 +202,20 @@ const rowsOf = (nik: string) =>
 
 /** A sender that records what it was asked to send. */
 function fakeSender(unregistered: string[] = []) {
-  const sent: { token: string; title: string; body: string }[] = [];
+  const sent: {
+    token: string;
+    title: string;
+    body: string;
+    data: Record<string, string>;
+  }[] = [];
   const sender: PushSender = {
     async send(token, message) {
-      sent.push({ token, title: message.title, body: message.body });
+      sent.push({
+        token,
+        title: message.title,
+        body: message.body,
+        data: message.data,
+      });
       return unregistered.includes(token) ? "unregistered" : "sent";
     },
   };
@@ -512,7 +522,7 @@ describe("delivery holds up under real conditions", () => {
     expect(sent.filter((s) => s.token === token)).toHaveLength(1);
   });
 
-  test("an iOS token is not handed to FCM", async () => {
+  test("an iOS token is handed to FCM too, which forwards it to APNs", async () => {
     const iosToken = `ios-${uid()}`;
     const [user] = await db
       .select({ id: schema.users.id })
@@ -526,7 +536,7 @@ describe("delivery holds up under real conditions", () => {
     });
     const { sender, sent } = fakeSender();
     await deliverDue(at2("05:28:30"), sender);
-    expect(sent.some((s) => s.token === iosToken)).toBe(false);
+    expect(sent.filter((s) => s.token === iosToken)).toHaveLength(1);
   });
 
   test("a deactivated account's phone hears nothing", async () => {
@@ -602,6 +612,84 @@ describe("delivery holds up under real conditions", () => {
     expect(holder.find((r) => r.kind === "seat-removed")!.params).toEqual({
       unit: expect.any(String),
       cause: "regenerated",
+    });
+  });
+});
+
+describe("notices of other kinds beside the seats", () => {
+  const DAY3 = "1998-05-06";
+  const at3 = (clock: string) => new Date(`${DAY3}T${clock}`);
+  let doc3 = "";
+
+  beforeAll(async () => {
+    const [doc] = await db
+      .insert(schema.fleetActualDocuments)
+      .values({ date: DAY3, shift: "day" })
+      .returning({ id: schema.fleetActualDocuments.id });
+    doc3 = doc!.id;
+    await db.insert(schema.fleetActualSlots).values({
+      documentId: doc3,
+      unitId: unit(0).id,
+      employeeId: idOf(HOLDER),
+      source: "plan",
+    });
+  });
+
+  afterAll(async () => {
+    await db
+      .delete(schema.fleetActualDocuments)
+      .where(eq(schema.fleetActualDocuments.id, doc3));
+  });
+
+  test("a later plan reminder naming the same unit does not hide a seat the board took back", async () => {
+    await announceBoard(DAY3, "day", at3("05:26:00"), SECOND_FINGER);
+    await db.insert(schema.personNotifications).values({
+      employeeId: idOf(HOLDER),
+      kind: "plan-reminder",
+      date: DAY3,
+      shift: "day",
+      params: { role: "holder", unit: unit(0).code },
+      dedupeKey: `uji-reminder-${uid()}`,
+      availableAt: at3("05:26:10"),
+    });
+    await db
+      .update(schema.fleetActualSlots)
+      .set({ employeeId: null })
+      .where(eq(schema.fleetActualSlots.documentId, doc3));
+
+    await announceBoard(DAY3, "day", at3("05:27:00"), SECOND_FINGER);
+
+    const removed = (await rowsOf(HOLDER)).filter(
+      (r) => r.date === DAY3 && r.kind === "seat-removed"
+    );
+    expect(removed).toHaveLength(1);
+  });
+
+  test("a push carries the notice's id, and an empty shift for a notice of no shift", async () => {
+    const token = `tok-3-${uid()}`;
+    await phone(HOLDER, token);
+    const [row] = await db
+      .insert(schema.personNotifications)
+      .values({
+        employeeId: idOf(HOLDER),
+        kind: "simper-expiring",
+        date: DAY3,
+        shift: null,
+        params: { expires: "1998-05-13", days: 7 },
+        dedupeKey: `uji-simper-${uid()}`,
+        availableAt: at3("07:00:00"),
+      })
+      .returning({ id: schema.personNotifications.id });
+
+    const { sender, sent } = fakeSender();
+    await deliverDue(at3("07:00:30"), sender);
+
+    const push = sent.find((s) => s.token === token && s.data.id === row!.id);
+    expect(push?.data).toMatchObject({
+      id: row!.id,
+      kind: "simper-expiring",
+      date: DAY3,
+      shift: "",
     });
   });
 });

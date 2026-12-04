@@ -46,6 +46,11 @@ import {
   schema,
   type Transaction,
 } from "../db";
+import { safely } from "../notices/announce";
+import {
+  announcePlanChanges,
+  type PlanChangeFact,
+} from "../notices/plan-changed";
 import { rosterDayInForce } from "../roster-in-force";
 import { localDate } from "../scheduler";
 import { normalizeNik } from "../sources/nik";
@@ -412,14 +417,27 @@ type PlanChange = {
 /**
  * Appends to `fleet_plan_history`, inside the caller's transaction — so a
  * pairing and its record commit or roll back together.
+ *
+ * `moved` collects the same changes for the people's notices
+ * (`notices/plan-changed.ts`), which the caller announces only once the
+ * transaction has committed: a rolled-back write must tell nobody. Required,
+ * so no PLAN write can forget to tell the people it moved.
  */
 export async function recordPlanChanges(
   tx: Transaction,
   changes: PlanChange[],
   source: Exclude<PlanHistorySource, "migration">,
-  actor: PlanActor
+  actor: PlanActor,
+  moved: PlanChangeFact[]
 ) {
   if (!changes.length) return;
+  moved.push(
+    ...changes.map(({ employeeId, unitId, action }) => ({
+      employeeId,
+      unitId,
+      action,
+    }))
+  );
   await tx.insert(schema.fleetPlanHistory).values(
     changes.map((change) => ({
       ...change,
@@ -470,8 +488,9 @@ export async function unitByCode(code: string, includeInactive = false) {
 export type AllocUnit = NonNullable<Awaited<ReturnType<typeof unitByCode>>>;
 
 /** An operator as eligibility needs them, by NIK. */
-export async function personByNik(nik: string) {
-  const [person] = await db
+/** A person as the pairing rules read them: one shape for every reader. */
+const peopleQuery = () =>
+  db
     .select({
       id: schema.employees.id,
       nik: schema.employees.nik,
@@ -486,10 +505,19 @@ export async function personByNik(nik: string) {
     .innerJoin(
       schema.positions,
       eq(schema.positions.id, schema.employees.positionId)
-    )
+    );
+
+export async function personByNik(nik: string) {
+  const [person] = await peopleQuery()
     .where(eq(schema.employees.nik, nik))
     .limit(1);
   return person;
+}
+
+/** `personByNik` for many, by employee id. */
+export async function peopleByIds(ids: string[]) {
+  if (!ids.length) return [];
+  return peopleQuery().where(inArray(schema.employees.id, ids));
 }
 
 export type AllocPerson = NonNullable<Awaited<ReturnType<typeof personByNik>>>;
@@ -1461,8 +1489,9 @@ export const fleetAllocationRoutes = new Elysia({
     "/plan/reset",
     async ({ status, principal }) => {
       const actor = planActorOf(principal);
+      const moved: PlanChangeFact[] = [];
       try {
-        return await db.transaction(async (tx) => {
+        const result = await db.transaction(async (tx) => {
           await tx.execute(
             sql`select pg_advisory_xact_lock(${PLAN_DEFAULT_LOCK})`
           );
@@ -1513,7 +1542,8 @@ export const fleetAllocationRoutes = new Elysia({
               action: "released" as const,
             })),
             "reset",
-            actor
+            actor,
+            moved
           );
           await recordPlanChanges(
             tx,
@@ -1525,7 +1555,8 @@ export const fleetAllocationRoutes = new Elysia({
               action: "assigned" as const,
             })),
             "reset",
-            actor
+            actor,
+            moved
           );
 
           return {
@@ -1534,6 +1565,8 @@ export const fleetAllocationRoutes = new Elysia({
             skipped: diff.skipped,
           };
         });
+        await safely("plan-changed", () => announcePlanChanges(moved, "reset"));
+        return result;
       } catch (error) {
         if (error instanceof PlanImportConflict)
           return status(409, {
@@ -1584,6 +1617,7 @@ export const fleetAllocationRoutes = new Elysia({
       const refusal = await refusePairing(unit, person);
       if (refusal) return refuse(refusal);
 
+      const moved: PlanChangeFact[] = [];
       try {
         const outcome = await db.transaction(async (tx) => {
           // The unit row is the lock: two assignments to one unit serialise
@@ -1616,7 +1650,8 @@ export const fleetAllocationRoutes = new Elysia({
               },
             ],
             "board",
-            planActorOf(principal)
+            planActorOf(principal),
+            moved
           );
           return { refusal: null };
         });
@@ -1637,6 +1672,7 @@ export const fleetAllocationRoutes = new Elysia({
         throw error;
       }
 
+      await safely("plan-changed", () => announcePlanChanges(moved, "board"));
       return status(201, {
         unitCode: unit.code,
         nik: person.nik,
@@ -1698,6 +1734,7 @@ export const fleetAllocationRoutes = new Elysia({
           message: "Pasangan unit-operator tidak ditemukan",
         });
 
+      const moved: PlanChangeFact[] = [];
       await db.transaction(async (tx) => {
         // The unit row first, as the assign route and Generate take it: the
         // history insert below needs a key-share lock on the unit, and taking
@@ -1726,9 +1763,11 @@ export const fleetAllocationRoutes = new Elysia({
             },
           ],
           "board",
-          planActorOf(principal)
+          planActorOf(principal),
+          moved
         );
       });
+      await safely("plan-changed", () => announcePlanChanges(moved, "board"));
       return { ok: true };
     },
     {

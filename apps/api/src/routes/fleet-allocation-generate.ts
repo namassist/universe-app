@@ -35,6 +35,11 @@ import {
   planActorOf,
   recordPlanChanges,
 } from "./fleet-allocation";
+import { safely } from "../notices/announce";
+import {
+  announcePlanChanges,
+  type PlanChangeFact,
+} from "../notices/plan-changed";
 import { ErrorSchema } from "./schemas";
 
 type Reader = Pick<typeof db, "select">;
@@ -340,8 +345,9 @@ export const planGenerateRoutes = new Elysia({
     "/plan/generate",
     async ({ body, status, principal }) => {
       const actor = planActorOf(principal);
+      const moved: PlanChangeFact[] = [];
       try {
-        return await db.transaction(async (tx) => {
+        const result = await db.transaction(async (tx) => {
           // Give up rather than queue behind a long write: the dialog says
           // try again, which beats a spinner that never ends.
           await tx.execute(
@@ -425,7 +431,8 @@ export const planGenerateRoutes = new Elysia({
               action: "released" as const,
             })),
             "generate",
-            actor
+            actor,
+            moved
           );
           await recordPlanChanges(
             tx,
@@ -437,7 +444,8 @@ export const planGenerateRoutes = new Elysia({
               action: "assigned" as const,
             })),
             "generate",
-            actor
+            actor,
+            moved
           );
 
           return {
@@ -446,6 +454,10 @@ export const planGenerateRoutes = new Elysia({
             unfilled: outcome.unfilled.length,
           };
         });
+        await safely("plan-changed", () =>
+          announcePlanChanges(moved, "generate")
+        );
+        return result;
       } catch (error) {
         if (error instanceof GenerateConflict)
           return status(409, { code: error.code, message: error.message });

@@ -22,7 +22,12 @@ import { eq, inArray } from "drizzle-orm";
 import type { ShiftKind, TimelineAction } from "@universe/contracts";
 
 import { db, schema } from "./db";
-import { pullClosesAt, shiftGates, stageGates } from "./stage-time";
+import {
+  nextStartDate,
+  pullClosesAt,
+  shiftGates,
+  stageGates,
+} from "./stage-time";
 
 /** Rows this file created, removed after each test whatever it asserted. */
 let created: string[] = [];
@@ -183,5 +188,32 @@ describe("pullClosesAt", () => {
     await addStage("finger-in", "day", "05:25:00");
 
     expect(await pullClosesAt("roster-ingest", "day", NOON)).toBeNull();
+  });
+});
+
+/**
+ * The one stage about a shift on another day: `plan-notice` announces the
+ * next start of its shift after the moment it fires.
+ */
+describe("nextStartDate", () => {
+  const evening = new Date("2026-12-05T19:00:00");
+
+  test("a start already past today is tomorrow's", () => {
+    expect(nextStartDate("04:00:00", evening)).toBe("2026-12-06");
+    expect(nextStartDate("16:00:00", evening)).toBe("2026-12-06");
+  });
+
+  test("a start still ahead today is today's", () => {
+    expect(nextStartDate("21:00:00", evening)).toBe("2026-12-05");
+  });
+
+  test("a start at this very minute has begun, so the next is tomorrow's", () => {
+    expect(nextStartDate("19:00:00", evening)).toBe("2026-12-06");
+  });
+
+  test("the last day of a month rolls into the next", () => {
+    expect(nextStartDate("04:00:00", new Date("2026-12-31T19:00:00"))).toBe(
+      "2027-01-01"
+    );
   });
 });

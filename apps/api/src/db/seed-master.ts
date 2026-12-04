@@ -507,6 +507,13 @@ const TIMELINE_STAGES: [
   ["Validasi Spare Malam", "17:26", "spare-validate", "night"],
   ["Finger In Kedua Malam", "17:28", "finger-second", "night"],
   ["Bus Berangkat Malam", "17:30", "bus-depart", "night"],
+
+  /* The evening's plan reminder to the phones (owner, 2026-12-04): both at
+     19:00, each announcing the next start of its own shift, so the day
+     shift's is for tomorrow morning and the night shift's for tomorrow
+     afternoon. */
+  ["Kirim Rencana Unit", "19:00", "plan-notice", "day"],
+  ["Kirim Rencana Unit Malam", "19:00", "plan-notice", "night"],
 ];
 
 const RUN_TEXTS: [text: string, color: string][] = [

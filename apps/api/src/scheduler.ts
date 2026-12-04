@@ -40,9 +40,18 @@ import { runIngestWindow, type IngestKind } from "./ingest";
 import { notify } from "./notify";
 import { previousShift, settleShift } from "./points-settle";
 import { announceBoardNow, releaseDue } from "./person-notify";
+import { safely } from "./notices/announce";
+import { announceBoardBuilt, announceBoardFailed } from "./notices/board";
+import { announceFingerOpen } from "./notices/finger-open";
+import { announceSimperExpiries } from "./notices/simper";
 import { runRosterSync } from "./roster-sync";
 import { fingerInDeadline, ftwDeadline } from "./readiness";
-import { pullClosesAt, stageTimeOf } from "./stage-time";
+import {
+  nextStartDate,
+  pullClosesAt,
+  shiftGates,
+  stageTimeOf,
+} from "./stage-time";
 import { retimeListenWindow, runListenWindow } from "./live-listener";
 import { runPrinterCheck } from "./printer-check";
 import { collectOnce, reportLogSizes } from "./device-taps";
@@ -71,6 +80,16 @@ const TICK_OFFSET_MS = 1_000;
  * tomorrow asks a different question regardless.
  */
 const CLAIM_TTL_SECONDS = 26 * 60 * 60;
+
+/**
+ * When the day's SIMPER sweep runs (`notices/simper.ts`), in minutes since
+ * midnight: 07:00, office hours, when the permit can be renewed. Not a stage
+ * on the timeline: it gates nothing in the muster, and nobody plans around
+ * it.
+ */
+const SIMPER_SWEEP_MINUTES = 7 * 60;
+/** Claimed like a stage, so two processes sweep once. */
+const SIMPER_SWEEP_CLAIM = "simper-sweep";
 
 /** Exported for the Operations Center, which reads whether a stage fired today. */
 export const claimKey = (stageId: string, date: string) =>
@@ -247,6 +266,10 @@ const allocate: Hook = async (dispatch) => {
       shift: dispatch.stage.shift,
       reason,
     });
+    /* And on the Pengawas's phone (P3), from the same closed reason. */
+    await safely("board-failed", () =>
+      announceBoardFailed(dispatch.date, dispatch.stage.shift, reason)
+    );
   };
 
   const shift = dispatch.stage.shift;
@@ -310,6 +333,18 @@ const allocate: Hook = async (dispatch) => {
         units: board.slots.length,
         spares,
       }
+    );
+    /* The Pengawas is told the same on the phone (P1), with the units left
+       empty, which is the part they can still act on. */
+    await safely("board-built", () =>
+      announceBoardBuilt(dispatch.date, shift, {
+        crewed,
+        units: board.slots.length,
+        spares,
+        uncrewed: board.slots
+          .filter((s) => !s.employeeId)
+          .map((s) => s.unitCode),
+      })
     );
     /* Each seated person with an account is told their seat: a holder now,
        everybody else at the second finger (`person-notify.ts`). After the
@@ -525,6 +560,9 @@ const listen: Hook = async (dispatch) => {
   void runPrinterCheck(shift).catch((error) =>
     console.error("[tes-printer] gagal dijalankan", error)
   );
+  /* Everybody rostered to the shift is told the booths are open (O8, P2).
+     Detached for the same reason, and never able to stop the listening. */
+  void safely("finger-open", () => announceFingerOpen(dispatch.date, shift));
 
   const endsAt = await listenClosesAt(shift);
   if (!endsAt)
@@ -567,6 +605,44 @@ function settlePoints(dispatch: Dispatch): void {
   );
 }
 
+/**
+ * The evening's plan reminder (O3, `notices/plan-reminder.ts`): what the PLAN
+ * says for the **next start** of the stage's shift, to everybody rostered to
+ * it. The only stage about a shift on another day, so it reads that shift's
+ * start from the timeline rather than using its own date.
+ *
+ * Detached once the shift is known: reading the PLAN for a few hundred people
+ * must not hold the tick.
+ */
+const planNotice: Hook = async (dispatch) => {
+  const shift = dispatch.stage.shift;
+  if (!shift)
+    return record(
+      dispatch,
+      "stage carries no shift — cannot tell which shift's plan to send; set it on the timeline",
+      false
+    );
+  const starts = (await shiftGates())[shift];
+  if (!starts)
+    return record(
+      dispatch,
+      `no start time for the ${shift} shift on the timeline — cannot tell which date to announce`,
+      false
+    );
+  const date = nextStartDate(starts, new Date());
+  record(
+    dispatch,
+    `plan for the ${shift} shift of ${date} sent to the rostered`
+  );
+  /* Loaded here, not at the top: the reminder reads the PLAN through
+     `my-shift.ts`, which imports this module, and a static import would
+     close that loop at load time. */
+  void safely("plan-reminder", async () => {
+    const { announcePlanReminders } = await import("./notices/plan-reminder");
+    return announcePlanReminders(date, shift);
+  });
+};
+
 const HOOKS: Record<TimelineAction, Hook> = {
   /* The changeover, when collecting begins, and when the shift before is
      settled for points. Its time is read by `shiftGates` for the walls as it
@@ -586,6 +662,7 @@ const HOOKS: Record<TimelineAction, Hook> = {
     record(dispatch, `seats due at the second finger released, ${sent} pushed`);
   },
   "bus-depart": marker,
+  "plan-notice": planNotice,
   other: marker,
   "ftw-ingest": ingest("ftw"),
   /*
@@ -678,7 +755,29 @@ export async function tick(now = new Date()): Promise<Dispatch[]> {
       }).catch(() => {});
     }
   }
+  await sweepSimper(now);
   return fired;
+}
+
+/**
+ * Once a day, from the first tick at or after `SIMPER_SWEEP_MINUTES`:
+ * whoever's SIMPER has reached its next mark (30, 7, 3, 1 days) is told
+ * (O6, `notices/simper.ts`). Detached and never throwing, as every notice
+ * is. Returns whether it ran, for the test.
+ */
+export async function sweepSimper(now: Date): Promise<boolean> {
+  if (minutesOfDay(now) < SIMPER_SWEEP_MINUTES) return false;
+  const date = localDate(now);
+  try {
+    if (!(await claim(SIMPER_SWEEP_CLAIM, date))) return false;
+  } catch (error) {
+    // Redis down: the next tick asks again, and the stages have fired.
+    console.error("[scheduler] SIMPER sweep could not be claimed", error);
+    return false;
+  }
+  console.log(`[scheduler] ${date} SIMPER sweep`);
+  void safely("simper-expiring", () => announceSimperExpiries(date, now));
+  return true;
 }
 
 let timer: ReturnType<typeof setTimeout> | null = null;

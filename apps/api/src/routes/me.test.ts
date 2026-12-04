@@ -832,6 +832,35 @@ describe("my notifications", () => {
       .where(eq(schema.personNotifications.availableAt, notYet));
     expect(waiting.every((r) => r.readAt === null)).toBe(true);
   });
+
+  test("lists a notice of no shift, of the new kinds, with a null shift", async () => {
+    const [me] = await db
+      .select({ id: schema.employees.id })
+      .from(schema.employees)
+      .where(eq(schema.employees.nik, ME));
+    const [row] = await db
+      .insert(schema.personNotifications)
+      .values({
+        employeeId: me!.id,
+        kind: "roster-changed",
+        date: "1998-04-04",
+        shift: null,
+        params: { changes: [{ date: "1998-04-05", from: "D", to: "OFF" }] },
+        dedupeKey: `zz-me|${uid()}`,
+        availableAt: seen,
+      })
+      .returning({ id: schema.personNotifications.id });
+
+    const res = await get("/me/notifications", { cookie: mine });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      items: { id: string; kind: string; shift: string | null }[];
+    };
+    expect(body.items.find((i) => i.id === row!.id)).toMatchObject({
+      kind: "roster-changed",
+      shift: null,
+    });
+  });
 });
 
 describe("my phone", () => {

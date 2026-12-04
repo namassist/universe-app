@@ -42,6 +42,8 @@ import { requireAuth } from "../auth/macro";
 import { scopeWhere } from "../auth/scope";
 import { db, isUniqueViolation, schema } from "../db";
 import { reconcileInductionHolds } from "../induction-hold";
+import { safely } from "../notices/announce";
+import { announceRosterChanges } from "../notices/roster-changed";
 import { rosterDayInForce } from "../roster-in-force";
 import { localDate } from "../scheduler";
 import {
@@ -328,10 +330,16 @@ export const rosterCorrectionRoutes = new Elysia({
         .where(and(inArray(emp.nik, niks), await scopeOf(principal)));
       const byNik = new Map(people.map((p) => [p.nik, p]));
 
+      /* What was written, for the people's notices once it has committed. */
+      const ready: {
+        employeeId: string;
+        fromCode: RosterCode | null;
+        code: RosterCode;
+      }[] = [];
       try {
         const ids = await db.transaction(async (tx) => {
           const issues: Issue[] = [];
-          const ready: {
+          const valid: {
             cell: { documentId: string; employeeId: string; date: string };
             fromCode: RosterCode | null;
             code: RosterCode;
@@ -397,7 +405,7 @@ export const rosterCorrectionRoutes = new Elysia({
               });
               continue;
             }
-            ready.push({
+            valid.push({
               cell: { documentId, employeeId: person.id, date: body.date },
               fromCode,
               code: entry.code,
@@ -407,7 +415,7 @@ export const rosterCorrectionRoutes = new Elysia({
           if (issues.length) throw new Refusal(issues);
 
           const created: string[] = [];
-          for (const item of ready) {
+          for (const item of valid) {
             const [row] = await tx
               .insert(fix)
               .values({
@@ -422,10 +430,28 @@ export const rosterCorrectionRoutes = new Elysia({
             await writeDay(tx, item.cell, item.code);
             created.push(row!.id);
           }
+          ready.push(
+            ...valid.map((item) => ({
+              employeeId: item.cell.employeeId,
+              fromCode: item.fromCode,
+              code: item.code,
+            }))
+          );
           return created;
         });
 
         await recheckHolds(body.date);
+        /* Each person is told their day changed (O7), after the commit. */
+        await safely("roster-changed", () =>
+          announceRosterChanges(
+            ready.map((item) => ({
+              employeeId: item.employeeId,
+              changes: [
+                { date: body.date, from: item.fromCode, to: item.code },
+              ],
+            }))
+          )
+        );
         const rows = await correctionQuery().where(inArray(fix.id, ids));
         const byId = new Map(rows.map((row) => [row.id, row]));
         return ids.map((id) => toWire(byId.get(id)!));
@@ -481,6 +507,7 @@ export const rosterCorrectionRoutes = new Elysia({
           departmentId: emp.departmentId,
           date: fix.date,
           fromCode: fix.fromCode,
+          toCode: fix.toCode,
           revokedAt: fix.revokedAt,
         })
         .from(fix)
@@ -490,6 +517,8 @@ export const rosterCorrectionRoutes = new Elysia({
       if (!target) return status(404, notFound);
       if (target.revokedAt) return status(409, alreadyRevoked);
 
+      /* Whether the day itself went back, which is what the person is told. */
+      let restored = false;
       const revoked = await db.transaction(async (tx) => {
         /* Guarded on still being live, so two withdrawals at once restore the
            day once and the second answers as already withdrawn. */
@@ -526,11 +555,27 @@ export const rosterCorrectionRoutes = new Elysia({
             },
             target.fromCode
           );
+        restored = true;
         return true;
       });
       if (!revoked) return status(409, alreadyRevoked);
 
       await recheckHolds(target.date);
+      if (restored)
+        await safely("roster-changed", () =>
+          announceRosterChanges([
+            {
+              employeeId: target.employeeId,
+              changes: [
+                {
+                  date: target.date,
+                  from: target.toCode,
+                  to: target.fromCode,
+                },
+              ],
+            },
+          ])
+        );
       const [row] = await correctionQuery()
         .where(eq(fix.id, target.id))
         .limit(1);

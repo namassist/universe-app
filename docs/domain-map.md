@@ -35,16 +35,17 @@ Stages are **data** (`timeline_stages`, edited on the Timeline menu), one row
 per action × shift. Never hardcode a gate time. Read it (`stage-time.ts`,
 `readiness.ts`). Seeded schedule (`db/seed-master.ts`), night = +12 h:
 
-| Time  | Action           | What happens                                                                                               |
-| ----- | ---------------- | ---------------------------------------------------------------------------------------------------------- |
-| 04:00 | `shift-start`    | Walls turn over to this shift; tap collection arms; the shift before is settled for points                 |
-| 04:00 | `ftw-ingest`     | FTW pull begins, re-pulls every minute until `ftw-deadline`                                                |
-| 04:30 | `finger-ingest`  | Live listening opens on every active machine; a test slip goes to every booth printer (`printer-check.ts`) |
-| 05:22 | `ftw-deadline`   | An upload at/after this is `late` (does not pass)                                                          |
-| 05:25 | `finger-in`      | A first IN tap at/after this is `late`                                                                     |
-| 05:26 | `spare-validate` | **The board is built** (one minute after `finger-in`, never on it)                                         |
-| 05:28 | `finger-second`  | A spare's slip is held until this time (`ticket-issue.ts`); the hook pushes the app notices held for it    |
-| 05:30 | `bus-depart`     | Listening/collection windows end (plus grace)                                                              |
+| Time  | Action           | What happens                                                                                                                                                        |
+| ----- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 04:00 | `shift-start`    | Walls turn over to this shift; tap collection arms; the shift before is settled for points                                                                          |
+| 04:00 | `ftw-ingest`     | FTW pull begins, re-pulls every minute until `ftw-deadline`                                                                                                         |
+| 04:30 | `finger-ingest`  | Live listening opens on every active machine; a test slip goes to every booth printer (`printer-check.ts`); everybody rostered is told on the phone (`finger-open`) |
+| 05:22 | `ftw-deadline`   | An upload at/after this is `late` (does not pass)                                                                                                                   |
+| 05:25 | `finger-in`      | A first IN tap at/after this is `late`                                                                                                                              |
+| 05:26 | `spare-validate` | **The board is built** (one minute after `finger-in`, never on it); the Pengawas is told on the phone (`board-built` / `board-failed`)                              |
+| 05:28 | `finger-second`  | A spare's slip is held until this time (`ticket-issue.ts`); the hook pushes the app notices held for it                                                             |
+| 05:30 | `bus-depart`     | Listening/collection windows end (plus grace)                                                                                                                       |
+| 19:00 | `plan-notice`    | Both shifts, **not** +12 h: the PLAN for the **next start** of the stage's shift goes to the phones (`plan-reminder`, `notices/plan-reminder.ts`)                   |
 
 - **Missing gate = refuse, never default.** No `finger-in` or `ftw-deadline`
   stage means `spare-validate` builds no board and notifies
@@ -69,6 +70,14 @@ per action × shift. Never hardcode a gate time. Read it (`stage-time.ts`,
   phone and the walls are told: `rosterIngest`, `shiftStart`, `fingerIngest`
   (the first finger opens, for the phone's "Hari ini" card), `ftwDeadline`,
   `fingerIn`, `board`, `secondFinger`, `busDepart`. `ftw-ingest` is not one.
+- `plan-notice` is the one stage about a shift on another day:
+  `nextStartDate` (`stage-time.ts`) turns its shift's start into the date
+  announced. Every other stage is about the shift whose day it sits in.
+- A person's phone notices (`src/notices/`, design D14) are written after
+  the work that causes them and never fail it. Besides the stages above:
+  PLAN writes (`plan-changed`), roster corrections (`roster-changed`), and a
+  daily SIMPER sweep from 07:00 in `tick` (`simper-expiring`). PRD:
+  _Notifications on the phone_.
 - Hooks: `scheduler.ts` (`HOOKS`). Sound cues: each stage's own
   `sound_offset_minutes`, −5..+5 from its time (default −2): `sound-cue.ts`.
 - PRD: _Readiness on both shifts_, _Re-arming a muster_, _The timeline's sounds_.
