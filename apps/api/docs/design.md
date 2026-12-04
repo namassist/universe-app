@@ -259,9 +259,10 @@ Hardened after review (2026-10-17):
 pushed_at IS NULL RETURNING` before sending, so the `finger-second` stage
   and a placement delivering at once send each row once. A row none of whose
   phones took it is released again and retried inside the 12-hour window.
-- **Only an account that may still be told**: active, past its password
-  change, and only Android tokens until APNs exists. A deactivated or reset
-  account's phone may be in somebody else's hand.
+- **Only an account that may still be told**: active and past its password
+  change. A deactivated or reset account's phone may be in somebody else's
+  hand. Every platform since 2026-12-04: an iOS token is an FCM token, and
+  FCM hands its message to APNs (the `apns` block in `push/fcm.ts`).
 - **A regenerated board reconciles.** What each person was last told about
   each unit is compared with the new board: a seat still waiting for the
   second finger is taken back, one already shown is retracted with
@@ -272,6 +273,35 @@ pushed_at IS NULL RETURNING` before sending, so the `finger-second` stage
   before today when the timeline cannot say which is running: a board built
   early for a coming shift would otherwise name a spare's unit before the
   slip.
+
+### Every notice after the seats (2026-12-04)
+
+The seven kinds the owner agreed (docs/prd.md, _The notices beyond the
+seat_) live under `src/notices/`, one module per kind, and are all written
+through `notices/announce.ts`: rows inserted `ON CONFLICT (dedupe_key) DO
+NOTHING`, only for employees with an active account, then `deliverDue`.
+`announce` never throws, and callers wrap their recipients query in
+`safely`, so a notice cannot fail the work it reports. Callers announce
+**after** their transaction commits:
+
+- `plan-changed` — `recordPlanChanges` collects each write's changes into
+  a `moved` list the route announces once the transaction is done; a
+  rolled-back write tells nobody.
+- `roster-changed` — after `POST /v1/roster-corrections` and its revoke.
+- `board-built`, `board-failed` — in `allocate`, beside the shared rows.
+- `finger-open` — in the `finger-ingest` hook, detached.
+- `plan-reminder` — the new `plan-notice` stage, detached. It is the one
+  stage about a shift on another day: `nextStartDate` (`stage-time.ts`)
+  reads the shift's start and announces its next one after the moment it
+  fires. Worded by `planFacts` + `standing`, exactly as `/me/shift` before
+  a board.
+- `simper-expiring` — `sweepSimper` in `tick`, once a day from 07:00,
+  claimed in Redis like a stage.
+
+`announceBoard` reads only the `seat-*` rows when it reconciles, so a plan
+reminder naming the same unit is never taken for a seat. `pushText`
+(`notices/push-text.ts`) words every kind; `pushData` sends
+`{ id, kind, date, shift, unit }`.
 
 ## D14 — The phone reads what the walls and the Operations Center read
 

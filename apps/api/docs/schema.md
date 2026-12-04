@@ -180,12 +180,17 @@ the definition — when they disagree, the code wins. Change flow: edit
 
 **The phone** (docs/prd.md, Mobile app)
 
-- `person_notifications` — one row per person per seat event
-  (`seat-assigned`, `seat-removed`), facts in `params`, never a sentence.
-  `available_at` holds a spare's seat until `finger-second`; `dedupe_key` is
-  unique, so re-running a hook never announces a seat twice; `pushed_at` and
-  `read_at` are this person's delivery state. Cascades from `employees`.
-  Swept after 90 days, as `notifications` is.
+- `person_notifications` — one row per person per event: their seat
+  (`seat-assigned`, `seat-removed`), their PLAN (`plan-changed`,
+  `plan-reminder`), `simper-expiring`, `roster-changed`, `finger-open`, and
+  for the Pengawas `board-built` / `board-failed`. Facts in `params`, never
+  a sentence. `shift` is **nullable** (2026-12-04): a PLAN change, a SIMPER
+  and a roster correction belong to no one shift, and `date` is then the
+  day the row was written. `available_at` holds a spare's seat until
+  `finger-second`; `dedupe_key` is unique, so re-running a hook never
+  announces the same event twice; `pushed_at` and `read_at` are this
+  person's delivery state. Cascades from `employees`. Swept after 90 days,
+  as `notifications` is.
 - `push_devices` — a phone's FCM/APNs `token` (**unique**: the same phone
   signing in as somebody else moves to them), its `platform`, and the
   sha256 of the session that registered it, so logging out removes it.
