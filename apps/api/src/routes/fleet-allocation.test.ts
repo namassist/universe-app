@@ -17,7 +17,7 @@ import {
   test,
 } from "bun:test";
 import { Elysia } from "elysia";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
 import { deskShift } from "../current-shift";
@@ -839,6 +839,46 @@ describe("the board composes what the screen renders", () => {
     const free = board.units.find((u) => u.code === unitFree.code);
     expect(free?.slots.map((s) => s.nik)).toEqual([opNight.nik]);
     expect(board.spares.map((s) => s.nik)).toContain(opDay.nik);
+  });
+
+  test("the operator, if they have an account, is told each change once it is made", async () => {
+    const [account] = await db
+      .insert(schema.users)
+      .values({
+        nik: opDay.nik,
+        name: tag,
+        passwordHash: "x",
+        roleId: made.roles[0]!,
+        mustChangePassword: false,
+      })
+      .returning({ id: schema.users.id });
+    made.users.push(account!.id);
+
+    expect((await pair(unitFree.code, opDay.nik)).status).toBe(201);
+    expect(
+      (
+        await send(
+          "DELETE",
+          `/fleet-allocation/plan/slots/${unitFree.code}/${opDay.nik}`,
+          admin.cookie
+        )
+      ).status
+    ).toBe(200);
+
+    const notices = await db
+      .select({ params: schema.personNotifications.params })
+      .from(schema.personNotifications)
+      .where(
+        and(
+          eq(schema.personNotifications.employeeId, opDay.id),
+          eq(schema.personNotifications.kind, "plan-changed")
+        )
+      )
+      .orderBy(schema.personNotifications.createdAt);
+    expect(notices.map((n) => n.params)).toEqual([
+      { assigned: [unitFree.code], released: [], source: "board" },
+      { assigned: [], released: [unitFree.code], source: "board" },
+    ]);
   });
 });
 

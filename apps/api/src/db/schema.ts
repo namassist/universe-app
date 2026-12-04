@@ -2104,8 +2104,9 @@ export const notificationReads = pgTable(
 );
 
 /**
- * Notifications to one person about their own seat (docs/prd.md, Mobile app
- * → Notifications on the phone).
+ * A person's own notices (docs/prd.md, Mobile app → Notifications on the
+ * phone): their seat, their PLAN, their roster and SIMPER, the muster's
+ * gates, and for the Pengawas Lapangan the board itself.
  *
  * Not the shared table above. That one is one row per event read by whoever
  * runs the muster; this one is one row per person per event, delivered to
@@ -2117,8 +2118,11 @@ export const notificationReads = pgTable(
  * before it, at `finger-second`, because the app must never name a unit
  * before the slip does. Rows are written at the event and simply wait.
  *
- * `dedupe_key` is person, shift and seat, so the same seat is never announced
- * twice however often the hooks run. Facts in `params`, never a sentence,
+ * `dedupe_key` is person and event (for a seat: person, shift and seat), so
+ * the same thing is never announced twice however often the hooks run.
+ * `shift` is null for a notice that belongs to no one shift: a PLAN change,
+ * a SIMPER running out, a roster corrected over several days; `date` is then
+ * the day it was written. Facts in `params`, never a sentence,
  * like the shared table: the push text is composed at send time, the app's
  * list from the kind.
  */
@@ -2131,7 +2135,7 @@ export const personNotifications = pgTable(
       .references(() => employees.id, { onDelete: "cascade" }),
     kind: personNotificationKind("kind").notNull(),
     date: date("date").notNull(),
-    shift: shiftKind("shift").notNull(),
+    shift: shiftKind("shift"),
     params: jsonb("params").notNull().default({}),
     dedupeKey: text("dedupe_key").notNull().unique(),
     availableAt: timestamp("available_at", { withTimezone: true }).notNull(),

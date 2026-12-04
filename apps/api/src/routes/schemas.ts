@@ -142,6 +142,7 @@ const TimelineActionUnion = t.Union([
   t.Literal("spare-validate"),
   t.Literal("finger-second"),
   t.Literal("bus-depart"),
+  t.Literal("plan-notice"),
   t.Literal("other"),
 ]);
 

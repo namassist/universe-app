@@ -447,6 +447,75 @@ describe("withdrawing a correction", () => {
   });
 });
 
+describe("the person is told on their phone", () => {
+  /* Days ahead only (O7), so this needs a month that has not come yet. */
+  const AHEAD_MONTH = "2999-01-01";
+  const AHEAD_DAY = "2999-01-06";
+
+  async function withAccount() {
+    const person = await addEmployee(deptA);
+    const [user] = await db
+      .insert(schema.users)
+      .values({
+        nik: person.nik,
+        name: `${tag} ${person.nik}`,
+        passwordHash: "x",
+        roleId: made.roles[0]!,
+        mustChangePassword: false,
+      })
+      .returning({ id: schema.users.id });
+    made.users.push(user!.id);
+    return person;
+  }
+
+  const told = (employeeId: string) =>
+    db
+      .select({ params: schema.personNotifications.params })
+      .from(schema.personNotifications)
+      .where(
+        and(
+          eq(schema.personNotifications.employeeId, employeeId),
+          eq(schema.personNotifications.kind, "roster-changed")
+        )
+      )
+      .orderBy(schema.personNotifications.createdAt);
+
+  beforeAll(async () => {
+    const [doc] = await db
+      .insert(schema.rosterDocuments)
+      .values({
+        departmentId: deptA,
+        month: AHEAD_MONTH,
+        fileName: `${tag}-ahead`,
+        source: "unggul",
+      })
+      .returning({ id: schema.rosterDocuments.id });
+    made.docs.push(doc!.id);
+  });
+
+  test("a correction ahead, and its withdrawal, are each told once", async () => {
+    const person = await withAccount();
+    const created = (await (
+      await correct(manager, { nik: person.nik, date: AHEAD_DAY, code: "D" })
+    ).json()) as Correction;
+    await send("POST", `/roster-corrections/${created.id}/revoke`, manager);
+
+    expect((await told(person.id)).map((r) => r.params)).toEqual([
+      { changes: [{ date: AHEAD_DAY, from: null, to: "D" }] },
+      { changes: [{ date: AHEAD_DAY, from: "D", to: null }] },
+    ]);
+  });
+
+  test("a correction to a day already past is not news", async () => {
+    const person = await withAccount();
+    await rosterDay(docA, person.id, DAY, "N");
+    expect(
+      (await correct(manager, { nik: person.nik, date: DAY, code: "D" })).status
+    ).toBe(200);
+    expect(await told(person.id)).toHaveLength(0);
+  });
+});
+
 describe("who may correct whom", () => {
   test("a dept-scoped admin corrects his own department and not another", async () => {
     const self = await addEmployee(deptA);

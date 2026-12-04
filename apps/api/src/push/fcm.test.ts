@@ -8,6 +8,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  ANDROID_CHANNEL_ID,
   classify,
   fcmSender,
   signedAssertion,
@@ -143,7 +144,15 @@ describe("the sender", () => {
         token: "tok-1",
         notification: { title: message.title, body: message.body },
         data: message.data,
-        android: { priority: "HIGH" },
+        android: {
+          priority: "HIGH",
+          notification: { channel_id: ANDROID_CHANNEL_ID },
+        },
+        /* iOS through the same sender: FCM hands this half to APNs. */
+        apns: {
+          headers: { "apns-priority": "10" },
+          payload: { aps: { sound: "default" } },
+        },
       },
     });
   });

@@ -111,6 +111,11 @@ export function isBloodType(value: string): value is BloodType {
  * the unit it gave them. Printing is driven by the tap, not the stage: a
  * spare's slip is held until this stage's time (`ticket-issue.ts` reads it),
  * so moving the stage moves when spares are printed for.
+ *
+ * `plan-notice` tells everybody rostered to its shift what the PLAN says for
+ * the **next start** of that shift after the moment it fires (owner,
+ * 2026-12-04: 19:00 the evening before, both shifts). It is the one stage
+ * that is about a shift on another day; see `nextShiftStart` in the API.
  */
 export const TIMELINE_ACTIONS = [
   "shift-start",
@@ -122,6 +127,7 @@ export const TIMELINE_ACTIONS = [
   "spare-validate",
   "finger-second",
   "bus-depart",
+  "plan-notice",
   "other",
 ] as const;
 export type TimelineAction = (typeof TIMELINE_ACTIONS)[number];
@@ -137,6 +143,7 @@ export const TIMELINE_ACTION_LABELS: Record<TimelineAction, string> = {
   "spare-validate": "Validasi spare ke unit",
   "finger-second": "Finger in kedua (ambil tiket unit)",
   "bus-depart": "Bus berangkat",
+  "plan-notice": "Kirim rencana unit ke HP",
   other: "Lainnya",
 };
 

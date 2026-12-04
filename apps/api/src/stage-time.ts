@@ -150,6 +150,23 @@ export async function pullClosesAt(
   return end;
 }
 
+/**
+ * The date of a shift's next start after `now`, from its start time "HH:MM:SS"
+ * (`shiftGates`). Every other stage is about the shift whose day it sits in;
+ * `plan-notice` is the one about a shift still to come: fired at 19:00 on the
+ * 5th, the day shift it announces starts at 04:00 on the 6th, and so does the
+ * night shift that started at 16:00 on the 5th. A start at `now`'s very
+ * minute has begun, so it is the next day's that is announced.
+ */
+export function nextStartDate(startClock: string, now: Date): string {
+  const [hours = "0", minutes = "0", seconds = "0"] = startClock.split(":");
+  const start = new Date(now);
+  start.setHours(Number(hours), Number(minutes), Number(seconds), 0);
+  if (start.getTime() <= now.getTime()) start.setDate(start.getDate() + 1);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${start.getFullYear()}-${pad(start.getMonth() + 1)}-${pad(start.getDate())}`;
+}
+
 /** Both shifts' times for one stage — what the wall needs to place `now`. */
 export async function stageGates(
   action: TimelineAction
