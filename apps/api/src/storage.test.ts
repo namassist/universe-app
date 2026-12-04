@@ -13,25 +13,38 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-// The module reads both directories through `env` at import time, so they have
-// to exist as configuration before the import rather than after it.
-const dir = await mkdtemp(join(tmpdir(), "universe-sounds-"));
-const photoDir = await mkdtemp(join(tmpdir(), "universe-photos-"));
-process.env.SOUND_DIR = dir;
-process.env.PHOTO_DIR = photoDir;
-
-const {
-  soundPath,
-  storedFileName,
-  writeSound,
+import { env } from "./env";
+import {
+  deletePhoto,
   deleteSound,
   photoPath,
+  soundPath,
+  storedFileName,
   storedPhotoName,
   writePhoto,
-  deletePhoto,
-} = await import("./storage");
+  writeSound,
+} from "./storage";
+
+/*
+ * Each file under test gets a directory of its own, pointed at through `env`
+ * itself. `env` reads `process.env` once per process, and `bun test` runs every
+ * file in one: setting `process.env.SOUND_DIR` here only took when this file
+ * happened to load `env` first. Otherwise the uploads went to the real
+ * `./storage` and the directory checks failed (2026-12-04). `storage.ts` reads
+ * `env.SOUND_DIR` / `env.PHOTO_DIR` per call, so redirecting them is enough.
+ */
+const configured = env as {
+  -readonly [K in keyof typeof env]: (typeof env)[K];
+};
+const original = { SOUND_DIR: env.SOUND_DIR, PHOTO_DIR: env.PHOTO_DIR };
+const dir = await mkdtemp(join(tmpdir(), "universe-sounds-"));
+const photoDir = await mkdtemp(join(tmpdir(), "universe-photos-"));
+configured.SOUND_DIR = dir;
+configured.PHOTO_DIR = photoDir;
 
 afterAll(async () => {
+  configured.SOUND_DIR = original.SOUND_DIR;
+  configured.PHOTO_DIR = original.PHOTO_DIR;
   await rm(dir, { recursive: true, force: true });
   await rm(photoDir, { recursive: true, force: true });
 });
