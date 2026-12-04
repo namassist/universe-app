@@ -816,6 +816,10 @@ export const units = pgTable(
     index("units_type_id_idx").on(table.typeId),
     index("units_brand_id_idx").on(table.brandId),
     index("units_transport_unit_id_idx").on(table.transportUnitId),
+    // The register filters on these too (table-filter-api §3 step 7).
+    index("units_model_id_idx").on(table.modelId),
+    index("units_simper_code_id_idx").on(table.simperCodeId),
+    index("units_department_id_idx").on(table.departmentId),
   ]
 );
 
@@ -1224,6 +1228,16 @@ export const employees = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /* When an admin last changed the record — the form (skills included), the
+       photo, or an import that changed the row. Set by those writers, not by
+       `$onUpdate`: the system's own status flips for an induction hold
+       (`induction-hold.ts`) are not an edit, and must not reshuffle the
+       register, which reads most recently edited first (owner, 2026-12-02).
+       Rows older than the column carry the migration's time, so the list
+       breaks the tie on `created_at`. */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     // The three the list filters and the scope predicate read, following the
@@ -1231,6 +1245,7 @@ export const employees = pgTable(
     index("employees_department_id_idx").on(table.departmentId),
     index("employees_company_id_idx").on(table.companyId),
     index("employees_position_id_idx").on(table.positionId),
+    index("employees_simper_type_id_idx").on(table.simperTypeId),
   ]
 );
 
@@ -2350,6 +2365,8 @@ export const tickets = pgTable(
       table.contentHash
     ),
     index("tickets_date_shift_idx").on(table.date, table.shift),
+    // The printer filter, and the SET NULL a printer's delete runs.
+    index("tickets_printer_id_idx").on(table.printerId),
   ]
 );
 
