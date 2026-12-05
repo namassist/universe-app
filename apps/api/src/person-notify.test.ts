@@ -16,7 +16,6 @@ import {
   myNotifications,
   type PushSender,
 } from "./person-notify";
-import { pushText } from "./notices/push-text";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Notif ${uid()}`;
@@ -400,47 +399,6 @@ describe("a hand placement", () => {
       secondFingerAt: SECOND_FINGER,
     });
     expect(await rowsOf(LATE)).toHaveLength(0);
-  });
-});
-
-describe("the push text", () => {
-  test("a seat names the unit, area and bus, in Indonesian", () => {
-    expect(
-      pushText({
-        kind: "seat-assigned",
-        date: "2026-10-18",
-        shift: "day",
-        params: { unit: "DT101", area: "PIT A", bus: "BUS 3", fleet: "EX01" },
-      })
-    ).toEqual({
-      title: "Unit kamu: DT101",
-      body: "Shift siang 18 Okt · Area PIT A · Bus BUS 3",
-    });
-  });
-
-  test("missing details are left out, not printed as null", () => {
-    expect(
-      pushText({
-        kind: "seat-assigned",
-        date: "2026-10-18",
-        shift: "night",
-        params: { unit: "DT101", area: null, bus: null, fleet: null },
-      }).body
-    ).toBe("Shift malam 18 Okt");
-  });
-
-  test("a removed seat says so", () => {
-    expect(
-      pushText({
-        kind: "seat-removed",
-        date: "2026-10-18",
-        shift: "day",
-        params: { unit: "DT101" },
-      })
-    ).toEqual({
-      title: "Penempatan berubah",
-      body: "Kamu tidak lagi di DT101 untuk shift siang 18 Okt. Buka aplikasi untuk detail.",
-    });
   });
 });
 

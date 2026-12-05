@@ -15,6 +15,7 @@ import type {
   AllocationFailure,
   PersonNotificationKind,
   PersonNotificationParams,
+  RosterChange,
   ShiftKind,
 } from "@universe/contracts";
 
@@ -59,23 +60,44 @@ const dayMonthYear = (date: string) => `${dayMonth(date)} ${date.slice(0, 4)}`;
 const localDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+/**
+ * Where the plan's last word is: the ticket, which only the FTW and finger
+ * gates give (owner, 2026-12-05). Said on every notice about the PLAN.
+ */
+const TICKET =
+  "Hasil akhirnya lihat di tiket unit, setelah kamu lolos FTW dan finger in.";
+
 /** What a closed failure reason says to the person who cannot see the log. */
 const FAILURE_TEXT: Record<AllocationFailure, string> = {
-  "no-shift": "Tahap timeline tanpa shift. Periksa menu Timeline.",
+  "no-shift":
+    "Ada tahap di Timeline yang belum diberi shift. Cek menu Timeline.",
   "no-finger-deadline":
-    "Timeline tanpa batas finger-in. Periksa menu Timeline.",
-  "no-ftw-deadline": "Timeline tanpa batas upload FTW. Periksa menu Timeline.",
-  unexpected: "Kesalahan tak terduga. Hubungi admin sistem.",
+    "Batas finger in belum diatur di Timeline. Cek menu Timeline.",
+  "no-ftw-deadline":
+    "Batas upload FTW belum diatur di Timeline. Cek menu Timeline.",
+  unexpected: "Terjadi kesalahan sistem. Hubungi admin.",
 };
 
+/** "Hari ini" or "Besok" for a date that close to `now`, else null. */
+function dayWord(date: string, now: Date): "Hari ini" | "Besok" | null {
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (date === localDate(now)) return "Hari ini";
+  if (date === localDate(tomorrow)) return "Besok";
+  return null;
+}
+
 function seatAssigned(
-  row: Extract<PushTextRow, { kind: "seat-assigned" }>
+  row: Extract<PushTextRow, { kind: "seat-assigned" }>,
+  now: Date
 ): PushText {
   const parts = [`Shift ${shiftWord(row.shift)} ${dayMonth(row.date)}`];
   if (row.params.area) parts.push(`Area ${row.params.area}`);
   if (row.params.bus) parts.push(`Bus ${row.params.bus}`);
+  const day = dayWord(row.date, now);
+  const placed = `ditempatkan pada unit ${row.params.unit ?? ""}`;
   return {
-    title: `Unit kamu: ${row.params.unit ?? ""}`,
+    title: day ? `${day} kamu ${placed}` : `Kamu ${placed}`,
     body: parts.join(" · "),
   };
 }
@@ -85,15 +107,14 @@ function planChanged(
 ): PushText {
   const assigned = row.params.assigned ?? [];
   const released = row.params.released ?? [];
-  const body =
-    "Rencana unit (PLAN) berubah. Unit per shift tetap ditentukan saat papan dibuat.";
+  const body = `Rencana pegangan unit diubah oleh admin. ${TICKET}`;
   if (assigned.length)
     return {
-      title: `Pegangan unit kamu sekarang ${assigned.join(", ")}`,
+      title: `Kamu sekarang jadi pegangan unit ${assigned.join(", ")}`,
       body,
     };
   return {
-    title: `Kamu tidak lagi memegang ${released.join(", ")}`,
+    title: `Kamu bukan lagi pegangan unit ${released.join(", ")}`,
     body,
   };
 }
@@ -102,37 +123,39 @@ function planReminder(
   row: Extract<PushTextRow, { kind: "plan-reminder" }>,
   now: Date
 ): PushText {
-  const tomorrow = new Date(now);
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const shift = shiftWord(row.shift);
-  const when =
-    row.date === localDate(now)
-      ? `Hari ini shift ${shift}`
-      : row.date === localDate(tomorrow)
-        ? `Besok shift ${shift}`
-        : `Shift ${shift} ${dayMonth(row.date)}`;
+  const shift = `shift ${shiftWord(row.shift)}`;
+  const day = dayWord(row.date, now);
+  const when = day
+    ? `${day} ${shift}`
+    : `Shift ${shiftWord(row.shift)} ${dayMonth(row.date)}`;
   const plan =
     row.params.role === "holder" && row.params.unit
-      ? `rencana unit ${row.params.unit}`
-      : "rencana SPARE";
+      ? `jadi pegangan unit ${row.params.unit}`
+      : "jadi SPARE";
   return {
-    title: `${when}: ${plan}`,
-    body: "Masih rencana, belum final. Unit ditentukan saat papan dibuat.",
+    title: `${when}, kamu direncanakan ${plan}`,
+    body: `Masih rencana, belum final. ${TICKET}`,
   };
+}
+
+/** One day of a roster change: "6 Des: D jadi OFF", "7 Des: jadi N". */
+function rosterDay(change: RosterChange): string {
+  const day = `${dayMonth(change.date)}:`;
+  if (!change.to)
+    return change.from ? `${day} ${change.from} dihapus` : `${day} dihapus`;
+  return change.from
+    ? `${day} ${change.from} jadi ${change.to}`
+    : `${day} jadi ${change.to}`;
 }
 
 function rosterChanged(
   row: Extract<PushTextRow, { kind: "roster-changed" }>
 ): PushText {
   const changes = row.params.changes ?? [];
-  const shown = changes
-    .slice(0, MAX_ROSTER_DAYS)
-    .map(
-      (c) => `${dayMonth(c.date)}${c.from ? ` ${c.from}` : ""} → ${c.to ?? "–"}`
-    );
+  const shown = changes.slice(0, MAX_ROSTER_DAYS).map(rosterDay);
   const rest = changes.length - shown.length;
   if (rest > 0) shown.push(`+${rest} hari lagi`);
-  return { title: "Roster kamu diubah", body: shown.join(" · ") };
+  return { title: "Roster kamu berubah", body: shown.join(" · ") };
 }
 
 function boardBuilt(
@@ -143,7 +166,7 @@ function boardBuilt(
   const codes = uncrewed.slice(0, MAX_UNCREWED).join(", ");
   const more = uncrewed.length > MAX_UNCREWED ? ", …" : "";
   return {
-    title: `Papan shift ${shiftWord(row.shift)} dibuat: ${crewed}/${units} unit terisi`,
+    title: `Final validasi shift ${shiftWord(row.shift)} dibuat: ${crewed}/${units} unit terisi`,
     body: uncrewed.length
       ? `${uncrewed.length} kosong: ${codes}${more}`
       : "Semua unit terisi.",
@@ -152,16 +175,16 @@ function boardBuilt(
 
 /**
  * The finished sentence for one notice. `now` is when it is sent, which is
- * what "besok" in a plan reminder is relative to.
+ * what "hari ini" and "besok" are relative to.
  */
 export function pushText(row: PushTextRow, now = new Date()): PushText {
   switch (row.kind) {
     case "seat-assigned":
-      return seatAssigned(row);
+      return seatAssigned(row, now);
     case "seat-removed":
       return {
-        title: "Penempatan berubah",
-        body: `Kamu tidak lagi di ${row.params.unit ?? ""} untuk shift ${shiftWord(row.shift)} ${dayMonth(row.date)}. Buka aplikasi untuk detail.`,
+        title: "Penempatan unit kamu berubah",
+        body: `Kamu tidak lagi ditempatkan di unit ${row.params.unit ?? ""} untuk shift ${shiftWord(row.shift)} ${dayMonth(row.date)}. Buka aplikasi untuk melihat detailnya.`,
       };
     case "plan-changed":
       return planChanged(row);
@@ -169,21 +192,26 @@ export function pushText(row: PushTextRow, now = new Date()): PushText {
       return planReminder(row, now);
     case "simper-expiring":
       return {
-        title: `SIMPER kamu habis ${row.params.days} hari lagi`,
-        body: `Berlaku sampai ${dayMonthYear(row.params.expires)}. Segera perpanjang.`,
+        title:
+          row.params.days === 1
+            ? "SIMPER kamu habis besok"
+            : `SIMPER kamu habis ${row.params.days} hari lagi`,
+        body: `Berlaku sampai ${dayMonthYear(row.params.expires)}. Segera urus perpanjangannya.`,
       };
     case "roster-changed":
       return rosterChanged(row);
     case "finger-open":
       return {
-        title: `Finger pertama shift ${shiftWord(row.shift)} sudah dibuka`,
-        body: `Shift ${shiftWord(row.shift)} ${dayMonth(row.date)}. Silakan finger in di booth.`,
+        title: `Finger in shift ${shiftWord(row.shift)} sudah dibuka`,
+        body: `Silakan finger in di booth. Shift ${shiftWord(row.shift)}, ${dayMonth(row.date)}.`,
       };
     case "board-built":
       return boardBuilt(row);
     case "board-failed":
       return {
-        title: `Papan shift ${shiftWord(row.shift)} GAGAL dibuat`,
+        title: row.shift
+          ? `Final validasi shift ${shiftWord(row.shift)} gagal dibuat`
+          : "Final validasi gagal dibuat",
         body: FAILURE_TEXT[row.params.reason] ?? FAILURE_TEXT.unexpected,
       };
   }
