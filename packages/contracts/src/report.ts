@@ -173,8 +173,17 @@ export const REPORT_COLUMNS: Record<ReportKind, readonly ReportColumn[]> = {
   ],
 };
 
-/** One line of a report: text in every column it prints, blank for none. */
-export type ReportRow = Partial<Record<ReportColumnKey, string>>;
+/**
+ * One line of a report: text in every column it prints, blank for none.
+ *
+ * `ftwDecision` is data beside the columns, never printed: Operator No FTW's
+ * STATUS SAVERA is savera's category, and a category of "Dapat Bekerja" on a
+ * report of people who did not pass needs the decision next to it to make
+ * sense. savera's words as sent; null when there is no reading.
+ */
+export type ReportRow = Partial<Record<ReportColumnKey, string>> & {
+  ftwDecision?: string | null;
+};
 
 /**
  * What the Final Validation and Operator No Equipment reports print in UNIT

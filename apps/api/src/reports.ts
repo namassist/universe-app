@@ -125,6 +125,10 @@ function saveraStatus(line: AuditLine, reading: FtwText | undefined): string {
  * them, and the report must not either. A late upload still counts as not
  * passed.
  *
+ * Each row also carries savera's decision (`ftwDecision`), which the sheet
+ * does not print: the category alone cannot say why someone savera rated
+ * "Dapat Bekerja" is on this report — the questionnaire answer can.
+ *
  * `readings` is keyed by normalized NIK — the only key savera shares with us.
  */
 export function operatorNoFtwRows(
@@ -142,13 +146,15 @@ export function operatorNoFtwRows(
     .sort(byName)
     .map((l) => {
       const { nik, name, position, department } = personCells(l, departments);
+      const reading = readings.get(normalizeNik(nik));
       return {
         nik,
         name,
         roster: l.rosterCode,
         position,
         department,
-        saveraStatus: saveraStatus(l, readings.get(normalizeNik(nik))),
+        saveraStatus: saveraStatus(l, reading),
+        ftwDecision: reading?.ftwDecision?.trim() || null,
       };
     });
 }

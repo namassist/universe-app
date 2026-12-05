@@ -706,6 +706,14 @@ describe("the person reports", () => {
     expect(status.get(nikTapNoFtw)).toBe("Belum FTW");
   });
 
+  test("Operator No FTW carries savera's decision, null with no reading", async () => {
+    const body = await person("operator-no-ftw");
+    if (!body) return;
+    const decision = new Map(body.rows.map((r) => [r.nik, r.ftwDecision]));
+    expect(decision.get(nikTapFail)).toBe("FTW Perlu Tindak Lanjut");
+    expect(decision.get(nikTapNoFtw)).toBeNull();
+  });
+
   /* Owner, 2026-10-09: the report lists who came and could not work. Left
      A failed FTW and Left B never uploaded, but neither tapped in — they are
      Operator No Finger's, not this report's. */
