@@ -209,7 +209,46 @@ describe("Operator No FTW", () => {
       position: "HD 90-100T Operator",
       department: "Mining Operation",
       saveraStatus: "Tidak Boleh Bekerja",
+      ftwDecision: "FTW Perlu Tindak Lanjut",
     });
+  });
+
+  /* STATUS SAVERA is the category, so a person savera cleared to sleep but
+     not on the questionnaire read "Dapat Bekerja" on a report of people who
+     did not pass (2026-12-05). The decision rides beside it, as sent. */
+  test("carries savera's decision beside the category, as savera sent it", () => {
+    const [row] = operatorNoFtwRows(
+      [line({ nik: "502264027", ftw: "fail" })],
+      DEPTS,
+      new Map([
+        [
+          "502264027",
+          {
+            ftwDecision: " FTW Perlu Tindak Lanjut ",
+            sleepCategory: "Dapat Bekerja",
+          },
+        ],
+      ])
+    );
+    expect(row!.saveraStatus).toBe("Dapat Bekerja");
+    expect(row!.ftwDecision).toBe("FTW Perlu Tindak Lanjut");
+  });
+
+  test("the decision is null with no reading, savera's own words otherwise", () => {
+    const rows = operatorNoFtwRows(
+      [
+        line({ nik: "509999999", name: "A", ftw: "missing" }),
+        line({ nik: "501000002", name: "B", ftw: "fail" }),
+        line({ nik: "501000003", name: "C", ftw: "late", sentAt: "05:41:10" }),
+      ],
+      DEPTS,
+      readings
+    );
+    expect(rows.map((r) => r.ftwDecision)).toEqual([
+      null,
+      "Belum Mengisi FTW",
+      "FTW Aman",
+    ]);
   });
 
   test("no reading at all, or savera's own 'not filled in', reads Belum FTW", () => {

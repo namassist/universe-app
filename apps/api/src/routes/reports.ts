@@ -166,6 +166,8 @@ const ReportRowSchema = t.Object({
   jamIn: cell,
   sleepStatus: cell,
   remarks: cell,
+  /** Operator No FTW only: savera's decision as sent, null with no reading. */
+  ftwDecision: t.Optional(t.Nullable(t.String())),
 });
 
 const DepartmentSchema = t.Object({ id: t.String(), name: t.String() });

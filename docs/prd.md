@@ -1997,7 +1997,12 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     upload still counts as not passed. STATUS SAVERA is savera's category
     as savera spelled it; **no reading, or savera's own "Belum mengisi FTW",
     reads _Belum FTW_** (owner, 2026-09-24); a late upload reads _Terlambat FTW
-    (HH:MM)_.
+    (HH:MM)_. Each row on the wire also carries **`ftwDecision`**, savera's
+    decision as sent (`FTW Aman`, `FTW Perlu Tindak Lanjut`,
+    `Belum Mengisi FTW`, …), null with no reading (2026-12-05, for the mobile
+    app): the category alone left a "Dapat Bekerja" row on this report with
+    no visible reason. It is data, not a column: the screen and the workbook
+    do not print it.
   - **Operator No Finger**: no tap reads _No Finger_, **a late tap reads its
     time** (owner, 2026-09-24).
   - **Final Validation**: every rostered operator and the seat they ended on.
