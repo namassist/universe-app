@@ -17,14 +17,67 @@ import { PageTitle, Panel, SectionTitle } from "@/components/ui/panel";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 
+import { AndroidReleasesTab } from "./setting-android";
+
+type SettingTab = "app" | "android";
+
 export function SettingMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const canW = mode === "manage";
+  const [tab, setTab] = React.useState<SettingTab>("app");
+
+  const tabs: { key: SettingTab; label: string }[] = [
+    { key: "app", label: t.stTabApp },
+    { key: "android", label: t.stTabAndroid },
+  ];
+
+  /** Arrow keys move between tabs, as the WAI-ARIA tabs pattern expects. */
+  function onTabKey(e: React.KeyboardEvent<HTMLDivElement>) {
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const at = tabs.findIndex((o) => o.key === tab);
+    const next = tabs[(at + step + tabs.length) % tabs.length]!.key;
+    setTab(next);
+    document.getElementById(`st-tab-${next}`)?.focus();
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={t.navSettings} sub={t.stSub} />
-      <AppTab canW={canW} />
+      <Segmented
+        variant="tabs"
+        role="tablist"
+        aria-label={t.navSettings}
+        onKeyDown={onTabKey}
+      >
+        {tabs.map((o) => (
+          <SegmentedButton
+            key={o.key}
+            id={`st-tab-${o.key}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === o.key}
+            aria-controls={`st-panel-${o.key}`}
+            tabIndex={tab === o.key ? 0 : -1}
+            active={tab === o.key}
+            onClick={() => setTab(o.key)}
+          >
+            {o.label}
+          </SegmentedButton>
+        ))}
+      </Segmented>
+      <div
+        role="tabpanel"
+        id={`st-panel-${tab}`}
+        aria-labelledby={`st-tab-${tab}`}
+      >
+        {tab === "app" ? (
+          <AppTab canW={canW} />
+        ) : (
+          <AndroidReleasesTab canW={canW} />
+        )}
+      </div>
     </div>
   );
 }
