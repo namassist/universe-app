@@ -10,6 +10,7 @@ import { startProber } from "./prober";
 import { startScheduler } from "./scheduler";
 import { opsMetrics } from "./ops/metrics";
 import {
+  pingApkStorage,
   pingImportStorage,
   pingPhotoStorage,
   pingSoundStorage,
@@ -198,16 +199,29 @@ export const app = new Elysia()
     });
   })
   .get("/health", async ({ status }) => {
-    const [database, cache, soundStorage, photoStorage, importStorage] =
-      await Promise.all([
-        pingDb(),
-        pingRedis(),
-        pingSoundStorage(),
-        pingPhotoStorage(),
-        pingImportStorage(),
-      ]);
+    const [
+      database,
+      cache,
+      soundStorage,
+      photoStorage,
+      importStorage,
+      apkStorage,
+    ] = await Promise.all([
+      pingDb(),
+      pingRedis(),
+      pingSoundStorage(),
+      pingPhotoStorage(),
+      pingImportStorage(),
+      pingApkStorage(),
+    ]);
     const body = {
-      ok: database && cache && soundStorage && photoStorage && importStorage,
+      ok:
+        database &&
+        cache &&
+        soundStorage &&
+        photoStorage &&
+        importStorage &&
+        apkStorage,
       version: API_VERSION,
       database,
       cache,
@@ -222,6 +236,8 @@ export const app = new Elysia()
       // an unwritable IMPORT_DIR turns every roster preview past its first page
       // into a 404 that reads like a bug in the importer (design D8).
       importStorage,
+      // A lost APK_DIR leaves the offered update undownloadable.
+      apkStorage,
     };
     // 503 so a load balancer or container healthcheck actually reacts.
     return body.ok ? body : status(503, body);

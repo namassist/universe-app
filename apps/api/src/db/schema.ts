@@ -1677,6 +1677,63 @@ export const sounds = pgTable("sounds", {
     .defaultNow(),
 });
 
+/* ---------------------------------------------------------- mobile releases */
+
+/**
+ * A build of the sideloaded app, uploaded from Setting → Versi Android (owner,
+ * 2026-12-05). The version check and the download are answered from here.
+ *
+ * `version_code`, `version_name` and `package_name` are read from the APK's
+ * own manifest, never typed. The newest active release is the one offered;
+ * the newest active `mandatory` one is the minimum below which the app
+ * refuses to run. `active = false` is a withdrawn release: it stops being
+ * offered or served, and the offer falls back to the one before it.
+ *
+ * The APK lives on disk under `APK_DIR`; `file_name` is generated.
+ */
+export const mobileReleases = pgTable(
+  "mobile_releases",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    platform: pushPlatform("platform").notNull(),
+    versionCode: integer("version_code").notNull(),
+    versionName: text("version_name").notNull(),
+    packageName: text("package_name").notNull(),
+    /** Null once the APK was deleted to free the disk. The row stays, so its
+     *  build number is never reused by a later upload. */
+    fileName: text("file_name"),
+    sizeBytes: integer("size_bytes").notNull(),
+    /** Hex SHA-256 of the APK, for the phone to check what it downloaded. */
+    sha256: text("sha256").notNull(),
+    mandatory: boolean("mandatory").notNull().default(false),
+    notes: text("notes"),
+    active: boolean("active").notNull().default(true),
+    createdBy: uuid("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("mobile_releases_platform_code_idx").on(
+      table.platform,
+      table.versionCode
+    ),
+    // An offered release must be downloadable: only a withdrawn one may lose
+    // its file. Held here, not only in the routes, so no race between a
+    // restore and a delete can leave the phones a link that 404s.
+    check(
+      "mobile_releases_active_has_file",
+      sql`not ${table.active} or ${table.fileName} is not null`
+    ),
+    check(
+      "mobile_releases_version_code_positive",
+      sql`${table.versionCode} > 0`
+    ),
+  ]
+);
+
 /* ------------------------------------------------------ allocation schedule */
 
 /**
@@ -2037,6 +2094,7 @@ export type BusScheduleRow = typeof busSchedules.$inferSelect;
 export type RunTextRow = typeof runTexts.$inferSelect;
 export type DeviceRunTextRow = typeof deviceRunTexts.$inferSelect;
 export type SoundRow = typeof sounds.$inferSelect;
+export type MobileReleaseRow = typeof mobileReleases.$inferSelect;
 export type TimelineStageRow = typeof timelineStages.$inferSelect;
 export type FtwReadingRow = typeof ftwReadings.$inferSelect;
 export type FingerReadingRow = typeof fingerReadings.$inferSelect;

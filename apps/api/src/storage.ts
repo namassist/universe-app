@@ -1,5 +1,6 @@
 /**
- * Uploaded-file storage: sound clips (design D7) and employee photos (D8).
+ * Uploaded-file storage: sound clips (design D7), employee photos (D8) and the
+ * mobile app's APKs.
  *
  * The bytes live on the filesystem under a configured directory and are served
  * with `Bun.file`, which is a lazy handle: the file never enters this process's
@@ -29,6 +30,9 @@ export const MAX_SOUND_BYTES = 2 * 1024 * 1024;
 
 /** A portrait, not a photograph of a machine — generous at this size. */
 export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+/** Cloudflare refuses a request body above 100 MB, so a bigger APK never arrives. */
+export const MAX_APK_BYTES = 100 * 1024 * 1024;
 
 /** Extensions kept from a sound upload. Anything else stores without one. */
 const SAFE_EXTENSIONS = new Set([
@@ -85,10 +89,13 @@ const ensureDir = (dir: string) => mkdir(dir, { recursive: true });
 async function writeIn(
   dir: string,
   fileName: string,
-  bytes: ArrayBuffer
+  bytes: ArrayBuffer | Uint8Array
 ): Promise<void> {
   await ensureDir(dir);
-  await writeFile(pathIn(dir, fileName), Buffer.from(bytes));
+  await writeFile(
+    pathIn(dir, fileName),
+    bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  );
 }
 
 /** Deleting the row deletes the file; a missing file is not an error. */
@@ -225,3 +232,21 @@ export const deleteImport = (fileName: string) =>
   deleteIn(env.IMPORT_DIR, fileName);
 
 export const pingImportStorage = () => pingDir(env.IMPORT_DIR);
+
+/* --------------------------------------------------------------------- apks */
+
+/**
+ * A release's APK. The name is always generated with `.apk`: what the file is
+ * was settled by reading its manifest, so the client's name contributes
+ * nothing.
+ */
+export const storedApkName = () => `${crypto.randomUUID()}.apk`;
+
+export const apkPath = (fileName: string) => pathIn(env.APK_DIR, fileName);
+
+export const writeApk = (fileName: string, bytes: Uint8Array) =>
+  writeIn(env.APK_DIR, fileName, bytes);
+
+export const deleteApk = (fileName: string) => deleteIn(env.APK_DIR, fileName);
+
+export const pingApkStorage = () => pingDir(env.APK_DIR);

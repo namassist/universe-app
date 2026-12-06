@@ -38,6 +38,7 @@ export type {
   EmployeeSkillRow,
   FingerprintMachineRow,
   MessRow,
+  MobileReleaseRow,
   PositionRow,
   PrinterRow,
   RolePermissionRow,

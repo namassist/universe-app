@@ -16,7 +16,8 @@ src/
     nik.ts        # NIK normalization (the cross-system join key)
     savera.ts     # FTW verdicts from saverawatch (company-filtered)
     nakula.ts     # first-in/first-out taps from the raw tap log
-  storage.ts      # SOUND_DIR / PHOTO_DIR / IMPORT_DIR, health-checked at boot
+  storage.ts      # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
+  apk-manifest.ts # package / versionCode / versionName from an APK's binary manifest
   points-rules.ts # one shift's points from its audit line (pure)
   points-settle.ts # a closed shift's points onto operator_points
   leaderboard.ts  # month range + ranking for the leaderboard (pure)

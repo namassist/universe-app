@@ -99,6 +99,12 @@ the definition — when they disagree, the code wins. Change flow: edit
 
 - `run_texts`, `device_run_texts`, `sounds` — kiosk content (sound files on
   disk under `SOUND_DIR`).
+- `mobile_releases` — the sideloaded app's builds, uploaded in Setting → Versi
+  Android (2026-12-05). `version_code`, `version_name`, `package_name` are read
+  from the APK; `(platform, version_code)` is unique and a row is never
+  deleted, so a build number is never reused. `active = false` is withdrawn;
+  `file_name` (under `APK_DIR`) is null once the file was deleted, which only a
+  withdrawn release may be.
 - `device_fleets`, `device_units` — what a fleet wall shows, by
   `devices.subject`: formations, or units picked one by one (2026-11-05). Both
   keep pick order in `sort_order`, unique per device, and cascade from both
