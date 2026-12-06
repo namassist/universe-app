@@ -3463,6 +3463,11 @@ lists, manage changes).
   key (a debug build, a lost keystore) uploads fine and then fails to install
   over the app. The app checks this before calling the installer
   (`docs/handover/backend-app-update.md`).
+- **Google Play Protect asks first.** Before a sideloaded APK installs,
+  Android shows "App scan recommended". The operator has to choose _More
+  details → Install without scanning_. Nothing in UNIVERSE can skip this, so
+  operators need to be told before the first update (found in the app's
+  end-to-end test, 2026-12-06).
 
 ### Network: reaching the API from a phone
 
