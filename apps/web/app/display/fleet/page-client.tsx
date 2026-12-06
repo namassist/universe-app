@@ -652,9 +652,10 @@ function FleetQuadrant({
   const baseCols = dense ? DENSE_COLS : MONITOR_COLS;
   const rows = dense ? DENSE_ROWS : MONITOR_ROWS;
   /* A panel does not paginate — it is one formation, whole — so a group larger
-     than the grid widens the grid rather than losing its tail. Only the
-     support group ever gets there; a formation holds at most eleven, and its
-     twelfth cell is held open like a slide's. */
+     than the grid widens the grid rather than losing its tail. The support
+     group gets there, and so does any formation past eleven haulers: one may
+     hold twenty and its leader (`FLEET_MAX_UNITS`), which this grid is not yet
+     laid out for — large formations go on a slideshow wall for now. */
   const overflowing = fleet.units.length > SLIDE_SIZE;
   const cols = overflowing ? Math.ceil(fleet.units.length / rows) : baseCols;
   const cells: (FleetDisplayUnit | null)[] = overflowing

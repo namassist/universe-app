@@ -2,13 +2,15 @@
  * Fleet composition bounds, shared so the form and the API refuse at the same
  * numbers.
  *
- * A fleet is one digger and the haulers it loads. The bounds are operational
- * rather than technical: a digger with nothing to load is not a fleet, and
- * past thirteen haulers the queue at the loading point is longer than the
- * cycle it feeds.
+ * A fleet is one leader (usually a digger) and the haulers it loads. The
+ * bounds are operational rather than technical: a digger with nothing to load
+ * is not a fleet, and the yard runs formations of up to twenty haulers —
+ * twenty-one units with the leader (owner, 2026-12-06; it was thirteen).
+ *
+ * The leader is not counted here: it is `leaderUnitId`, apart from the list.
  */
 export const FLEET_MIN_UNITS = 1;
-export const FLEET_MAX_UNITS = 13;
+export const FLEET_MAX_UNITS = 20;
 
 /**
  * Unit types that may carry a fleet's crew to the pit.

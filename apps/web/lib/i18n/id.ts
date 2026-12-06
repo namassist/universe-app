@@ -961,8 +961,9 @@ export const id = {
   flListTitle: "Daftar formasi fleet",
   flErrLeader: "Digger wajib dipilih dan belum memimpin fleet lain.",
   flErrLoc: "Lokasi kerja wajib diisi.",
-  flErrMax: "Maksimal 12 unit OHT dalam satu fleet (13 termasuk digger).",
-  flErrMin: "Minimal 8 unit OHT dalam satu fleet (9 termasuk digger).",
+  flErrMax:
+    "Maksimal {max} unit anggota dalam satu fleet ({total} termasuk leader).",
+  flErrMin: "Minimal {min} unit anggota dalam satu fleet.",
   flDlgB:
     "Formasi relatif tetap. Alokasi operator harian dilakukan di Unit No-Operator.",
   flNoFleet: "No-fleet",

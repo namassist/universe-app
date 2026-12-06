@@ -22,7 +22,7 @@ import {
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
+import { fmt, useI18n } from "@/lib/i18n";
 import {
   fleetsKey,
   fleetsQueryOptions,
@@ -111,6 +111,12 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const queryClient = useQueryClient();
   const router = useRouter();
   const canW = mode === "manage";
+  /* Filled from the contract rather than written into the sentence, so the
+     message cannot drift from the bound the API enforces again. */
+  const maxUnitsMessage = fmt(t.flErrMax, {
+    max: FLEET_MAX_UNITS,
+    total: FLEET_MAX_UNITS + 1,
+  });
 
   const fleetsQ = useQuery(fleetsQueryOptions());
   const fleets = React.useMemo(() => fleetsQ.data ?? [], [fleetsQ.data]);
@@ -508,7 +514,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
       return;
     }
     if (fUnits.length >= FLEET_MAX_UNITS) {
-      setErrUnits(t.flErrMax);
+      setErrUnits(maxUnitsMessage);
       return;
     }
     setFUnits([...fUnits, code]);
@@ -555,9 +561,9 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     setErrLoc(!workArea);
     const unitsErr =
       fUnits.length > FLEET_MAX_UNITS
-        ? t.flErrMax
+        ? maxUnitsMessage
         : fUnits.length < FLEET_MIN_UNITS
-          ? t.flErrMin
+          ? fmt(t.flErrMin, { min: FLEET_MIN_UNITS })
           : "";
     setErrUnits(unitsErr);
     if (badLeader || !workArea || unitsErr) return;
