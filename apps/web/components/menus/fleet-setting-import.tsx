@@ -5,10 +5,13 @@ import { notFound, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, Upload } from "lucide-react";
 
-import type { FleetImportPreview } from "@universe/contracts";
+import {
+  FLEET_IMPORT_COLUMNS,
+  type FleetImportPreview,
+} from "@universe/contracts";
 
 import { api, errorMessage, fetchBlob } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
+import { fmt, useI18n } from "@/lib/i18n";
 import { fleetsKey } from "@/lib/queries/fleets";
 import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +43,10 @@ import { useToast } from "@/components/ui/toast";
 type Stage = "idle" | "uploading" | "validating" | "results";
 
 const LIST_HREF = "/fleet-setting";
+/* Named from the contract the API checks the header row against, so the
+   hint cannot describe a file shape the import no longer accepts — the one
+   it described until 2026-12-06 had been gone since 2026-09-04. */
+const COLUMNS_TEXT = FLEET_IMPORT_COLUMNS.join(", ");
 
 /**
  * Bulk fleet composition, following the shape `um-users-import.tsx`
@@ -105,7 +112,11 @@ export function FleetImport() {
     a.download = "template_fleet.xlsx";
     a.click();
     URL.revokeObjectURL(url);
-    pushToast("success", t.toastTemplateT, t.flImpTplD);
+    pushToast(
+      "success",
+      t.toastTemplateT,
+      fmt(t.flImpTplD, { columns: COLUMNS_TEXT })
+    );
   }
 
   async function validate(picked: File) {
@@ -268,7 +279,7 @@ export function FleetImport() {
         <Dropzone
           icon={<Upload />}
           title={t.flImpDzTitle}
-          hint={t.flImpHint}
+          hint={fmt(t.flImpHint, { columns: COLUMNS_TEXT })}
           aria-label={t.flImpDzTitle}
           dragging={dragging}
           onDragChange={setDragging}

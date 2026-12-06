@@ -933,8 +933,9 @@ export const en: Dict = {
   flImpBack: "Back to fleet settings",
   flImpDzTitle: "Drag the fleet file here, or click to browse",
   flImpHint:
-    "One fleet per row, with the columns digger, area, bus, units (member codes separated by commas). Max 2 MB.",
-  flImpTplD: "template_fleet.xlsx, columns digger, area, bus, units.",
+    "One unit per row, columns {columns}. A hauler fills fleet with its leader's code; leaders and support units leave it blank. Max 2 MB.",
+  flImpTplD:
+    "template_fleet.xlsx, columns {columns} — it has an example of each kind of row.",
   flImpDoneT: "Fleets imported",
   flImpFleets: "fleets",
   flImpSupport: "Support units",
