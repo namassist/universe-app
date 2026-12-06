@@ -15,8 +15,15 @@ fill the gap from the spare pool.
 
 ### Fleet composition (Fleet Settings) — shipped
 
-- A fleet is one **leader unit** and 1–13 **member units**.
-  Bounds live in `@universe/contracts` (`FLEET_MIN_UNITS`/`FLEET_MAX_UNITS`).
+- A fleet is one **leader unit** and 1–20 **member units** — up to 21 units
+  with the leader. Bounds live in `@universe/contracts`
+  (`FLEET_MIN_UNITS`/`FLEET_MAX_UNITS`); the form, the API and the import all
+  read them, and so do the form's error messages.
+- **Twenty haulers, not thirteen** (owner, 2026-12-06). The yard runs
+  formations larger than thirteen. The fleet wall's `slideshow` pages a large
+  formation (12 or 18 cards a turn); the `monitor-2`/`monitor-4` panels do not
+  page and widen their grid instead, which is not yet laid out for 21 cards —
+  until it is, a large formation goes on a `slideshow` wall.
 - **Any unit may lead** (owner, 2026-09-04). It is usually an excavator, and
   the screen used to offer only those from a private class heuristic; the yard
   runs formations led by a road unit and by a dump truck, and the API never
@@ -1663,6 +1670,10 @@ until someone pressed Sync at 07:07 — although they were on time.
     shape, so the cards stay portrait at about half a `monitor-2` card; its
     heading is tightened to give the height back. The Display menu says so
     beside the option.
+  - **Neither panel is laid out for a 21-unit formation yet** (2026-12-06).
+    A panel shows one formation whole, so past twelve cards it widens its grid
+    — to 7 columns on a `monitor-2` half and 11 on a `monitor-4` quarter. Until
+    the panels are reworked, large formations go on a `slideshow` wall.
 - The bullets below were written when the monitor held four; where they say
   "four" or "quadrant", read "a page" and "panel".
 - **Default `slideshow`, because that is what every wall already registered

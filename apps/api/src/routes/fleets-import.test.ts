@@ -57,6 +57,7 @@ let hauler4 = { id: "", code: "" };
 let busUnit = { id: "", code: "" };
 let manhaulUnit = { id: "", code: "" };
 let unitRefs = { classId: "", modelId: "", brandId: "" };
+let unitTypeId = "";
 
 /* ------------------------------------------------------------- fixtures */
 
@@ -204,6 +205,7 @@ beforeAll(async () => {
 
   const refs = { classId: cls!.id, modelId: mdl!.id, brandId: brd!.id };
   unitRefs = refs;
+  unitTypeId = typ!.id;
   digger1 = await makeUnit(`ZZFX1${uid()}`, typ!.id, refs);
   digger2 = await makeUnit(`ZZFX2${uid()}`, typ!.id, refs);
   digger3 = await makeUnit(`ZZFX3${uid()}`, typ!.id, refs);
@@ -384,6 +386,38 @@ describe("a row's role comes from the fleet cell alone", () => {
     ]);
     expect(preview.errorCount).toBe(1);
     expect(preview.errors[0]!.issue).toContain("hanya boleh muncul sekali");
+  });
+});
+
+/* ------------------------------------------------------------- size */
+
+describe("a formation holds at most twenty haulers", () => {
+  /** A leader of its own and `n` haulers, so no other test's units move. */
+  async function formation(n: number) {
+    const leader = await makeUnit(`ZZFX7${uid()}`, unitTypeId, unitRefs);
+    const haulers = await Promise.all(
+      Array.from({ length: n }, (_, i) =>
+        makeUnit(`ZZFT7${i}${uid()}`, unitTypeId, unitRefs)
+      )
+    );
+    return fleetRows(
+      leader.code,
+      haulers.map((h) => h.code)
+    );
+  }
+
+  test("twenty haulers and their leader are accepted", async () => {
+    const preview = await validate(await formation(20));
+    expect(preview.errorCount).toBe(0);
+    expect(preview.rows[0]!.units).toHaveLength(20);
+  });
+
+  test("a twenty-first hauler is refused with the count and the limit", async () => {
+    const preview = await validate(await formation(21));
+    expect(preview.errorCount).toBe(1);
+    expect(preview.errors[0]!.issue).toBe(
+      "Fleet ini punya 21 anggota, batasnya 20"
+    );
   });
 });
 

@@ -51,6 +51,9 @@ let busUnit2 = { id: "", code: "" };
 /** A formation of its own, so disbanding it disturbs no other test. */
 let spare1 = { id: "", code: "" };
 let spare2 = { id: "", code: "" };
+/** Kept for tests that need more units than the shared fixtures provide. */
+let unitTypeId = "";
+let unitRefs = { classId: "", modelId: "", brandId: "" };
 
 /* ------------------------------------------------------------- fixtures */
 
@@ -177,6 +180,8 @@ beforeAll(async () => {
   }
 
   const refs = { classId: cls!.id, modelId: mdl!.id, brandId: brd!.id };
+  unitTypeId = typ!.id;
+  unitRefs = refs;
   spare1 = await makeUnit(`ZZEX9${uid()}`, typ!.id, refs);
   spare2 = await makeUnit(`ZZDT9${uid()}`, typ!.id, refs);
   digger1 = await makeUnit(`ZZEX1${uid()}`, typ!.id, refs);
@@ -347,11 +352,28 @@ describe("a fleet is a leader, its haulers, and one work area", () => {
     expect(response.status).toBe(422);
   });
 
-  test("the member list is bounded", async () => {
+  test("a fleet takes twenty haulers", async () => {
+    // Raised from thirteen (owner, 2026-12-06): the yard runs formations of
+    // up to twenty, so the leader plus its haulers is twenty-one units.
+    const leader = await makeUnit(`ZZEX7${uid()}`, unitTypeId, unitRefs);
+    const haulers = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        makeUnit(`ZZDT7${i}${uid()}`, unitTypeId, unitRefs)
+      )
+    );
+    const fleet = await createFleet({
+      leaderUnitId: leader.id,
+      workArea: pit,
+      unitIds: haulers.map((h) => h.id),
+    });
+    expect(fleet.units).toHaveLength(20);
+  });
+
+  test("the member list is bounded at twenty", async () => {
     const response = await send("POST", "/fleets", admin.cookie, {
       leaderUnitId: digger2.id,
       workArea: pit,
-      unitIds: Array.from({ length: 14 }, () => crypto.randomUUID()),
+      unitIds: Array.from({ length: 21 }, () => crypto.randomUUID()),
     });
     expect(response.status).toBe(422);
   });

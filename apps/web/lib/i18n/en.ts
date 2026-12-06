@@ -965,8 +965,9 @@ export const en: Dict = {
   flListTitle: "Fleet formations",
   flErrLeader: "A digger is required and must not lead another fleet.",
   flErrLoc: "A work location is required.",
-  flErrMax: "Maximum 12 OHT units in one fleet (13 incl. digger).",
-  flErrMin: "Minimum 8 OHT units in one fleet (9 incl. digger).",
+  flErrMax:
+    "Maximum {max} member units in one fleet ({total} incl. the leader).",
+  flErrMin: "Minimum {min} member unit in one fleet.",
   flDlgB:
     "Formations are relatively fixed. Daily operator allocation happens in Unit No-Operator.",
   flNoFleet: "No-fleet",
