@@ -929,8 +929,9 @@ export const id = {
   flImpBack: "Kembali ke pengaturan fleet",
   flImpDzTitle: "Tarik file fleet ke sini, atau klik untuk memilih",
   flImpHint:
-    "Satu fleet per baris, dengan kolom digger, area, bus, units (kode anggota dipisah koma). Maks 2 MB.",
-  flImpTplD: "template_fleet.xlsx, kolom digger, area, bus, units.",
+    "Satu unit per baris, kolom {columns}. Hauler mengisi fleet dengan kode leader-nya; leader dan unit support mengosongkannya. Maks 2 MB.",
+  flImpTplD:
+    "template_fleet.xlsx, kolom {columns} — contoh tiap jenis baris ada di dalamnya.",
   flImpDoneT: "Fleet diimpor",
   flImpFleets: "fleet",
   flImpSupport: "Unit support",
