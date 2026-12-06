@@ -36,7 +36,7 @@ unauthenticated (dev-only convention, never production).
 
 ## D6 — Explicit deployment config over environment inference
 
-`COOKIE_SECURE`, `SOUND_DIR`, `PHOTO_DIR`, `IMPORT_DIR` are explicit settings,
+`COOKIE_SECURE`, `SOUND_DIR`, `PHOTO_DIR`, `IMPORT_DIR`, `APK_DIR` are explicit settings,
 not derived from `NODE_ENV`. A browser silently discards a `Secure` cookie
 over plain HTTP, so inferring it would break login exactly where it matters
 (on-site LAN without TLS). Same logic for storage paths: they depend on how

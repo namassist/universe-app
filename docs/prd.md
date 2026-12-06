@@ -3274,10 +3274,13 @@ D14):
   gets a `seat-removed` notice.
 - **`GET /v1/mobile/version?platform=android`**, no session: minimum build,
   latest build, their names (`minimumVersionName`, `latestVersionName`, for
-  "Versi 1.1 tersedia"; blank is null) and the download link, from
-  configuration (`MOBILE_<PLATFORM>_MIN_VERSION_NAME`, `_LATEST_VERSION_NAME`).
-  Production must set the builds and the link for the gate and the update
-  banner to work at all.
+  "Versi 1.1 tersedia"), the latest APK's `downloadUrl` (relative,
+  `/v1/mobile/releases/<id>/apk`), its `sha256`, `sizeBytes` and `notes`.
+  Answered from the releases uploaded in Setting → Versi Android (see
+  [App releases](#app-releases-setting--versi-android--shipped)); with none
+  uploaded every field is null and the app requires nothing.
+- **`GET /v1/mobile/releases/<id>/apk`**, no session: the APK, resumable
+  (`Range` → 206). A withdrawn release is a 404.
 - **Added for the redesign (owner, 2026-11-30)**:
   - `seat` on `/v1/me/shift` carries `className`, `typeName`, `unitKind`,
     `brandName` and `modelName` of its unit, each null where master data does
@@ -3411,13 +3414,13 @@ additions, the foundation and the operator; the rest follows.
 - **Old builds stay in use.** Everything is under `/v1` so a build that is
   weeks old keeps working. A sideloaded app does not update itself, so it
   asks the API each time it opens (owner, 2026-10-17) and gets three
-  answers back, all set in server configuration so a release needs no code
-  change:
+  answers back, all from the releases an admin uploads on the web (owner,
+  2026-12-05), so a release needs neither a code change nor server access:
   - **minimum build**: below it, the app is blocked with "Versi ini sudah
     tidak didukung" and a download button;
   - **latest build**: above the minimum but older than this, a dismissable
-    "Versi baru tersedia";
-  - **download link** for the APK on the installation's domain.
+    "Versi baru tersedia" with "Install" and "Ingatkan nanti";
+  - **the APK** to download, which the app fetches and installs itself.
 - **First release ships as build files, without store accounts** (owner,
   2026-10-17):
   - **Android**: a signed APK, downloaded from the installation's domain.
@@ -3431,6 +3434,45 @@ additions, the foundation and the operator; the rest follows.
     cannot use push at all. So iOS starts on a few test devices from the
     Mac, without push. Rolling iOS out to users, and push on iOS, waits for
     the paid account (USD 99 a year; then TestFlight or ad hoc).
+
+### App releases (Setting → Versi Android) — shipped
+
+The owner's decisions (2026-12-05): releases are managed on the web, not in
+server configuration; the APK is uploaded there too; the build number is read
+from the APK, never typed; a release can be withdrawn; the app downloads and
+installs the update itself. iOS is skipped for now. It lives as a tab in the
+Setting menu, not a menu of its own, under the `setting` permission (view
+lists, manage changes).
+
+- **Upload.** An `.apk` of at most 100 MB (Cloudflare's request limit), with
+  optional notes (shown on the phone) and a "Wajib update" box. The API reads
+  `package`, `versionCode` and `versionName` from the APK's binary
+  `AndroidManifest.xml` and keeps its size and SHA-256. Refused with 422: a
+  file that is not an APK (`invalid_apk`), a build not newer than **every**
+  release ever made, withdrawn and deleted ones included
+  (`version_not_newer`), and a different package from the previous release
+  (`package_mismatch`). A typed build that differs from the file would have
+  every phone offered the same update forever, which is why it is read.
+- **What the phones are told.** Latest = the newest active release. Minimum
+  = the newest active release marked mandatory; none marked means none
+  required. The tab shows both, computed the same way.
+- **Withdraw / restore.** Withdrawing stops a release being offered or
+  served, and the offer falls back to the previous active one; withdrawing the
+  mandatory one lowers the minimum with it. Phones that already installed it
+  keep it: a sideloaded app cannot be downgraded. Notes and "mandatory" can be
+  edited at any time; the version and file cannot.
+- **Delete file.** Only a withdrawn release, to free the disk. The row stays
+  in the history, so its build number cannot be used again. A release without
+  its file cannot be restored.
+- **Not checked by the server: the signature.** An APK signed with another
+  key (a debug build, a lost keystore) uploads fine and then fails to install
+  over the app. The app checks this before calling the installer
+  (`docs/handover/backend-app-update.md`).
+- **Google Play Protect asks first.** Before a sideloaded APK installs,
+  Android shows "App scan recommended". The operator has to choose _More
+  details → Install without scanning_. Nothing in UNIVERSE can skip this, so
+  operators need to be told before the first update (found in the app's
+  end-to-end test, 2026-12-06).
 
 ### Network: reaching the API from a phone
 

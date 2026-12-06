@@ -287,7 +287,14 @@ export const FIELDS: Record<string, FieldDoc> = {
   "photo.url": { example: "/v1/integrations/employees/506264337/photo" },
   photoUrl: { example: "/v1/id-card/506264337/photo?v=506264337.jpg" },
   "photo.version": { example: "3f9a1c0b2d4e5f61" },
-  downloadUrl: { example: "https://universe.example.id/download/universe.apk" },
+  downloadUrl: {
+    example: "/v1/mobile/releases/0f6b3c2e-7d4a-4b8e-9a51-2c6d8e1f3a90/apk",
+  },
+  sha256: {
+    example: "9f2c4e1a7b3d5f60c8e2a4b6d8f0e1c3a5b7d9f1e3c5a7b9d1f3e5a7c9b1d3f5",
+  },
+  versionName: { example: "1.1" },
+  packageName: { example: "id.co.unggul.universe" },
   uploadedByName: { example: "Admin MINING OPERATION" },
   message: { example: "Akses ditolak" },
   reason: { example: "Hydraulic bocor, menunggu mekanik" },
@@ -295,6 +302,7 @@ export const FIELDS: Record<string, FieldDoc> = {
   /* Numbers */
   minimumBuild: { example: 12 },
   latestBuild: { example: 14 },
+  versionCode: { example: 14 },
   sleepMinutes: { example: 405 },
   total: { example: 1520 },
   page: { example: 1 },

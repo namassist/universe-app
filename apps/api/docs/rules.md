@@ -43,7 +43,7 @@ root `README.md` ("Conventions worth keeping").
    `db:generate` → `db:migrate`. Never hand-edit `drizzle/` or
    `drizzle/meta/`.
 10. **Files never go through Postgres.** Bytes land under
-    `SOUND_DIR`/`PHOTO_DIR`/`IMPORT_DIR` and stream back with `Bun.file`;
+    `SOUND_DIR`/`PHOTO_DIR`/`IMPORT_DIR`/`APK_DIR` and stream back with `Bun.file`;
     the row keeps the path.
 
 ## Framework

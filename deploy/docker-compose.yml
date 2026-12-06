@@ -97,6 +97,7 @@ services:
       SOUND_DIR: /data/sounds
       PHOTO_DIR: /data/photos
       IMPORT_DIR: /data/imports
+      APK_DIR: /data/apks
       # Only Caddy publishes a port, so every request reaches the API through
       # it and the address it writes into X-Forwarded-For is the client's, on
       # the LAN listener and the tunnel listener alike (deploy/Caddyfile).

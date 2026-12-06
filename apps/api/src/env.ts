@@ -252,6 +252,13 @@ export const env = {
    *  what the client sends rather than trusting anything stored here. */
   IMPORT_DIR: required("IMPORT_DIR", "./storage/imports"),
 
+  /** Where uploaded APKs of the mobile app are written (owner, 2026-12-05).
+   *
+   *  Explicit for the same reason SOUND_DIR is. A lost directory leaves every
+   *  `mobile_releases` row pointing at nothing, and the phones' download of
+   *  the offered update fails until the release is uploaded again. */
+  APK_DIR: required("APK_DIR", "./storage/apks"),
+
   /** How long an Operations Center login lasts, in seconds. One shift. */
   OPS_SESSION_SECONDS: number("OPS_SESSION_SECONDS", String(12 * HOUR)),
 
