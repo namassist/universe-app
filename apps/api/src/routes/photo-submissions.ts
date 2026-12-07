@@ -1,6 +1,6 @@
 /**
  * An admin's side of the profile photos employees send from the phone
- * (docs/plans/employee-self-photo-upload.md).
+ * (D17 in apps/api/docs/design.md).
  *
  * The queue, the file under review, and the two decisions. All of it needs
  * `employees` + `manage` and is narrowed to the caller's scope the way an

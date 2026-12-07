@@ -1,6 +1,6 @@
 /**
  * An admin decided the profile photo a person sent from the phone
- * (docs/plans/employee-self-photo-upload.md; kinds `photo-approved` and
+ * (D17 in apps/api/docs/design.md; kinds `photo-approved` and
  * `photo-rejected`).
  *
  * One notice per decision: the key carries the submission, so approving it

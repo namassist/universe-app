@@ -1,6 +1,6 @@
 /**
  * The profile photo an employee sends from the phone, held until an admin has
- * checked it against the SOP (docs/plans/employee-self-photo-upload.md).
+ * checked it against the SOP (D17 in apps/api/docs/design.md).
  *
  * The official photo is `employees.photo_file_name` and nothing here writes it
  * except the approval route: every wall, the ID card and the integration API

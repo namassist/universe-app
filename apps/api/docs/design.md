@@ -474,7 +474,7 @@ An account holds a default role (`users.role_id`) plus extras
 
 ## D17 — A photo an employee sends waits in its own table until an admin approves it
 
-(owner, 2026-12-07; docs/plans/employee-self-photo-upload.md)
+(owner, 2026-12-07)
 
 - **The official photo is still `employees.photo_file_name`, and only approval
   writes it.** A photo sent from the phone lands in

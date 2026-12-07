@@ -380,7 +380,7 @@ async function wallReadings(date: string, shift: ShiftKind, niks: string[]) {
       deadline,
       ftwDeadline: ftwDeadlineAt,
     }),
-    /* Universe's own category, never savera's word for it (domain-map). */
+    /* Universe's own category, never savera's word for it (docs/adr/0008). */
     ftwCategory: ftwByNik.get(nik)?.sleepCategory ?? null,
   });
 }

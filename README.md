@@ -52,7 +52,7 @@ Fleet Allocation has two layers:
   allocation, keeps a standing operator who passes the gates, fills the empty
   units from the spare pool, and is what the fleet TV displays render.
 
-See `docs/domain-map.md` for the engine's exact order of business.
+See `GLOSSARY.md` for the terms and `docs/adr/` for the decisions behind them.
 
 ### The timeline
 
@@ -292,19 +292,21 @@ account. It is off until `OPS_PASSWORD_HASH` is set (`bun run --cwd apps/api
 ops:hash` prints one); see `docs/prd.md` → _Operations Center_ and
 `docs/deploy.md`.
 
-## AI coding workflow (ECC)
+## AI coding workflow
 
-Agent work follows [ECC](https://github.com/affaan-m/ECC). A curated subset —
-commands, agents, skills and rules for this stack — is committed under
-`.claude/`, so every machine runs the same workflow. Work starts from the
-`orch-*` command that fits it — `/orch-add-feature`, `/orch-change-feature`,
-`/orch-fix-defect` or `/orch-refine-code` — which plans, waits for approval,
-builds test-first, reviews, and waits again before committing. The root
-`CLAUDE.md` says how each step is done in this repo; `.claude/ECC.md` lists
-what is vendored.
+Agent work follows [mattpocock/skills](https://github.com/mattpocock/skills),
+installed per machine as a Claude Code plugin:
 
 ```bash
-scripts/sync-ecc.sh                # update the vendored ECC subset, then review the diff
+claude plugin install mattpocock-skills@claude-plugins-official
+```
+
+Work starts with `/grill-with-docs`, then `/to-spec` and `/to-tickets`, and is
+built with `/implement`. Domain terms live in `GLOSSARY.md`. The root
+`CLAUDE.md` says how each step is done in this repo and which two steps need
+human approval.
+
+```bash
 bunx skills update                 # bump the committed ElysiaJS skill (.agents/skills/elysiajs, pinned in skills-lock.json)
 ```
 
@@ -423,31 +425,38 @@ types from Eden and OpenAPI instead.
 
 ## Not done yet
 
-- **TLS is built but not yet switched on.** The target is decided: on site,
-  opened to the internet through a Cloudflare Tunnel, with the same domain
-  served HTTPS on the LAN through split DNS (`docs/deploy.md`, _Opening the
-  installation to the internet_). Until an installation makes that switch,
-  passwords cross the network in the clear at login, and a session cookie can
-  be copied and replayed by anyone on the same network. `COOKIE_SECURE` is
-  turned on with the switch and not before: it is explicit configuration
-  rather than a derivation of `NODE_ENV`, because a browser silently discards
-  a `Secure` cookie over plain HTTP, so tying it to the environment would
-  break login in exactly the setup that needs it most.
-- **Uploads need directories that survive a redeploy.** `SOUND_DIR` and
-  `PHOTO_DIR` are explicit configuration for the same reason `COOKIE_SECURE`
-  is: the right path depends on how the API is deployed, not on which
-  environment it believes it is in. Sound files and employee photos are written
-  there and streamed back with `Bun.file`, never through Postgres. On an
-  ephemeral container both **must** be mounted volumes, or every upload is lost
-  on the next deploy — the database keeps the row and the file is simply gone,
-  so an employee goes on claiming a photo that cannot be served. `/health`
-  reports each directory as writable, so a missing mount surfaces at startup
-  rather than at the first upload. Writable is not persistent, though, and no
-  probe can tell those apart.
-- **Redis is unauthenticated.** The shared dev container has no password and no
-  ACL, so the db index in `REDIS_URL` is a convention between projects, not a
-  boundary — anything on this machine can read or flush our keys. Fine for dev,
-  never for production.
+- **iOS push needs an APNs key.** Push goes through FCM for Android and iOS
+  alike, and FCM hands iOS messages to APNs. Until an Apple Developer account
+  exists and its APNs auth key (`.p8`) is uploaded to Firebase, pushes to iOS
+  fail (D14 in `apps/api/docs/design.md`).
+- **Open defects** are listed in `docs/known-issues.md`, each by its symptom.
+
+## Good to know
+
+- **HTTPS is live on site.** The installation is opened to the internet through
+  a Cloudflare Tunnel, and the same domain is served over HTTPS on the LAN
+  (`SITE_TLS=cloudflare`, `docs/deploy.md`, _Opening the installation to the
+  internet_). `COOKIE_SECURE` is explicit configuration rather than a
+  derivation of `NODE_ENV`, because a browser silently discards a `Secure`
+  cookie over plain HTTP, so tying it to the environment would break login in
+  any setup still on HTTP. A new installation turns it on together with TLS and
+  not before.
+- **Uploads need directories that survive a redeploy.** `SOUND_DIR`,
+  `PHOTO_DIR`, `IMPORT_DIR` and `APK_DIR` are explicit configuration, for the
+  same reason `COOKIE_SECURE` is: the right path depends on how the API is
+  deployed, not on which environment it believes it is in. Sound files, employee
+  photos, roster imports and app releases are written there and streamed back
+  with `Bun.file`, never through Postgres. On an ephemeral container all four
+  **must** be mounted volumes, or every upload is lost on the next deploy. The
+  database keeps the row and the file is simply gone, so an employee goes on
+  claiming a photo that cannot be served, and an offered app update cannot be
+  downloaded. `/health` reports each directory as writable, so a missing mount
+  surfaces at startup rather than at the first upload. Writable is not
+  persistent, though, and no probe can tell those apart.
+- **Redis in dev is unauthenticated.** The shared dev container has no password
+  and no ACL, so the db index in `REDIS_URL` is a convention between projects,
+  not a boundary: anything on this machine can read or flush our keys. The
+  deploy compose file sets `--requirepass` and publishes no Redis port.
 - **Mobile** — the phone app (Kotlin, Compose Multiplatform) lives in its own
   repository since 2026-11-25. This repo keeps the API it calls (`/v1/mobile/*`,
   `/v1/me/*` and the routes behind its grants); the app is generated from

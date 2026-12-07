@@ -1,6 +1,6 @@
 /**
  * A profile photo an employee sends from the phone is not official until an
- * admin has checked it (docs/plans/employee-self-photo-upload.md). Driven
+ * admin has checked it (D17 in apps/api/docs/design.md). Driven
  * through the real routes: the employee's side (`/me/photo`) and the admin's
  * (`/employees/photo-submissions`, `/employees/:nik/photo/submission/*`).
  * Needs the dev Postgres and Redis:

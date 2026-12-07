@@ -1256,7 +1256,7 @@ export const employees = pgTable(
 
 /**
  * A profile photo an employee sent from the phone, waiting for an admin to
- * check it against the SOP (docs/plans/employee-self-photo-upload.md).
+ * check it against the SOP (D17 in apps/api/docs/design.md).
  *
  * Kept apart from `employees.photo_file_name` on purpose: that column is what
  * every wall, the ID card and the integration API read, so a photo that has

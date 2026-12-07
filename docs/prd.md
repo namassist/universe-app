@@ -1958,8 +1958,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   no longer working who is OFF today read `off` and "back on Thursday";
   only `status` can say they no longer work here. Clients treat a value they
   do not know as not `aktif`, the register's own rule.
-- **The list for scanning offline** (2026-12-02, asked by mobile,
-  `docs/handover/backend-offline-scan*.md`). The pit has no signal for a
+- **The list for scanning offline** (2026-12-02, asked by mobile). The pit has no signal for a
   whole shift, so the Pengawas's phone keeps every card it may open and reads
   them there. `GET /v1/id-card/` returns `{ generatedAt, cards }`: each card
   exactly what `GET /v1/id-card/:nik` answers, for everybody that route would
@@ -3187,7 +3186,7 @@ Only a role with `employees` + `manage` could put a photo on an employee, so
 the admin carried every one of the ~2000. An employee now sends their own from
 the phone, and an admin looks at it before it is official: the SOP names no
 fixed criteria, so the check is only that the photo is not odd and is really
-that person. Plan: `docs/plans/employee-self-photo-upload.md`.
+that person. Decision: D17 in `apps/api/docs/design.md`.
 
 - **A submission is not the photo.** `employees.photo_file_name` is what the
   walls, the ID card, the leaderboard, `/v1/me/photo` and the integration API
@@ -3546,8 +3545,7 @@ lists, manage changes).
   its file cannot be restored.
 - **Not checked by the server: the signature.** An APK signed with another
   key (a debug build, a lost keystore) uploads fine and then fails to install
-  over the app. The app checks this before calling the installer
-  (`docs/handover/backend-app-update.md`).
+  over the app. The app checks this before calling the installer.
 - **Google Play Protect asks first.** Before a sideloaded APK installs,
   Android shows "App scan recommended". The operator has to choose _More
   details → Install without scanning_. Nothing in UNIVERSE can skip this, so
