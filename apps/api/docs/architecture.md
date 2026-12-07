@@ -32,6 +32,8 @@ src/
     login-throttle.ts # per-address and per-account login budgets (D11)
     site-network.ts   # SITE_NETWORKS: whether an address is the site (D11)
   my-shift.ts     # "Unit saya": holder or spare and why, from plan or board (D13)
+  photo-submissions.ts # a photo an employee sent: file checks, replace, withdraw (D17)
+  notices/      # one module per person-notice kind, all written through announce.ts (D14)
   person-notify.ts # a person's seat notices, held until the slip would print (D14)
   push/
     fcm.ts        # FCM HTTP v1 sender, WebCrypto-signed JWT, off when unconfigured
