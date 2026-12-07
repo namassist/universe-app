@@ -304,3 +304,43 @@ describe("the muster", () => {
     });
   });
 });
+
+describe("the profile photo", () => {
+  test("tells the person an admin approved their photo", () => {
+    expect(
+      pushText({
+        kind: "photo-approved",
+        date: "2026-12-07",
+        shift: null,
+        params: {},
+      })
+    ).toEqual({
+      title: "Foto profil kamu disetujui",
+      body: "Foto barumu sudah dipakai di profil dan kartu ID.",
+    });
+  });
+
+  test("gives the admin's reason when a photo is rejected", () => {
+    expect(
+      pushText({
+        kind: "photo-rejected",
+        date: "2026-12-07",
+        shift: null,
+        params: { reason: "Belum memakai seragam" },
+      })
+    ).toEqual({
+      title: "Foto profil kamu ditolak",
+      body: "Belum memakai seragam. Unggah foto baru dari menu Profil.",
+    });
+  });
+
+  test("still makes a sentence when the reason is missing", () => {
+    const text = pushText({
+      kind: "photo-rejected",
+      date: "2026-12-07",
+      shift: null,
+      params: {} as { reason: string },
+    });
+    expect(text.body).not.toContain("undefined");
+  });
+});

@@ -20,6 +20,7 @@ import { dashboardRoutes } from "./routes/dashboard";
 import { devicesRoutes, displayRoutes } from "./routes/devices";
 import { runTextsRoutes, soundsRoutes } from "./routes/display-content";
 import { employeesRoutes } from "./routes/employees";
+import { photoSubmissionRoutes } from "./routes/photo-submissions";
 import { fingerprintMachineRoutes } from "./routes/fingerprint-machines";
 import { printerRoutes } from "./routes/printers";
 import { reportRoutes } from "./routes/reports";
@@ -72,6 +73,7 @@ const api = new Elysia({ prefix: `/${API_VERSION}` })
   .use(displayRoutes)
   .use(masterRoutes)
   .use(employeesRoutes)
+  .use(photoSubmissionRoutes)
   .use(rosterRoutes)
   .use(rosterCorrectionRoutes)
   .use(unitsRoutes)

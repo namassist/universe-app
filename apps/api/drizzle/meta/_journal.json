@@ -505,6 +505,20 @@
       "when": 1796481371999,
       "tag": "0071_free_steel_serpent",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1796608710465,
+      "tag": "0072_clumsy_boomerang",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1796609407411,
+      "tag": "0073_petite_harpoon",
+      "breakpoints": true
     }
   ]
 }

@@ -24,15 +24,27 @@ import {
 
 import { requireSelf } from "../auth/macro";
 import { currentShift } from "../current-shift";
-import { db, schema } from "../db";
+import { db, isUniqueViolation, schema } from "../db";
 import { myShift } from "../my-shift";
 import { NOT_ALLOCATED_REASONS } from "../not-allocated";
 import { attendanceRows, ftwListRows, lastSyncedAt } from "./ingest-sync";
 import { myNotifications } from "../person-notify";
+import {
+  checkPhotoFile,
+  pendingFileOf,
+  replacePending,
+  submissionOf,
+} from "../photo-submissions";
 import { registerDevice, unregisterDevice } from "../push/devices";
 import { localDate } from "../scheduler";
 import { shiftGates } from "../stage-time";
-import { photoMimeType, photoPath } from "../storage";
+import {
+  deletePhoto,
+  MAX_PHOTO_BYTES,
+  photoMimeType,
+  photoPath,
+  writePhoto,
+} from "../storage";
 import {
   AttendanceListSchema,
   ErrorSchema,
@@ -250,6 +262,19 @@ export const MyProfileSchema = t.Object({
         "Where to fetch my photo from, relative to the API origin (`GET /v1/me/photo`, with the same `Authorization: Bearer` as every other call); null when none is on file. The `v` query changes when the photo does.",
     })
   ),
+  photoSubmission: t.Nullable(
+    t.Object(
+      {
+        status: t.UnionEnum(["pending", "rejected"]),
+        rejectReason: t.Nullable(t.String()),
+        submittedAt: t.String(),
+      },
+      {
+        description:
+          "The photo I sent from the phone that an admin has not accepted: `pending` while it waits for review, `rejected` with the admin's reason until I send another. The official photo (`photoUrl`) does not change until it is approved. Null when nothing is waiting or refused.",
+      }
+    )
+  ),
   skills: t.Array(
     t.Object({ id: t.String(), name: t.String(), description: t.String() }),
     {
@@ -318,6 +343,7 @@ async function myProfile(nik: string) {
     photoUrl: person.photoFile
       ? `/v1/me/photo?v=${encodeURIComponent(person.photoFile)}`
       : null,
+    photoSubmission: await submissionOf(person.id),
     skills,
   };
 }
@@ -410,6 +436,97 @@ export const meRoutes = new Elysia({ prefix: "/me", tags: ["me"] })
         404: ErrorSchema,
       },
       detail: { summary: "My own photo" },
+    }
+  )
+
+  /**
+   * My own photo, sent from the phone. It waits for an admin: nothing here
+   * touches `photo_file_name`, so no wall or card shows it until approved.
+   * Always the principal's own NIK, never a parameter.
+   */
+  .post(
+    "/photo",
+    async ({ principal, body, status }) => {
+      if (principal.kind !== "user" || !principal.nik)
+        return status(404, noEmployee);
+      const [person] = await db
+        .select({ id: schema.employees.id })
+        .from(schema.employees)
+        .where(eq(schema.employees.nik, principal.nik))
+        .limit(1);
+      if (!person) return status(404, noEmployee);
+
+      const checked = await checkPhotoFile(body.file);
+      if ("refusal" in checked) return status(422, checked.refusal);
+
+      await writePhoto(checked.fileName, checked.bytes);
+      try {
+        await replacePending(person.id, checked.fileName);
+      } catch (error) {
+        // Nothing points at the file just written, so it would sit on disk
+        // forever.
+        await deletePhoto(checked.fileName);
+        if (isUniqueViolation(error))
+          return status(409, {
+            code: "photo_submission_busy",
+            message: "Foto sedang diproses, coba lagi sebentar",
+          });
+        throw error;
+      }
+      return { photoSubmission: await submissionOf(person.id) };
+    },
+    {
+      self: true,
+      body: t.Object({ file: t.File({ maxSize: MAX_PHOTO_BYTES }) }),
+      response: {
+        200: t.Object({
+          photoSubmission: MyProfileSchema.properties.photoSubmission,
+        }),
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+        409: ErrorSchema,
+        422: ErrorSchema,
+      },
+      detail: {
+        summary:
+          "Send my profile photo for an admin to verify; the official photo stays until it is approved",
+      },
+    }
+  )
+
+  /** The photo I sent that is still waiting, so the app can show it as such. */
+  .get(
+    "/photo/submission",
+    async ({ principal, set, status }) => {
+      if (principal.kind !== "user" || !principal.nik)
+        return status(404, noEmployee);
+      const [person] = await db
+        .select({ id: schema.employees.id })
+        .from(schema.employees)
+        .where(eq(schema.employees.nik, principal.nik))
+        .limit(1);
+      if (!person) return status(404, noEmployee);
+      const fileName = await pendingFileOf(person.id);
+      if (!fileName) return status(404, photoNotFound);
+
+      const path = photoPath(fileName);
+      if (!(await Bun.file(path).exists())) return status(404, photoNotFound);
+      set.headers["content-type"] = photoMimeType(fileName);
+      set.headers["x-content-type-options"] = "nosniff";
+      return elysiaFile(path);
+    },
+    {
+      self: true,
+      response: {
+        200: t.File({
+          description: "The photo waiting for review (JPEG, PNG or WebP)",
+        }),
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+      },
+      detail: { summary: "The photo I sent that is waiting for review" },
     }
   )
 

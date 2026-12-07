@@ -40,6 +40,14 @@ the definition — when they disagree, the code wins. Change flow: edit
   an optional `email` (a company `@ungguldinamika.co.id` address, lowercased,
   not unique; the Users form copies it into an account, docs/prd.md →
   _Accounts and roles_).
+- `employee_photo_submissions` — a profile photo an employee sent from the
+  phone, waiting for an admin (docs/prd.md → _Profile photo from the phone_).
+  `file_name` lives under `PHOTO_DIR`; `status` is `pending` / `approved` /
+  `rejected`, with `reject_reason`, `reviewed_by` (`users`, set null on
+  delete) and `reviewed_at`. A partial unique index allows one `pending` row
+  per employee; `(employee_id, submitted_at desc)` serves "the latest of this
+  person" and the cascade. Never read by a wall or the ID card: only approval copies
+  the file name into `employees.photo_file_name`. Cascades from `employees`.
 - `employee_skills` — employee × SIMPER code; what units they may operate.
 
 **Fleet**
@@ -188,7 +196,7 @@ the definition — when they disagree, the code wins. Change flow: edit
 
 - `person_notifications` — one row per person per event: their seat
   (`seat-assigned`, `seat-removed`), their PLAN (`plan-changed`,
-  `plan-reminder`), `simper-expiring`, `roster-changed`, `finger-open`, and
+  `plan-reminder`), `simper-expiring`, `roster-changed`, `finger-open`, `photo-approved` / `photo-rejected`, and
   for the Pengawas `board-built` / `board-failed`. Facts in `params`, never
   a sentence. `shift` is **nullable** (2026-12-04): a PLAN change, a SIMPER
   and a roster correction belong to no one shift, and `date` is then the

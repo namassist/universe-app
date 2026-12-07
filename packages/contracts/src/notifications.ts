@@ -90,6 +90,9 @@ export type DeviceReportMoment = (typeof DEVICE_REPORT_MOMENTS)[number];
  * - `finger-open` — the first finger of the person's shift has opened.
  * - `board-built`, `board-failed` — to the Pengawas Lapangan only: the
  *   shift's board was built, or could not be.
+ * - `photo-approved`, `photo-rejected` — an admin decided the profile photo
+ *   the person submitted from the phone. No shift. A rejection carries the
+ *   reason the admin wrote.
  */
 export const SEAT_REMOVED_CAUSES = ["regenerated", "manual"] as const;
 export type SeatRemovedCause = (typeof SEAT_REMOVED_CAUSES)[number];
@@ -104,6 +107,8 @@ export const PERSON_NOTIFICATION_KINDS = [
   "finger-open",
   "board-built",
   "board-failed",
+  "photo-approved",
+  "photo-rejected",
 ] as const;
 export type PersonNotificationKind = (typeof PERSON_NOTIFICATION_KINDS)[number];
 
@@ -172,6 +177,9 @@ export type BoardBuiltParams = {
 };
 export type BoardFailedParams = { reason: AllocationFailure };
 
+export type PhotoApprovedParams = Record<string, never>;
+export type PhotoRejectedParams = { reason: string };
+
 export type PersonNotificationParams = {
   "seat-assigned": SeatAssignedParams;
   "seat-removed": SeatRemovedParams;
@@ -182,6 +190,8 @@ export type PersonNotificationParams = {
   "finger-open": FingerOpenParams;
   "board-built": BoardBuiltParams;
   "board-failed": BoardFailedParams;
+  "photo-approved": PhotoApprovedParams;
+  "photo-rejected": PhotoRejectedParams;
 };
 
 /** Where a phone receives a push. Both go through FCM, which forwards to APNs. */

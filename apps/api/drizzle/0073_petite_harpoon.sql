@@ -1,0 +1,1 @@
+CREATE INDEX "employee_photo_submissions_employee_idx" ON "employee_photo_submissions" USING btree ("employee_id","submitted_at" DESC NULLS LAST);
