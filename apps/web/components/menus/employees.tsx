@@ -8,6 +8,7 @@ import {
   Eye,
   Pencil,
   Plus,
+  ScanFace,
   Search,
   Trash2,
   Upload,
@@ -24,6 +25,7 @@ import {
   type EmployeeRow,
 } from "@/lib/queries/employees";
 import { masterQueryOptions } from "@/lib/queries/master";
+import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -57,6 +59,8 @@ import {
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
+
+import { PhotoReviewDialog } from "./employee-photo-review";
 
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
@@ -98,6 +102,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const [status, setStatus] = React.useState("");
   const [departmentId, setDepartmentId] = React.useState("");
   const [delTarget, setDelTarget] = React.useState<EmployeeRow | null>(null);
+  const [reviewing, setReviewing] = React.useState(false);
 
   React.useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q), SEARCH_DEBOUNCE_MS);
@@ -116,6 +121,10 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   // Active rows only: a retired department is not something anyone filters for,
   // and the employees still in it keep showing its name in their own column.
   const departments = useQuery(masterQueryOptions("departemen", true));
+
+  // Only an admin who can act on photos asks for the queue; the count is the
+  // badge on the button that opens it.
+  const waiting = useQuery(photoSubmissionsQueryOptions(canW)).data?.total ?? 0;
 
   const del = useMutation({
     mutationFn: async (row: EmployeeRow) => {
@@ -233,6 +242,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               <option value="standby">{t.stStandby}</option>
               <option value="nonaktif">{t.stNonaktif}</option>
             </Select>
+            {canW ? (
+              <Button variant="secondary" onClick={() => setReviewing(true)}>
+                <ScanFace />
+                {t.photoReviewBtn}
+                {waiting > 0 ? (
+                  <Badge variant="warning">{waiting}</Badge>
+                ) : null}
+              </Button>
+            ) : null}
             <Button variant="secondary" onClick={exportSheet}>
               <Download />
               {t.export}
@@ -371,6 +389,10 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           />
         </PanelFoot>
       </Panel>
+
+      {canW && reviewing ? (
+        <PhotoReviewDialog onClose={() => setReviewing(false)} />
+      ) : null}
 
       <Dialog
         open={!!delTarget}
