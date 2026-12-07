@@ -5,17 +5,17 @@
  * to set (owner, 2026-11-30), so the routes must take it, keep it on an
  * unrelated edit, and refuse a value the app has no picture for. Needs the dev
  * Postgres and Redis:
- *   bun --env-file=.env test src/routes/master-unit-kind.test.ts
+ *   bun --env-file=.env test src/modules/master/test/unit-kind.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { masterRoutes } from "./master";
+import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { masterRoutes } from "../index";
 
 const app = new Elysia().use(masterRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);

@@ -46,7 +46,7 @@ import { attendanceScanRoutes } from "./routes/attendance-scans";
 import { idCardRoutes } from "./routes/id-card";
 import { meRoutes } from "./routes/me";
 import { mobileRoutes } from "./routes/mobile";
-import { masterRoutes } from "./routes/master";
+import { masterRoutes } from "./modules/master/index";
 import { rolesRoutes } from "./routes/roles";
 import { rosterRoutes } from "./routes/roster";
 import { rosterCorrectionRoutes } from "./routes/roster-corrections";

@@ -7,17 +7,17 @@
  * honest on the wire (the union order, the delete refusal, the parent an edit
  * cannot move, and an export that survives its own import). Needs the dev
  * Postgres and Redis:
- *   bun --env-file=.env test src/routes/master-chain.test.ts
+ *   bun --env-file=.env test src/modules/master/test/chain.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { masterRoutes } from "./master";
+import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { masterRoutes } from "../index";
 
 const app = new Elysia().use(masterRoutes);
 

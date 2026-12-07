@@ -57,7 +57,7 @@ import {
   photoPath,
   writePhoto,
 } from "../libs/storage";
-import { holds } from "./master";
+import { holds } from "../modules/master/service";
 import {
   employeeEmail,
   employeeTarget,
@@ -67,7 +67,7 @@ import {
   readWorkbook,
   validateWorkbook,
   type EmployeeExisting,
-} from "./master-import";
+} from "../modules/master/service";
 import {
   EmployeeSchema,
   ErrorSchema,

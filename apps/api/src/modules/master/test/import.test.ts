@@ -2,14 +2,14 @@
  * The import parser's contract, and the atomicity the commit depends on.
  *
  * Needs the dev Postgres, the same as `db:seed`:
- *   bun --env-file=.env test src/routes/master-import.test.ts
+ *   bun --env-file=.env test src/modules/master/test/import.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 import ExcelJS from "exceljs";
 import { eq, inArray, sql } from "drizzle-orm";
 
-import { db, schema } from "../db/index";
+import { db, schema } from "../../../db/index";
 import {
   catalogueTarget,
   catalogueWorkbook,
@@ -26,7 +26,7 @@ import {
   type EmployeeCatalogues,
   type EmployeeExisting,
   type UnitExisting,
-} from "./master-import";
+} from "../import";
 
 /* ----------------------------------------------------------------- helpers */
 

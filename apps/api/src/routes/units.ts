@@ -28,7 +28,7 @@ import {
   type NamedCatalogue,
   type Transaction,
 } from "../db/index";
-import { holds } from "./master";
+import { holds } from "../modules/master/service";
 import {
   MAX_IMPORT_BYTES,
   readWorkbook,
@@ -38,7 +38,7 @@ import {
   validateWorkbook,
   type UnitDepartment,
   type UnitExisting,
-} from "./master-import";
+} from "../modules/master/service";
 import {
   BusScheduleSchema,
   ErrorSchema,
@@ -859,7 +859,7 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
 
   /**
    * Delete a hand-picked selection — deliberately *not* all-or-nothing, for the
-   * same reason the master catalogues' bulk delete is not (see `master.ts`).
+   * same reason the master catalogues' bulk delete is not (see `modules/master/index.ts`).
    * These units were ticked one by one, and the response names every one that
    * was refused, so a partial result is legible rather than mysterious.
    *

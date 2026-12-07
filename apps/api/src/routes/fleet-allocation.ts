@@ -61,7 +61,7 @@ import {
   type ParsedPlanRow,
   type PlanCatalogues,
 } from "./fleet-allocation-import";
-import { MAX_IMPORT_BYTES } from "./import-columns";
+import { MAX_IMPORT_BYTES } from "../modules/master/service";
 import {
   ErrorSchema,
   PlanDefaultInfoSchema,

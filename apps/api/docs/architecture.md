@@ -24,6 +24,9 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    master/       # index.ts controller (/v1/master); service.ts: catalogue map, menus,
+                  # `holds`, and what units/employees/fleets take from import.ts
+                  # (spreadsheet engine) and import-columns.ts; test/
   scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
   ingest.ts       # readiness sync engine: source → snapshot, ingest windows
   sources/        # the two external readiness sources, read-only
