@@ -4,7 +4,7 @@
  *
  *   bun run openapi:integration
  *
- * Run it after changing an integration route; `integrations/openapi.test.ts`
+ * Run it after changing an integration route; `modules/integration/test/openapi.test.ts`
  * fails until the committed copy matches what the code generates.
  */
 
@@ -13,7 +13,7 @@ import { join } from "node:path";
 import {
   buildIntegrationSpec,
   INTEGRATION_SPEC_PATH,
-} from "../src/integrations/openapi";
+} from "../src/modules/integration/openapi";
 
 const root = join(import.meta.dir, "../../..");
 const target = join(root, INTEGRATION_SPEC_PATH);

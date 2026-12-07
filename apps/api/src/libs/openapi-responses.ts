@@ -1,6 +1,6 @@
 /**
  * What a committed OpenAPI document says about each answer an operation can
- * give. Used by the integration document (`integrations/openapi.ts`).
+ * give. Used by the integration document (`modules/integration/openapi.ts`).
  *
  * Elysia publishes the statuses a route declares, each described only as
  * "Response for status 401". Two answers come from the app around every

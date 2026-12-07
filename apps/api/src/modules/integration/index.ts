@@ -13,18 +13,18 @@
  * written once.
  *
  * Every route carries `integration: <scope>`, never `auth`: see
- * `integrations/auth.ts` for why the two boundaries stay apart.
+ * `modules/integration/auth.ts` for why the two boundaries stay apart.
  */
 
 import { createHash } from "node:crypto";
 import { and, asc, count, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { db, schema } from "../db/index";
-import { stillFresh } from "../libs/http-cache";
-import { requireIntegration } from "../integrations/auth";
-import { photoMimeType, photoPath } from "../libs/storage";
-import { ErrorSchema, OptionalEmployeeStatusSchema } from "../libs/schemas";
+import { db, schema } from "../../db/index";
+import { stillFresh } from "../../libs/http-cache";
+import { requireIntegration } from "./auth";
+import { photoMimeType, photoPath } from "../../libs/storage";
+import { ErrorSchema, OptionalEmployeeStatusSchema } from "../../libs/schemas";
 
 const emp = schema.employees;
 const cmp = schema.companies;
@@ -43,7 +43,7 @@ const notFound = { code: "not_found", message: "Karyawan tidak ditemukan" };
 
 /* Descriptions and examples are the published contract's words: they are
    what the OpenAPI document handed to other teams says about each field
-   (`integrations/openapi.ts`). */
+   (`modules/integration/openapi.ts`). */
 const PhotoSchema = t.Nullable(
   t.Object({
     url: t.String({

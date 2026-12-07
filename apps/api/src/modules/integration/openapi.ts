@@ -16,10 +16,10 @@ import { openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
 import { API_VERSION } from "@universe/contracts";
 
-import { as30, sortedResponses } from "../libs/openapi-30";
-import { withExamples } from "../libs/openapi-examples";
-import { documentResponses, INDONESIAN } from "../libs/openapi-responses";
-import { integrationRoutes } from "../routes/integrations";
+import { as30, sortedResponses } from "../../libs/openapi-30";
+import { withExamples } from "../../libs/openapi-examples";
+import { documentResponses, INDONESIAN } from "../../libs/openapi-responses";
+import { integrationRoutes } from "./index";
 
 /** Repo-relative, where the generated document is committed. */
 export const INTEGRATION_SPEC_PATH =

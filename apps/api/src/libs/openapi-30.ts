@@ -1,6 +1,6 @@
 /**
  * Used by the OpenAPI document this API commits for client generators: the
- * integration API's (`integrations/openapi.ts`).
+ * integration API's (`modules/integration/openapi.ts`).
  */
 
 type Json = Record<string, unknown>;

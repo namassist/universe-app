@@ -379,7 +379,7 @@ with the TV or the ops console:
 
 The phone app lives in its own repository (2026-11-25) and generates its
 client from `/openapi`. This repo no longer commits a mobile document; the
-integration document (`integrations/openapi.ts`) is the only one, converted to
+integration document (`modules/integration/openapi.ts`) is the only one, converted to
 OpenAPI 3.0 by `libs/openapi-30.ts`. Counts and minutes are `t.Integer`, so a
 generated client reads them as integers rather than doubles.
 

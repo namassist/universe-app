@@ -1,5 +1,5 @@
 /**
- * Real values in the committed OpenAPI document (`integrations/openapi.ts`).
+ * Real values in the committed OpenAPI document (`modules/integration/openapi.ts`).
  *
  * Elysia publishes a response's shape and nothing of its content, so a
  * viewer drew every example as `{ "unit": "" }` and a reader had to find the

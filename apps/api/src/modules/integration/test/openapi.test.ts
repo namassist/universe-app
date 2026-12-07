@@ -12,8 +12,8 @@ import { join } from "node:path";
 
 import { Elysia } from "elysia";
 
-import { integrationRoutes } from "../routes/integrations";
-import { buildIntegrationSpec, INTEGRATION_SPEC_PATH } from "./openapi";
+import { integrationRoutes } from "../index";
+import { buildIntegrationSpec, INTEGRATION_SPEC_PATH } from "../openapi";
 
 type Operation = {
   security?: unknown[];
@@ -147,7 +147,7 @@ describe("stability", () => {
 describe("the copy in docs/", () => {
   test("is what the code generates — run `bun run openapi:integration`", async () => {
     const committed = readFileSync(
-      join(import.meta.dir, "../../../..", INTEGRATION_SPEC_PATH),
+      join(import.meta.dir, "../../../../../..", INTEGRATION_SPEC_PATH),
       "utf8"
     );
     expect(JSON.parse(committed)).toEqual(await buildIntegrationSpec());

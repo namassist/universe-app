@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { buildIntegrationSpec } from "../integrations/openapi";
+import { buildIntegrationSpec } from "../modules/integration/openapi";
 import {
   FTW_CATEGORIES,
   FTW_DECISIONS,

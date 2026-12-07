@@ -28,12 +28,12 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { IntegrationScope } from "@universe/contracts";
 
-import { db, schema } from "../db/index";
-import { env } from "../env";
-import { clientIp } from "../libs/client-ip";
-import { localDate } from "../scheduler";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
+import { clientIp } from "../../libs/client-ip";
+import { localDate } from "../../scheduler";
 import { takeRequest } from "./rate-limit";
-import { hashToken, ipAllowed, presentedToken } from "./tokens";
+import { hashToken, ipAllowed, presentedToken } from "./service";
 
 const ic = schema.integrationClients;
 

@@ -16,11 +16,11 @@ import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import { INTEGRATION_SCOPES } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import { db, isUniqueViolation, schema } from "../db/index";
-import { mintToken, normalizeIp } from "../integrations/tokens";
-import { localDate } from "../scheduler";
-import { ErrorSchema } from "../libs/schemas";
+import { requireAuth } from "../../plugins/auth";
+import { db, isUniqueViolation, schema } from "../../db/index";
+import { mintToken, normalizeIp } from "./service";
+import { localDate } from "../../scheduler";
+import { ErrorSchema } from "../../libs/schemas";
 
 const ic = schema.integrationClients;
 const creator = alias(schema.users, "integration_creator");

@@ -12,7 +12,7 @@ import {
   mintToken,
   normalizeIp,
   presentedToken,
-} from "./tokens";
+} from "../service";
 
 describe("mintToken", () => {
   test("hands out a prefixed token and keeps only its hash", () => {

@@ -6,7 +6,7 @@
  * revoked token stops working on the next request.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/integration-clients.test.ts
+ *   bun --env-file=.env test src/modules/integration/test/clients.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -14,12 +14,12 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 import type { AccessMode, MenuSlug } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { localDate } from "../scheduler";
-import { integrationClientRoutes } from "./integration-clients";
-import { integrationRoutes } from "./integrations";
+import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { localDate } from "../../../scheduler";
+import { integrationClientRoutes } from "../clients";
+import { integrationRoutes } from "../index";
 
 const app = new Elysia().use(integrationClientRoutes).use(integrationRoutes);
 

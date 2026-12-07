@@ -6,7 +6,7 @@
  * the employee record the service asked for — nothing personal beyond it.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/integrations.test.ts
+ *   bun --env-file=.env test src/modules/integration/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -14,14 +14,18 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 import type { IntegrationScope } from "@universe/contracts";
 
-import { createSession } from "../auth/session";
-import { db, schema } from "../db/index";
-import { env } from "../env";
-import { mintToken } from "../integrations/tokens";
-import { redis } from "../libs/redis";
-import { localDate } from "../scheduler";
-import { deletePhoto, storedPhotoName, writePhoto } from "../libs/storage";
-import { integrationRoutes } from "./integrations";
+import { createSession } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { env } from "../../../env";
+import { mintToken } from "../service";
+import { redis } from "../../../libs/redis";
+import { localDate } from "../../../scheduler";
+import {
+  deletePhoto,
+  storedPhotoName,
+  writePhoto,
+} from "../../../libs/storage";
+import { integrationRoutes } from "../index";
 
 const app = new Elysia().use(integrationRoutes);
 
