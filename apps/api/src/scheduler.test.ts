@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
 import { db, schema } from "./db/index";
-import { forgetOpsTraffic } from "./ops/metrics";
+import { forgetOpsTraffic } from "./modules/operations-center/service";
 import { redis } from "./libs/redis";
 import {
   localDate,

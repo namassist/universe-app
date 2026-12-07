@@ -13,7 +13,7 @@
 
 import type { ShiftKind, TimelineAction } from "@universe/contracts";
 
-import { redis } from "../libs/redis";
+import { redis } from "../../libs/redis";
 import { opsKey } from "./keys";
 
 const RETENTION_SECONDS = 3 * 24 * 60 * 60;

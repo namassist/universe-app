@@ -24,6 +24,9 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    operations-center/ # index.ts (/v1/ops): its own shared-password sessions (session.ts), request
+                  # metrics (metrics.ts), the overview, the scheduler's stage log and the
+                  # running muster's stages (D14); service.ts is what the rest takes; test/
     ticket/       # index.ts (/v1/tickets), printers.ts, id-card.ts (/v1/id-card); service.ts:
                   # issue.ts (a slip), rules.ts, escpos.ts + printer.ts (the print path),
                   # printer-check.ts; card.ts / cards.ts assemble an ID card; test/
@@ -65,12 +68,6 @@ src/
                   # `holds`, and what units/employees/fleets take from import.ts
                   # (spreadsheet engine) and import-columns.ts; test/
   scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
-  ops/
-    session.ts    # Operations Center password sessions + login lockout
-    metrics.ts    # per-request counters, slow/error lists, user activity (Redis)
-    stage-log.ts  # scheduler runs + heartbeat, for the Operations Center
-    muster-stages.ts # the running muster's stages, for ops and /timeline/runs (D14)
-    overview.ts   # composes GET /v1/ops/overview (read-only)
   db/
     schema.ts     # Drizzle schema — source of truth for the database
     index.ts      # client + isUniqueViolation
@@ -101,7 +98,7 @@ a user or device session open it. Unset, every route there is 404. Five wrong
 passwords lock a client address out for fifteen minutes; the address comes
 from `X-Forwarded-For` only with `TRUST_PROXY=true`.
 
-`ops/metrics.ts` is mounted first on the root app. Its hooks are global and run
+`modules/operations-center/metrics.ts` is mounted first on the root app. Its hooks are global and run
 after the response, never awaited by it: every request bumps a per-minute
 Redis hash (count, 4xx, 5xx, duration sum and max, per route pattern), slow
 requests and 5xx land in short lists (an error by its _name_, never its

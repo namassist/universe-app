@@ -86,3 +86,9 @@ _Avoid_: Dashboard, screen
 **Slip** (ticket):
 Paper printed at a booth after a tap, proving attendance and naming the seat.
 _Avoid_: Receipt
+
+### Operations
+
+**Operations Center**:
+The page where the people running the system see whether the application is healthy and whether this shift's muster is running. It opens with its own shared password, not with an account, and nothing else opens with that password.
+_Avoid_: Ops, admin panel

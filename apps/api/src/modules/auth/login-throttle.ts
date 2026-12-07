@@ -3,7 +3,7 @@
  * the internet (`docs/prd.md`, _Network: reaching the API from a phone_).
  *
  * Two budgets, both spent **before** the password is checked, the way the
- * Operations Center's is (`ops/session.ts`): counting after the verify let a
+ * Operations Center's is (`modules/operations-center/session.ts`): counting after the verify let a
  * parallel burst all read "0 failures" and all be verified.
  *
  * - **Per address**, everywhere. One machine trying many accounts.

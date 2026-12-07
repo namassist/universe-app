@@ -26,8 +26,11 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
-import { opsKey } from "../ops/keys";
-import { lastSchedulerTick, recordStageRun } from "../ops/stage-log";
+import {
+  lastSchedulerTick,
+  opsKey,
+  recordStageRun,
+} from "../modules/operations-center/service";
 import { redis } from "../libs/redis";
 import { localDate } from "../scheduler";
 import { timelineRoutes } from "./timeline";

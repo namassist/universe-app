@@ -18,8 +18,8 @@ import {
   SHIFT_KINDS,
 } from "@universe/contracts";
 
-import { clientIp } from "../libs/client-ip";
-import { buildOpsOverview } from "../ops/overview";
+import { clientIp } from "../../libs/client-ip";
+import { buildOpsOverview } from "./overview";
 import {
   OPS_COOKIE,
   opsCookieAttributes,
@@ -27,13 +27,13 @@ import {
   opsLogin,
   opsLogout,
   opsSessionValid,
-} from "../ops/session";
+} from "./session";
 import {
   DeviceKindSchema,
   ErrorSchema,
   MusterStageSchema,
   TimelineActionSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 export { OPS_COOKIE };
 

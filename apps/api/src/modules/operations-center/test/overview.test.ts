@@ -3,19 +3,19 @@
  * devices, request metrics, users and errors, in a single payload.
  *
  * Needs the dev Postgres and Redis (seeded timeline):
- *   bun --env-file=.env test src/routes/ops-overview.test.ts
+ *   bun --env-file=.env test src/modules/operations-center/test/overview.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq } from "drizzle-orm";
 
-import { db, schema } from "../db/index";
-import { flushOpsMetrics, forgetOpsTraffic, opsMetrics } from "../ops/metrics";
-import { recordStageRun } from "../ops/stage-log";
-import { redis } from "../libs/redis";
-import { localDate } from "../scheduler";
-import { OPS_COOKIE, opsRoutes } from "./ops";
+import { db, schema } from "../../../db/index";
+import { flushOpsMetrics, forgetOpsTraffic, opsMetrics } from "../metrics";
+import { recordStageRun } from "../stage-log";
+import { redis } from "../../../libs/redis";
+import { localDate } from "../../../scheduler";
+import { OPS_COOKIE, opsRoutes } from "../index";
 
 const tag = `zz${crypto.randomUUID().slice(0, 6)}`;
 const userId = crypto.randomUUID();

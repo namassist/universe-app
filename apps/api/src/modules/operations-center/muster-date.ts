@@ -12,7 +12,7 @@
 
 import type { ShiftKind } from "@universe/contracts";
 
-import { localDate } from "../scheduler";
+import { localDate } from "../../scheduler";
 
 export function stageMusterDate(
   shift: ShiftKind | null,

@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { stageDue, stageMusterDate } from "./muster-date";
+import { stageDue, stageMusterDate } from "../muster-date";
 
 const at = (iso: string) => new Date(iso);
 

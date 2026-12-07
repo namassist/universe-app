@@ -4,20 +4,20 @@
  * who was using the application.
  *
  * Needs the dev Redis:
- *   bun --env-file=.env test src/ops/metrics.test.ts
+ *   bun --env-file=.env test src/modules/operations-center/test/metrics.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 
-import { redis } from "../libs/redis";
-import { opsKey } from "./keys";
+import { redis } from "../../../libs/redis";
+import { opsKey } from "../keys";
 import {
   flushOpsMetrics,
   forgetOpsTraffic,
   opsMetrics,
   readOpsMetrics,
-} from "./metrics";
+} from "../metrics";
 
 const tag = `zz${crypto.randomUUID().slice(0, 6)}`;
 const userId = crypto.randomUUID();

@@ -69,7 +69,10 @@ import {
 } from "./modules/fingerprint/service";
 import { runPrinterCheck } from "./modules/ticket/service";
 import { redis } from "./libs/redis";
-import { markSchedulerTick, recordStageRun } from "./ops/stage-log";
+import {
+  markSchedulerTick,
+  recordStageRun,
+} from "./modules/operations-center/service";
 
 /** One tick per minute: the schedule is specified to the minute. */
 const TICK_MS = 60_000;

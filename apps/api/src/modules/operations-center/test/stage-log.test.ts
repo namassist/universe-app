@@ -3,20 +3,20 @@
  * can read it rather than only in the server's log.
  *
  * Needs the dev Redis:
- *   bun --env-file=.env test src/ops/stage-log.test.ts
+ *   bun --env-file=.env test src/modules/operations-center/test/stage-log.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { redis } from "../libs/redis";
-import { opsKey } from "./keys";
-import { forgetOpsTraffic } from "./metrics";
+import { redis } from "../../../libs/redis";
+import { opsKey } from "../keys";
+import { forgetOpsTraffic } from "../metrics";
 import {
   lastSchedulerTick,
   markSchedulerTick,
   readStageRuns,
   recordStageRun,
-} from "./stage-log";
+} from "../stage-log";
 
 const date = `2099-01-${String(1 + (Date.now() % 27)).padStart(2, "0")}`;
 const stage = (name: string) => ({

@@ -3,7 +3,7 @@
  * and nothing it opens beyond `/v1/ops`.
  *
  * Needs the dev Redis:
- *   bun --env-file=.env test src/routes/ops.test.ts
+ *   bun --env-file=.env test src/modules/operations-center/test/index.test.ts
  */
 
 import {
@@ -16,10 +16,10 @@ import {
 } from "bun:test";
 import { Elysia } from "elysia";
 
-import { forgetOpsTraffic } from "../ops/metrics";
-import { redis } from "../libs/redis";
-import { notificationRoutes } from "../modules/notice/index";
-import { OPS_COOKIE, opsRoutes } from "./ops";
+import { forgetOpsTraffic } from "../metrics";
+import { redis } from "../../../libs/redis";
+import { notificationRoutes } from "../../notice/index";
+import { OPS_COOKIE, opsRoutes } from "../index";
 
 const app = new Elysia().use(opsRoutes).use(notificationRoutes);
 

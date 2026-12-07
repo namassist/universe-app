@@ -6,7 +6,7 @@ import { API_VERSION } from "@universe/contracts";
 import { env, isProd } from "./env";
 import { pingDb } from "./db/index";
 import { pingRedis } from "./libs/redis";
-import { opsMetrics } from "./ops/metrics";
+import { opsMetrics } from "./modules/operations-center/service";
 import {
   pingApkStorage,
   pingImportStorage,
@@ -28,7 +28,7 @@ import { fleetAllocationRoutes } from "./routes/fleet-allocation";
 import { planGenerateRoutes } from "./routes/fleet-allocation-generate";
 import { allocationPriorityRoutes } from "./routes/allocation-priority";
 import { notificationRoutes } from "./modules/notice/index";
-import { opsRoutes } from "./routes/ops";
+import { opsRoutes } from "./modules/operations-center/index";
 import { integrationClientRoutes } from "./modules/integration/clients";
 import { integrationRoutes } from "./modules/integration/index";
 import { monitoringTapRoutes } from "./modules/fingerprint/monitoring-tap";
