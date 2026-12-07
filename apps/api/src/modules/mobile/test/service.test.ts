@@ -13,7 +13,7 @@ import {
   type PlanFacts,
   type StandingInput,
   withIdentity,
-} from "./my-shift";
+} from "../service";
 
 const seat = { unit: "DT101", area: "PIT A", bus: "BUS 1", fleet: "EX01" };
 const BUILT = "1998-03-02T21:20:00.000Z";

@@ -27,7 +27,7 @@ import {
   upcomingRoster,
   type UpcomingDay,
 } from "./id-card";
-import { personShifts } from "./my-shift";
+import { personShifts } from "./modules/mobile/service";
 import { notAllocatedReason } from "./not-allocated";
 import { rosterDayInForce } from "./roster-in-force";
 import type { IdCardSchema } from "./libs/schemas";

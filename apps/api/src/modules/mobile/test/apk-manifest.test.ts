@@ -2,7 +2,7 @@
  * Reading an uploaded APK's identity from its binary manifest, so a release
  * is never described by hand (owner, 2026-12-05).
  *
- *   bun test src/apk-manifest.test.ts
+ *   bun test src/modules/mobile/test/apk-manifest.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
@@ -13,7 +13,7 @@ import {
   ApkManifestError,
   MAX_MANIFEST_BYTES,
   readApkManifest,
-} from "./apk-manifest";
+} from "../apk-manifest";
 
 const base = {
   packageName: "id.co.unggul.universe",

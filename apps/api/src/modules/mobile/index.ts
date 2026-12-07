@@ -21,23 +21,23 @@ import { and, desc, eq, isNotNull, max, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { PUSH_PLATFORMS, type PushPlatform } from "@universe/contracts";
 
-import { ApkManifestError, readApkManifest } from "../apk-manifest";
-import { requireAuth } from "../plugins/auth";
+import { ApkManifestError, readApkManifest } from "./apk-manifest";
+import { requireAuth } from "../../plugins/auth";
 import {
   db,
   isUniqueViolation,
   schema,
   type MobileReleaseRow,
   type Transaction,
-} from "../db/index";
+} from "../../db/index";
 import {
   apkPath,
   deleteApk,
   MAX_APK_BYTES,
   storedApkName,
   writeApk,
-} from "../libs/storage";
-import { ErrorSchema } from "../libs/schemas";
+} from "../../libs/storage";
+import { ErrorSchema } from "../../libs/schemas";
 
 const mr = schema.mobileReleases;
 

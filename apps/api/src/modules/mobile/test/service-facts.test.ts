@@ -1,19 +1,19 @@
 /**
  * The facts "Unit saya" is built from, read from a real register. `standing`
- * orders them (`my-shift.test.ts`); these pin that each one is read the way
+ * orders them (`service.test.ts`); these pin that each one is read the way
  * the board reads it: a broken-down unit, a unit in no formation, a SIMPER
  * the person does not hold, a partner rostered to the same shift, and a
  * seat on a board that exists.
  *
- *   bun --env-file=.env test src/my-shift-facts.test.ts
+ *   bun --env-file=.env test src/modules/mobile/test/service-facts.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { boardFacts, planFacts, standing, withdrawnFacts } from "./my-shift";
-import { personByNik } from "./routes/fleet-allocation";
+import { db, schema } from "../../../db/index";
+import { boardFacts, planFacts, standing, withdrawnFacts } from "../service";
+import { personByNik } from "../../../routes/fleet-allocation";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji MyShift ${uid()}`;

@@ -12,7 +12,7 @@
  * holders manage any of it.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/mobile.test.ts
+ *   bun --env-file=.env test src/modules/mobile/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -20,12 +20,12 @@ import { Elysia } from "elysia";
 import { and, eq, inArray, max } from "drizzle-orm";
 import type { AccessMode, MenuSlug } from "@universe/contracts";
 
-import { buildApk } from "../apk-fixture";
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { apkPath, deleteApk } from "../libs/storage";
-import { mobileRoutes } from "./mobile";
+import { buildApk } from "./apk-fixture";
+import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { apkPath, deleteApk } from "../../../libs/storage";
+import { mobileRoutes } from "../index";
 
 const app = new Elysia().use(mobileRoutes);
 

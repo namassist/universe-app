@@ -33,27 +33,30 @@ import {
   type UnitStatus,
 } from "@universe/contracts";
 
-import { currentShift, type ShiftNow } from "./current-shift";
-import { db, schema } from "./db/index";
-import { takesPartInAllocation } from "./fleet-scope";
-import { notAllocatedReason, type NotAllocatedReason } from "./not-allocated";
-import { ftwDeadline, judgeFtw, type FtwVerdict } from "./readiness";
-import { rosterDayInForce } from "./roster-in-force";
+import { currentShift, type ShiftNow } from "../../current-shift";
+import { db, schema } from "../../db/index";
+import { takesPartInAllocation } from "../../fleet-scope";
+import {
+  notAllocatedReason,
+  type NotAllocatedReason,
+} from "../../not-allocated";
+import { ftwDeadline, judgeFtw, type FtwVerdict } from "../../readiness";
+import { rosterDayInForce } from "../../roster-in-force";
 import {
   pairingRefusal,
   personByNik,
   unitByCode,
-} from "./routes/fleet-allocation";
-import { localDate } from "./scheduler";
+} from "../../routes/fleet-allocation";
+import { localDate } from "../../scheduler";
 import {
   shiftGates,
   shiftGateTimes,
   stageTimeOf,
   type ShiftGateTimes,
-} from "./stage-time";
-import { firstTapOf } from "./ticket-issue";
-import type { Seat } from "./ticket-rules";
-import { unitIdentityByCode, type UnitIdentity } from "./unit-identity";
+} from "../../stage-time";
+import { firstTapOf } from "../../ticket-issue";
+import type { Seat } from "../../ticket-rules";
+import { unitIdentityByCode, type UnitIdentity } from "../../unit-identity";
 
 /** The plan's facts about the person's standing unit, or null for none. */
 export type PlanFacts = {

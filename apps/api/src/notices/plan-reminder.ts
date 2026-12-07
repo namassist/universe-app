@@ -14,7 +14,7 @@
 
 import type { PlanReminderParams, ShiftKind } from "@universe/contracts";
 
-import { planFacts, standing } from "../my-shift";
+import { planFacts, standing } from "../modules/mobile/service";
 import { notAllocatedReason } from "../not-allocated";
 import type { PushSender } from "../person-notify";
 import { peopleByIds } from "../routes/fleet-allocation";

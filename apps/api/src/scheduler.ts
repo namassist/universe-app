@@ -635,7 +635,7 @@ const planNotice: Hook = async (dispatch) => {
     `plan for the ${shift} shift of ${date} sent to the rostered`
   );
   /* Loaded here, not at the top: the reminder reads the PLAN through
-     `my-shift.ts`, which imports this module, and a static import would
+     `modules/mobile/service.ts`, which imports this module, and a static import would
      close that loop at load time. */
   void safely("plan-reminder", async () => {
     const { announcePlanReminders } = await import("./notices/plan-reminder");

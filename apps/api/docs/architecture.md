@@ -24,6 +24,9 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    mobile/       # index.ts controller (/v1/mobile); service.ts is "Unit saya": holder or
+                  # spare and why, from plan or board (D13); apk-manifest.ts reads the
+                  # package / versionCode / versionName from an APK; test/
     master/       # index.ts controller (/v1/master); service.ts: catalogue map, menus,
                   # `holds`, and what units/employees/fleets take from import.ts
                   # (spreadsheet engine) and import-columns.ts; test/
@@ -33,7 +36,6 @@ src/
     nik.ts        # NIK normalization (the cross-system join key)
     savera.ts     # FTW verdicts from saverawatch (company-filtered)
     nakula.ts     # first-in/first-out taps from the raw tap log
-  apk-manifest.ts # package / versionCode / versionName from an APK's binary manifest
   auth/
     session.ts    # Redis-backed sessions, httpOnly cookie
     principal.ts  # who is calling (user or kiosk device)
@@ -41,7 +43,6 @@ src/
     password.ts   # hashing; verification bounded to four at once
     login-throttle.ts # per-address and per-account login budgets (D11)
     site-network.ts   # SITE_NETWORKS: whether an address is the site (D11)
-  my-shift.ts     # "Unit saya": holder or spare and why, from plan or board (D13)
   photo-submissions.ts # a photo an employee sent: file checks, replace, withdraw (D17)
   notices/      # one module per person-notice kind, all written through announce.ts (D14)
   person-notify.ts # a person's seat notices, held until the slip would print (D14)
