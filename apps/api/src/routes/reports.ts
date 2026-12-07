@@ -24,9 +24,9 @@ import {
   type ShiftKind,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { departmentIdOfNik } from "../auth/scope";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import {
   loadInductionReport,
   loadReport,
@@ -38,7 +38,7 @@ import {
   ErrorSchema,
   OptionalShiftQuerySchema,
   ShiftKindSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 const XLSX_TYPE =

@@ -10,8 +10,8 @@
 import { asc } from "drizzle-orm";
 
 import { currentShift } from "../current-shift";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { claimKey, localDate } from "../scheduler";
 import { shiftGates } from "../stage-time";
 import { stageDue, stageMusterDate } from "./muster-date";

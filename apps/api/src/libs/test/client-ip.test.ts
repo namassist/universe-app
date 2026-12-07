@@ -6,7 +6,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { clientIp } from "./client-ip";
+import { clientIp } from "../client-ip";
 
 const previousProxy = process.env.TRUST_PROXY;
 

@@ -18,7 +18,7 @@ import { Elysia, t } from "elysia";
 
 import type { EffectivePermissions, PendingMaster } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import {
   db,
   foreignKeyConstraint,
@@ -27,7 +27,7 @@ import {
   schema,
   type NamedCatalogue,
   type Transaction,
-} from "../db";
+} from "../db/index";
 import { holds } from "./master";
 import {
   MAX_IMPORT_BYTES,
@@ -46,7 +46,7 @@ import {
   MasterImportResultSchema,
   UnitBulkDeleteResultSchema,
   UnitSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /** The type name a bus schedule requires of its unit (design D6). */
 const BUS_TYPE_NAME = "BUS";

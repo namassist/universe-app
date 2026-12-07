@@ -14,7 +14,7 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { attendanceSyncRoutes, fitToWorkSyncRoutes } from "./ingest-sync";
 
 const app = new Elysia().use(fitToWorkSyncRoutes).use(attendanceSyncRoutes);

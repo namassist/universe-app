@@ -21,7 +21,7 @@ import {
 import { eq, inArray } from "drizzle-orm";
 import type { ShiftKind, TimelineAction } from "@universe/contracts";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import {
   nextStartDate,
   pullClosesAt,

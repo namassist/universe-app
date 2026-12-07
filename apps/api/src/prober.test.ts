@@ -18,9 +18,9 @@ import {
 } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { probeOnce, type PingProbe, type Probe } from "./prober";
-import { redis } from "./redis";
+import { redis } from "./libs/redis";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Prober ${uid()}`;

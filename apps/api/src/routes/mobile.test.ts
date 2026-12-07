@@ -22,9 +22,9 @@ import type { AccessMode, MenuSlug } from "@universe/contracts";
 
 import { buildApk } from "../apk-fixture";
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
-import { apkPath, deleteApk } from "../storage";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
+import { apkPath, deleteApk } from "../libs/storage";
 import { mobileRoutes } from "./mobile";
 
 const app = new Elysia().use(mobileRoutes);

@@ -13,7 +13,7 @@ root `README.md` ("Conventions worth keeping").
    not do this; `UnionEnum` needs an explicit `{ default: … }` if you must use
    it.
 2. **Every protected route declares the auth macro.** The web proxy and shell
-   are user experience; the macro in `src/auth/macro.ts` is the boundary.
+   are user experience; the macro in `src/plugins/auth.ts` is the boundary.
    Write routes must respect the caller's **scope** (`all`/`dept`/`self`) the
    same way read routes do — the dept-scope bug class came from write routes
    reaching past it.
@@ -28,7 +28,7 @@ root `README.md` ("Conventions worth keeping").
 5. **All routes live under `/v1`** and are mounted in `src/app.ts`. Shipped
    mobile builds lag for weeks; the API stays backward compatible and
    versioned from day one.
-6. **TypeBox schemas stay in `apps/api`** (`routes/schemas.ts` for shared
+6. **TypeBox schemas stay in `apps/api`** (`libs/schemas.ts` for shared
    ones). They are runtime values; putting them in `@universe/contracts`
    pulls Elysia into the browser bundle. Clients get types from Eden/OpenAPI.
 7. **Error responses use the `ApiError` shape** (`{ code, message }`) so the

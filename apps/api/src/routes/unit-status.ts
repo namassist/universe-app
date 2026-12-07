@@ -18,14 +18,14 @@ import { asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import type { UnitStatus } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
-import { db, schema } from "../db";
+import { requireAuth } from "../plugins/auth";
+import { db, schema } from "../db/index";
 import {
   ErrorSchema,
   UnitStatusHistorySchema,
   UnitStatusRowSchema,
   UnitStatusSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /** The reading, ranked worst-first. Shared with the allocation board. */
 export const statusOf = (u: {

@@ -15,7 +15,7 @@
 
 import { sql } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { env } from "./env";
 import { localDate } from "./scheduler";
 import { registeredNiks } from "./registered-niks";

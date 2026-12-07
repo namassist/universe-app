@@ -14,9 +14,9 @@ import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { env } from "../env";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { printerRoutes } from "./printers";
 
 const app = new Elysia().use(printerRoutes);

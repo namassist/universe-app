@@ -4,7 +4,7 @@
 
 import { beforeAll, describe, expect, test } from "bun:test";
 
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { takeRequest } from "./rate-limit";
 
 const client = () => `zz-rate-${crypto.randomUUID()}`;

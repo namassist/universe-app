@@ -27,10 +27,14 @@ import {
 } from "@universe/contracts";
 
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { stageTimeOf } from "../stage-time";
-import { ensurePhotoDir, PHOTO_CACHE_CONTROL, photoPath } from "../storage";
+import {
+  ensurePhotoDir,
+  PHOTO_CACHE_CONTROL,
+  photoPath,
+} from "../libs/storage";
 import {
   fleetActualRoutes,
   groupIntoFleets,

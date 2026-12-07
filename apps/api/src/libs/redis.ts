@@ -1,6 +1,6 @@
 import { Redis } from "ioredis";
 
-import { env } from "./env";
+import { env } from "../env";
 
 // The db index is part of REDIS_URL (…:6379/2). This is a shared, unauthenticated
 // dev instance, so the index is a convention between projects, not a boundary.

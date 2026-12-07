@@ -25,9 +25,9 @@ import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { notify } from "../notify";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { notificationRoutes } from "./notifications";
 
 const app = new Elysia().use(notificationRoutes);

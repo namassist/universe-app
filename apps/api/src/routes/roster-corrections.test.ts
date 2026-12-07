@@ -24,8 +24,8 @@ import type {
 
 import { candidates } from "../allocation";
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { rosterRoutes } from "./roster";
 import { rosterCorrectionRoutes } from "./roster-corrections";
 

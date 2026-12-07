@@ -37,10 +37,10 @@ import {
   type ShiftKind,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { scopeWhere } from "../auth/scope";
 import { deskShift } from "../current-shift";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { ftwObligedWhere } from "../ftw-obliged";
 import {
   FTW_PASS_CATEGORY,
@@ -49,7 +49,7 @@ import {
 } from "../readiness";
 import { rosterDayInForce } from "../roster-in-force";
 import { dashboardAnalytics } from "./dashboard-analytics";
-import { DashboardSchema, ErrorSchema } from "./schemas";
+import { DashboardSchema, ErrorSchema } from "../libs/schemas";
 
 /** Holding any of these is enough for a section. */
 const holds = (permissions: EffectivePermissions, ...menus: MenuSlug[]) =>

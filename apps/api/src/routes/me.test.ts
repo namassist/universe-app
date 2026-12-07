@@ -12,9 +12,9 @@ import type { TimelineAction } from "@universe/contracts";
 import { eq, inArray } from "drizzle-orm";
 
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { stageTimeOf } from "../stage-time";
-import { ensurePhotoDir, photoPath } from "../storage";
+import { ensurePhotoDir, photoPath } from "../libs/storage";
 import { authRoutes } from "./auth";
 import { meRoutes } from "./me";
 

@@ -14,8 +14,8 @@
 import { asc, eq, inArray, type SQL } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../auth/macro";
-import { checkTarget } from "../netcheck";
+import { requireAuth } from "../plugins/auth";
+import { checkTarget } from "../libs/netcheck";
 import { boothHealth, BOOTH_HEALTH } from "../fingerprint-health";
 import {
   db,
@@ -23,14 +23,14 @@ import {
   schema,
   type FingerprintMachineRow,
   type PrinterRow,
-} from "../db";
+} from "../db/index";
 import {
   ErrorSchema,
   FingerprintDisplaySchema,
   FingerprintMachineSchema,
   FingerprintNetcheckSchema,
-} from "./schemas";
-import { invalidIp, IPV4 } from "./ipv4";
+} from "../libs/schemas";
+import { invalidIp, IPV4 } from "../libs/ipv4";
 
 const iso = (d: Date | null) => d?.toISOString() ?? null;
 
@@ -394,7 +394,7 @@ export const fingerprintMachineRoutes = new Elysia({
   )
 
   /**
-   * Ping and port-check one machine and its printer, now (`netcheck.ts`).
+   * Ping and port-check one machine and its printer, now (`libs/netcheck.ts`).
    *
    * One machine per request, so the dialog fills row by row and no request
    * waits on the whole site. This is the one route here that waits on

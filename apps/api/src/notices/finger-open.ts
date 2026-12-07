@@ -11,7 +11,7 @@
 import { and, eq } from "drizzle-orm";
 import { shiftCode, type ShiftKind } from "@universe/contracts";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import type { PushSender } from "../person-notify";
 import { rosterDayInForce } from "../roster-in-force";
 import { announce, type Announced } from "./announce";

@@ -15,11 +15,11 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
 import { currentShift, type ShiftNow } from "../current-shift";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { shiftGates } from "../stage-time";
-import { deletePhoto, writePhoto } from "../storage";
+import { deletePhoto, writePhoto } from "../libs/storage";
 import { idCardRoutes } from "./id-card";
-import { IdCardSchema } from "./schemas";
+import { IdCardSchema } from "../libs/schemas";
 
 const app = new Elysia().use(idCardRoutes);
 

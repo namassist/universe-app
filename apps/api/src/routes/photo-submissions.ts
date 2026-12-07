@@ -22,13 +22,13 @@ import {
   PHOTO_SUBMISSION_STATUSES,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { scopeWhere } from "../auth/scope";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { announcePhotoDecision } from "../notices/photo-decided";
 import { removeQuietly } from "../photo-submissions";
-import { photoMimeType, photoPath } from "../storage";
-import { ErrorSchema } from "./schemas";
+import { photoMimeType, photoPath } from "../libs/storage";
+import { ErrorSchema } from "../libs/schemas";
 
 const emp = schema.employees;
 const sub = schema.employeePhotoSubmissions;

@@ -1,11 +1,11 @@
 /**
  * The 3.1 forms TypeBox writes, rewritten into the 3.0 a client generator
- * reads (`openapi-30.ts`).
+ * reads (`libs/openapi-30.ts`).
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { as30 } from "./openapi-30";
+import { as30 } from "../openapi-30";
 
 describe("as30", () => {
   test("a nullable value becomes 3.0's nullable flag", () => {

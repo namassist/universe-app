@@ -31,14 +31,14 @@ import {
   type UnitKind,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import {
   db,
   isForeignKeyViolation,
   isUniqueViolation,
   schema,
   type NamedCatalogue,
-} from "../db";
+} from "../db/index";
 import {
   catalogueTarget,
   catalogueTemplate,
@@ -56,7 +56,7 @@ import {
   MasterImportResultSchema,
   MasterKindSchema,
   MasterRecordSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /**
  * Which menu owns which catalogue.

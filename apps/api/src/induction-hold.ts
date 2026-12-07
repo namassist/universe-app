@@ -41,7 +41,7 @@ import {
   type RosterCode,
 } from "@universe/contracts";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { env } from "./env";
 import { rosterDayInForce } from "./roster-in-force";
 

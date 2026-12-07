@@ -38,9 +38,9 @@ import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import type { RosterCode, SessionPrincipal } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { scopeWhere } from "../auth/scope";
-import { db, isUniqueViolation, schema } from "../db";
+import { db, isUniqueViolation, schema } from "../db/index";
 import { reconcileInductionHolds } from "../induction-hold";
 import { safely } from "../notices/announce";
 import { announceRosterChanges } from "../notices/roster-changed";
@@ -51,7 +51,7 @@ import {
   RosterCodeSchema,
   RosterCorrectionSchema,
   ValidationIssuesSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 const fix = schema.rosterCorrections;
 const day = schema.rosterDays;

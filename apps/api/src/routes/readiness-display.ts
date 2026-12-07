@@ -23,9 +23,9 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { currentShift } from "../current-shift";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { ftwObliged } from "../ftw-obliged";
 import { rosterDayInForce } from "../roster-in-force";
 import {
@@ -43,7 +43,7 @@ import {
   AttendanceDisplaySchema,
   ErrorSchema,
   FitWorkDisplaySchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /**
  * How many rows a wall carries.

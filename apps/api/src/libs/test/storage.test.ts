@@ -13,7 +13,7 @@ import { mkdtemp, readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 
-import { env } from "./env";
+import { env } from "../../env";
 import {
   deletePhoto,
   deleteSound,
@@ -23,14 +23,14 @@ import {
   storedPhotoName,
   writePhoto,
   writeSound,
-} from "./storage";
+} from "../storage";
 
 /*
  * Each file under test gets a directory of its own, pointed at through `env`
  * itself. `env` reads `process.env` once per process, and `bun test` runs every
  * file in one: setting `process.env.SOUND_DIR` here only took when this file
  * happened to load `env` first. Otherwise the uploads went to the real
- * `./storage` and the directory checks failed (2026-12-04). `storage.ts` reads
+ * `./storage` and the directory checks failed (2026-12-04). `libs/storage.ts` reads
  * `env.SOUND_DIR` / `env.PHOTO_DIR` per call, so redirecting them is enough.
  */
 const configured = env as {

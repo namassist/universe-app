@@ -29,7 +29,7 @@ import type {
   TimelineAction,
 } from "@universe/contracts";
 
-import { db, schema, type TimelineStageRow } from "./db";
+import { db, schema, type TimelineStageRow } from "./db/index";
 import { env } from "./env";
 // Circular on paper (ingest uses localDate from here) — harmless in practice:
 // both sides only reach through the binding inside function bodies, never at
@@ -56,7 +56,7 @@ import { retimeListenWindow, runListenWindow } from "./live-listener";
 import { runPrinterCheck } from "./printer-check";
 import { collectOnce, reportLogSizes } from "./device-taps";
 import { deriveDate } from "./derive";
-import { redis } from "./redis";
+import { redis } from "./libs/redis";
 import { markSchedulerTick, recordStageRun } from "./ops/stage-log";
 
 /** One tick per minute: the schedule is specified to the minute. */

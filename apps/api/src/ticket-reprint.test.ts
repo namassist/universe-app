@@ -15,7 +15,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import type { TicketFields } from "./ticket-escpos";
 import { reprintTicket } from "./ticket-issue";
 

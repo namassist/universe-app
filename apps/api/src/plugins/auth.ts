@@ -25,14 +25,14 @@ import {
   loadPermissions,
   loadUser,
   type CachedUser,
-} from "./principal";
+} from "../auth/principal";
 import {
   deleteSession,
   DEVICE_COOKIE,
   resolveSession,
   SESSION_COOKIE,
   type SessionRecord,
-} from "./session";
+} from "../auth/session";
 
 export type AuthOptions = {
   /**

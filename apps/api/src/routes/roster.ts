@@ -39,9 +39,9 @@ import {
   type SessionPrincipal,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { scopeWhere } from "../auth/scope";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { monthDays, monthToFirstDay } from "./roster-month";
 import { rosterWorkbook } from "./roster-export";
 import { syncRoster } from "../roster-sync";
@@ -62,7 +62,7 @@ import {
   RosterGridSchema,
   RosterInForceSchema,
   RosterSyncResultSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 const doc = schema.rosterDocuments;
 const day = schema.rosterDays;

@@ -42,8 +42,8 @@ import {
 import { Elysia, t } from "elysia";
 import { LEADERBOARD_MAX_DAYS } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
-import { db, schema } from "../db";
+import { requireAuth } from "../plugins/auth";
+import { db, schema } from "../db/index";
 import { monthOf, periodRange, rankLeaderboard } from "../leaderboard";
 import { localDate } from "../scheduler";
 import {
@@ -51,7 +51,7 @@ import {
   operatorBreakdown,
 } from "./leaderboard-breakdown";
 import { departmentsFor, reportDepartment } from "./reports";
-import { ErrorSchema } from "./schemas";
+import { ErrorSchema } from "../libs/schemas";
 
 const forbidden = { code: "forbidden", message: "Akses ditolak" };
 const unknownDepartment = {

@@ -18,7 +18,7 @@ import type { Static } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
 import { currentShift, type Deadlines, type ShiftNow } from "./current-shift";
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import {
   cardSeat,
   nextDates,
@@ -30,7 +30,7 @@ import {
 import { personShifts } from "./my-shift";
 import { notAllocatedReason } from "./not-allocated";
 import { rosterDayInForce } from "./roster-in-force";
-import type { IdCardSchema } from "./routes/schemas";
+import type { IdCardSchema } from "./libs/schemas";
 import { spareRideOf } from "./spare-ride";
 import { shiftGates } from "./stage-time";
 import { boardExists, firstTapsOf, seatsOf } from "./ticket-issue";

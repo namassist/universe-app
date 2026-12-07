@@ -22,7 +22,7 @@ import {
 import { eq, inArray } from "drizzle-orm";
 
 import type { AuditLine, AuditRow } from "./board-audit";
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import {
   pointRows,
   previousShift,

@@ -10,8 +10,8 @@ import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { usersRoutes } from "./users";
 
 const app = new Elysia().use(usersRoutes);

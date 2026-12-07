@@ -1,6 +1,6 @@
 /**
  * The boundary for another service — the integration counterpart of
- * `auth/macro.ts`, deliberately separate from it.
+ * `plugins/auth.ts`, deliberately separate from it.
  *
  * Separate because the two must never be confused. The user macro resolves a
  * bearer as a *session id* first, and a known issue already comes from a
@@ -28,9 +28,9 @@ import { and, eq, isNull, lt, or } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { IntegrationScope } from "@universe/contracts";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { env } from "../env";
-import { clientIp } from "../ops/client-ip";
+import { clientIp } from "../libs/client-ip";
 import { localDate } from "../scheduler";
 import { takeRequest } from "./rate-limit";
 import { hashToken, ipAllowed, presentedToken } from "./tokens";

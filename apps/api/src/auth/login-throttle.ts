@@ -25,7 +25,7 @@
 
 import { createHash } from "node:crypto";
 
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 
 /** Failures a budget allows inside one window before it refuses. */
 export const LOGIN_MAX_FAILURES = 10;

@@ -12,7 +12,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { ReportKind, ReportRow, ShiftKind } from "@universe/contracts";
 
 import { boardAudit, type AuditLine } from "./board-audit";
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import {
   equipmentNoOperatorRows,
   finalValidationRows,

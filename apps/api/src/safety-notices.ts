@@ -14,7 +14,7 @@
 
 import { asc, eq } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 
 /**
  * How many of each reach the paper.

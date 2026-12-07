@@ -24,7 +24,7 @@
 import { eq, lt, sql } from "drizzle-orm";
 import type { DeviceReportMoment } from "@universe/contracts";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { env } from "./env";
 import {
   fetchAttLog,

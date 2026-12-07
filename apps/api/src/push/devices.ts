@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import type { PushPlatform } from "@universe/contracts";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 
 /**
  * Phones one account may register. An operator has one, perhaps a spare;

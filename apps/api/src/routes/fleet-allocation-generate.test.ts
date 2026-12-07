@@ -27,9 +27,9 @@ import {
 } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { generateShiftAt } from "../plan-generate";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { localDate } from "../scheduler";
 import { planGenerateRoutes } from "./fleet-allocation-generate";
 

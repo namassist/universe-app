@@ -14,9 +14,9 @@
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../auth/macro";
-import { db, schema } from "../db";
-import { ErrorSchema, NotificationSchema } from "./schemas";
+import { requireAuth } from "../plugins/auth";
+import { db, schema } from "../db/index";
+import { ErrorSchema, NotificationSchema } from "../libs/schemas";
 
 /** Newest first, capped: a bell and a page both read the recent end. */
 const LIMIT = 100;

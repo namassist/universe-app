@@ -17,9 +17,9 @@ import { inArray } from "drizzle-orm";
 import type { PlanImportPreview } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { localDate } from "../scheduler";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { fleetAllocationRoutes } from "./fleet-allocation";
 import { snapshotPlanDefault } from "./plan-default-snapshot";
 

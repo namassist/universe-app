@@ -4,7 +4,7 @@
  * Not imported by any route.
  */
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 
 /** Reads the default as it stands; the returned function puts it back. */
 export async function snapshotPlanDefault(): Promise<() => Promise<void>> {

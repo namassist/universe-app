@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { acceptsGzip, stillFresh } from "./http-cache";
+import { acceptsGzip, stillFresh } from "../http-cache";
 
 describe("stillFresh", () => {
   test("nothing sent is never fresh", () => {

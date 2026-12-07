@@ -19,7 +19,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { ShiftKind } from "@universe/contracts";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { env } from "./env";
 import { notify } from "./notify";
 import { renderTestSlip } from "./ticket-escpos";

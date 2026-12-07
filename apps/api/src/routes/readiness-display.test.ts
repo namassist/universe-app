@@ -16,10 +16,10 @@ import { Elysia } from "elysia";
 import { and, inArray, isNotNull, ne } from "drizzle-orm";
 
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { ftwObliged } from "../ftw-obliged";
 import { localDate } from "../scheduler";
-import { deletePhoto, PHOTO_CACHE_CONTROL, writePhoto } from "../storage";
+import { deletePhoto, PHOTO_CACHE_CONTROL, writePhoto } from "../libs/storage";
 import {
   attendanceBoard,
   attendanceDisplayRoutes,

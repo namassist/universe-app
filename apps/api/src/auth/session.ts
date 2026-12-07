@@ -15,7 +15,7 @@
 import type { SessionTransport } from "@universe/contracts";
 
 import { env } from "../env";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 
 export const SESSION_COOKIE = "universe_session";
 export const DEVICE_COOKIE = "universe_device";

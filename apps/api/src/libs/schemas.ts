@@ -1783,7 +1783,7 @@ export const FingerprintDisplaySchema = t.Object({
 const NetcheckStatusSchema = t.UnionEnum(["ok", "fail", "unavailable"]);
 
 /**
- * One machine's on-demand network check (`netcheck.ts`): every check reported
+ * One machine's on-demand network check (`libs/netcheck.ts`): every check reported
  * on its own, the way the site's `netcheck.sh` prints them, because a machine
  * that drops ICMP but answers 4370 is healthy and one verdict would hide that.
  */

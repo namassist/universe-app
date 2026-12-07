@@ -23,7 +23,7 @@ import {
 import { eq, inArray } from "drizzle-orm";
 
 import { collectOnce, forgetCounts, type DeviceClient } from "./device-taps";
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import type { DeviceTap } from "./sources/fingerprint";
 
 const uid = () => crypto.randomUUID().slice(0, 8);

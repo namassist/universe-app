@@ -11,8 +11,8 @@ import { inArray } from "drizzle-orm";
 import { isEmployeeEmail } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { employeesRoutes } from "./employees";
 
 const app = new Elysia().use(employeesRoutes);

@@ -18,7 +18,7 @@
 
 import { eq, lt, sql } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { env } from "./env";
 import { deriveSoon } from "./derive";
 import { issueTicket } from "./ticket-issue";

@@ -22,8 +22,8 @@ import {
   type TimelineAction,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
-import { db, schema, type TimelineStageRow } from "../db";
+import { requireAuth } from "../plugins/auth";
+import { db, schema, type TimelineStageRow } from "../db/index";
 import { currentShift } from "../current-shift";
 import { readMusterStages } from "../ops/muster-stages";
 import { rearmShift } from "../scheduler";
@@ -37,7 +37,7 @@ import {
   OptionalTimelineActionSchema,
   TimelineActionSchema,
   TimelineStageSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /** Postgres `time` reads back "HH:MM:SS"; the schedule is to the minute. */
 const toStage = (row: TimelineStageRow) => ({

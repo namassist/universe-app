@@ -16,8 +16,8 @@ import { and, asc, eq, inArray, not, notInArray, sql } from "drizzle-orm";
 import type { MenuSlug, Scope } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { deskShift } from "../current-shift";
 import { ftwObliged, ftwObligedWhere } from "../ftw-obliged";
 import { dashboardRoutes } from "./dashboard";

@@ -12,9 +12,9 @@ import { Elysia } from "elysia";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
-import { deletePhoto, ensurePhotoDir, photoPath } from "../storage";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
+import { deletePhoto, ensurePhotoDir, photoPath } from "../libs/storage";
 import { employeesRoutes } from "./employees";
 import { meRoutes } from "./me";
 import { photoSubmissionRoutes } from "./photo-submissions";

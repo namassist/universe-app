@@ -3565,7 +3565,7 @@ lists, manage changes).
   reach FCM and APNs.
 - **The client address must survive the tunnel.** Behind cloudflared, Caddy
   sees every request coming from cloudflared, and `X-Forwarded-For`'s last
-  entry (`ops/client-ip.ts`) would be that one address. The Operations
+  entry (`libs/client-ip.ts`) would be that one address. The Operations
   Center lockout would then lock everyone out at once, and the integration
   allow-list would admit everyone. So Caddy has two listeners, each writing
   `X-Forwarded-For` itself: the site one writes the peer, and the tunnel

@@ -13,7 +13,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { firstTapOf, issueTicket, roleOf, seatOf } from "./ticket-issue";
 
 const uid = () => crypto.randomUUID().slice(0, 8);

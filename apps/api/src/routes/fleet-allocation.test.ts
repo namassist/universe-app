@@ -21,10 +21,10 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
 import { deskShift } from "../current-shift";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { localDate } from "../scheduler";
 import { normalizeNik } from "../sources/nik";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { fleetAllocationRoutes } from "./fleet-allocation";
 
 const app = new Elysia().use(fleetAllocationRoutes);

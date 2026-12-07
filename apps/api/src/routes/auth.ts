@@ -6,7 +6,7 @@ import {
   reserveLoginAttempt,
   settleLoginSuccess,
 } from "../auth/login-throttle";
-import { requireSession, toUserPrincipal } from "../auth/macro";
+import { requireSession, toUserPrincipal } from "../plugins/auth";
 import {
   actingAs,
   invalidateUser,
@@ -33,14 +33,14 @@ import {
 } from "../auth/session";
 import { onSiteNetwork } from "../auth/site-network";
 import { forgetSessionDevices } from "../push/devices";
-import { db, schema } from "../db";
-import { clientIp } from "../ops/client-ip";
+import { db, schema } from "../db/index";
+import { clientIp } from "../libs/client-ip";
 import {
   ErrorSchema,
   PermissionsSchema,
   PrincipalSchema,
   UserPrincipalSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /**
  * One message and one shape for both failure modes. Distinguishing "no such

@@ -19,7 +19,7 @@
 
 import { and, eq, inArray, sql } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 
 /** employeeId → unit type (null for an untyped unit) → best rank held. */
 export type SimperClasses = ReadonlyMap<

@@ -17,7 +17,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { desc, eq } from "drizzle-orm";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { fetchAttLog, fetchLogCount } from "./fingerprint";
 
 /** An address in the documentation range: nothing can answer, always. */

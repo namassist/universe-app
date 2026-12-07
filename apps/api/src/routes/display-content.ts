@@ -10,22 +10,22 @@ import { asc, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import type { RunTextColor, RunTextKind } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
-import { db, schema, type RunTextRow, type SoundRow } from "../db";
+import { requireAuth } from "../plugins/auth";
+import { db, schema, type RunTextRow, type SoundRow } from "../db/index";
 import {
   deleteSound,
   MAX_SOUND_BYTES,
   soundPath,
   storedFileName,
   writeSound,
-} from "../storage";
+} from "../libs/storage";
 import {
   ErrorSchema,
   RunTextColorSchema,
   RunTextKindSchema,
   RunTextSchema,
   SoundSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 const toRunText = (row: RunTextRow) => ({
   id: row.id,

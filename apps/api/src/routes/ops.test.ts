@@ -17,7 +17,7 @@ import {
 import { Elysia } from "elysia";
 
 import { forgetOpsTraffic } from "../ops/metrics";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { notificationRoutes } from "./notifications";
 import { OPS_COOKIE, opsRoutes } from "./ops";
 

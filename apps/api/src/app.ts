@@ -4,15 +4,15 @@ import { openapi } from "@elysiajs/openapi";
 import { API_VERSION } from "@universe/contracts";
 
 import { env, isProd } from "./env";
-import { pingDb } from "./db";
-import { pingRedis } from "./redis";
+import { pingDb } from "./db/index";
+import { pingRedis } from "./libs/redis";
 import { opsMetrics } from "./ops/metrics";
 import {
   pingApkStorage,
   pingImportStorage,
   pingPhotoStorage,
   pingSoundStorage,
-} from "./storage";
+} from "./libs/storage";
 import { authRoutes } from "./routes/auth";
 import { dashboardRoutes } from "./routes/dashboard";
 import { devicesRoutes, displayRoutes } from "./routes/devices";

@@ -24,10 +24,10 @@
 
 import { and, eq } from "drizzle-orm";
 
-import { db } from "../src/db";
+import { db } from "../src/db/index";
 import { timelineStages } from "../src/db/schema";
 import { env } from "../src/env";
-import { redis } from "../src/redis";
+import { redis } from "../src/libs/redis";
 import { localDate } from "../src/scheduler";
 
 if (env.NODE_ENV === "production") {

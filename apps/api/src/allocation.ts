@@ -32,7 +32,7 @@ import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { rosterDayInForce } from "./roster-in-force";
 import { takesPartInAllocation } from "./fleet-scope";
 import { judge, shiftIn, type Readiness } from "./readiness";

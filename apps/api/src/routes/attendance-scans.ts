@@ -24,14 +24,14 @@ import {
   slipSeat,
   type MergedScan,
 } from "../attendance-scans";
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { currentShift } from "../current-shift";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { ticketTapOf } from "../live-listener";
 import { normalizeNik } from "../sources/nik";
 import { shiftGates } from "../stage-time";
-import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../storage";
-import { AttendanceScansSchema, ErrorSchema } from "./schemas";
+import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../libs/storage";
+import { AttendanceScansSchema, ErrorSchema } from "../libs/schemas";
 
 const wrongDevice = {
   code: "forbidden",

@@ -22,9 +22,9 @@ import {
   UNIT_STATUSES,
 } from "@universe/contracts";
 
-import { requireSelf } from "../auth/macro";
+import { requireSelf } from "../plugins/auth";
 import { currentShift } from "../current-shift";
-import { db, isUniqueViolation, schema } from "../db";
+import { db, isUniqueViolation, schema } from "../db/index";
 import { myShift } from "../my-shift";
 import { NOT_ALLOCATED_REASONS } from "../not-allocated";
 import { attendanceRows, ftwListRows, lastSyncedAt } from "./ingest-sync";
@@ -44,14 +44,14 @@ import {
   photoMimeType,
   photoPath,
   writePhoto,
-} from "../storage";
+} from "../libs/storage";
 import {
   AttendanceListSchema,
   ErrorSchema,
   FtwListSchema,
   ShiftGatesSchema,
   UnitKindSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 const noEmployee = {
   code: "no_employee",

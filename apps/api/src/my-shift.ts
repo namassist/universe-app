@@ -34,7 +34,7 @@ import {
 } from "@universe/contracts";
 
 import { currentShift, type ShiftNow } from "./current-shift";
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { takesPartInAllocation } from "./fleet-scope";
 import { notAllocatedReason, type NotAllocatedReason } from "./not-allocated";
 import { ftwDeadline, judgeFtw, type FtwVerdict } from "./readiness";

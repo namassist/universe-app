@@ -22,7 +22,7 @@
 import { Elysia } from "elysia";
 import { OPS_WINDOW_MINUTES } from "@universe/contracts";
 
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { opsKey } from "./keys";
 
 /** Counters live a little over a day, so "the last 24 hours" is always whole. */

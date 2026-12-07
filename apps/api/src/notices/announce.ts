@@ -24,7 +24,7 @@ import type {
   ShiftKind,
 } from "@universe/contracts";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { deliverDue, type PushSender } from "../person-notify";
 import { pushSender } from "../push/fcm";
 

@@ -25,7 +25,7 @@ import {
   ROSTER_CODES,
 } from "@universe/contracts";
 
-import { KNOWN_CATEGORIES, KNOWN_DECISIONS } from "./readiness";
+import { KNOWN_CATEGORIES, KNOWN_DECISIONS } from "../readiness";
 
 type Json = Record<string, unknown>;
 

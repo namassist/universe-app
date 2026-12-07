@@ -24,7 +24,7 @@
 import { and, eq, gt, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { SEAT_NOTIFICATION_KINDS, type ShiftKind } from "@universe/contracts";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { pushText, type PushTextRow } from "./notices/push-text";
 import { pushSender } from "./push/fcm";
 import { stageTimeOf } from "./stage-time";

@@ -33,7 +33,7 @@ import {
   type SessionPrincipal,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { invalidateUser } from "../auth/principal";
 import { departmentIdOfNik, scopeWhere } from "../auth/scope";
 import {
@@ -43,7 +43,7 @@ import {
   schema,
   type NamedCatalogue,
   type Transaction,
-} from "../db";
+} from "../db/index";
 import {
   checkPhotoFile,
   pendingFileOf,
@@ -56,7 +56,7 @@ import {
   photoMimeType,
   photoPath,
   writePhoto,
-} from "../storage";
+} from "../libs/storage";
 import { holds } from "./master";
 import {
   employeeEmail,
@@ -77,7 +77,7 @@ import {
   OptionalEmployeeStatusSchema,
   OptionalMcuResultSchema,
   ValidationIssuesSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /* Aliased so five joins onto five different catalogues stay readable. */
 const emp = schema.employees;

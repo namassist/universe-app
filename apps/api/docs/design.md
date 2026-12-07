@@ -52,7 +52,7 @@ mounted volumes or uploads vanish while rows survive.
 The walls' photos (`GET /v1/fleet-allocation/actual/display/photo/:nik` and
 `GET /v1/attendance/display/photo/:nik`) are sent with
 `Cache-Control: private, max-age=86400, immutable` (`PHOTO_CACHE_CONTROL` in
-`storage.ts`, 2026-12-04). Both walls ask for them as `?v=<file name>`,
+`libs/storage.ts`, 2026-12-04). Both walls ask for them as `?v=<file name>`,
 and a replaced photo gets a new file name, so a kept copy can never be the
 wrong face. Before this, every wall fetched every face again at each slide:
 16,672 requests and 700 MB in one hour through the tunnel, enough to fill the
@@ -342,7 +342,7 @@ with the TV or the ops console:
   with the batched `seatsOf`, `firstTapsOf` and `personShifts` that the
   one-person readers now call; tagged with a weak ETag (304 on a match, named
   in the description rather than as a bodiless response, which Elysia would
-  publish as invalid `content`) and gzipped on request (`http-cache.ts`). The spec publishes those GETs only; a status change and the
+  publish as invalid `content`) and gzipped on request (`libs/http-cache.ts`). The spec publishes those GETs only; a status change and the
   wall's photo feed stay out (test-asserted).
 - **The Superadmin acts through the web's own routes** (S6): the Actual
   tab's candidates and hand placement (with its FTW acknowledgement), account
@@ -380,10 +380,10 @@ with the TV or the ops console:
 The phone app lives in its own repository (2026-11-25) and generates its
 client from `/openapi`. This repo no longer commits a mobile document; the
 integration document (`integrations/openapi.ts`) is the only one, converted to
-OpenAPI 3.0 by `openapi-30.ts`. Counts and minutes are `t.Integer`, so a
+OpenAPI 3.0 by `libs/openapi-30.ts`. Counts and minutes are `t.Integer`, so a
 generated client reads them as integers rather than doubles.
 
-The committed document describes every answer (`openapi-responses.ts`,
+The committed document describes every answer (`libs/openapi-responses.ts`,
 2026-11-09): each operation's success; its route's refusals with the `code`
 values it can send (named in the description, never an `enum`); the session
 gate's `unauthenticated` / `forbidden` / `password_change_required`; and the
@@ -392,7 +392,7 @@ two the app adds around every route in `onError`, 422 `validation_failed`
 everywhere. A test fails on a placeholder description, a missing 422 or 500,
 or a documented code on a status the route does not declare.
 
-Every answer also carries a real example (`openapi-examples.ts`, 2026-11-09),
+Every answer also carries a real example (`libs/openapi-examples.ts`, 2026-11-09),
 because a viewer otherwise shows each field as `""`. Each success field gets
 a value from `FIELDS`, curated per `parent.name` (a NIK, a unit code, an ISO
 time…). Every closed set is listed in the field's description as

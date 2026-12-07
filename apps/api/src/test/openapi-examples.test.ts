@@ -6,13 +6,13 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { buildIntegrationSpec } from "./integrations/openapi";
+import { buildIntegrationSpec } from "../integrations/openapi";
 import {
   FTW_CATEGORIES,
   FTW_DECISIONS,
   missingExamples,
-} from "./openapi-examples";
-import { KNOWN_CATEGORIES, KNOWN_DECISIONS } from "./readiness";
+} from "../libs/openapi-examples";
+import { KNOWN_CATEGORIES, KNOWN_DECISIONS } from "../readiness";
 
 type Media = {
   schema?: Record<string, unknown>;

@@ -15,7 +15,7 @@ import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { t } from "elysia";
 import { BREAKDOWN_KINDS, ROSTER_CODES } from "@universe/contracts";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { breakdown } from "../leaderboard-breakdown";
 
 const LineSchema = t.Object({

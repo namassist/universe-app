@@ -21,7 +21,7 @@
 
 import { sql, type SQL } from "drizzle-orm";
 
-import { schema } from "./db";
+import { schema } from "./db/index";
 
 /**
  * Needs `unit_types` joined and `unit_classes` left-joined by the caller.

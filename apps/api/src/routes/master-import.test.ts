@@ -9,7 +9,7 @@ import { describe, expect, test } from "bun:test";
 import ExcelJS from "exceljs";
 import { eq, inArray, sql } from "drizzle-orm";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import {
   catalogueTarget,
   catalogueWorkbook,

@@ -1,7 +1,7 @@
 import { asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { hashPassword } from "../auth/password";
 import { invalidateUser } from "../auth/principal";
 import {
@@ -10,7 +10,7 @@ import {
   isUniqueViolation,
   schema,
   type Transaction,
-} from "../db";
+} from "../db/index";
 import { env } from "../env";
 import {
   extraRolesOf,
@@ -30,7 +30,7 @@ import {
   ImportPreviewSchema,
   ImportResultSchema,
   UserSchema,
-} from "./schemas";
+} from "../libs/schemas";
 import {
   buildTemplate,
   MAX_IMPORT_BYTES,

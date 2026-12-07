@@ -14,11 +14,11 @@
 import { expect, test } from "bun:test";
 import { asc, desc, eq, sql } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { getSchemaValidator } from "elysia";
 
 import { idCardsWhere, type IdCard } from "./id-cards";
-import { IdCardSchema } from "./routes/schemas";
+import { IdCardSchema } from "./libs/schemas";
 
 /** Up to `n` cards that `keep` picks, spread across the list. */
 function sample(cards: IdCard[], keep: (c: IdCard) => boolean, n = 25) {

@@ -28,8 +28,8 @@ import { boardAudit } from "../board-audit";
 import { deriveDate } from "../derive";
 import { spareRideOf } from "../spare-ride";
 import { currentShift } from "../current-shift";
-import { requireAuth } from "../auth/macro";
-import { db, schema } from "../db";
+import { requireAuth } from "../plugins/auth";
+import { db, schema } from "../db/index";
 import { rosterDayInForce } from "../roster-in-force";
 import { takesPartInAllocation } from "../fleet-scope";
 import {
@@ -42,7 +42,7 @@ import {
 } from "../readiness";
 import { clockOf, latestPlacements, placedAtOf } from "../board-card-facts";
 import { shiftGates, shiftGateTimes, type ShiftGateTimes } from "../stage-time";
-import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../storage";
+import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../libs/storage";
 import { pairingRefusal } from "./fleet-allocation";
 import { localDate } from "../scheduler";
 import { announceBoardNow, announcePlacementNow } from "../person-notify";
@@ -55,7 +55,7 @@ import {
   ErrorSchema,
   FleetDisplaySchema,
   ShiftKindSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 

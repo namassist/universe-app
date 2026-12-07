@@ -25,10 +25,10 @@ import { DEFAULT_SOUND_OFFSET } from "@universe/contracts";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { opsKey } from "../ops/keys";
 import { lastSchedulerTick, recordStageRun } from "../ops/stage-log";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { localDate } from "../scheduler";
 import { timelineRoutes } from "./timeline";
 

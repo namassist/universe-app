@@ -10,7 +10,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { opsKey } from "./keys";
 import {
   flushOpsMetrics,

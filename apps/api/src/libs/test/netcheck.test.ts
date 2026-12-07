@@ -16,7 +16,7 @@ import {
   tcpReachable,
   type CheckStatus,
   type NetProbes,
-} from "./netcheck";
+} from "../netcheck";
 
 /** Probes that answer from fixed sets. Unknown hosts fail. */
 function probesWith(opts: {

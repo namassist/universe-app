@@ -8,7 +8,7 @@
  * is one `INCR` per request.
  */
 
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 
 const WINDOW_SECONDS = 60;
 

@@ -23,7 +23,7 @@
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 
-import { env } from "./env";
+import { env } from "../env";
 
 /** Small enough that a hostile file fails fast, ample for a bell or a siren. */
 export const MAX_SOUND_BYTES = 2 * 1024 * 1024;

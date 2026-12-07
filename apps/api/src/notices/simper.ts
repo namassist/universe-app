@@ -20,7 +20,7 @@ import {
   type SimperWarningDays,
 } from "@universe/contracts";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import type { PushSender } from "../person-notify";
 import { announce, type Announced } from "./announce";
 

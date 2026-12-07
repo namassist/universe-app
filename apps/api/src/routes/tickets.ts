@@ -14,9 +14,9 @@
 import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../auth/macro";
-import { db, schema } from "../db";
-import { ErrorSchema, TicketListSchema } from "./schemas";
+import { requireAuth } from "../plugins/auth";
+import { db, schema } from "../db/index";
+import { ErrorSchema, TicketListSchema } from "../libs/schemas";
 import { reprintTicket } from "../ticket-issue";
 import { env } from "../env";
 

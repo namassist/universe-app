@@ -18,7 +18,7 @@ import {
   type RunTextColor,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { hazardSentence, MAX_HAZARDS } from "../safety-notices";
 import { invalidateDevice } from "../auth/principal";
 import {
@@ -32,10 +32,10 @@ import {
   schema,
   type DeviceRow,
   type Transaction,
-} from "../db";
+} from "../db/index";
 import { env } from "../env";
 import { takesPartInAllocation } from "../fleet-scope";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { nextSoundCue } from "../sound-cue";
 import {
   CardLayoutSchema,
@@ -49,7 +49,7 @@ import {
   ErrorSchema,
   FleetUnitOptionSchema,
   OptionalDeviceKindSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /**
  * Long enough to walk to the TV, short enough that a link left in a chat

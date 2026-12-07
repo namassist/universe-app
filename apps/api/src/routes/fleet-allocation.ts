@@ -37,7 +37,7 @@ import {
   type UnitStatus,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { deskShift } from "../current-shift";
 import {
   db,
@@ -45,7 +45,7 @@ import {
   isUniqueViolation,
   schema,
   type Transaction,
-} from "../db";
+} from "../db/index";
 import { safely } from "../notices/announce";
 import {
   announcePlanChanges,
@@ -71,7 +71,7 @@ import {
   PlanResetPreviewSchema,
   PlanResetResultSchema,
   UnitStatusSchema,
-} from "./schemas";
+} from "../libs/schemas";
 import { statusOf } from "./unit-status";
 
 export const FA_PLAN_MAX_OPS = 2;

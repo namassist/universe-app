@@ -16,9 +16,9 @@ import { openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
 import { API_VERSION } from "@universe/contracts";
 
-import { as30, sortedResponses } from "../openapi-30";
-import { withExamples } from "../openapi-examples";
-import { documentResponses, INDONESIAN } from "../openapi-responses";
+import { as30, sortedResponses } from "../libs/openapi-30";
+import { withExamples } from "../libs/openapi-examples";
+import { documentResponses, INDONESIAN } from "../libs/openapi-responses";
 import { integrationRoutes } from "../routes/integrations";
 
 /** Repo-relative, where the generated document is committed. */
@@ -175,7 +175,7 @@ function complete(path: string, operation: Operation & Json): void {
   };
 }
 
-/** Every field of a JSON success with a real value (`openapi-examples.ts`). */
+/** Every field of a JSON success with a real value (`libs/openapi-examples.ts`). */
 function withSuccessExamples(
   responses: Record<string, Json>
 ): Record<string, Json> {

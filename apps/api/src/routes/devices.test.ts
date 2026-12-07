@@ -15,14 +15,14 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import {
   SPARE_DEVICE_ID,
   SPARE_DEVICE_NAME,
   SUPPORT_DEVICE_ID,
   SUPPORT_DEVICE_NAME,
 } from "@universe/contracts";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { devicesRoutes, effectiveRunTexts } from "./devices";
 import { deviceUnitScope } from "./fleet-actual";
 

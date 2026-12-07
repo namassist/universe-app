@@ -15,10 +15,10 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
 import { hashPassword } from "../auth/password";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { env } from "../env";
 import { LOGIN_MAX_FAILURES, throttleKey } from "../auth/login-throttle";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { authRoutes } from "./auth";
 
 const app = new Elysia().use(authRoutes);

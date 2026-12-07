@@ -10,22 +10,28 @@ src/
   app.ts          # composes every route module under /v1 (no listen)
   index.ts        # process entry: listens, starts scheduler and prober, exports `App`
   env.ts          # validated environment (fails fast at startup)
-  redis.ts        # ioredis client
+  libs/           # shared infrastructure (see ADR-0011); tests in libs/test/
+    redis.ts      # ioredis client
+    storage.ts    # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
+    http-cache.ts, netcheck.ts, ipv4.ts, client-ip.ts
+    openapi-30.ts, openapi-examples.ts, openapi-responses.ts
+    schemas.ts    # TypeBox schemas shared between route modules
+  plugins/
+    auth.ts       # the auth macro — THE security boundary for every route;
+                  # `self` (requireSelf) for /v1/me: a person, no menu (D13)
+  test/           # cross-feature OpenAPI tests
   scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
   ingest.ts       # readiness sync engine: source → snapshot, ingest windows
   sources/        # the two external readiness sources, read-only
     nik.ts        # NIK normalization (the cross-system join key)
     savera.ts     # FTW verdicts from saverawatch (company-filtered)
     nakula.ts     # first-in/first-out taps from the raw tap log
-  storage.ts      # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
   apk-manifest.ts # package / versionCode / versionName from an APK's binary manifest
   points-rules.ts # one shift's points from its audit line (pure)
   points-settle.ts # a closed shift's points onto operator_points
   leaderboard.ts  # month range + ranking for the leaderboard (pure)
   leaderboard-breakdown.ts # one operator's lines + the board's sums (pure)
   auth/
-    macro.ts      # the auth macro — THE security boundary for every route;
-                  # `self` (requireSelf) for /v1/me: a person, no menu (D13)
     session.ts    # Redis-backed sessions, httpOnly cookie
     principal.ts  # who is calling (user or kiosk device)
     scope.ts      # all / dept / self scope resolution
@@ -55,14 +61,13 @@ src/
     seed.ts, seed-master.ts
   routes/
     *.ts          # one Elysia instance per domain; *.test.ts colocated
-    schemas.ts    # TypeBox schemas shared between route modules
 ```
 
 ## Request flow
 
 1. `app.ts` mounts each domain router under `/${API_VERSION}` (`/v1`).
    A route module that is not mounted there does not exist.
-2. Every protected route declares the auth macro from `auth/macro.ts`. The
+2. Every protected route declares the auth macro from `plugins/auth.ts`. The
    macro resolves the session cookie → principal → effective permissions
    (menu × mode × scope) and rejects before the handler runs. The web proxy
    and shell are user experience; **this macro is the boundary**.
@@ -188,7 +193,7 @@ same mechanism as the scheduler's claim.
 
 ### The on-demand network check
 
-`netcheck.ts` is the prober's opposite. A person clicks Ping in the machine
+`libs/netcheck.ts` is the prober's opposite. A person clicks Ping in the machine
 registry and `POST /fingerprint-machines/:id/netcheck` asks the hardware right
 then: ICMP ping, TCP to the machine's SOAP port and to 4370, and ping plus the
 raw port of its paired printer. Each result comes back separately (`ok`,

@@ -16,8 +16,8 @@ import type {
   Scope,
 } from "@universe/contracts";
 
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 
 /** Backstop only. Correctness comes from the explicit DELs, not from expiry. */
 const CACHE_TTL_SECONDS = 300;

@@ -17,7 +17,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { deriveDate, deriveSoon, reduceTaps } from "./derive";
 
 const tap = (at: string, direction: "in" | "out" = "in", ip = "10.0.0.1") => ({

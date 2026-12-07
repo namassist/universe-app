@@ -40,8 +40,8 @@ import {
   type FleetImportPreview,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
-import { db, isUniqueViolation, schema } from "../db";
+import { requireAuth } from "../plugins/auth";
+import { db, isUniqueViolation, schema } from "../db/index";
 import {
   isFleetConfigured,
   isNotFleetConfigured,
@@ -65,7 +65,7 @@ import {
   FleetSchema,
   FleetSupportResultSchema,
   NoFleetSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 const leader = alias(schema.units, "leader_unit");
 const leaderTransport = alias(schema.units, "leader_transport");

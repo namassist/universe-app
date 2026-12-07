@@ -7,7 +7,7 @@ import {
   type Scope,
 } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { invalidateRoleHolders, roleHolderIds } from "../auth/principal";
 import {
   db,
@@ -15,14 +15,14 @@ import {
   isUniqueViolation,
   schema,
   type RoleRow,
-} from "../db";
+} from "../db/index";
 import {
   ErrorSchema,
   OptionalScopeSchema,
   PermissionsInputSchema,
   RoleSchema,
   ScopeSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 /**
  * The account import writes several roles in one cell, comma separated, so a

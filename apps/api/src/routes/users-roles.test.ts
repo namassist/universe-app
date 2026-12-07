@@ -15,11 +15,11 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 import ExcelJS from "exceljs";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { invalidateUser } from "../auth/principal";
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { rolesRoutes } from "./roles";
 import { usersRoutes } from "./users";
 

@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { announcePlanChanges, groupPlanChanges } from "./plan-changed";
 import { makePeople, noticesOf, type People } from "./test-fixtures";
 

@@ -18,7 +18,7 @@ import {
   SHIFT_KINDS,
 } from "@universe/contracts";
 
-import { clientIp } from "../ops/client-ip";
+import { clientIp } from "../libs/client-ip";
 import { buildOpsOverview } from "../ops/overview";
 import {
   OPS_COOKIE,
@@ -33,7 +33,7 @@ import {
   ErrorSchema,
   MusterStageSchema,
   TimelineActionSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 export { OPS_COOKIE };
 

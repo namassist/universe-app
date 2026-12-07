@@ -18,7 +18,7 @@ import { createHash } from "node:crypto";
 
 import { verifyPassword } from "../auth/password";
 import { env, opsPasswordHash } from "../env";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { opsKey } from "./keys";
 
 export const OPS_COOKIE = "universe_ops";

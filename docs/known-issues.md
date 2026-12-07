@@ -97,7 +97,7 @@ first if operators start holding codes for both kinds of unit.
 ### Signing a low-privileged account into a paired TV's browser darkens it
 
 `/display/*` now admits a user session as well as the device cookie, and the
-API's auth macro resolves the **user** session first (`auth/macro.ts`). A TV
+API's auth macro resolves the **user** session first (`plugins/auth.ts`). A TV
 that holds both credentials is therefore judged as the person, not as the
 screen: if that account lacks the kiosk menu's `view` grant the read is a 403,
 and the device cookie sitting beside it is never consulted.

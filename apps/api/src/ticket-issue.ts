@@ -24,7 +24,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
 import { arrivalWindows, outIsArrival } from "./arrival-window";
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { env } from "./env";
 import { takesPartInAllocation } from "./fleet-scope";
 import { rosterDayInForce } from "./roster-in-force";

@@ -10,10 +10,10 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq } from "drizzle-orm";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { flushOpsMetrics, forgetOpsTraffic, opsMetrics } from "../ops/metrics";
 import { recordStageRun } from "../ops/stage-log";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { localDate } from "../scheduler";
 import { OPS_COOKIE, opsRoutes } from "./ops";
 

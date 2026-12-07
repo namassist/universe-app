@@ -13,7 +13,7 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { runPrinterCheck, testPrinters } from "./printer-check";
 import type { PrintOutcome } from "./ticket-printer";
 

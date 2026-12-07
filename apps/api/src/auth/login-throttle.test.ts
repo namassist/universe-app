@@ -9,7 +9,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import {
   LOGIN_LOCKOUT_SECONDS,
   LOGIN_MAX_FAILURES,

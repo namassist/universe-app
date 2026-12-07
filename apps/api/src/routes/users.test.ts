@@ -12,7 +12,7 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { usersRoutes } from "./users";
 
 const app = new Elysia().use(usersRoutes);

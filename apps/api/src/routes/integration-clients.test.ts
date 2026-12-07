@@ -15,8 +15,8 @@ import { eq, inArray } from "drizzle-orm";
 import type { AccessMode, MenuSlug } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { localDate } from "../scheduler";
 import { integrationClientRoutes } from "./integration-clients";
 import { integrationRoutes } from "./integrations";

@@ -18,7 +18,7 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { EmployeeStatus } from "@universe/contracts";
 
-import { db, isUniqueViolation, schema } from "../db";
+import { db, isUniqueViolation, schema } from "../db/index";
 import { env } from "../env";
 import { hashPassword } from "./password";
 

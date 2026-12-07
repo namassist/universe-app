@@ -15,7 +15,7 @@
 import { lt, sql } from "drizzle-orm";
 import type { NotificationKind, NotificationTone } from "@universe/contracts";
 
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 
 /**
  * How long a notification is worth keeping.

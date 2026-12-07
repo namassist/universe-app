@@ -20,15 +20,15 @@ import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import ExcelJS from "exceljs";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../auth/macro";
-import { db, schema } from "../db";
+import { requireAuth } from "../plugins/auth";
+import { db, schema } from "../db/index";
 import {
   ActiveListenOneSchema,
   DeviceStatusListSchema,
   ErrorSchema,
   LiveLogSchema,
   TapMonitorSchema,
-} from "./schemas";
+} from "../libs/schemas";
 import {
   activeListens,
   listenableMachines,

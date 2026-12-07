@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { addDays, announceSimperExpiries, simperMark } from "./simper";
 import { makePeople, noticesOf, type People } from "./test-fixtures";
 

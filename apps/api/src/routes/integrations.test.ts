@@ -15,12 +15,12 @@ import { eq, inArray } from "drizzle-orm";
 import type { IntegrationScope } from "@universe/contracts";
 
 import { createSession } from "../auth/session";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { env } from "../env";
 import { mintToken } from "../integrations/tokens";
-import { redis } from "../redis";
+import { redis } from "../libs/redis";
 import { localDate } from "../scheduler";
-import { deletePhoto, storedPhotoName, writePhoto } from "../storage";
+import { deletePhoto, storedPhotoName, writePhoto } from "../libs/storage";
 import { integrationRoutes } from "./integrations";
 
 const app = new Elysia().use(integrationRoutes);

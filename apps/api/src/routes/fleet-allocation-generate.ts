@@ -16,8 +16,8 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import type { RosterCode, ShiftKind } from "@universe/contracts";
 
-import { requireAuth } from "../auth/macro";
-import { db, isLockConflict, isUniqueViolation, schema } from "../db";
+import { requireAuth } from "../plugins/auth";
+import { db, isLockConflict, isUniqueViolation, schema } from "../db/index";
 import { takesPartInAllocation } from "../fleet-scope";
 import {
   generateShiftAt,
@@ -40,7 +40,7 @@ import {
   announcePlanChanges,
   type PlanChangeFact,
 } from "../notices/plan-changed";
-import { ErrorSchema } from "./schemas";
+import { ErrorSchema } from "../libs/schemas";
 
 type Reader = Pick<typeof db, "select">;
 

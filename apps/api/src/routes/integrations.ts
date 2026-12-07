@@ -20,11 +20,11 @@ import { createHash } from "node:crypto";
 import { and, asc, count, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { db, schema } from "../db";
-import { stillFresh } from "../http-cache";
+import { db, schema } from "../db/index";
+import { stillFresh } from "../libs/http-cache";
 import { requireIntegration } from "../integrations/auth";
-import { photoMimeType, photoPath } from "../storage";
-import { ErrorSchema, OptionalEmployeeStatusSchema } from "./schemas";
+import { photoMimeType, photoPath } from "../libs/storage";
+import { ErrorSchema, OptionalEmployeeStatusSchema } from "../libs/schemas";
 
 const emp = schema.employees;
 const cmp = schema.companies;

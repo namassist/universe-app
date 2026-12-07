@@ -21,7 +21,7 @@ import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { rosterShift, type ShiftKind } from "@universe/contracts";
 
 import { arrivalWindows, outIsArrival } from "./arrival-window";
-import { db, schema } from "./db";
+import { db, schema } from "./db/index";
 import { rosterDayInForce } from "./roster-in-force";
 
 /** One tap, as much of it as the reduction needs. */

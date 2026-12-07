@@ -35,9 +35,9 @@ import type {
 import ExcelJS from "exceljs";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../auth/macro";
+import { requireAuth } from "../plugins/auth";
 import { nikInScope } from "../auth/scope";
-import { db, schema } from "../db";
+import { db, schema } from "../db/index";
 import { rosterDayInForce } from "../roster-in-force";
 import { ingestDates, syncFtwReadings } from "../ingest";
 import { deriveDate } from "../derive";
@@ -49,7 +49,7 @@ import {
   FtwListSchema,
   IngestSyncResultSchema,
   IngestSyncStatusSchema,
-} from "./schemas";
+} from "../libs/schemas";
 
 const sourceUnreachable = {
   code: "source_unreachable",

@@ -10,8 +10,8 @@
 
 import { and, desc, eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db";
-import { deletePhoto, MAX_PHOTO_BYTES, storedPhotoName } from "./storage";
+import { db, schema } from "./db/index";
+import { deletePhoto, MAX_PHOTO_BYTES, storedPhotoName } from "./libs/storage";
 
 const sub = schema.employeePhotoSubmissions;
 

@@ -29,8 +29,8 @@ import type {
 } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db";
-import { redis } from "../redis";
+import { db, schema } from "../db/index";
+import { redis } from "../libs/redis";
 import { fleetAllocationRoutes } from "./fleet-allocation";
 import { clearPlanDefault, snapshotPlanDefault } from "./plan-default-snapshot";
 

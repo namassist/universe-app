@@ -25,8 +25,8 @@ import type { EmployeeStatus } from "@universe/contracts";
 import { buildBoard, storeBoard } from "./allocation";
 import { deriveDate } from "./derive";
 import { pairingRefusal } from "./routes/fleet-allocation";
-import { db, schema } from "./db";
-import { redis } from "./redis";
+import { db, schema } from "./db/index";
+import { redis } from "./libs/redis";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Alokasi ${uid()}`;
