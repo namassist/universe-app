@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { AuditLine, AuditRow } from "./board-audit";
+import type { AuditLine, AuditRow } from "../../../board-audit";
 import {
   equipmentNoOperatorRows,
   finalValidationRows,
@@ -18,7 +18,7 @@ import {
   operatorNoFtwRows,
   type InductionHolder,
   type VacantSeat,
-} from "./reports";
+} from "../rows";
 
 const DEPTS = new Map([
   ["d-mo", "Mining Operation"],

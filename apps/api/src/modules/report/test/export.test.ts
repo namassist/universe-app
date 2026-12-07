@@ -6,7 +6,7 @@
 import { describe, expect, test } from "bun:test";
 import ExcelJS from "exceljs";
 
-import { reportWorkbook } from "./report-export";
+import { reportWorkbook } from "../export";
 
 async function read(buffer: Buffer) {
   const wb = new ExcelJS.Workbook();

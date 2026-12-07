@@ -21,11 +21,11 @@
 import { sql } from "drizzle-orm";
 import type { ShiftKind } from "@universe/contracts";
 
-import { db, schema } from "../db/index";
-import { takesPartInAllocation } from "../fleet-scope";
-import { ftwObligedWhere } from "../ftw-obliged";
-import { FTW_PASS_CATEGORY, FTW_PASS_DECISION } from "../readiness";
-import { unitCategory } from "../unit-category";
+import { db, schema } from "../../db/index";
+import { takesPartInAllocation } from "../../fleet-scope";
+import { ftwObligedWhere } from "../../ftw-obliged";
+import { FTW_PASS_CATEGORY, FTW_PASS_DECISION } from "../../readiness";
+import { unitCategory } from "../../unit-category";
 
 export type CategoryRatio = {
   category: string;

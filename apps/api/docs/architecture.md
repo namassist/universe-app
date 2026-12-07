@@ -24,6 +24,9 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    report/       # index.ts (/v1/reports), dashboard.ts (/v1/dashboard) + dashboard-analytics.ts;
+                  # service.ts: which departments a caller may read; rows.ts builds the
+                  # sheets, data.ts loads their inputs, export.ts writes the workbook; test/
     mobile/       # index.ts controller (/v1/mobile); service.ts is "Unit saya": holder or
                   # spare and why, from plan or board (D13); apk-manifest.ts reads the
                   # package / versionCode / versionName from an APK; test/

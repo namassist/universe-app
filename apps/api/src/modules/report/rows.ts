@@ -3,7 +3,7 @@
  *
  * Which operator lands on which report is the whole of the feature's
  * judgement, so it lives here with no database in reach and is tested that
- * way. `report-data.ts` loads the inputs; the route and the workbook only ever
+ * way. `data.ts` loads the inputs; the route and the workbook only ever
  * see the rows.
  *
  * Every person report is built from the board's audit lines (`board-audit`),
@@ -19,8 +19,8 @@ import {
   type ReportRow,
 } from "@universe/contracts";
 
-import type { AuditLine } from "./board-audit";
-import { normalizeNik } from "./sources/nik";
+import type { AuditLine } from "../../board-audit";
+import { normalizeNik } from "../../sources/nik";
 
 /** How the board names a unit's formation when it belongs to none. */
 const SUPPORT_FLEET_LABEL = "Fleet support";

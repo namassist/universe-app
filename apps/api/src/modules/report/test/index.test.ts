@@ -7,7 +7,7 @@
  * them for their own department only — decided on the server, whatever the
  * query string asks for.
  *
- *   bun --env-file=.env test src/routes/reports.test.ts
+ *   bun --env-file=.env test src/modules/report/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -15,11 +15,11 @@ import ExcelJS from "exceljs";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { localDate } from "../scheduler";
-import { reportRoutes } from "./reports";
+import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { localDate } from "../../../scheduler";
+import { reportRoutes } from "../index";
 
 const app = new Elysia().use(reportRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);
@@ -684,7 +684,7 @@ describe("the person reports", () => {
 
   /* Placed and Left A/B never tapped in: the unplaced are the No Finger
      report's, not this one's (owner, 2026-10-07). The rule's other halves
-     are proven case by case in reports.test.ts. */
+     are proven case by case in rows.test.ts. */
   test("Operator No Equipment leaves out whoever never tapped in", async () => {
     const body = await person("operator-no-equipment");
     if (!body) return;

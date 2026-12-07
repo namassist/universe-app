@@ -14,14 +14,14 @@ import {
   pingSoundStorage,
 } from "./libs/storage";
 import { authRoutes } from "./routes/auth";
-import { dashboardRoutes } from "./routes/dashboard";
+import { dashboardRoutes } from "./modules/report/dashboard";
 import { devicesRoutes, displayRoutes } from "./routes/devices";
 import { runTextsRoutes, soundsRoutes } from "./routes/display-content";
 import { employeesRoutes } from "./routes/employees";
 import { photoSubmissionRoutes } from "./routes/photo-submissions";
 import { fingerprintMachineRoutes } from "./routes/fingerprint-machines";
 import { printerRoutes } from "./routes/printers";
-import { reportRoutes } from "./routes/reports";
+import { reportRoutes } from "./modules/report/index";
 import { leaderboardRoutes } from "./modules/points/index";
 import { fleetActualRoutes } from "./routes/fleet-actual";
 import { fleetAllocationRoutes } from "./routes/fleet-allocation";

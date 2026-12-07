@@ -11,14 +11,14 @@
  * the engine gives them no unit.
  *
  * Needs the dev Postgres:
- *   bun --env-file=.env test src/routes/dashboard-analytics.test.ts
+ *   bun --env-file=.env test src/modules/report/test/dashboard-analytics.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
 
-import { db, schema } from "../db/index";
-import { dashboardAnalytics } from "./dashboard-analytics";
+import { db, schema } from "../../../db/index";
+import { dashboardAnalytics } from "../dashboard-analytics";
 
 const DATE = "1997-05-07";
 const MONTH = "1997-05-01";

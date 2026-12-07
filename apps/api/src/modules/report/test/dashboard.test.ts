@@ -7,7 +7,7 @@
  * Both are the kind of rule that fails silently: the screen would simply not
  * render a card it was sent, and nobody would know it had arrived.
  *
- *   bun --env-file=.env test src/routes/dashboard.test.ts
+ *   bun --env-file=.env test src/modules/report/test/dashboard.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -15,12 +15,12 @@ import { Elysia } from "elysia";
 import { and, asc, eq, inArray, not, notInArray, sql } from "drizzle-orm";
 import type { MenuSlug, Scope } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { deskShift } from "../current-shift";
-import { ftwObliged, ftwObligedWhere } from "../ftw-obliged";
-import { dashboardRoutes } from "./dashboard";
+import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { deskShift } from "../../../current-shift";
+import { ftwObliged, ftwObligedWhere } from "../../../ftw-obliged";
+import { dashboardRoutes } from "../dashboard";
 
 const app = new Elysia().use(dashboardRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);

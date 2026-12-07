@@ -1,5 +1,5 @@
 /**
- * Loads what `reports.ts` builds from: the board's audit lines, the empty
+ * Loads what `rows.ts` builds from: the board's audit lines, the empty
  * seats, today's induction holds, savera's texts, and the department names
  * they print.
  *
@@ -11,8 +11,8 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { ReportKind, ReportRow, ShiftKind } from "@universe/contracts";
 
-import { boardAudit, type AuditLine } from "./board-audit";
-import { db, schema } from "./db/index";
+import { boardAudit, type AuditLine } from "../../board-audit";
+import { db, schema } from "../../db/index";
 import {
   equipmentNoOperatorRows,
   finalValidationRows,
@@ -24,8 +24,8 @@ import {
   type FtwText,
   type InductionHolder,
   type VacantSeat,
-} from "./reports";
-import { normalizeNik } from "./sources/nik";
+} from "./rows";
+import { normalizeNik } from "../../sources/nik";
 
 export type ReportData =
   /** The timeline names no deadline for this shift, so nobody can be judged. */

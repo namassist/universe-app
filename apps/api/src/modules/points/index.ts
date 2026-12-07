@@ -50,7 +50,7 @@ import {
   OperatorBreakdownSchema,
   operatorBreakdown,
 } from "./operator-breakdown";
-import { departmentsFor, reportDepartment } from "../../routes/reports";
+import { departmentsFor, reportDepartment } from "../report/service";
 import { ErrorSchema } from "../../libs/schemas";
 
 const forbidden = { code: "forbidden", message: "Akses ditolak" };
