@@ -3238,10 +3238,10 @@ that person. Decision: D17 in `apps/api/docs/design.md`.
   has no fixed criteria, so the admin only looks that the photo is not odd and
   is really that person (owner, 2026-12-07). Approving needs nothing more;
   rejecting needs the reason.
-- Code: `photo-submissions.ts`, `routes/photo-submissions.ts`, the `/photo`
-  routes in `routes/me.ts`, `notices/photo-decided.ts`. Web:
+- Code: `modules/notice/photos.ts`, `modules/notice/photo-submissions.ts`, the `/photo`
+  routes in `routes/me.ts`, `modules/notice/photo-decided.ts`. Web:
   `employee-photo-review.tsx`, `photo-review-rules.ts`. Tests:
-  `routes/photo-submissions.test.ts`, `push-text.test.ts`, web
+  `modules/notice/test/photo-submissions.test.ts`, `modules/notice/test/push-text.test.ts`, web
   `photo-review-rules.test.ts`.
 - Not built, on purpose: a rate limit on `POST /v1/me/photo` (the one-waiting
   rule already bounds the queue and the disk), and an image-content check (the

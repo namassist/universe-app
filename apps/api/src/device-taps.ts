@@ -32,7 +32,7 @@ import {
   type DeviceTap,
 } from "./sources/fingerprint";
 import { normalizeNik } from "./sources/nik";
-import { notify } from "./notify";
+import { notify } from "./modules/notice/service";
 import { registeredNiks } from "./registered-niks";
 
 /** The two questions a pass asks, injectable so the folding is tested dry. */
@@ -250,7 +250,7 @@ export async function collectOnce(
 
   /* Swept here rather than on a schedule of its own: collection already runs
      on a cadence, and a stage existing only to run one indexed delete would be
-     more machinery than the problem. The same bargain `notify.ts` strikes. */
+     more machinery than the problem. The same bargain `modules/notice/notify.ts` strikes. */
   if (result.stored)
     await db
       .delete(schema.deviceTaps)

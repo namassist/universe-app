@@ -262,7 +262,7 @@ pushed_at IS NULL RETURNING` before sending, so the `finger-second` stage
 - **Only an account that may still be told**: active and past its password
   change. A deactivated or reset account's phone may be in somebody else's
   hand. Every platform since 2026-12-04: an iOS token is an FCM token, and
-  FCM hands its message to APNs (the `apns` block in `push/fcm.ts`).
+  FCM hands its message to APNs (the `apns` block in `modules/notice/fcm.ts`).
 - **A regenerated board reconciles.** What each person was last told about
   each unit is compared with the new board: a seat still waiting for the
   second finger is taken back, one already shown is retracted with
@@ -277,8 +277,8 @@ pushed_at IS NULL RETURNING` before sending, so the `finger-second` stage
 ### Every notice after the seats (2026-12-04)
 
 The seven kinds the owner agreed (docs/prd.md, _The notices beyond the
-seat_) live under `src/notices/`, one module per kind, and are all written
-through `notices/announce.ts`: rows inserted `ON CONFLICT (dedupe_key) DO
+seat_) live in `src/modules/notice/`, one file per kind, and are all written
+through `modules/notice/announce.ts`: rows inserted `ON CONFLICT (dedupe_key) DO
 NOTHING`, only for employees with an active account, then `deliverDue`.
 `announce` never throws, and callers wrap their recipients query in
 `safely`, so a notice cannot fail the work it reports. Callers announce
@@ -300,7 +300,7 @@ NOTHING`, only for employees with an active account, then `deliverDue`.
 
 `announceBoard` reads only the `seat-*` rows when it reconciles, so a plan
 reminder naming the same unit is never taken for a seat. `pushText`
-(`notices/push-text.ts`) words every kind; `pushData` sends
+(`modules/notice/push-text.ts`) words every kind; `pushData` sends
 `{ id, kind, date, shift, unit }`.
 
 ## D14 — The phone reads what the walls and the Operations Center read
@@ -488,7 +488,7 @@ An account holds a default role (`users.role_id`) plus extras
   and rejected rows stay as the trail; rejected, replaced and withdrawn files
   are deleted.
 - **The same checks as the admin upload, plus the bytes**: `checkPhotoFile`
-  (`photo-submissions.ts`) refuses a wrong type or size, and a file whose magic
+  (`modules/notice/photos.ts`) refuses a wrong type or size, and a file whose magic
   bytes are not an image, before anything is written. The stored name is
   generated, as D7.
 - **The grant decides, never the NIK.** `/v1/employees/photo-submissions` and
@@ -502,7 +502,7 @@ An account holds a default role (`users.role_id`) plus extras
 - **Approval locks the employee row** (`FOR UPDATE`), writes the official
   column, deletes the replaced official file after the commit, then announces
   `photo-approved`. Rejection needs a reason (1–300, trimmed), deletes the file
-  and announces `photo-rejected`; both go through `notices/photo-decided.ts`
+  and announces `photo-rejected`; both go through `modules/notice/photo-decided.ts`
   and `announce`, so only a person with an active account is told.
 - **An admin's direct upload** (`POST /employees/:nik/photo`) is official at
   once and withdraws the person's pending submission and any rejection not yet

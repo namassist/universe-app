@@ -46,11 +46,11 @@ import {
   schema,
   type Transaction,
 } from "../db/index";
-import { safely } from "../notices/announce";
 import {
-  announcePlanChanges,
   type PlanChangeFact,
-} from "../notices/plan-changed";
+  announcePlanChanges,
+  safely,
+} from "../modules/notice/service";
 import { rosterDayInForce } from "../roster-in-force";
 import { localDate } from "../scheduler";
 import { normalizeNik } from "../sources/nik";
@@ -419,7 +419,7 @@ type PlanChange = {
  * pairing and its record commit or roll back together.
  *
  * `moved` collects the same changes for the people's notices
- * (`notices/plan-changed.ts`), which the caller announces only once the
+ * (`modules/notice/plan-changed.ts`), which the caller announces only once the
  * transaction has committed: a rolled-back write must tell nobody. Required,
  * so no PLAN write can forget to tell the people it moved.
  */

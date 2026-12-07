@@ -42,8 +42,7 @@ import { requireAuth } from "../plugins/auth";
 import { scopeWhere } from "../auth/scope";
 import { db, isUniqueViolation, schema } from "../db/index";
 import { reconcileInductionHolds } from "../induction-hold";
-import { safely } from "../notices/announce";
-import { announceRosterChanges } from "../notices/roster-changed";
+import { announceRosterChanges, safely } from "../modules/notice/service";
 import { rosterDayInForce } from "../roster-in-force";
 import { localDate } from "../scheduler";
 import {

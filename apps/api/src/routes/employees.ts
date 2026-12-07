@@ -49,7 +49,7 @@ import {
   pendingFileOf,
   removeQuietly,
   withdrawPending,
-} from "../photo-submissions";
+} from "../modules/notice/service";
 import {
   deletePhoto,
   MAX_PHOTO_BYTES,

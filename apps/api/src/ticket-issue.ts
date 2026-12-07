@@ -46,7 +46,7 @@ import {
   judgeFtw,
   type Readiness,
 } from "./readiness";
-import { activeNotices } from "./safety-notices";
+import { activeNotices } from "./modules/notice/service";
 import { stageTimeOf } from "./stage-time";
 import { ticketFor, type Seat, type TicketRole } from "./ticket-rules";
 import {

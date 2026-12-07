@@ -45,7 +45,10 @@ import { shiftGates, shiftGateTimes, type ShiftGateTimes } from "../stage-time";
 import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../libs/storage";
 import { pairingRefusal } from "./fleet-allocation";
 import { localDate } from "../scheduler";
-import { announceBoardNow, announcePlacementNow } from "../person-notify";
+import {
+  announceBoardNow,
+  announcePlacementNow,
+} from "../modules/notice/service";
 import { normalizeNik } from "../sources/nik";
 import {
   ActualAuditSchema,

@@ -35,11 +35,11 @@ import {
   planActorOf,
   recordPlanChanges,
 } from "./fleet-allocation";
-import { safely } from "../notices/announce";
 import {
-  announcePlanChanges,
   type PlanChangeFact,
-} from "../notices/plan-changed";
+  announcePlanChanges,
+  safely,
+} from "../modules/notice/service";
 import { ErrorSchema } from "../libs/schemas";
 
 type Reader = Pick<typeof db, "select">;

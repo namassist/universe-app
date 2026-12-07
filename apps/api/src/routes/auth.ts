@@ -32,7 +32,7 @@ import {
   setSessionRole,
 } from "../auth/session";
 import { onSiteNetwork } from "../auth/site-network";
-import { forgetSessionDevices } from "../push/devices";
+import { forgetSessionDevices } from "../modules/notice/service";
 import { db, schema } from "../db/index";
 import { clientIp } from "../libs/client-ip";
 import {

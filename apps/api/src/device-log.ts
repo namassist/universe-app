@@ -41,7 +41,7 @@ export async function recordDeviceRequest(input: {
     /* Swept here rather than on a schedule of its own: a sweep is one indexed
        delete and the writes are already rare outside the muster window, so a
        stage existing only to run it would be more machinery than the problem.
-       The same bargain `notify.ts` strikes. */
+       The same bargain `modules/notice/notify.ts` strikes. */
     await db
       .delete(schema.deviceRequests)
       .where(

@@ -19,7 +19,7 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../plugins/auth";
-import { hazardSentence, MAX_HAZARDS } from "../safety-notices";
+import { hazardSentence, MAX_HAZARDS } from "../modules/notice/service";
 import { invalidateDevice } from "../auth/principal";
 import {
   cookieAttributes,

@@ -37,13 +37,18 @@ import { env } from "./env";
 import { buildBoard, storeBoard } from "./allocation";
 import { reconcileInductionHolds } from "./induction-hold";
 import { runIngestWindow, type IngestKind } from "./ingest";
-import { notify } from "./notify";
+import {
+  announceBoardBuilt,
+  announceBoardFailed,
+  announceBoardNow,
+  announceFingerOpen,
+  announcePlanReminders,
+  announceSimperExpiries,
+  notify,
+  releaseDue,
+  safely,
+} from "./modules/notice/service";
 import { previousShift, settleShift } from "./modules/points/service";
-import { announceBoardNow, releaseDue } from "./person-notify";
-import { safely } from "./notices/announce";
-import { announceBoardBuilt, announceBoardFailed } from "./notices/board";
-import { announceFingerOpen } from "./notices/finger-open";
-import { announceSimperExpiries } from "./notices/simper";
 import { runRosterSync } from "./roster-sync";
 import { fingerInDeadline, ftwDeadline } from "./readiness";
 import {
@@ -82,7 +87,7 @@ const TICK_OFFSET_MS = 1_000;
 const CLAIM_TTL_SECONDS = 26 * 60 * 60;
 
 /**
- * When the day's SIMPER sweep runs (`notices/simper.ts`), in minutes since
+ * When the day's SIMPER sweep runs (`modules/notice/simper.ts`), in minutes since
  * midnight: 07:00, office hours, when the permit can be renewed. Not a stage
  * on the timeline: it gates nothing in the muster, and nobody plans around
  * it.
@@ -347,7 +352,7 @@ const allocate: Hook = async (dispatch) => {
       })
     );
     /* Each seated person with an account is told their seat: a holder now,
-       everybody else at the second finger (`person-notify.ts`). After the
+       everybody else at the second finger (`modules/notice/person-notify.ts`). After the
        shared notification, and never able to fail the stage. */
     await announceBoardNow(dispatch.date, shift);
   } catch (error) {
@@ -606,7 +611,7 @@ function settlePoints(dispatch: Dispatch): void {
 }
 
 /**
- * The evening's plan reminder (O3, `notices/plan-reminder.ts`): what the PLAN
+ * The evening's plan reminder (O3, `modules/notice/plan-reminder.ts`): what the PLAN
  * says for the **next start** of the stage's shift, to everybody rostered to
  * it. The only stage about a shift on another day, so it reads that shift's
  * start from the timeline rather than using its own date.
@@ -638,7 +643,6 @@ const planNotice: Hook = async (dispatch) => {
      `modules/mobile/service.ts`, which imports this module, and a static import would
      close that loop at load time. */
   void safely("plan-reminder", async () => {
-    const { announcePlanReminders } = await import("./notices/plan-reminder");
     return announcePlanReminders(date, shift);
   });
 };
@@ -762,7 +766,7 @@ export async function tick(now = new Date()): Promise<Dispatch[]> {
 /**
  * Once a day, from the first tick at or after `SIMPER_SWEEP_MINUTES`:
  * whoever's SIMPER has reached its next mark (30, 7, 3, 1 days) is told
- * (O6, `notices/simper.ts`). Detached and never throwing, as every notice
+ * (O6, `modules/notice/simper.ts`). Detached and never throwing, as every notice
  * is. Returns whether it ran, for the test.
  */
 export async function sweepSimper(now: Date): Promise<boolean> {

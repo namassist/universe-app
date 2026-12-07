@@ -18,7 +18,7 @@ import { Elysia } from "elysia";
 
 import { forgetOpsTraffic } from "../ops/metrics";
 import { redis } from "../libs/redis";
-import { notificationRoutes } from "./notifications";
+import { notificationRoutes } from "../modules/notice/index";
 import { OPS_COOKIE, opsRoutes } from "./ops";
 
 const app = new Elysia().use(opsRoutes).use(notificationRoutes);

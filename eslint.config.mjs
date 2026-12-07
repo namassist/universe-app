@@ -46,6 +46,8 @@ const LEGACY_DOMAIN_ROUTE_IMPORTS = [
   // personByNik, unitByCode, pairingRefusal live in routes/fleet-allocation
   // until the allocation module takes them (#73).
   "apps/api/src/modules/mobile/service.ts",
+  // peopleByIds lives in routes/fleet-allocation too (#73).
+  "apps/api/src/modules/notice/plan-reminder.ts",
 ];
 
 function apiModuleBoundaries() {
@@ -55,7 +57,11 @@ function apiModuleBoundaries() {
   return [
     {
       files: ["apps/api/src/**/*.ts"],
-      ignores: ["apps/api/src/app.ts", "apps/api/src/test/**"],
+      ignores: [
+        "apps/api/src/app.ts",
+        "apps/api/src/test/**",
+        "apps/api/src/**/*.test.ts",
+      ],
       ...restrict(MODULE_INTERNALS),
     },
     {
@@ -107,7 +113,8 @@ export default defineConfig([
   //     controller (`index.ts`, or a second controller such as
   //     `integration/clients.ts`) and never a file deeper in it. `app.ts`
   //     composes the controllers, and cross-feature tests under `src/test`
-  //     build the whole app, so both are exempt.
+  //     build the whole app and any test may mount a controller to drive it,
+  //     so those are exempt.
   //  2. Domain code (a module file that is neither a controller nor a test)
   //     does not import from `routes/`, which the modules are replacing.
   //

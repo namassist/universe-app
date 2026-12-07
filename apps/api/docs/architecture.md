@@ -24,6 +24,11 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    notice/       # index.ts (/v1/notifications), photo-submissions.ts; service.ts is what
+                  # the rest of the API takes; one file per person-notice kind, all written
+                  # through announce.ts (D14); person-notify.ts holds a person's seat notices
+                  # until the slip would print; photos.ts: a photo an employee sent (D17);
+                  # devices.ts, fcm.ts (push); safety-notices.ts; test/
     report/       # index.ts (/v1/reports), dashboard.ts (/v1/dashboard) + dashboard-analytics.ts;
                   # service.ts: which departments a caller may read; rows.ts builds the
                   # sheets, data.ts loads their inputs, export.ts writes the workbook; test/
@@ -50,9 +55,6 @@ src/
     password.ts   # hashing; verification bounded to four at once
     login-throttle.ts # per-address and per-account login budgets (D11)
     site-network.ts   # SITE_NETWORKS: whether an address is the site (D11)
-  photo-submissions.ts # a photo an employee sent: file checks, replace, withdraw (D17)
-  notices/      # one module per person-notice kind, all written through announce.ts (D14)
-  person-notify.ts # a person's seat notices, held until the slip would print (D14)
   push/
     fcm.ts        # FCM HTTP v1 sender, WebCrypto-signed JWT, off when unconfigured
     devices.ts    # phones registered for pushes, dropped at logout

@@ -21,7 +21,7 @@ import type { ShiftKind } from "@universe/contracts";
 
 import { db, schema } from "./db/index";
 import { env } from "./env";
-import { notify } from "./notify";
+import { notify } from "./modules/notice/service";
 import { renderTestSlip } from "./ticket-escpos";
 import { sendToPrinter, type PrintOutcome } from "./ticket-printer";
 
