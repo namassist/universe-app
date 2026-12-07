@@ -30,3 +30,17 @@ and never hand-edit `apps/api/drizzle/`.
 Also non-negotiable: every route declares `body`, `params`, and `response`
 schemas; all routes live under `/v1`; TypeBox schemas stay in `apps/api` and
 never leak into `@universe/contracts` (the browser bundle).
+
+## Where code goes
+
+Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
+
+- A feature lives in `src/modules/<feature>/`: `index.ts` (Elysia controller),
+  `model.ts` (TypeBox schemas), `service.ts` (plain functions), and `test/`.
+- Shared infrastructure goes in `src/libs/`, shared Elysia plugins in
+  `src/plugins/`. `db/` and `env.ts` stay where they are for now.
+- Import another module only through its `service.ts` or `model.ts`, never its
+  `index.ts`. Domain code never imports from a route.
+- The flat `src/routes/` and root files are being migrated one module per PR
+  (move and fix imports only; the OpenAPI diff must be empty). Put new code in
+  `modules/`, not in the old locations.
