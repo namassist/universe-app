@@ -1,7 +1,7 @@
 /**
  * Writing down what we asked a machine, and forgetting it after three days.
  *
- * Called by `sources/fingerprint.ts` on every request, success or failure, so
+ * Called by `modules/external-sources/fingerprint.ts` on every request, success or failure, so
  * that the record cannot disagree with what actually happened. The client has
  * no path that reaches a machine without coming through here.
  *

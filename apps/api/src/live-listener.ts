@@ -26,7 +26,7 @@ import {
   openLiveSession,
   type LiveSession,
   type OpenLive,
-} from "./sources/fingerprint-live";
+} from "./modules/external-sources/service";
 
 /** Three days, the same window `device_taps` keeps and for the same reason. */
 const KEEP_DAYS = 3;

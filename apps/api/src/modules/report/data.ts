@@ -25,7 +25,7 @@ import {
   type InductionHolder,
   type VacantSeat,
 } from "./rows";
-import { normalizeNik } from "../../sources/nik";
+import { normalizeNik } from "../external-sources/service";
 
 export type ReportData =
   /** The timeline names no deadline for this shift, so nobody can be judged. */

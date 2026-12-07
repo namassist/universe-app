@@ -38,8 +38,8 @@
 /// <reference path="./node-zklib.d.ts" />
 import ZKLib from "node-zklib";
 
-import { recordDeviceRequest } from "../device-log";
-import { env } from "../env";
+import { recordDeviceRequest } from "../../device-log";
+import { env } from "../../env";
 
 /*
  * The reference above is load-bearing, not decoration.

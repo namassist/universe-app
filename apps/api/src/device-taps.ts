@@ -13,7 +13,7 @@
  * thirty-second cadence would move tens of gigabytes a morning.
  *
  * **Nothing here writes to a machine.** The client it calls cannot — see the
- * guarantee in `sources/fingerprint.ts` and the test that enforces it — and
+ * guarantee in `modules/external-sources/fingerprint.ts` and the test that enforces it — and
  * every request either function makes is recorded in `device_requests`.
  *
  * Nothing downstream reads these taps yet. `finger_readings` is still written
@@ -27,11 +27,11 @@ import type { DeviceReportMoment } from "@universe/contracts";
 import { db, schema } from "./db/index";
 import { env } from "./env";
 import {
+  type DeviceTap,
   fetchAttLog,
   fetchLogCount,
-  type DeviceTap,
-} from "./sources/fingerprint";
-import { normalizeNik } from "./sources/nik";
+  normalizeNik,
+} from "./modules/external-sources/service";
 import { notify } from "./modules/notice/service";
 import { registeredNiks } from "./modules/roster/service";
 

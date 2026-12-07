@@ -21,7 +21,7 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { db, schema } from "../../../db/index";
 import { settleCorrectionsMadeDuring, syncRoster } from "../sync";
-import type { RosterSourceRow } from "../../../sources/unggul";
+import type { RosterSourceRow } from "../../external-sources/service";
 
 const tag = "ZZ Roster Sync";
 const FROM = "1999-05-01";

@@ -24,7 +24,7 @@ import { eq, inArray } from "drizzle-orm";
 
 import { collectOnce, forgetCounts, type DeviceClient } from "./device-taps";
 import { db, schema } from "./db/index";
-import type { DeviceTap } from "./sources/fingerprint";
+import type { DeviceTap } from "./modules/external-sources/service";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Tap ${uid()}`;

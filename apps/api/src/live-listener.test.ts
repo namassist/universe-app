@@ -24,7 +24,7 @@ import {
   startListening,
   stopListening,
 } from "./live-listener";
-import type { LiveTap, OpenLive } from "./sources/fingerprint-live";
+import type { LiveTap, OpenLive } from "./modules/external-sources/service";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Live ${uid()}`;

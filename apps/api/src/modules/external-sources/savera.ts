@@ -41,8 +41,8 @@
 
 import postgres from "postgres";
 
-import { env } from "../env";
-import type { SleepRule } from "../ftw-rules";
+import { env } from "../../env";
+import type { SleepRule } from "../../ftw-rules";
 
 export type FtwSourceRow = {
   /** Raw source NIK (`employees.code` in savera) — normalize before joining. */

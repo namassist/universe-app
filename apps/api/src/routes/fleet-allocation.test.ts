@@ -23,7 +23,7 @@ import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { deskShift } from "../current-shift";
 import { db, schema } from "../db/index";
 import { localDate } from "../scheduler";
-import { normalizeNik } from "../sources/nik";
+import { normalizeNik } from "../modules/external-sources/service";
 import { redis } from "../libs/redis";
 import { fleetAllocationRoutes } from "./fleet-allocation";
 

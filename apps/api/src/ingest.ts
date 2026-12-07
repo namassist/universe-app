@@ -19,15 +19,16 @@ import { db, schema } from "./db/index";
 import { env } from "./env";
 import { localDate } from "./scheduler";
 import { registeredNiks } from "./modules/roster/service";
-import { normalizeNik } from "./sources/nik";
-import { categoryOf, ruleSetOf, type RuleSet } from "./ftw-rules";
 import {
-  fetchFtwRows,
-  fetchSleepRules,
+  type FingerFetcher,
   type FtwFetcher,
   type SleepRulesFetcher,
-} from "./sources/savera";
-import { fetchFingerRows, type FingerFetcher } from "./sources/nakula";
+  fetchFingerRows,
+  fetchFtwRows,
+  fetchSleepRules,
+  normalizeNik,
+} from "./modules/external-sources/service";
+import { categoryOf, ruleSetOf, type RuleSet } from "./ftw-rules";
 
 export type SyncResult = {
   /** Rows the source returned. */

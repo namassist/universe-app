@@ -8,12 +8,12 @@
  * say.
  *
  * Needs nothing: parsing is pure.
- *   bun --env-file=.env test src/sources/fingerprint.test.ts
+ *   bun --env-file=.env test src/modules/external-sources/test/fingerprint.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { parseAttLog } from "./fingerprint";
+import { parseAttLog } from "../fingerprint";
 
 /** Captured verbatim, two IN rows and the OUT row, whitespace as sent. */
 const REAL = `<GetAttLogResponse>

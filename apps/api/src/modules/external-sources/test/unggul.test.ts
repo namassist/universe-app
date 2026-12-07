@@ -15,7 +15,7 @@
 
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 
-import { fetchRosterRows } from "./unggul";
+import { fetchRosterRows } from "../unggul";
 
 const realFetch = globalThis.fetch;
 

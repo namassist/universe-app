@@ -12,14 +12,14 @@
  * for it this file goes red.
  *
  * Needs nothing — it reads source text.
- *   bun --env-file=.env test src/sources/fingerprint-live.readonly.test.ts
+ *   bun --env-file=.env test src/modules/external-sources/test/fingerprint-live.readonly.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const modulePath = join(import.meta.dir, "fingerprint-live.ts");
+const modulePath = join(import.meta.dir, "../fingerprint-live.ts");
 
 /** The module's code, with its comments stripped: prose may name the danger. */
 const code = readFileSync(modulePath, "utf8")

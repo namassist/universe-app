@@ -49,7 +49,7 @@ import {
   announceBoardNow,
   announcePlacementNow,
 } from "../modules/notice/service";
-import { normalizeNik } from "../sources/nik";
+import { normalizeNik } from "../modules/external-sources/service";
 import {
   ActualAuditSchema,
   ActualBoardSchema,

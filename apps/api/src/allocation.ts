@@ -42,7 +42,7 @@ import {
   type AllocUnit,
 } from "./routes/fleet-allocation";
 import { localDate } from "./scheduler";
-import { normalizeNik } from "./sources/nik";
+import { normalizeNik } from "./modules/external-sources/service";
 import { classIn, simperClasses } from "./spare-class";
 
 export type BoardSlot = {

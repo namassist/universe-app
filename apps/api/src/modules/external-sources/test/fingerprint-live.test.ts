@@ -7,7 +7,7 @@
  * first.
  *
  * Needs nothing:
- *   bun --env-file=.env test src/sources/fingerprint-live.test.ts
+ *   bun --env-file=.env test src/modules/external-sources/test/fingerprint-live.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
@@ -18,7 +18,7 @@ import {
   readFrames,
   replyOf,
   wallClockOf,
-} from "./fingerprint-live";
+} from "../fingerprint-live";
 
 const frame = (command: number, sessionId: number, data: Buffer | string) =>
   createTCPHeader(command, sessionId, 0, data);

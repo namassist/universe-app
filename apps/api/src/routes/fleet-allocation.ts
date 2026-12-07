@@ -53,7 +53,7 @@ import {
 } from "../modules/notice/service";
 import { rosterDayInForce } from "../modules/roster/service";
 import { localDate } from "../scheduler";
-import { normalizeNik } from "../sources/nik";
+import { normalizeNik } from "../modules/external-sources/service";
 import {
   buildPlanTemplate,
   pairingConflicts,

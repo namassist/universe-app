@@ -16,12 +16,12 @@
  * as a machine that has gone off the site network.
  *
  * Needs Postgres, because every request is recorded like any other.
- *   bun --env-file=.env test src/sources/fingerprint-unreachable.test.ts
+ *   bun --env-file=.env test src/modules/external-sources/test/fingerprint-unreachable.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { fetchAttLog, fetchLogCount } from "./fingerprint";
+import { fetchAttLog, fetchLogCount } from "../fingerprint";
 
 /* Nothing listens here. Kept off the site's ranges so the test can never end
    up talking to real hardware. */

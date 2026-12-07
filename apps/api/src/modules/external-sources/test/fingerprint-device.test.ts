@@ -9,7 +9,7 @@
  * So this is the check to run before a rollout, and before adding a machine
  * whose firmware nobody has seen, rather than on every commit:
  *
- *   FINGERPRINT_TEST_IP=192.168.1.2 bun --env-file=.env test src/sources/fingerprint-device.test.ts
+ *   FINGERPRINT_TEST_IP=192.168.1.2 bun --env-file=.env test src/modules/external-sources/test/fingerprint-device.test.ts
  *
  * Read-only, like everything else here. It asks a machine what it holds and
  * how many; it changes nothing, and every request it makes is written to
@@ -18,7 +18,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { fetchAttLog, fetchLogCount } from "./fingerprint";
+import { fetchAttLog, fetchLogCount } from "../fingerprint";
 
 const ip = process.env.FINGERPRINT_TEST_IP;
 const comKey = Number(process.env.FINGERPRINT_TEST_COMKEY ?? "0");

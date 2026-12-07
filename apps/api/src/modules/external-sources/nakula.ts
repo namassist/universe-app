@@ -24,7 +24,7 @@
 
 import postgres from "postgres";
 
-import { env } from "../env";
+import { env } from "../../env";
 
 export type FingerSourceRow = {
   /** Raw source NIK — normalize before joining. */

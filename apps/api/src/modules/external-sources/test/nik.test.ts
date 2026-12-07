@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { normalizeNik } from "./nik";
+import { normalizeNik } from "../nik";
 
 describe("normalizeNik", () => {
   test("keeps a plain numeric NIK as-is", () => {

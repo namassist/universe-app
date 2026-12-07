@@ -21,7 +21,7 @@ import type { ShiftKind } from "@universe/contracts";
 import { boardAudit, type AuditLine } from "../../board-audit";
 import { db, schema } from "../../db/index";
 import { scoreShift } from "./rules";
-import { normalizeNik } from "../../sources/nik";
+import { normalizeNik } from "../external-sources/service";
 
 export type ShiftKey = { date: string; shift: ShiftKind };
 

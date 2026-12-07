@@ -17,14 +17,14 @@
  * first, and take it to whoever owns the attendance data.
  *
  * Needs nothing — it reads source text.
- *   bun --env-file=.env test src/sources/fingerprint.readonly.test.ts
+ *   bun --env-file=.env test src/modules/external-sources/test/fingerprint.readonly.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const clientPath = join(import.meta.dir, "fingerprint.ts");
+const clientPath = join(import.meta.dir, "../fingerprint.ts");
 
 /**
  * The client's **code**, with its comments stripped out.
@@ -104,7 +104,7 @@ describe("the library underneath cannot change without us noticing", () => {
    */
   test("node-zklib is pinned to an exact version", () => {
     const pkg = JSON.parse(
-      readFileSync(join(import.meta.dir, "../../package.json"), "utf8")
+      readFileSync(join(import.meta.dir, "../../../../package.json"), "utf8")
     ) as { dependencies?: Record<string, string> };
     const pinned = pkg.dependencies?.["node-zklib"];
     expect(pinned).toBeDefined();

@@ -24,6 +24,9 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    external-sources/ # read-only adapters (ADR-0007): nakula.ts (taps), savera.ts (FTW
+                  # verdicts), unggul.ts (roster), fingerprint*.ts (machines), nik.ts (NIK
+                  # normalisation, the cross-system join key); service.ts is the public face
     roster/       # index.ts (/v1/roster), corrections.ts, employees.ts (/v1/employees);
                   # service.ts: roster in force (in-force.ts), sync.ts, registered-niks.ts,
                   # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook; test/
@@ -54,10 +57,6 @@ src/
                   # (spreadsheet engine) and import-columns.ts; test/
   scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
   ingest.ts       # readiness sync engine: source → snapshot, ingest windows
-  sources/        # the two external readiness sources, read-only
-    nik.ts        # NIK normalization (the cross-system join key)
-    savera.ts     # FTW verdicts from saverawatch (company-filtered)
-    nakula.ts     # first-in/first-out taps from the raw tap log
   ops/
     session.ts    # Operations Center password sessions + login lockout
     metrics.ts    # per-request counters, slow/error lists, user activity (Redis)

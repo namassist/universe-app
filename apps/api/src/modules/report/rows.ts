@@ -20,7 +20,7 @@ import {
 } from "@universe/contracts";
 
 import type { AuditLine } from "../../board-audit";
-import { normalizeNik } from "../../sources/nik";
+import { normalizeNik } from "../external-sources/service";
 
 /** How the board names a unit's formation when it belongs to none. */
 const SUPPORT_FLEET_LABEL = "Fleet support";
