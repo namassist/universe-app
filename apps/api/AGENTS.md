@@ -44,3 +44,17 @@ Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
 - The flat `src/routes/` and root files are being migrated one module per PR
   (move and fix imports only; the OpenAPI diff must be empty). Put new code in
   `modules/`, not in the old locations.
+
+### Proving the contract did not change
+
+Every migration PR must show an empty OpenAPI diff:
+
+```bash
+cd apps/api
+bun run openapi:dump > /tmp/after.json   # needs apps/api/.env; starts no scheduler or prober
+diff docs/openapi-baseline.json /tmp/after.json && echo "contract unchanged"
+```
+
+`docs/openapi-baseline.json` is the document of the app before the migration
+began. Only a PR that is meant to change the contract refreshes it
+(`bun run openapi:dump --write`); a migration PR never does.
