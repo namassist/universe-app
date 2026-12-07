@@ -24,6 +24,8 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    fingerprint/  # index.ts (/v1/fingerprint-machines), monitoring-tap.ts; service.ts: model.ts
+                  # (booth health), prober.ts, device-log.ts, device-taps.ts, live-listener.ts; test/
     external-sources/ # read-only adapters (ADR-0007): nakula.ts (taps), savera.ts (FTW
                   # verdicts), unggul.ts (roster), fingerprint*.ts (machines), nik.ts (NIK
                   # normalisation, the cross-system join key); service.ts is the public face
@@ -171,7 +173,7 @@ is a 404.
 
 ## The prober
 
-`prober.ts` runs an interval (`PROBE_INTERVAL_SECONDS`, 30 s) — not a timeline
+`modules/fingerprint/prober.ts` runs an interval (`PROBE_INTERVAL_SECONDS`, 30 s) — not a timeline
 stage, because monitoring is continuous rather than deadline-driven. A full
 sweep of ~58 machines takes about 3.5 s, so the interval is chosen for how fast
 an outage should surface, not for cost. Each cycle TCP-connects to every active
@@ -185,7 +187,7 @@ never become slips, but probing the port every 30 s coincided with most booth
 printers swallowing their slips (2026-10-10), so the port is left to the slips.
 Both checks are injectable (`probe(ip, port)`, `ping(ip)`), so tests never
 touch a network. The two pools run one after the other so the concurrency bound
-is never doubled. `fingerprint-health.ts`
+is never doubled. `modules/fingerprint/model.ts`
 folds a machine and its printer into one verdict (`ready`, `unchecked`, `offline`,
 `printer_offline`, `printer_inactive`, `no_printer`) that the registry list and
 the wall both read.

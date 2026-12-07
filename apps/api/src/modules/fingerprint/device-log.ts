@@ -13,7 +13,7 @@
 
 import { lt, sql } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../db/index";
 
 /**
  * How long the record is worth keeping.

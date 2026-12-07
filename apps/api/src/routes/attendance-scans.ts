@@ -27,7 +27,7 @@ import {
 import { requireAuth } from "../plugins/auth";
 import { currentShift } from "../current-shift";
 import { db, schema } from "../db/index";
-import { ticketTapOf } from "../live-listener";
+import { ticketTapOf } from "../modules/fingerprint/service";
 import { normalizeNik } from "../modules/external-sources/service";
 import { shiftGates } from "../stage-time";
 import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../libs/storage";

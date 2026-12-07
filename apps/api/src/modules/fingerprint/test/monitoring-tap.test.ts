@@ -8,7 +8,7 @@
  * trying to work out how busy it was.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/monitoring-tap.test.ts
+ *   bun --env-file=.env test src/modules/fingerprint/test/monitoring-tap.test.ts
  */
 
 import {
@@ -22,10 +22,10 @@ import {
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { monitoringTapRoutes } from "./monitoring-tap";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { monitoringTapRoutes } from "../monitoring-tap";
 
 const app = new Elysia().use(monitoringTapRoutes);
 

@@ -57,9 +57,13 @@ import {
   shiftGates,
   stageTimeOf,
 } from "./stage-time";
-import { retimeListenWindow, runListenWindow } from "./live-listener";
+import {
+  collectOnce,
+  reportLogSizes,
+  retimeListenWindow,
+  runListenWindow,
+} from "./modules/fingerprint/service";
 import { runPrinterCheck } from "./printer-check";
-import { collectOnce, reportLogSizes } from "./device-taps";
 import { deriveDate } from "./derive";
 import { redis } from "./libs/redis";
 import { markSchedulerTick, recordStageRun } from "./ops/stage-log";

@@ -30,15 +30,15 @@
 
 import { and, eq } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { env } from "./env";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
 import {
   icmpPing,
   tcpReachable,
   ZK_PORT,
   type CheckStatus,
-} from "./libs/netcheck";
-import { redis } from "./libs/redis";
+} from "../../libs/netcheck";
+import { redis } from "../../libs/redis";
 
 /** Injectable so tests exercise the folding logic without a network. */
 export type Probe = (ip: string, port: number) => Promise<boolean>;

@@ -8,7 +8,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { boothHealth } from "./fingerprint-health";
+import { boothHealth } from "../model";
 
 const seen = new Date();
 const machineUp = { online: true, checkedAt: seen };

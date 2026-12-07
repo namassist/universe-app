@@ -19,7 +19,7 @@ import { devicesRoutes, displayRoutes } from "./routes/devices";
 import { runTextsRoutes, soundsRoutes } from "./routes/display-content";
 import { employeesRoutes } from "./modules/roster/employees";
 import { photoSubmissionRoutes } from "./modules/notice/photo-submissions";
-import { fingerprintMachineRoutes } from "./routes/fingerprint-machines";
+import { fingerprintMachineRoutes } from "./modules/fingerprint/index";
 import { printerRoutes } from "./routes/printers";
 import { reportRoutes } from "./modules/report/index";
 import { leaderboardRoutes } from "./modules/points/index";
@@ -31,7 +31,7 @@ import { notificationRoutes } from "./modules/notice/index";
 import { opsRoutes } from "./routes/ops";
 import { integrationClientRoutes } from "./modules/integration/clients";
 import { integrationRoutes } from "./modules/integration/index";
-import { monitoringTapRoutes } from "./routes/monitoring-tap";
+import { monitoringTapRoutes } from "./modules/fingerprint/monitoring-tap";
 import { ticketRoutes } from "./routes/tickets";
 import { fleetsRoutes } from "./modules/fleet/index";
 import {

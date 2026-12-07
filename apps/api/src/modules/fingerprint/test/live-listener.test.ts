@@ -7,13 +7,13 @@
  * screen. "Active" is the only switch: an active machine is Universe's.
  *
  * Needs the dev Postgres:
- *   bun --env-file=.env test src/live-listener.test.ts
+ *   bun --env-file=.env test src/modules/fingerprint/test/live-listener.test.ts
  */
 
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../../db/index";
 import {
   activeListens,
   retimeListenWindow,
@@ -23,8 +23,8 @@ import {
   ListenRefused,
   startListening,
   stopListening,
-} from "./live-listener";
-import type { LiveTap, OpenLive } from "./modules/external-sources/service";
+} from "../live-listener";
+import type { LiveTap, OpenLive } from "../../external-sources/service";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Live ${uid()}`;

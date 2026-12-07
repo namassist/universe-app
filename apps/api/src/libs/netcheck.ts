@@ -1,7 +1,7 @@
 /**
  * "Which of these booths is the problem?" — the on-demand network check.
  *
- * The prober (`prober.ts`) answers one question continuously: does port 4370
+ * The prober (`modules/fingerprint/prober.ts`) answers one question continuously: does port 4370
  * accept a connection. That is enough for the wall, and too little for the
  * technician walking to a booth, who wants what the site's `netcheck.sh`
  * prints: ping and both ports of the machine, ping and the raw port of its

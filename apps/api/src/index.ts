@@ -5,7 +5,7 @@
  */
 import { app } from "./app";
 import { env } from "./env";
-import { startProber } from "./prober";
+import { startProber } from "./modules/fingerprint/service";
 import { startScheduler } from "./scheduler";
 
 export { app };

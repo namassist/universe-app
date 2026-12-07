@@ -18,15 +18,15 @@
 
 import { eq, lt, sql } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { env } from "./env";
-import { deriveSoon } from "./derive";
-import { issueTicket } from "./ticket-issue";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
+import { deriveSoon } from "../../derive";
+import { issueTicket } from "../../ticket-issue";
 import {
   openLiveSession,
   type LiveSession,
   type OpenLive,
-} from "./modules/external-sources/service";
+} from "../external-sources/service";
 
 /** Three days, the same window `device_taps` keeps and for the same reason. */
 const KEEP_DAYS = 3;

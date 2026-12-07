@@ -3,17 +3,17 @@
  * an address that is not an address, and an address already claimed.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/fingerprint-machines.test.ts
+ *   bun --env-file=.env test src/modules/fingerprint/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { fingerprintMachineRoutes } from "./fingerprint-machines";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { fingerprintMachineRoutes } from "../index";
 
 const app = new Elysia().use(fingerprintMachineRoutes);
 

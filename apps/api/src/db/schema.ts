@@ -429,7 +429,7 @@ export const deviceUnits = pgTable(
  * constraint is what makes a duplicate a 409 instead of a silent second card
  * on the wall.
  *
- * The reachability columns are written only by the prober (`prober.ts`) and
+ * The reachability columns are written only by the prober (`modules/fingerprint/prober.ts`) and
  * read by everything else; no request path ever opens a socket to a machine.
  */
 /**

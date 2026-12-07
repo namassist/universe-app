@@ -5,7 +5,7 @@
  * under test is the folding of results into machine rows, not TCP itself.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/prober.test.ts
+ *   bun --env-file=.env test src/modules/fingerprint/test/prober.test.ts
  */
 
 import {
@@ -18,9 +18,9 @@ import {
 } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { probeOnce, type PingProbe, type Probe } from "./prober";
-import { redis } from "./libs/redis";
+import { db, schema } from "../../../db/index";
+import { probeOnce, type PingProbe, type Probe } from "../prober";
+import { redis } from "../../../libs/redis";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Prober ${uid()}`;

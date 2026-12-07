@@ -27,7 +27,7 @@
  * never calls; a function that exists can be called by the next person, and an
  * editor will offer it beside the one they meant.
  *
- * Every request made through this module is recorded — see `device-log.ts`.
+ * Every request made through this module is recorded — see `modules/fingerprint/device-log.ts`.
  * When somebody asks what we did to a machine at 11:42, the answer is a list.
  */
 
@@ -38,7 +38,7 @@
 /// <reference path="./node-zklib.d.ts" />
 import ZKLib from "node-zklib";
 
-import { recordDeviceRequest } from "../../device-log";
+import { recordDeviceRequest } from "../fingerprint/service";
 import { env } from "../../env";
 
 /*

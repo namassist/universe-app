@@ -9,7 +9,7 @@
  * however many times it ran, because every pull replays a machine's whole log.
  *
  * Needs the dev Postgres:
- *   bun --env-file=.env test src/device-taps.test.ts
+ *   bun --env-file=.env test src/modules/fingerprint/test/device-taps.test.ts
  */
 
 import {
@@ -22,9 +22,9 @@ import {
 } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { collectOnce, forgetCounts, type DeviceClient } from "./device-taps";
-import { db, schema } from "./db/index";
-import type { DeviceTap } from "./modules/external-sources/service";
+import { collectOnce, forgetCounts, type DeviceClient } from "../device-taps";
+import { db, schema } from "../../../db/index";
+import type { DeviceTap } from "../../external-sources/service";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Tap ${uid()}`;

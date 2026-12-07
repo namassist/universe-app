@@ -24,16 +24,16 @@
 import { eq, lt, sql } from "drizzle-orm";
 import type { DeviceReportMoment } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
-import { env } from "./env";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
 import {
   type DeviceTap,
   fetchAttLog,
   fetchLogCount,
   normalizeNik,
-} from "./modules/external-sources/service";
-import { notify } from "./modules/notice/service";
-import { registeredNiks } from "./modules/roster/service";
+} from "../external-sources/service";
+import { notify } from "../notice/service";
+import { registeredNiks } from "../roster/service";
 
 /** The two questions a pass asks, injectable so the folding is tested dry. */
 export type DeviceClient = {

@@ -40,7 +40,7 @@
 import ZKLibTCP, { type ZkSocket } from "node-zklib/zklibtcp";
 import { createTCPHeader, decodeRecordRealTimeLog52 } from "node-zklib/utils";
 
-import { recordDeviceRequest } from "../../device-log";
+import { recordDeviceRequest } from "../fingerprint/service";
 
 /** The binary protocol port. Fixed in firmware. */
 const ZK_PORT = 4370;

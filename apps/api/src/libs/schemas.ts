@@ -11,7 +11,7 @@
  * never used for anything a caller could use to pick its own privileges.
  */
 
-import { BOOTH_HEALTH } from "../fingerprint-health";
+import { BOOTH_HEALTH } from "../modules/fingerprint/model";
 import { NOT_ALLOCATED_REASONS } from "../not-allocated";
 import { t } from "elysia";
 import {
@@ -1762,7 +1762,7 @@ export const FingerprintMachineSchema = t.Object({
     })
   ),
   /**
-   * Whether a tap here becomes a slip (`fingerprint-health.ts`): the machine
+   * Whether a tap here becomes a slip (`modules/fingerprint/model.ts`): the machine
    * answering is not enough when its printer does not.
    */
   health: t.UnionEnum(BOOTH_HEALTH),

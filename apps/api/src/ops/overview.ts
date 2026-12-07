@@ -15,7 +15,7 @@
 import { asc, count, desc, eq, inArray, max, sql } from "drizzle-orm";
 
 import { db, pingDb, schema } from "../db/index";
-import { activeListens } from "../live-listener";
+import { activeListens } from "../modules/fingerprint/service";
 import { pingRedis } from "../libs/redis";
 import { localDate } from "../scheduler";
 import {

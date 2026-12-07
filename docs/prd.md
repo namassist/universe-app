@@ -2418,7 +2418,7 @@ runs intermittently.
   to the slips. No `ping` on the server leaves a printer unchecked rather than
   calling it dead.
 - **A booth's health** is one verdict, computed in the API
-  (`fingerprint-health.ts`) and shown the same on the registry page and the
+  (`modules/fingerprint/model.ts`) and shown the same on the registry page and the
   wall: **Siap** (machine and printer both answer), **Offline** (machine
   down), **Printer mati** (printer down), **Printer nonaktif** (printer
   switched off in the registry — tickets are never sent to it) and **Tanpa
