@@ -202,7 +202,7 @@ export const en: Dict = {
   photoReject: "Reject",
   photoApprovedT: "Photo approved",
   photoRejectedT: "Photo rejected",
-  photoClose: "Close",
+  photoBack: "Back to employee list",
   rppLabel: "Rows per page",
   pgPrev: "Previous page",
   pgNext: "Next page",

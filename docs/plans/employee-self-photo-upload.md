@@ -94,8 +94,9 @@ check each reader has to remember.
 
 ### Web (`apps/web`)
 
-Employees menu gets a "Foto menunggu verifikasi" view with a count badge. The
-review dialog shows the current photo beside the submitted one and Setujui /
+Employees menu gets a "Verifikasi Foto" button with a count badge, beside "Tambah
+Karyawan", that opens a page of its own (`/employees/photos`, owner, 2026-12-07;
+first built as a dialog). The page shows the current photo beside the submitted one and Setujui /
 Tolak (reason required). No checklist: the SOP has no fixed criteria, the admin
 only looks that the photo is not odd and is really that person (owner,
 2026-12-07). Uses `components/ui/*`
@@ -110,7 +111,7 @@ handover note in `docs/handover/`.
 
 1. `packages/contracts`: status enum, notice kinds.
 2. `apps/api`: schema + migration; failing tests, then routes and notices.
-3. `apps/web`: queries, review view and dialog, pure logic tests.
+3. `apps/web`: queries, review page, pure logic tests.
 4. Docs, in the same change: `docs/prd.md`, `apps/api/docs/schema.md` and
    `design.md`, `docs/domain-map.md` if a rule it names moves, and a
    `docs/handover` note for the mobile team.

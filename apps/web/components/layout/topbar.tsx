@@ -137,6 +137,7 @@ export function Topbar() {
   let cur = slug && isMenuSlug(slug) ? menuLabel(t, slug) : "";
   const sub = pathname.split("/")[2];
   if (slug === "employees" && sub === "new") cur = t.efTitleAdd;
+  else if (slug === "employees" && sub === "photos") cur = t.photoReviewTitle;
   else if (slug === "employees" && sub) cur = t.navEmployees;
   else if (slug === "roster-data" && sub === "upload") cur = t.navR1;
   else if (slug === "roster-data" && sub === "detail") cur = t.rdDetailTitle;

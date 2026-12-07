@@ -200,7 +200,7 @@ export const id = {
   photoReject: "Tolak",
   photoApprovedT: "Foto disetujui",
   photoRejectedT: "Foto ditolak",
-  photoClose: "Tutup",
+  photoBack: "Kembali ke daftar karyawan",
   rppLabel: "Baris per halaman",
   pgPrev: "Halaman sebelumnya",
   pgNext: "Halaman berikutnya",

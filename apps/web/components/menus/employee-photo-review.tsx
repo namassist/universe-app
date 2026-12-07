@@ -1,8 +1,9 @@
 "use client";
 
 import * as React from "react";
+import { notFound, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImageOff, ScanFace } from "lucide-react";
+import { ArrowLeft, ImageOff } from "lucide-react";
 
 import { errorMessage } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
@@ -16,17 +17,12 @@ import {
   type PhotoSubmissionItem,
 } from "@/lib/queries/photo-submissions";
 import { cn } from "@/lib/utils";
+import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogIcon,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/input";
+import { PageTitle, Panel } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
 
 import { cleanReason, nextAfter } from "./photo-review-rules";
@@ -55,7 +51,7 @@ function Portrait({
       <figcaption className="text-xs font-semibold text-(--text-secondary)">
         {label}
       </figcaption>
-      <div className="grid aspect-[3/4] max-h-[min(40dvh,340px)] w-full place-items-center overflow-hidden rounded-card bg-(--fill-subtle)">
+      <div className="grid aspect-[3/4] max-h-[min(44dvh,380px)] w-full place-items-center overflow-hidden rounded-card bg-(--fill-subtle)">
         {src ? (
           // Keyed on the source so the previous person's face is never left
           // on screen while the next one loads.
@@ -88,13 +84,11 @@ type Queue = { total: number; items: PhotoSubmissionItem[] };
 function ReviewPane({
   current,
   busy,
-  onClose,
   onApprove,
   onReject,
 }: {
   current: PhotoSubmissionItem;
   busy: boolean;
-  onClose: () => void;
   onApprove: () => void;
   onReject: (reason: string) => void;
 }) {
@@ -103,52 +97,47 @@ function ReviewPane({
   const trimmed = cleanReason(reason);
 
   return (
-    <>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-semibold">{current.name}</span>
-          <Badge variant="info">{current.positionName}</Badge>
-          <span className="text-xs text-(--text-tertiary)">
-            {t.photoReviewSent} {new Date(current.submittedAt).toLocaleString()}
-          </span>
-        </div>
-
-        <p className="text-sm text-(--text-secondary)">{t.photoReviewHint}</p>
-
-        <div className="flex gap-4">
-          <Portrait
-            src={current.hasOfficialPhoto ? currentPhotoUrl(current) : null}
-            alt={`${t.photoReviewCurrent}: ${current.name}`}
-            label={t.photoReviewCurrent}
-            emptyLabel={t.photoReviewNoCurrent}
-          />
-          <Portrait
-            src={submissionPhotoUrl(current)}
-            alt={`${t.photoReviewNew}: ${current.name}`}
-            label={t.photoReviewNew}
-            emptyLabel={t.photoReviewNoCurrent}
-          />
-        </div>
-
-        <Field
-          label={t.photoRejectReason}
-          htmlFor="photo-reject-reason"
-          helper={t.photoRejectHint}
-        >
-          <Textarea
-            id="photo-reject-reason"
-            rows={2}
-            maxLength={REASON_MAX}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </Field>
+    <div className="flex min-w-0 flex-1 flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">{current.name}</span>
+        <Badge variant="info">{current.positionName}</Badge>
+        <span className="text-xs text-(--text-tertiary)">
+          {t.photoReviewSent} {new Date(current.submittedAt).toLocaleString()}
+        </span>
       </div>
 
-      <DialogActions className="w-full">
-        <Button variant="ghost" className="mr-auto" onClick={onClose}>
-          {t.photoClose}
-        </Button>
+      <p className="text-sm text-(--text-secondary)">{t.photoReviewHint}</p>
+
+      <div className="flex gap-4">
+        <Portrait
+          src={current.hasOfficialPhoto ? currentPhotoUrl(current) : null}
+          alt={`${t.photoReviewCurrent}: ${current.name}`}
+          label={t.photoReviewCurrent}
+          emptyLabel={t.photoReviewNoCurrent}
+        />
+        <Portrait
+          src={submissionPhotoUrl(current)}
+          alt={`${t.photoReviewNew}: ${current.name}`}
+          label={t.photoReviewNew}
+          emptyLabel={t.photoReviewNoCurrent}
+        />
+      </div>
+
+      <Field
+        label={t.photoRejectReason}
+        htmlFor="photo-reject-reason"
+        helper={t.photoRejectHint}
+      >
+        <Textarea
+          id="photo-reject-reason"
+          rows={2}
+          maxLength={REASON_MAX}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Field>
+
+      <div className="flex justify-end gap-2">
         <Button
           variant="destructive"
           disabled={!trimmed || busy}
@@ -159,21 +148,23 @@ function ReviewPane({
         <Button disabled={busy} onClick={onApprove}>
           {t.photoApprove}
         </Button>
-      </DialogActions>
-    </>
+      </div>
+    </div>
   );
 }
 
 /**
  * The admin's queue of photos employees sent from the phone, one decision at
- * a time. Nothing here changes a photo until "Setujui": a photo nobody has looked at
- * never reaches a wall or a card. Mounted only while open, so
- * a reopened dialog starts clean.
+ * a time, on a page of its own (`/employees/photos`). Nothing here changes a
+ * photo until "Setujui": a photo nobody has looked at never reaches a wall or
+ * a card.
  */
-export function PhotoReviewDialog({ onClose }: { onClose: () => void }) {
+export function EmployeePhotoReview() {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
+  const { access } = useRole();
+  const router = useRouter();
   const queue = useQuery(photoSubmissionsQueryOptions());
   const items = React.useMemo(() => queue.data?.items ?? [], [queue.data]);
 
@@ -229,20 +220,20 @@ export function PhotoReviewDialog({ onClose }: { onClose: () => void }) {
       queryClient.invalidateQueries({ queryKey: photoSubmissionsKey }),
   });
 
-  return (
-    <Dialog
-      open
-      onClose={onClose}
-      labelledBy="photo-review-t"
-      className="w-[min(980px,100%)]"
-    >
-      <DialogIcon>
-        <ScanFace />
-      </DialogIcon>
-      <DialogTitle id="photo-review-t">{t.photoReviewTitle}</DialogTitle>
-      <DialogBody>{t.photoReviewSub}</DialogBody>
+  /* Presentation only — the API refuses every photo route without `manage` on
+     this menu regardless of what renders here. */
+  if (access("employees") !== "manage") notFound();
 
-      <div className="mt-4 flex min-h-0 flex-1 gap-4 overflow-hidden max-md:flex-col">
+  return (
+    <div className="flex flex-col gap-6">
+      <PageTitle title={t.photoReviewTitle} sub={t.photoReviewSub}>
+        <Button variant="ghost" onClick={() => router.push("/employees")}>
+          <ArrowLeft />
+          {t.photoBack}
+        </Button>
+      </PageTitle>
+
+      <Panel>
         {queue.isError && !queue.data ? (
           <p role="alert" className="text-sm text-(--color-danger-text)">
             {t.photoReviewLoadErr}
@@ -255,10 +246,10 @@ export function PhotoReviewDialog({ onClose }: { onClose: () => void }) {
             {queue.isPending ? "…" : t.photoReviewEmpty}
           </p>
         ) : (
-          <>
+          <div className="flex gap-6 max-md:flex-col">
             <ul
               aria-label={t.photoReviewTitle}
-              className="flex max-h-60 w-full flex-none flex-col gap-1 overflow-y-auto md:max-h-none md:w-[260px]"
+              className="flex max-h-60 w-full flex-none flex-col gap-1 overflow-y-auto md:max-h-none md:w-[280px]"
             >
               {items.map((item) => (
                 <li key={item.nik}>
@@ -284,47 +275,36 @@ export function PhotoReviewDialog({ onClose }: { onClose: () => void }) {
             </ul>
 
             {current ? (
-              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                <ReviewPane
-                  key={`${current.nik}:${current.submittedAt}`}
-                  current={current}
-                  busy={decide.isPending}
-                  onClose={onClose}
-                  onApprove={() =>
-                    decide.mutate({
-                      action: "approve",
-                      nik: current.nik,
-                      name: current.name,
-                      next: nextAfter(items, current.nik),
-                    })
-                  }
-                  onReject={(reason) =>
-                    decide.mutate({
-                      action: "reject",
-                      nik: current.nik,
-                      name: current.name,
-                      reason,
-                      next: nextAfter(items, current.nik),
-                    })
-                  }
-                />
-              </div>
+              <ReviewPane
+                key={`${current.nik}:${current.submittedAt}`}
+                current={current}
+                busy={decide.isPending}
+                onApprove={() =>
+                  decide.mutate({
+                    action: "approve",
+                    nik: current.nik,
+                    name: current.name,
+                    next: nextAfter(items, current.nik),
+                  })
+                }
+                onReject={(reason) =>
+                  decide.mutate({
+                    action: "reject",
+                    nik: current.nik,
+                    name: current.name,
+                    reason,
+                    next: nextAfter(items, current.nik),
+                  })
+                }
+              />
             ) : (
               <p className="text-sm text-(--text-secondary)">
                 {t.photoReviewPick}
               </p>
             )}
-          </>
+          </div>
         )}
-      </div>
-
-      {current ? null : (
-        <DialogActions className="justify-start">
-          <Button variant="ghost" onClick={onClose}>
-            {t.photoClose}
-          </Button>
-        </DialogActions>
-      )}
-    </Dialog>
+      </Panel>
+    </div>
   );
 }

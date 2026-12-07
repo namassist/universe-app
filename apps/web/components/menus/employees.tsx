@@ -60,8 +60,6 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
-import { PhotoReviewDialog } from "./employee-photo-review";
-
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -102,7 +100,6 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const [status, setStatus] = React.useState("");
   const [departmentId, setDepartmentId] = React.useState("");
   const [delTarget, setDelTarget] = React.useState<EmployeeRow | null>(null);
-  const [reviewing, setReviewing] = React.useState(false);
 
   React.useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q), SEARCH_DEBOUNCE_MS);
@@ -198,10 +195,23 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.navEmployees} sub={t.empSub}>
         {canW ? (
-          <Button onClick={() => router.push(`${base}/new`)}>
-            <Plus />
-            {t.empAdd}
-          </Button>
+          <div className="flex gap-2">
+            {/* A page of its own, as the import is: the queue and the two
+                photos side by side need the room. The badge is the count of
+                photos waiting. */}
+            <Button
+              variant="secondary"
+              onClick={() => router.push(`${base}/photos`)}
+            >
+              <ScanFace />
+              {t.photoReviewBtn}
+              {waiting > 0 ? <Badge variant="warning">{waiting}</Badge> : null}
+            </Button>
+            <Button onClick={() => router.push(`${base}/new`)}>
+              <Plus />
+              {t.empAdd}
+            </Button>
+          </div>
         ) : null}
       </PageTitle>
 
@@ -242,15 +252,6 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               <option value="standby">{t.stStandby}</option>
               <option value="nonaktif">{t.stNonaktif}</option>
             </Select>
-            {canW ? (
-              <Button variant="secondary" onClick={() => setReviewing(true)}>
-                <ScanFace />
-                {t.photoReviewBtn}
-                {waiting > 0 ? (
-                  <Badge variant="warning">{waiting}</Badge>
-                ) : null}
-              </Button>
-            ) : null}
             <Button variant="secondary" onClick={exportSheet}>
               <Download />
               {t.export}
@@ -389,10 +390,6 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           />
         </PanelFoot>
       </Panel>
-
-      {canW && reviewing ? (
-        <PhotoReviewDialog onClose={() => setReviewing(false)} />
-      ) : null}
 
       <Dialog
         open={!!delTarget}

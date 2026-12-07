@@ -3231,8 +3231,11 @@ that person. Plan: `docs/plans/employee-self-photo-upload.md`.
 | `POST /v1/employees/:nik/photo/submission/approve` | `employees` + `manage` | the submission becomes the official photo; the old file is deleted                                                                      |
 | `POST /v1/employees/:nik/photo/submission/reject`  | `employees` + `manage` | body `{ reason }`; the file is deleted                                                                                                  |
 
-- **Web**: Employees → "Verifikasi Foto" (with the waiting count). The dialog
-  shows the current photo beside the new one. There is no checklist: the SOP
+- **Web**: Employees → "Verifikasi Foto" (with the waiting count), a button
+  beside "Tambah Karyawan" that opens a page of its own, `/employees/photos`
+  (owner, 2026-12-07; first built as a dialog), with a way back to the list. It
+  needs `employees` + `manage` (a page for anybody else is a 404). The queue
+  is on the left and the current photo sits beside the new one. There is no checklist: the SOP
   has no fixed criteria, so the admin only looks that the photo is not odd and
   is really that person (owner, 2026-12-07). Approving needs nothing more;
   rejecting needs the reason.
