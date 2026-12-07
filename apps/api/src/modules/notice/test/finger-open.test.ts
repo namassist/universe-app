@@ -3,7 +3,7 @@
  * who has an account, operators and Pengawas alike (docs/prd.md, Mobile app
  * → Notifications on the phone; O8, P2).
  *
- *   bun --env-file=.env test src/notices/finger-open.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/finger-open.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

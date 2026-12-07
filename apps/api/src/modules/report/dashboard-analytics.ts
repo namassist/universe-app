@@ -22,7 +22,7 @@ import { sql } from "drizzle-orm";
 import type { ShiftKind } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
-import { takesPartInAllocation } from "../../fleet-scope";
+import { takesPartInAllocation } from "../allocation/service";
 import { ftwObligedWhere } from "../readiness/service";
 import { FTW_PASS_CATEGORY, FTW_PASS_DECISION } from "../readiness/model";
 import { unitCategory } from "../fleet/service";

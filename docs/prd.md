@@ -1133,7 +1133,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   column stopped being empty is exactly the accident it exists to prevent.
 - **The cost that remains, accepted knowingly.** An active unit the import
   never names is not allocated and is not reported idle either — it goes quiet
-  rather than loudly empty. This is the failure `allocation.ts` was rewritten
+  rather than loudly empty. This is the failure `modules/allocation/allocation.ts` was rewritten
   to escape once before, when a PLAN-driven board hid nine of fifteen units.
   What answers it is the no-fleet entry: the units are listed, in Fleet
   Setting, where someone deciding formations is already looking.
@@ -1209,8 +1209,8 @@ until someone pressed Sync at 07:07 — although they were on time.
   seats stayed at 269 of 281. Vinsensius did not reach EX4011: Simon Bota
   holds the same class and tapped first. Counted across types instead, six
   rear dumps would have reshuffled on cross-type rank alone.
-- Code: `spare-class.ts` (`simperClasses`, `classIn`), used by `allocation.ts`
-  and `plan-generate.ts`.
+- Code: `modules/allocation/spare-class.ts` (`simperClasses`, `classIn`), used by `modules/allocation/allocation.ts`
+  and `modules/allocation/plan-generate.ts`.
 
 ### The board's audit table — shipped
 
@@ -2027,7 +2027,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     before narrowing, and the choice resets when date, shift or department
     changes.
   - **Induction Operators** (owner, 2026-10-30): everyone on standby for
-    today's induction, the first day back from leave (`induction-hold.ts`).
+    today's induction, the first day back from leave (`modules/allocation/induction-hold.ts`).
     The rule is the employee register's _Standby · Induksi_ badge (an open
     hold, on someone still `standby`), narrowed to holds for today. An
     admin who set them back to `aktif` drops off the list. The badge also
@@ -2047,7 +2047,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     from the morning board on; the sheet is pulled between about 06:00 and
     10:00.
 - **The per-shift reports are built on the board's audit lines**
-  (`board-audit.ts`), the same lines the Actual tab's audit table shows, extracted from that route so a sheet and the
+  (`modules/allocation/board-audit.ts`), the same lines the Actual tab's audit table shows, extracted from that route so a sheet and the
   screen cannot name a different outcome for one operator. The readiness
   columns are therefore read as they stand now, not as the engine saw them.
 - **A board that was never generated is said, not shown as empty.** The three
@@ -2085,7 +2085,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   `superadmin` has it (`manage`) by reconciliation. Read-only.
   A period of points per operator, ranked, on one board per unit type plus
   an _All units_ board.
-- **Points are scored from the board's audit lines** (`board-audit.ts`), the
+- **Points are scored from the board's audit lines** (`modules/allocation/board-audit.ts`), the
   same lines as the audit table and the per-shift reports, so the three never
   name a different outcome for one operator. Scoring is `modules/points/rules.ts`;
   the values are `POINTS` in `@universe/contracts` (`points.ts`).

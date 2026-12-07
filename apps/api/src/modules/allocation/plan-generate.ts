@@ -32,11 +32,8 @@ import {
   type ShiftKind,
 } from "@universe/contracts";
 
-import {
-  FA_PLAN_MAX_OPS,
-  pairingRefusal,
-  type AllocPerson,
-} from "./routes/fleet-allocation";
+import { pairingRefusal, type AllocPerson } from "./lookups";
+import { FA_PLAN_MAX_OPS } from "./plan";
 import { classIn, type SimperClasses } from "./spare-class";
 
 /** The hour the night shift's Generate begins, site-local. */

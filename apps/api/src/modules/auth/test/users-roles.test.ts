@@ -7,7 +7,7 @@
  * user count, for deletion, for narrowing its scope — and taking a role away
  * takes effect on the next request of a session acting as it.
  *
- *   bun --env-file=.env test src/routes/users-roles.test.ts
+ *   bun --env-file=.env test src/modules/auth/test/users-roles.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

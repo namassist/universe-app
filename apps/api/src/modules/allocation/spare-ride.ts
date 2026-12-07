@@ -11,7 +11,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { ShiftKind } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../db/index";
 
 export type SpareRide = {
   /** Vehicle codes, in the order Fleet Setting listed them. */

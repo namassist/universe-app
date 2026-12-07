@@ -6,7 +6,7 @@
  * does not exist, a person already driving something else, and a shift whose
  * deadline nobody configured.
  *
- *   bun --env-file=.env test src/routes/fleet-actual.test.ts
+ *   bun --env-file=.env test src/modules/allocation/test/actual.test.ts
  */
 
 import {
@@ -30,15 +30,15 @@ import {
   createSession,
   DEVICE_COOKIE,
   SESSION_COOKIE,
-} from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { stageTimeOf } from "../modules/muster/service";
+} from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { stageTimeOf } from "../../muster/service";
 import {
   ensurePhotoDir,
   PHOTO_CACHE_CONTROL,
   photoPath,
-} from "../libs/storage";
+} from "../../../libs/storage";
 import {
   fleetActualRoutes,
   groupIntoFleets,
@@ -46,7 +46,7 @@ import {
   planSlots,
   spareCrewOf,
   type WallSlot,
-} from "./fleet-actual";
+} from "../actual";
 
 /** The site's clock (the deploy's `TZ`), for a test that needs its day. */
 const SITE_TZ = "Asia/Makassar";

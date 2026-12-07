@@ -33,10 +33,9 @@ import {
   type UpcomingDay,
 } from "./card";
 import { personShifts } from "../mobile/service";
-import { notAllocatedReason } from "../../not-allocated";
+import { notAllocatedReason, spareRideOf } from "../allocation/service";
 import { rosterDayInForce } from "../roster/service";
 import type { IdCardSchema } from "../../libs/schemas";
-import { spareRideOf } from "../../spare-ride";
 import { boardExists, firstTapsOf, seatsOf } from "./issue";
 import { unitIdentitiesByCode } from "../fleet/service";
 

@@ -3,7 +3,7 @@
  * a person: whatever the role, these routes answer about the caller's own NIK
  * and nobody else's, so there is nothing for a grant to widen.
  *
- *   bun --env-file=.env test src/routes/me.test.ts
+ *   bun --env-file=.env test src/modules/auth/test/me.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

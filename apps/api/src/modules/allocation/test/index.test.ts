@@ -5,7 +5,7 @@
  * operator, and two operators per unit. The Day/Night pair rule was dropped
  * from the PLAN on 2026-09-23, and standby operators and inactive units are
  * admitted to it — the engine, not the plan, is what refuses them a seat. Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/fleet-allocation.test.ts
+ *   bun --env-file=.env test src/modules/allocation/test/index.test.ts
  */
 
 import {
@@ -19,12 +19,12 @@ import {
 import { Elysia } from "elysia";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { deskShift, localDate } from "../modules/muster/service";
-import { db, schema } from "../db/index";
-import { normalizeNik } from "../modules/external-sources/service";
-import { redis } from "../libs/redis";
-import { fleetAllocationRoutes } from "./fleet-allocation";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { deskShift, localDate } from "../../muster/service";
+import { db, schema } from "../../../db/index";
+import { normalizeNik } from "../../external-sources/service";
+import { redis } from "../../../libs/redis";
+import { fleetAllocationRoutes } from "../index";
 
 const app = new Elysia().use(fleetAllocationRoutes);
 

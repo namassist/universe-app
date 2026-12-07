@@ -12,7 +12,7 @@
  * exactly the bug, and it is the shape a hardcoded string always has.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/units-delete.test.ts
+ *   bun --env-file=.env test src/modules/fleet/test/units-delete.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

@@ -1,7 +1,7 @@
 /**
  * What the phone is told about a unit beyond its code: class, type, the kind
  * the type is drawn as, brand and model. Needs the dev Postgres:
- *   bun --env-file=.env test src/unit-identity.test.ts
+ *   bun --env-file=.env test src/modules/fleet/test/unit-identity.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

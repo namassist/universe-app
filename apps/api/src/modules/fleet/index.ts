@@ -30,7 +30,12 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 
-import { currentSpareRide } from "../../spare-ride";
+import {
+  currentSpareRide,
+  isFleetConfigured,
+  isNotFleetConfigured,
+  takesPartInAllocation,
+} from "../allocation/service";
 import {
   FLEET_MAX_UNITS,
   FLEET_MIN_UNITS,
@@ -42,11 +47,6 @@ import {
 
 import { requireAuth } from "../../plugins/auth";
 import { db, isUniqueViolation, schema } from "../../db/index";
-import {
-  isFleetConfigured,
-  isNotFleetConfigured,
-  takesPartInAllocation,
-} from "../../fleet-scope";
 import {
   buildTemplate,
   validateFleetWorkbook,
@@ -284,7 +284,7 @@ async function applyUnitFacts(
            Until 2026-09-05 the flag was written only for support rows, which
            left a repaired unit rejoining a fleet marked broken for as long as
            no file ever listed it outside one again — and allocation excludes
-           broken machines (`allocation.ts`), so it silently got no operator
+           broken machines (`modules/allocation/allocation.ts`), so it silently got no operator
            while Fleet Setting listed it under its fleet. Nothing reported
            that: it was simply absent from the board. */
         breakdown: false,
@@ -358,7 +358,7 @@ const distinct = (ids: string[]) => [...new Set(ids)];
  *
  * This entry is **not allocated.** It exists so a machine cannot drop out of
  * allocation unnoticed, which is a question about visibility rather than a
- * second scope for the engine — see `fleet-scope.ts`.
+ * second scope for the engine — see `modules/allocation/fleet-scope.ts`.
  */
 async function noFleetUnits() {
   const transport = alias(schema.units, "nofleet_transport");

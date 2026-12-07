@@ -8,8 +8,8 @@ import {
   type GenerateHolder,
   type GenerateSpare,
   type GenerateUnit,
-} from "./plan-generate";
-import type { SimperClasses } from "./spare-class";
+} from "../plan-generate";
+import type { SimperClasses } from "../spare-class";
 
 const TODAY = "2026-10-30";
 

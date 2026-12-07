@@ -32,17 +32,13 @@ import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
-import { rosterDayInForce } from "./modules/roster/service";
+import { db, schema } from "../../db/index";
+import { rosterDayInForce } from "../roster/service";
 import { takesPartInAllocation } from "./fleet-scope";
-import { judge, shiftIn, type Readiness } from "./modules/readiness/model";
-import {
-  pairingRefusal,
-  type AllocPerson,
-  type AllocUnit,
-} from "./routes/fleet-allocation";
-import { localDate } from "./modules/muster/service";
-import { normalizeNik } from "./modules/external-sources/service";
+import { judge, shiftIn, type Readiness } from "../readiness/model";
+import { pairingRefusal, type AllocPerson, type AllocUnit } from "./lookups";
+import { localDate } from "../muster/service";
+import { normalizeNik } from "../external-sources/service";
 import { classIn, simperClasses } from "./spare-class";
 
 export type BoardSlot = {

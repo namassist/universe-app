@@ -41,9 +41,9 @@ import {
   type RosterCode,
 } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
-import { env } from "./env";
-import { rosterDayInForce } from "./modules/roster/service";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
+import { rosterDayInForce } from "../roster/service";
 
 export type InductionHoldResult = {
   held: number;

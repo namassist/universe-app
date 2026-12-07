@@ -21,7 +21,7 @@ import {
 } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import type { AuditLine, AuditRow } from "../../../board-audit";
+import type { AuditLine, AuditRow } from "../../allocation/service";
 import { db, schema } from "../../../db/index";
 import {
   pointRows,

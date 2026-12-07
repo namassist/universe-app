@@ -10,7 +10,7 @@
  * and this table persists and is read again later by anyone with the menu.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/notifications.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/index.test.ts
  */
 
 import {

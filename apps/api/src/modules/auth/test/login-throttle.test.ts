@@ -4,7 +4,7 @@
  * outside the site, so somebody on the internet can wear out an account's
  * budget from outside but never lock its owner out at the muster.
  *
- *   bun --env-file=.env test src/auth/login-throttle.test.ts
+ *   bun --env-file=.env test src/modules/auth/test/login-throttle.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

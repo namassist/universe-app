@@ -2,7 +2,7 @@
  * A SIMPER running out: told at 30, 7, 3 and 1 day before, once each
  * (docs/prd.md, Mobile app → Notifications on the phone; O6).
  *
- *   bun --env-file=.env test src/notices/simper.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/simper.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

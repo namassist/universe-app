@@ -4,17 +4,17 @@
  * newest first.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/fleet-allocation-history.test.ts
+ *   bun --env-file=.env test src/modules/allocation/test/history.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { fleetAllocationRoutes } from "./fleet-allocation";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { fleetAllocationRoutes } from "../index";
 
 const app = new Elysia().use(fleetAllocationRoutes);
 

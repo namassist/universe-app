@@ -7,7 +7,7 @@
  * be re-created by the person walking up to the login form. Each of those looks
  * exactly like a successful login until you check the users table.
  *
- *   bun --env-file=.env test src/routes/auth.test.ts
+ *   bun --env-file=.env test src/modules/auth/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

@@ -69,7 +69,7 @@ export type FtwListRow = {
    * Null when the NIK matches no employee.
    */
   employeeStatus: EmployeeStatus | null;
-  /** Standby because the system held them for induction (`induction-hold.ts`). */
+  /** Standby because the system held them for induction (`modules/allocation/induction-hold.ts`). */
   inductionHold: boolean;
 };
 

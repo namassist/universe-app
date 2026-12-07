@@ -2,12 +2,12 @@
  * Why somebody is not in the running for a unit, worded once for the
  * operator's Home and a scanned card.
  *
- *   bun test src/not-allocated.test.ts
+ *   bun test src/modules/allocation/test/model.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { notAllocatedReason } from "./not-allocated";
+import { notAllocatedReason } from "../model";
 
 describe("why somebody is not allocated", () => {
   test("an active employee in an allocated position is allocatable", () => {

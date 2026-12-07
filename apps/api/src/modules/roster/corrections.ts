@@ -41,7 +41,7 @@ import type { RosterCode, SessionPrincipal } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
 import { db, isUniqueViolation, schema } from "../../db/index";
-import { reconcileInductionHolds } from "../../induction-hold";
+import { reconcileInductionHolds } from "../allocation/service";
 import { announceRosterChanges, safely } from "../notice/service";
 import { rosterDayInForce } from "./in-force";
 import { localDate } from "../muster/service";

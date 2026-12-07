@@ -4,7 +4,7 @@
  * on 2026-12-05: the board is "final validasi", and the plan points at the
  * ticket, which only the FTW and finger gates give.
  *
- *   bun test src/notices/push-text.test.ts
+ *   bun test src/modules/notice/test/push-text.test.ts
  */
 
 import { describe, expect, test } from "bun:test";

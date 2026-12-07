@@ -34,7 +34,7 @@ import {
   type Transaction,
 } from "../../db/index";
 import { env } from "../../env";
-import { takesPartInAllocation } from "../../fleet-scope";
+import { takesPartInAllocation } from "../allocation/service";
 import { redis } from "../../libs/redis";
 import { nextSoundCue } from "./sound-cue";
 import {

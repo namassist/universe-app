@@ -13,7 +13,7 @@ import { eq, inArray } from "drizzle-orm";
 
 import { db, schema } from "../../../db/index";
 import { boardFacts, planFacts, standing, withdrawnFacts } from "../service";
-import { personByNik } from "../../../routes/fleet-allocation";
+import { personByNik } from "../../allocation/service";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji MyShift ${uid()}`;

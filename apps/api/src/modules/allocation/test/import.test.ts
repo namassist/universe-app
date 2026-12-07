@@ -7,7 +7,7 @@
  * in fleet-allocation-default.test.ts.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/fleet-allocation-import.test.ts
+ *   bun --env-file=.env test src/modules/allocation/test/import.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -16,12 +16,12 @@ import ExcelJS from "exceljs";
 import { inArray } from "drizzle-orm";
 import type { PlanImportPreview } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { localDate } from "../modules/muster/service";
-import { redis } from "../libs/redis";
-import { fleetAllocationRoutes } from "./fleet-allocation";
-import { snapshotPlanDefault } from "./plan-default-snapshot";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { localDate } from "../../muster/service";
+import { redis } from "../../../libs/redis";
+import { fleetAllocationRoutes } from "../index";
+import { snapshotPlanDefault } from "../default-snapshot";
 
 const app = new Elysia().use(fleetAllocationRoutes);
 

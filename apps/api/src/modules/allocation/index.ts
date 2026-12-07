@@ -28,39 +28,35 @@ import {
   rosterCodeKind,
   rosterShift,
   type PlanDefaultInfo,
-  type PlanHistoryAction,
-  type PlanHistorySource,
   type PlanImportPreview,
   type PlanResetEntry,
   type PlanResetSkipped,
   type RosterCode,
   type UnitStatus,
 } from "@universe/contracts";
-
-import { requireAuth } from "../plugins/auth";
-import { deskShift, localDate } from "../modules/muster/service";
+import { requireAuth } from "../../plugins/auth";
+import { deskShift, localDate } from "../muster/service";
 import {
   db,
   isForeignKeyViolation,
   isUniqueViolation,
   schema,
-  type Transaction,
-} from "../db/index";
+} from "../../db/index";
 import {
   type PlanChangeFact,
   announcePlanChanges,
   safely,
-} from "../modules/notice/service";
-import { rosterDayInForce } from "../modules/roster/service";
-import { normalizeNik } from "../modules/external-sources/service";
+} from "../notice/service";
+import { rosterDayInForce } from "../roster/service";
+import { normalizeNik } from "../external-sources/service";
 import {
   buildPlanTemplate,
   pairingConflicts,
   validatePlanWorkbook,
   type ParsedPlanRow,
   type PlanCatalogues,
-} from "./fleet-allocation-import";
-import { MAX_IMPORT_BYTES } from "../modules/master/service";
+} from "./import";
+import { MAX_IMPORT_BYTES } from "../master/service";
 import {
   ErrorSchema,
   PlanDefaultInfoSchema,
@@ -70,13 +66,22 @@ import {
   PlanResetPreviewSchema,
   PlanResetResultSchema,
   UnitStatusSchema,
-} from "../libs/schemas";
-import { statusOf } from "../modules/fleet/service";
-
-export const FA_PLAN_MAX_OPS = 2;
-
-/** The advisory-lock key that serialises Reset, Generate and the default import. */
-export const PLAN_DEFAULT_LOCK = 7_300_001;
+} from "../../libs/schemas";
+import { statusOf } from "../fleet/service";
+import {
+  pairingRefusal,
+  personByNik,
+  type AllocPerson,
+  type AllocUnit,
+  unitByCode,
+} from "./lookups";
+import {
+  FA_PLAN_MAX_OPS,
+  PLAN_DEFAULT_LOCK,
+  planActorOf,
+  recordPlanChanges,
+  skillNamesByEmployee,
+} from "./plan";
 
 const digger = alias(schema.units, "leader_unit");
 
@@ -304,37 +309,6 @@ function allocatablePeople(includeStandby = false) {
     .orderBy(asc(schema.employees.name));
 }
 
-/**
- * employeeId → the SIMPER code *names* they hold, sorted.
- *
- * Names rather than ids because this leaves for a screen, and one query rather
- * than one per operator: the spare pool is the whole allocatable workforce.
- */
-export async function skillNamesByEmployee(
-  employeeIds: string[]
-): Promise<Map<string, string[]>> {
-  const map = new Map<string, string[]>();
-  if (!employeeIds.length) return map;
-  const rows = await db
-    .select({
-      employeeId: schema.employeeSkills.employeeId,
-      name: schema.simperCodes.name,
-    })
-    .from(schema.employeeSkills)
-    .innerJoin(
-      schema.simperCodes,
-      eq(schema.simperCodes.id, schema.employeeSkills.simperCodeId)
-    )
-    .where(inArray(schema.employeeSkills.employeeId, employeeIds))
-    .orderBy(asc(schema.simperCodes.name));
-  for (const row of rows) {
-    const list = map.get(row.employeeId) ?? [];
-    list.push(row.name);
-    map.set(row.employeeId, list);
-  }
-  return map;
-}
-
 type SlotHolder = {
   employeeId: string;
   nik: string;
@@ -392,204 +366,6 @@ const unitNotFound = {
   code: "unit_not_found",
   message: "Unit tidak ditemukan",
 };
-
-/** Whoever made a PLAN change, as the history keeps them. */
-type PlanActor = { id: string; name: string } | null;
-
-/* A device session never reaches a write route (the macro refuses it), so a
-   null actor only ever means "not a person" rather than "unknown". */
-export const planActorOf = (principal: {
-  kind: string;
-  id: string;
-  name: string;
-}): PlanActor =>
-  principal.kind === "user" ? { id: principal.id, name: principal.name } : null;
-
-type PlanChange = {
-  unitId: string;
-  employeeId: string;
-  nik: string;
-  name: string;
-  action: PlanHistoryAction;
-};
-
-/**
- * Appends to `fleet_plan_history`, inside the caller's transaction — so a
- * pairing and its record commit or roll back together.
- *
- * `moved` collects the same changes for the people's notices
- * (`modules/notice/plan-changed.ts`), which the caller announces only once the
- * transaction has committed: a rolled-back write must tell nobody. Required,
- * so no PLAN write can forget to tell the people it moved.
- */
-export async function recordPlanChanges(
-  tx: Transaction,
-  changes: PlanChange[],
-  source: Exclude<PlanHistorySource, "migration">,
-  actor: PlanActor,
-  moved: PlanChangeFact[]
-) {
-  if (!changes.length) return;
-  moved.push(
-    ...changes.map(({ employeeId, unitId, action }) => ({
-      employeeId,
-      unitId,
-      action,
-    }))
-  );
-  await tx.insert(schema.fleetPlanHistory).values(
-    changes.map((change) => ({
-      ...change,
-      source,
-      actorUserId: actor?.id ?? null,
-      actorName: actor?.name ?? null,
-    }))
-  );
-}
-
-/**
- * A unit as eligibility needs it, by code.
- *
- * Active only by default — a ticket or a board is about machines in service.
- * The PLAN passes `includeInactive` (owner, 2026-09-23): a machine out for
- * repair is still one somebody will crew when it returns, and planning that is
- * the point of the plan.
- */
-export async function unitByCode(code: string, includeInactive = false) {
-  const [unit] = await db
-    .select({
-      id: schema.units.id,
-      code: schema.units.code,
-      simperCodeId: schema.units.simperCodeId,
-      simperCodeName: schema.simperCodes.name,
-      departmentId: schema.units.departmentId,
-      departmentName: schema.departments.name,
-    })
-    .from(schema.units)
-    .leftJoin(
-      schema.simperCodes,
-      eq(schema.simperCodes.id, schema.units.simperCodeId)
-    )
-    .leftJoin(
-      schema.departments,
-      eq(schema.departments.id, schema.units.departmentId)
-    )
-    .where(
-      and(
-        eq(schema.units.code, code),
-        ...(includeInactive ? [] : [eq(schema.units.active, true)])
-      )
-    )
-    .limit(1);
-  return unit;
-}
-
-export type AllocUnit = NonNullable<Awaited<ReturnType<typeof unitByCode>>>;
-
-/** An operator as eligibility needs them, by NIK. */
-/** A person as the pairing rules read them: one shape for every reader. */
-const peopleQuery = () =>
-  db
-    .select({
-      id: schema.employees.id,
-      nik: schema.employees.nik,
-      name: schema.employees.name,
-      statusValue: schema.employees.status,
-      departmentId: schema.employees.departmentId,
-      simperExp: schema.employees.simperExp,
-      positionName: schema.positions.name,
-      fleetAllocation: schema.positions.fleetAllocation,
-    })
-    .from(schema.employees)
-    .innerJoin(
-      schema.positions,
-      eq(schema.positions.id, schema.employees.positionId)
-    );
-
-export async function personByNik(nik: string) {
-  const [person] = await peopleQuery()
-    .where(eq(schema.employees.nik, nik))
-    .limit(1);
-  return person;
-}
-
-/** `personByNik` for many, by employee id. */
-export async function peopleByIds(ids: string[]) {
-  if (!ids.length) return [];
-  return peopleQuery().where(inArray(schema.employees.id, ids));
-}
-
-export type AllocPerson = NonNullable<Awaited<ReturnType<typeof personByNik>>>;
-
-/**
- * The eligibility rules, worded once — and *only* once.
- *
- * Pure, over data the caller has already loaded, because there are now two
- * kinds of caller with opposite shapes. The single-slot route and the
- * spreadsheet import ask about one pairing and are happy to fetch as they go
- * (`refusePairing` below wraps this for them). The allocation engine asks
- * about vacancies × spares — thousands of pairings in one pass — and a query
- * per question would be an N+1 in the one code path that runs against the
- * clock, minutes before a bus leaves.
- *
- * The alternative was a second copy of the rules written for bulk. Two
- * implementations of one rule drift, and the drift shows up as an operator who
- * may be paired by hand but never by the engine, which reads as a bug in
- * neither place.
- *
- * Returns the refusal message, or null when the pairing is sound.
- *
- * The message names the *unit's* requirement and nothing about the person
- * (owner, 2026-09-02). Every caller already has them: the picker dialog puts
- * the name in the first column of the same row, the import report carries `nik`
- * and `emp` as their own fields beside the issue, and the single-slot route
- * answers a supervisor who chose that operator a second earlier. Repeating it
- * inside the sentence only widened a badge that has to sit in a table cell.
- *
- * Short for the same reason. The advice these used to end with — "tandai
- * posisinya di master Posisi", "perpanjang dulu" — is a thing to do about the
- * refusal rather than the refusal itself, and it was being read in a place with
- * no room for it.
- */
-export function pairingRefusal(
-  unit: AllocUnit,
-  person: AllocPerson,
-  facts: {
-    /** Whether the person holds the unit's required SIMPER code. */
-    holdsCode: boolean;
-    /** Site-local today, for the SIMPER expiry comparison. */
-    today: string;
-    /**
-     * Whether this is the standing PLAN rather than a seat on a board.
-     *
-     * The plan records an intention — who holds which machine when both are
-     * in service — so it admits a `standby` operator (owner, 2026-09-23):
-     * somebody on light duty keeps their unit on paper, and the engine, which
-     * draws only from `aktif`, is what leaves the seat empty on the day. A
-     * board, a ticket and a manual intervention are about today and keep the
-     * stricter rule.
-     */
-    planning?: boolean;
-  }
-): string | null {
-  /* `nonaktif` is refused everywhere: they have left. `standby` is refused on
-     a board and allowed in the plan — see `facts.planning`. */
-  if (
-    person.statusValue === "nonaktif" ||
-    (!facts.planning && person.statusValue !== "aktif")
-  )
-    return `Karyawan berstatus ${person.statusValue} — hanya karyawan aktif yang masuk alokasi`;
-  if (!person.fleetAllocation)
-    return `Posisi "${person.positionName}" tidak masuk alokasi fleet`;
-  if (unit.departmentId && person.departmentId !== unit.departmentId)
-    return `Beda departemen — unit ini milik "${unit.departmentName}"`;
-  if (unit.simperCodeId) {
-    if (!facts.holdsCode) return `Tidak punya SIMPER "${unit.simperCodeName}"`;
-    if (person.simperExp !== null && person.simperExp < facts.today)
-      return `SIMPER kedaluwarsa ${person.simperExp}`;
-  }
-  return null;
-}
 
 /**
  * `pairingRefusal` for one PLAN pairing, fetching the SIMPER fact it needs.

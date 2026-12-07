@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import type { AuditLine, AuditRow } from "../../../board-audit";
+import type { AuditLine, AuditRow } from "../../allocation/service";
 import {
   equipmentNoOperatorRows,
   finalValidationRows,

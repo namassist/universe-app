@@ -2,7 +2,7 @@
  * The employees the Users form suggests while an admin types a NIK or an
  * email: who matches, in what order, how many, and what each carries.
  *
- *   bun --env-file=.env test src/routes/users-suggestions.test.ts
+ *   bun --env-file=.env test src/modules/auth/test/users-suggestions.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

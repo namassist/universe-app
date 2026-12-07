@@ -5,7 +5,7 @@
  * Worded from the same reading the app's "Unit saya" makes before the board
  * exists (`standing`, plan phase), so the two can never say different things.
  *
- *   bun --env-file=.env test src/notices/plan-reminder.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/plan-reminder.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

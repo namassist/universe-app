@@ -34,8 +34,11 @@ import { env } from "../../env";
 // Circular on paper (ingest uses localDate from here) — harmless in practice:
 // both sides only reach through the binding inside function bodies, never at
 // module init.
-import { buildBoard, storeBoard } from "../../allocation";
-import { reconcileInductionHolds } from "../../induction-hold";
+import {
+  buildBoard,
+  reconcileInductionHolds,
+  storeBoard,
+} from "../allocation/service";
 import {
   type IngestKind,
   deriveDate,
@@ -222,7 +225,7 @@ function timeOfDay(at: Date): string {
 
 /**
  * The first day back from leave, put on standby before anything reads status
- * (`induction-hold.ts`). Run after each roster pull and again right before each
+ * (`modules/allocation/induction-hold.ts`). Run after each roster pull and again right before each
  * board, so the board never depends on when the pull was scheduled.
  *
  * Never fatal: a board built without the holds seats somebody who should be at

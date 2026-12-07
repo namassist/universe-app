@@ -3,7 +3,7 @@
  * and only about days still ahead (docs/prd.md, Mobile app → Notifications
  * on the phone; O7).
  *
- *   bun --env-file=.env test src/notices/roster-changed.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/roster-changed.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

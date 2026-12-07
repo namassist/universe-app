@@ -24,6 +24,11 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    allocation/   # index.ts (/v1/fleet-allocation), generate.ts (plan), import.ts, priority.ts,
+                  # actual.ts (the board); service.ts: allocation.ts (the seat), board-audit.ts,
+                  # fleet-scope.ts, induction-hold.ts, lookups.ts (unit / person / pairing),
+                  # spare-ride.ts; plan.ts (recording a PLAN change); model.ts (pure
+                  # not-allocated reasons); plan-generate.ts, board-card-facts.ts; test/
     muster/       # index.ts (/v1/timeline), devices.ts (walls: /v1/devices, /v1/display),
                   # display-content.ts (run texts, sounds); service.ts: scheduler.ts (in-process
                   # scheduled jobs: timeline stages → hooks), stage-time.ts, current-shift.ts,

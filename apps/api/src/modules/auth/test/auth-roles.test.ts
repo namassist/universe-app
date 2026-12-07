@@ -8,7 +8,7 @@
  * does not hold is never granted, that permissions follow the *active* role and
  * nothing else, and that a role taken away ends the session acting as it.
  *
- *   bun --env-file=.env test src/routes/auth-roles.test.ts
+ *   bun --env-file=.env test src/modules/auth/test/auth-roles.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { clockOf, latestPlacements, placedAtOf } from "./board-card-facts";
+import { clockOf, latestPlacements, placedAtOf } from "../board-card-facts";
 
 const at = (iso: string) => new Date(iso);
 

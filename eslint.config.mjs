@@ -54,15 +54,7 @@ const NO_ROUTES = {
  * Domain files of migrated modules that still import a route because the
  * code they need has not moved yet. Remove each entry when its module does.
  */
-const LEGACY_DOMAIN_ROUTE_IMPORTS = [
-  // personByNik, unitByCode, pairingRefusal live in routes/fleet-allocation
-  // until the allocation module takes them (#73).
-  "apps/api/src/modules/mobile/service.ts",
-  // peopleByIds lives in routes/fleet-allocation too (#73).
-  "apps/api/src/modules/notice/plan-reminder.ts",
-  // personByNik again (#73).
-  "apps/api/src/modules/ticket/issue.ts",
-];
+const LEGACY_DOMAIN_ROUTE_IMPORTS = [];
 
 function apiModuleBoundaries() {
   const restrict = (patterns) => ({

@@ -24,9 +24,9 @@
 import { eq, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../plugins/auth";
-import { db, schema } from "../db/index";
-import { ErrorSchema, AllocationPrioritySchema } from "../libs/schemas";
+import { requireAuth } from "../../plugins/auth";
+import { db, schema } from "../../db/index";
+import { ErrorSchema, AllocationPrioritySchema } from "../../libs/schemas";
 
 /**
  * Every (class, code) pair the active register actually holds, with its rank.

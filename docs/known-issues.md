@@ -151,7 +151,7 @@ Now covered by `fleet_actual_fleets`: the board carries its own copy of its
 formations, written by `storeBoard` from what Fleet Setting said at generate
 time, and every reader groups by that copy. Pinned by `allocation.test.ts`
 ("keeps the formation after Fleet Setting disbands it") and
-`routes/fleet-actual.test.ts` ("a board whose formation was disbanded
+`modules/allocation/test/actual.test.ts` ("a board whose formation was disbanded
 afterwards"). Boards generated before the change keep no formation and are left
 that way — the record was never written, and borrowing today's is what the
 defect was.

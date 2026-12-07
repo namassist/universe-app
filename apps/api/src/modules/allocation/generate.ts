@@ -16,9 +16,9 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import type { RosterCode, ShiftKind } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import { db, isLockConflict, isUniqueViolation, schema } from "../db/index";
-import { takesPartInAllocation } from "../fleet-scope";
+import { requireAuth } from "../../plugins/auth";
+import { db, isLockConflict, isUniqueViolation, schema } from "../../db/index";
+import { takesPartInAllocation } from "./fleet-scope";
 import {
   generateShiftAt,
   generateToken,
@@ -26,21 +26,17 @@ import {
   type GenerateOutcome,
   type GenerateSpare,
   type GenerateUnit,
-} from "../plan-generate";
-import { rosterDayInForce } from "../modules/roster/service";
-import { simperClasses } from "../spare-class";
-import { localDate } from "../modules/muster/service";
-import {
-  PLAN_DEFAULT_LOCK,
-  planActorOf,
-  recordPlanChanges,
-} from "./fleet-allocation";
+} from "./plan-generate";
+import { rosterDayInForce } from "../roster/service";
+import { simperClasses } from "./spare-class";
+import { localDate } from "../muster/service";
+import { PLAN_DEFAULT_LOCK, planActorOf, recordPlanChanges } from "./plan";
 import {
   type PlanChangeFact,
   announcePlanChanges,
   safely,
-} from "../modules/notice/service";
-import { ErrorSchema } from "../libs/schemas";
+} from "../notice/service";
+import { ErrorSchema } from "../../libs/schemas";
 
 type Reader = Pick<typeof db, "select">;
 

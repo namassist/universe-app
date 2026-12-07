@@ -2,7 +2,7 @@
  * Writing a person's notices and pushing them, the one way every new kind
  * does it (docs/prd.md, Mobile app → Notifications on the phone).
  *
- *   bun --env-file=.env test src/notices/announce.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/announce.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

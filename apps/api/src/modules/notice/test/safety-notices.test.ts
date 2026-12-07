@@ -6,7 +6,7 @@
  * stops, and that the ticker gets one sentence rather than eight fragments.
  *
  * Needs the dev Postgres:
- *   bun --env-file=.env test src/safety-notices.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/safety-notices.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

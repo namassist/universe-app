@@ -19,8 +19,8 @@ import {
 import { and, eq, inArray, sql } from "drizzle-orm";
 import type { EmployeeStatus, RosterCode } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
-import { reconcileInductionHolds } from "./induction-hold";
+import { db, schema } from "../../../db/index";
+import { reconcileInductionHolds } from "../induction-hold";
 
 const tag = "ZZ Induction Hold";
 

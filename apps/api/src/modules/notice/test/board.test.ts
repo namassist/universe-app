@@ -7,7 +7,7 @@
  * manage it (owner, 2026-12-04). A Superadmin who also holds the Pengawas
  * role is told; one who holds only Superadmin is not.
  *
- *   bun --env-file=.env test src/notices/board.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/board.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

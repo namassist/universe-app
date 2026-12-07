@@ -8,7 +8,7 @@
  * operation. Both are asserted here, because both are destructive.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/fleets-import.test.ts
+ *   bun --env-file=.env test src/modules/fleet/test/fleets-import.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

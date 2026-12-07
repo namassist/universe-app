@@ -6,7 +6,7 @@
  * keep apart from anything else in the database. The commit writes for every
  * empty unit, so those tests run only against the test database.
  *
- *   bun test src/routes/fleet-allocation-generate.test.ts
+ *   bun test src/modules/allocation/test/generate.test.ts
  */
 
 import {
@@ -26,12 +26,12 @@ import {
   type RosterCode,
 } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
 import { generateShiftAt } from "../plan-generate";
-import { redis } from "../libs/redis";
-import { localDate } from "../modules/muster/service";
-import { planGenerateRoutes } from "./fleet-allocation-generate";
+import { redis } from "../../../libs/redis";
+import { localDate } from "../../muster/service";
+import { planGenerateRoutes } from "../generate";
 
 const app = new Elysia().use(planGenerateRoutes);
 

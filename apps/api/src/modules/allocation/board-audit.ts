@@ -19,13 +19,13 @@ import { alias } from "drizzle-orm/pg-core";
 import { shiftCode, type ShiftKind } from "@universe/contracts";
 
 import { candidates } from "./allocation";
-import { db, schema } from "./db/index";
+import { db, schema } from "../../db/index";
 import {
   fingerInDeadline,
   ftwDeadline,
   type Readiness,
-} from "./modules/readiness/model";
-import { skillNamesByEmployee } from "./routes/fleet-allocation";
+} from "../readiness/model";
+import { skillNamesByEmployee } from "./plan";
 
 /**
  * The order the lines read their decisions in: the seats that were filled,

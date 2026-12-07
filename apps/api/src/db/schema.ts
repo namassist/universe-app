@@ -1236,7 +1236,7 @@ export const employees = pgTable(
     /* When an admin last changed the record — the form (skills included), the
        photo, or an import that changed the row. Set by those writers, not by
        `$onUpdate`: the system's own status flips for an induction hold
-       (`induction-hold.ts`) are not an edit, and must not reshuffle the
+       (`modules/allocation/induction-hold.ts`) are not an edit, and must not reshuffle the
        register, which reads most recently edited first (owner, 2026-12-02).
        Rows older than the column carry the migration's time, so the list
        breaks the tie on `created_at`. */

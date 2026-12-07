@@ -4,7 +4,7 @@
  * through the real routes: the employee's side (`/me/photo`) and the admin's
  * (`/employees/photo-submissions`, `/employees/:nik/photo/submission/*`).
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/photo-submissions.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/photo-submissions.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

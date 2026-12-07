@@ -15,9 +15,8 @@
 import type { PlanReminderParams, ShiftKind } from "@universe/contracts";
 
 import { planFacts, standing } from "../mobile/service";
-import { notAllocatedReason } from "../../not-allocated";
+import { notAllocatedReason, peopleByIds } from "../allocation/service";
 import type { PushSender } from "./person-notify";
-import { peopleByIds } from "../../routes/fleet-allocation";
 import { announce, type Announced } from "./announce";
 import { rosteredTo } from "./finger-open";
 

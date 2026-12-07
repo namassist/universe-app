@@ -11,7 +11,7 @@
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { ReportKind, ReportRow, ShiftKind } from "@universe/contracts";
 
-import { boardAudit, type AuditLine } from "../../board-audit";
+import { boardAudit, type AuditLine } from "../allocation/service";
 import { db, schema } from "../../db/index";
 import {
   equipmentNoOperatorRows,

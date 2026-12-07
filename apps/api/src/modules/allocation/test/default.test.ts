@@ -7,7 +7,7 @@
  * and puts it back, and asserts only on its own fixture units and people.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/fleet-allocation-default.test.ts
+ *   bun --env-file=.env test src/modules/allocation/test/default.test.ts
  */
 
 import {
@@ -28,11 +28,11 @@ import type {
   PlanResetResult,
 } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { fleetAllocationRoutes } from "./fleet-allocation";
-import { clearPlanDefault, snapshotPlanDefault } from "./plan-default-snapshot";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { fleetAllocationRoutes } from "../index";
+import { clearPlanDefault, snapshotPlanDefault } from "../default-snapshot";
 
 const app = new Elysia().use(fleetAllocationRoutes);
 

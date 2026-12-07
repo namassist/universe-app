@@ -18,7 +18,7 @@
 import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
 import type { ShiftKind } from "@universe/contracts";
 
-import { boardAudit, type AuditLine } from "../../board-audit";
+import { boardAudit, type AuditLine } from "../allocation/service";
 import { db, schema } from "../../db/index";
 import { scoreShift } from "./rules";
 import { normalizeNik } from "../external-sources/service";

@@ -3,7 +3,7 @@
  * location that resolves through fleet membership.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/unit-status.test.ts
+ *   bun --env-file=.env test src/modules/fleet/test/unit-status.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

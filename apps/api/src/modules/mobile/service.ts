@@ -43,18 +43,16 @@ import {
   stageTimeOf,
 } from "../muster/service";
 import { db, schema } from "../../db/index";
-import { takesPartInAllocation } from "../../fleet-scope";
 import {
-  notAllocatedReason,
   type NotAllocatedReason,
-} from "../../not-allocated";
-import { ftwDeadline, judgeFtw, type FtwVerdict } from "../readiness/model";
-import { rosterDayInForce } from "../roster/service";
-import {
+  notAllocatedReason,
   pairingRefusal,
   personByNik,
+  takesPartInAllocation,
   unitByCode,
-} from "../../routes/fleet-allocation";
+} from "../allocation/service";
+import { ftwDeadline, judgeFtw, type FtwVerdict } from "../readiness/model";
+import { rosterDayInForce } from "../roster/service";
 import { type Seat, firstTapOf } from "../ticket/service";
 import { unitIdentityByCode, type UnitIdentity } from "../fleet/service";
 

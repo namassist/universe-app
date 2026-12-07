@@ -19,7 +19,7 @@ import {
   type ReportRow,
 } from "@universe/contracts";
 
-import type { AuditLine } from "../../board-audit";
+import type { AuditLine } from "../allocation/service";
 import { normalizeNik } from "../external-sources/service";
 
 /** How the board names a unit's formation when it belongs to none. */

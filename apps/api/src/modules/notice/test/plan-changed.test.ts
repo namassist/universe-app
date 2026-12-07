@@ -2,7 +2,7 @@
  * A standing PLAN pairing changed: the person is told once per write
  * (docs/prd.md, Mobile app → Notifications on the phone; O2b).
  *
- *   bun --env-file=.env test src/notices/plan-changed.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/plan-changed.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

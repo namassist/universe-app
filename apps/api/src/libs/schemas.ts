@@ -12,7 +12,7 @@
  */
 
 import { BOOTH_HEALTH } from "../modules/fingerprint/model";
-import { NOT_ALLOCATED_REASONS } from "../not-allocated";
+import { NOT_ALLOCATED_REASONS } from "../modules/allocation/model";
 import { t } from "elysia";
 import {
   ACCESS_MODES,

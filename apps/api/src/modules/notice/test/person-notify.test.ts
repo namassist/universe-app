@@ -2,7 +2,7 @@
  * Telling one person their seat, never before the slip would
  * (docs/prd.md, Mobile app → Notifications on the phone).
  *
- *   bun --env-file=.env test src/person-notify.test.ts
+ *   bun --env-file=.env test src/modules/notice/test/person-notify.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

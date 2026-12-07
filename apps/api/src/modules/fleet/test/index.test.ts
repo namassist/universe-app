@@ -5,7 +5,7 @@
  * hauls for one fleet, a leader never hauls — live in the database and in
  * `refuseComposition`; these tests pin both the refusals and their shapes.
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/fleets.test.ts
+ *   bun --env-file=.env test src/modules/fleet/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

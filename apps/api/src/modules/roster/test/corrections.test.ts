@@ -22,7 +22,7 @@ import type {
   Scope,
 } from "@universe/contracts";
 
-import { candidates } from "../../../allocation";
+import { candidates } from "../../allocation/service";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";

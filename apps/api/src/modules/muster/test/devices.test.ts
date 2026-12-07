@@ -24,7 +24,7 @@ import {
 } from "@universe/contracts";
 import { redis } from "../../../libs/redis";
 import { devicesRoutes, effectiveRunTexts } from "../devices";
-import { deviceUnitScope } from "../../../routes/fleet-actual";
+import { deviceUnitScope } from "../../allocation/actual";
 
 const app = new Elysia().use(devicesRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);

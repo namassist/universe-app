@@ -7,7 +7,7 @@
  * pinned in `readiness.test.ts`; what this file tests is what the engine does
  * with the verdict.
  *
- *   bun --env-file=.env test src/allocation.test.ts
+ *   bun --env-file=.env test src/modules/allocation/test/allocation.test.ts
  */
 
 import {
@@ -22,11 +22,11 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import type { EmployeeStatus } from "@universe/contracts";
 
-import { buildBoard, storeBoard } from "./allocation";
-import { deriveDate } from "./modules/readiness/service";
-import { pairingRefusal } from "./routes/fleet-allocation";
-import { db, schema } from "./db/index";
-import { redis } from "./libs/redis";
+import { buildBoard, storeBoard } from "../allocation";
+import { deriveDate } from "../../readiness/service";
+import { pairingRefusal } from "../lookups";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Alokasi ${uid()}`;

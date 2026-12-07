@@ -182,7 +182,7 @@ Consequences, all deliberate:
 Owner (2026-10-30): the PLAN tab fills the units nobody works today from the
 shift's spares, so a unit whose operator is on leave is crewed in the plan
 before the board is built. The rule is pure (`planGenerate` in
-`src/plan-generate.ts`); `routes/fleet-allocation-generate.ts` loads and
+`src/modules/allocation/plan-generate.ts`); `modules/allocation/generate.ts` loads and
 writes, and is mounted beside the PLAN routes under `/fleet-allocation`.
 
 - **The engine's spare step without readiness.** Same eligibility
@@ -325,7 +325,7 @@ with the TV or the ops console:
   spare wall) for the Beranda's empty-units-per-class list. Since 2026-11-30 it
   also carries `typeName` and `unitKind` (`unit_types.name` and `.kind`, the
   latter null on the spare wall), `placedAt` (the hand placement that stands,
-  from `fleet_placements`, `board-card-facts.ts`) and `ftwCategory` /
+  from `fleet_placements`, `modules/allocation/board-card-facts.ts`) and `ftwCategory` /
   `ftwSentAt` (Universe's category and the filed "HH:MM", from the reading the
   wall already loads). The unit's identity for `/me/shift`, the id card and
   `/unit-status/` is read by `modules/fleet/unit-identity.ts`.

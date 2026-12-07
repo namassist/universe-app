@@ -26,17 +26,17 @@ import type { ShiftKind } from "@universe/contracts";
 import { arrivalWindows, ftwObliged, outIsArrival } from "../readiness/service";
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
-import { takesPartInAllocation } from "../../fleet-scope";
-import { rosterDayInForce } from "../roster/service";
-import { spareRideOf } from "../../spare-ride";
 import {
+  type AllocPerson,
   pairingRefusal,
   personByNik,
+  spareRideOf,
+  takesPartInAllocation,
   unitByCode,
-  type AllocPerson,
-} from "../../routes/fleet-allocation";
+} from "../allocation/service";
+import { rosterDayInForce } from "../roster/service";
 // Circular on paper (scheduler → live-listener → here), harmless for the
-// same reason `allocation.ts` gives: only reached inside a function body.
+// same reason `modules/allocation/allocation.ts` gives: only reached inside a function body.
 import { localDate, stageTimeOf } from "../muster/service";
 import {
   fingerInDeadline,
@@ -422,7 +422,7 @@ export async function planSeatVerdict(input: {
    * after — used to take the unit on his second tap, and the man already
    * holding a slip for it was left with paper that named a unit given away.
    * Whoever was handed the unit first keeps it; the board orders the same
-   * way (`allocation.ts`). A failed print counts: the row is the claim.
+   * way (`modules/allocation/allocation.ts`). A failed print counts: the row is the claim.
    */
   const slips = await db
     .select({ nik: schema.tickets.nik })

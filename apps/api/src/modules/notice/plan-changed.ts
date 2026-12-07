@@ -3,7 +3,7 @@
  * on the phone; O2b `plan-changed`).
  *
  * Every write to the PLAN records its changes through `recordPlanChanges`
- * (`routes/fleet-allocation.ts`): a pairing made or cleared on the board,
+ * (`modules/allocation/index.ts`): a pairing made or cleared on the board,
  * Reset, Generate. Once that write has committed, each person it moved is
  * told once, whatever the write's size: a Reset that moves two hundred
  * pairings is two hundred notices, not four hundred.

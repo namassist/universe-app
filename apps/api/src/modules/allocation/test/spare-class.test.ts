@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { classIn, UNRANKED, type SimperClasses } from "./spare-class";
+import { classIn, UNRANKED, type SimperClasses } from "../spare-class";
 
 const classes: SimperClasses = new Map([
   [

@@ -3,7 +3,7 @@
  * separated. The first is the account's default; together they are its whole
  * role set. Pure parsing — no database — so it runs anywhere.
  *
- *   bun test src/routes/users-import.test.ts
+ *   bun test src/modules/auth/test/users-import.test.ts
  */
 
 import { describe, expect, test } from "bun:test";

@@ -23,21 +23,21 @@ import {
   type UnitKind,
 } from "@universe/contracts";
 
-import { buildBoard, storeBoard } from "../allocation";
-import { boardAudit } from "../board-audit";
-import { deriveDate } from "../modules/readiness/service";
-import { spareRideOf } from "../spare-ride";
+import { buildBoard, storeBoard } from "./allocation";
+import { boardAudit } from "./board-audit";
+import { deriveDate } from "../readiness/service";
+import { spareRideOf } from "./spare-ride";
 import {
   type ShiftGateTimes,
   currentShift,
   localDate,
   shiftGateTimes,
   shiftGates,
-} from "../modules/muster/service";
-import { requireAuth } from "../plugins/auth";
-import { db, schema } from "../db/index";
-import { rosterDayInForce } from "../modules/roster/service";
-import { takesPartInAllocation } from "../fleet-scope";
+} from "../muster/service";
+import { requireAuth } from "../../plugins/auth";
+import { db, schema } from "../../db/index";
+import { rosterDayInForce } from "../roster/service";
+import { takesPartInAllocation } from "./fleet-scope";
 import {
   deadlinePassed,
   fingerInDeadline,
@@ -45,15 +45,16 @@ import {
   judge,
   shiftIn,
   type FtwVerdict,
-} from "../modules/readiness/model";
-import { clockOf, latestPlacements, placedAtOf } from "../board-card-facts";
-import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../libs/storage";
-import { pairingRefusal } from "./fleet-allocation";
+} from "../readiness/model";
+import { clockOf, latestPlacements, placedAtOf } from "./board-card-facts";
 import {
-  announceBoardNow,
-  announcePlacementNow,
-} from "../modules/notice/service";
-import { normalizeNik } from "../modules/external-sources/service";
+  PHOTO_CACHE_CONTROL,
+  photoMimeType,
+  photoPath,
+} from "../../libs/storage";
+import { pairingRefusal } from "./lookups";
+import { announceBoardNow, announcePlacementNow } from "../notice/service";
+import { normalizeNik } from "../external-sources/service";
 import {
   ActualAuditSchema,
   ActualBoardSchema,
@@ -62,7 +63,7 @@ import {
   ErrorSchema,
   FleetDisplaySchema,
   ShiftKindSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
 

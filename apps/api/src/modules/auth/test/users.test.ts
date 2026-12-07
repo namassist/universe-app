@@ -4,7 +4,7 @@
  * your own account off or deleting it would lock you out mid-shift, so the
  * API refuses all three for the caller's own id, whatever the client.
  *
- *   bun --env-file=.env test src/routes/users.test.ts
+ *   bun --env-file=.env test src/modules/auth/test/users.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
