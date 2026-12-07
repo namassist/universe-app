@@ -46,6 +46,10 @@ Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
   `src/plugins/`. `db/` and `env.ts` stay where they are for now.
 - Import another module only through its `service.ts` or `model.ts`, never its
   `index.ts`. Domain code never imports from a route.
+- Both import rules are enforced by `no-restricted-imports` in the root
+  `eslint.config.mjs`. A migrated domain file that still needs something from
+  `routes/` goes in `LEGACY_DOMAIN_ROUTE_IMPORTS` there, with the ticket that
+  removes it; the list must be empty before `routes/` is deleted.
 - The flat `src/routes/` and root files are being migrated one module per PR
   (move and fix imports only; the OpenAPI diff must be empty). Put new code in
   `modules/`, not in the old locations.

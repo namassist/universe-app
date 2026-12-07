@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
@@ -11,6 +12,64 @@ import prettier from "eslint-config-prettier/flat";
 // "apps/web" would become apps/web/apps/web in the second case and the plugin
 // would fail to find the App Router directory. An absolute path is stable.
 const WEB_ROOT = path.join(import.meta.dirname, "apps/web");
+
+// Every folder under src/modules, so a relative import between sibling modules
+// (`../master/index`) is caught without also catching `../db/index`.
+const MODULES = readdirSync(
+  path.join(import.meta.dirname, "apps/api/src/modules")
+).filter((name) => !name.includes("."));
+
+const MODULE_INTERNALS = [
+  {
+    group: ["**/modules/*/*", "!**/modules/*/service", "!**/modules/*/model"],
+    message:
+      "Import another module through its service.ts or model.ts, never its controller or internals (ADR-0011).",
+  },
+  {
+    regex: `^(\\.\\./)+(${MODULES.join("|")})/(?!service$|model$)`,
+    message:
+      "Import another module through its service.ts or model.ts, never its controller or internals (ADR-0011).",
+  },
+];
+
+const NO_ROUTES = {
+  group: ["**/routes/*"],
+  message:
+    "Domain code does not import from routes/; move what it needs into the module's service.ts (ADR-0011).",
+};
+
+/**
+ * Domain files of migrated modules that still import a route because the
+ * code they need has not moved yet. Remove each entry when its module does.
+ */
+const LEGACY_DOMAIN_ROUTE_IMPORTS = [
+  // personByNik, unitByCode, pairingRefusal live in routes/fleet-allocation
+  // until the allocation module takes them (#73).
+  "apps/api/src/modules/mobile/service.ts",
+];
+
+function apiModuleBoundaries() {
+  const restrict = (patterns) => ({
+    rules: { "no-restricted-imports": ["error", { patterns }] },
+  });
+  return [
+    {
+      files: ["apps/api/src/**/*.ts"],
+      ignores: ["apps/api/src/app.ts", "apps/api/src/test/**"],
+      ...restrict(MODULE_INTERNALS),
+    },
+    {
+      files: ["apps/api/src/modules/**/*.ts"],
+      ignores: [
+        "**/index.ts",
+        "**/clients.ts",
+        "**/test/**",
+        ...LEGACY_DOMAIN_ROUTE_IMPORTS,
+      ],
+      ...restrict([...MODULE_INTERNALS, NO_ROUTES]),
+    },
+  ];
+}
 
 /**
  * One flat config for the whole monorepo. ESLint 9 walks up from each file to
@@ -39,6 +98,24 @@ export default defineConfig([
     files: ["apps/api/**/*.ts", "packages/**/*.ts"],
     extends: [tseslint.configs.recommended],
   },
+
+  // Feature-module boundaries in the API (ADR-0011). `no-restricted-imports`
+  // keeps only the *last* matching block's options, so each block below lists
+  // every pattern that applies to its files.
+  //
+  //  1. A module is imported through its `service.ts` or `model.ts`, never its
+  //     controller (`index.ts`, or a second controller such as
+  //     `integration/clients.ts`) and never a file deeper in it. `app.ts`
+  //     composes the controllers, and cross-feature tests under `src/test`
+  //     build the whole app, so both are exempt.
+  //  2. Domain code (a module file that is neither a controller nor a test)
+  //     does not import from `routes/`, which the modules are replacing.
+  //
+  // Until every module has moved, old code reaches into modules and modules
+  // into old code. `LEGACY_DOMAIN_ROUTE_IMPORTS` lists the files still allowed
+  // rule 2's exception; it shrinks as modules move and must be empty before
+  // `routes/` is deleted.
+  ...apiModuleBoundaries(),
 
   // Next.js web app.
   {
