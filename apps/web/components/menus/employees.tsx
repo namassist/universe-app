@@ -8,6 +8,7 @@ import {
   Eye,
   Pencil,
   Plus,
+  ScanFace,
   Search,
   Trash2,
   Upload,
@@ -24,6 +25,7 @@ import {
   type EmployeeRow,
 } from "@/lib/queries/employees";
 import { masterQueryOptions } from "@/lib/queries/master";
+import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -117,6 +119,10 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   // and the employees still in it keep showing its name in their own column.
   const departments = useQuery(masterQueryOptions("departemen", true));
 
+  // Only an admin who can act on photos asks for the queue; the count is the
+  // badge on the button that opens it.
+  const waiting = useQuery(photoSubmissionsQueryOptions(canW)).data?.total ?? 0;
+
   const del = useMutation({
     mutationFn: async (row: EmployeeRow) => {
       const { error } = await api.v1.employees({ nik: row.nik }).delete();
@@ -189,10 +195,23 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.navEmployees} sub={t.empSub}>
         {canW ? (
-          <Button onClick={() => router.push(`${base}/new`)}>
-            <Plus />
-            {t.empAdd}
-          </Button>
+          <div className="flex gap-2">
+            {/* A page of its own, as the import is: the queue and the two
+                photos side by side need the room. The badge is the count of
+                photos waiting. */}
+            <Button
+              variant="secondary"
+              onClick={() => router.push(`${base}/photos`)}
+            >
+              <ScanFace />
+              {t.photoReviewBtn}
+              {waiting > 0 ? <Badge variant="warning">{waiting}</Badge> : null}
+            </Button>
+            <Button onClick={() => router.push(`${base}/new`)}>
+              <Plus />
+              {t.empAdd}
+            </Button>
+          </div>
         ) : null}
       </PageTitle>
 
@@ -273,13 +292,17 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                     <div className="flex items-center gap-3">
                       {/* The stored photo, with the initials underneath as the
                           fallback for a row whose file is gone. */}
-                      <Avatar src={photoUrl(r)} alt={r.name}>
+                      <Avatar
+                        src={photoUrl(r)}
+                        alt={r.name}
+                        className="shrink-0"
+                      >
                         {initialsOf(r.name)}
                       </Avatar>
                       <button
                         type="button"
                         onClick={() => router.push(`${base}/${r.nik}`)}
-                        className="cursor-pointer font-semibold text-inherit hover:underline"
+                        className="cursor-pointer text-left font-semibold text-inherit hover:underline"
                       >
                         {r.name}
                       </button>

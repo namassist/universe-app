@@ -472,6 +472,45 @@ An account holds a default role (`users.role_id`) plus extras
   up to the 300 s backstop TTL. Deactivation has always had the same window.
   A version counter would close both, if it is ever worth it.
 
+## D17 — A photo an employee sends waits in its own table until an admin approves it
+
+(owner, 2026-12-07; docs/plans/employee-self-photo-upload.md)
+
+- **The official photo is still `employees.photo_file_name`, and only approval
+  writes it.** A photo sent from the phone lands in
+  `employee_photo_submissions`, so the walls, the ID card, the leaderboard,
+  `/me/photo` and the integration API, none of which were touched, cannot show
+  an unchecked face. That is a structural property: no reader has to remember
+  to filter on a status. While one is pending the current photo stays official.
+- **One pending row per employee**, held by a partial unique index. A new
+  upload replaces it in one transaction and deletes the replaced file after;
+  the `POST /me/photo` that loses the race removes the file it wrote. Approved
+  and rejected rows stay as the trail; rejected, replaced and withdrawn files
+  are deleted.
+- **The same checks as the admin upload, plus the bytes**: `checkPhotoFile`
+  (`photo-submissions.ts`) refuses a wrong type or size, and a file whose magic
+  bytes are not an image, before anything is written. The stored name is
+  generated, as D7.
+- **The grant decides, never the NIK.** `/v1/employees/photo-submissions` and
+  the per-person `GET .../photo/submission`, `approve` and `reject` need
+  `employees` + `manage`, narrowed by scope as an employee edit is: a person
+  outside it is a 404, so the register cannot be walked one NIK at a time.
+  An admin may decide their own photo (first built the other way and
+  reversed the same day: the same grant already uploads a photo for themselves
+  directly, so the block only stopped a lone admin); `reviewed_by` is always
+  the deciding account. An employee without the grant gets a 403.
+- **Approval locks the employee row** (`FOR UPDATE`), writes the official
+  column, deletes the replaced official file after the commit, then announces
+  `photo-approved`. Rejection needs a reason (1–300, trimmed), deletes the file
+  and announces `photo-rejected`; both go through `notices/photo-decided.ts`
+  and `announce`, so only a person with an active account is told.
+- **An admin's direct upload** (`POST /employees/:nik/photo`) is official at
+  once and withdraws the person's pending submission and any rejection not yet
+  answered. Deleting an employee removes the pending file too.
+- `GET /me/profile` carries `photoSubmission` (the pending one, or the latest
+  rejection not yet replaced; `null` otherwise). Files are served with
+  `nosniff`.
+
 ## Known debt
 
 - `users` links to employees by NIK string; renaming a NIK orphans the

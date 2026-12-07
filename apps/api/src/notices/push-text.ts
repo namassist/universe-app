@@ -205,6 +205,18 @@ export function pushText(row: PushTextRow, now = new Date()): PushText {
         title: `Finger in shift ${shiftWord(row.shift)} sudah dibuka`,
         body: `Silakan finger in di booth. Shift ${shiftWord(row.shift)}, ${dayMonth(row.date)}.`,
       };
+    case "photo-approved":
+      return {
+        title: "Foto profil kamu disetujui",
+        body: "Foto barumu sudah dipakai di profil dan kartu ID.",
+      };
+    case "photo-rejected": {
+      const reason = row.params.reason?.trim();
+      return {
+        title: "Foto profil kamu ditolak",
+        body: `${reason ? `${reason}.` : "Foto belum sesuai SOP."} Unggah foto baru dari menu Profil.`,
+      };
+    }
     case "board-built":
       return boardBuilt(row);
     case "board-failed":

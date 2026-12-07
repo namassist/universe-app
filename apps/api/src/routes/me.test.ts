@@ -293,6 +293,8 @@ describe("my profile", () => {
       simperExp: null,
       skills: [],
       photoUrl: null,
+      /* Nothing sent, nothing refused. */
+      photoSubmission: null,
     });
   });
 

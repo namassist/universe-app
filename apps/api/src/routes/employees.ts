@@ -45,11 +45,16 @@ import {
   type Transaction,
 } from "../db";
 import {
+  checkPhotoFile,
+  pendingFileOf,
+  removeQuietly,
+  withdrawPending,
+} from "../photo-submissions";
+import {
   deletePhoto,
   MAX_PHOTO_BYTES,
   photoMimeType,
   photoPath,
-  storedPhotoName,
   writePhoto,
 } from "../storage";
 import { holds } from "./master";
@@ -1356,6 +1361,10 @@ export const employeesRoutes = new Elysia({
         });
       }
 
+      // Read before the delete: the submission rows go with the employee, and
+      // with them the only record of the file that was waiting for review.
+      const waitingFile = await pendingFileOf(row.id);
+
       try {
         // `employee_skills` cascades with the employee (design D4) — the
         // assignment is part of the person's record, not a thing that outlives
@@ -1373,6 +1382,7 @@ export const employeesRoutes = new Elysia({
       // After the row is gone, never before: a failed delete must not have
       // removed the photo of an employee that is still there.
       if (row.photoFileName) await deletePhoto(row.photoFileName);
+      if (waitingFile) await removeQuietly(waitingFile);
       return { ok: true };
     },
     {
@@ -1454,33 +1464,12 @@ export const employeesRoutes = new Elysia({
         .limit(1);
       if (!row) return status(404, employeeNotFound);
 
-      const file = body.file;
-      // Worth knowing: Bun derives `File.type` from the *filename extension*,
-      // not from the part's Content-Type header, so a client cannot talk its
-      // way past this by asserting a type.
-      if (!file.type.startsWith("image/"))
-        return status(422, {
-          code: "unsupported_media_type",
-          message: `Tipe berkas "${file.type || "tidak diketahui"}" bukan gambar`,
-        });
-      if (file.size > MAX_PHOTO_BYTES)
-        return status(422, {
-          code: "file_too_large",
-          message: `Berkas melebihi ${MAX_PHOTO_BYTES / (1024 * 1024)} MB`,
-        });
+      // The same check the employee's own upload goes through.
+      const checked = await checkPhotoFile(body.file);
+      if ("refusal" in checked) return status(422, checked.refusal);
+      const fileName = checked.fileName;
 
-      // Generated, never the client's — see `storedPhotoName`. The client's
-      // name contributes at most a vetted extension, so `../../etc/passwd.jpg`
-      // writes a UUID inside PHOTO_DIR and nothing else. `null` means the name
-      // and the type between them named no image this API stores.
-      const fileName = storedPhotoName(file.name, file.type);
-      if (!fileName)
-        return status(422, {
-          code: "unsupported_media_type",
-          message: "Foto harus .jpg, .jpeg, .png, atau .webp",
-        });
-
-      await writePhoto(fileName, await file.arrayBuffer());
+      await writePhoto(fileName, checked.bytes);
       await db
         .update(emp)
         .set({ photoFileName: fileName })
@@ -1488,6 +1477,8 @@ export const employeesRoutes = new Elysia({
       // The old file goes only once the row points at the new one, so a crash
       // in between leaves a photo that still resolves rather than a broken one.
       if (row.photoFileName) await deletePhoto(row.photoFileName);
+      // A photo put on them directly makes the one they sent for review moot.
+      await withdrawPending(row.id);
 
       const [updated] = await employeeQuery()
         .where(eq(emp.id, row.id))
