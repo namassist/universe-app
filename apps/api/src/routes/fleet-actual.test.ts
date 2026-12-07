@@ -26,7 +26,11 @@ import {
   type ShiftKind,
 } from "@universe/contracts";
 
-import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
+import {
+  createSession,
+  DEVICE_COOKIE,
+  SESSION_COOKIE,
+} from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { redis } from "../libs/redis";
 import { stageTimeOf } from "../stage-time";
@@ -1648,7 +1652,7 @@ describe("the fleet wall endpoint", () => {
   /* The shift's gates, from the timeline (2026-11-13): when the line-up is
      due to be final and the rest of the Beranda's timeline, so a supervisor
      with no seat of their own can be told them too. Which shift is running is
-     this database's timeline's answer, as in `me.test.ts`. */
+     this database's timeline's answer, as in `modules/auth/test/me.test.ts`. */
   const GATE_ACTIONS = {
     rosterIngest: "roster-ingest",
     shiftStart: "shift-start",

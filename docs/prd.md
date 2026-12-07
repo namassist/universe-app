@@ -3239,7 +3239,7 @@ that person. Decision: D17 in `apps/api/docs/design.md`.
   is really that person (owner, 2026-12-07). Approving needs nothing more;
   rejecting needs the reason.
 - Code: `modules/notice/photos.ts`, `modules/notice/photo-submissions.ts`, the `/photo`
-  routes in `routes/me.ts`, `modules/notice/photo-decided.ts`. Web:
+  routes in `modules/auth/me.ts`, `modules/notice/photo-decided.ts`. Web:
   `employee-photo-review.tsx`, `photo-review-rules.ts`. Tests:
   `modules/notice/test/photo-submissions.test.ts`, `modules/notice/test/push-text.test.ts`, web
   `photo-review-rules.test.ts`.

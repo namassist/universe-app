@@ -15,7 +15,7 @@ import { Elysia } from "elysia";
 import { and, asc, eq, inArray, not, notInArray, sql } from "drizzle-orm";
 import type { MenuSlug, Scope } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { deskShift } from "../../../current-shift";

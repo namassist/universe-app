@@ -14,7 +14,7 @@ import { Elysia } from "elysia";
 import ExcelJS from "exceljs";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
+import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { redis } from "../libs/redis";
 import { employeesRoutes } from "./employees";

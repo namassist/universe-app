@@ -11,12 +11,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { deletePhoto, ensurePhotoDir, photoPath } from "../../../libs/storage";
 import { employeesRoutes } from "../../../routes/employees";
-import { meRoutes } from "../../../routes/me";
+import { meRoutes } from "../../auth/me";
 import { photoSubmissionRoutes } from "../photo-submissions";
 
 const app = new Elysia()

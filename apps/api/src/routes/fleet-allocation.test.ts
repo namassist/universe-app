@@ -19,7 +19,7 @@ import {
 import { Elysia } from "elysia";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
+import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { deskShift } from "../current-shift";
 import { db, schema } from "../db/index";
 import { localDate } from "../scheduler";

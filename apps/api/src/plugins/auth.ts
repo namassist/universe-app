@@ -20,19 +20,17 @@ import {
 } from "@universe/contracts";
 
 import {
+  type CachedUser,
+  DEVICE_COOKIE,
+  SESSION_COOKIE,
+  type SessionRecord,
   actingAs,
+  deleteSession,
   loadDevice,
   loadPermissions,
   loadUser,
-  type CachedUser,
-} from "../auth/principal";
-import {
-  deleteSession,
-  DEVICE_COOKIE,
   resolveSession,
-  SESSION_COOKIE,
-  type SessionRecord,
-} from "../auth/session";
+} from "../modules/auth/service";
 
 export type AuthOptions = {
   /**

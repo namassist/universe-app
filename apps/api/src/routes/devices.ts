@@ -20,12 +20,12 @@ import {
 
 import { requireAuth } from "../plugins/auth";
 import { hazardSentence, MAX_HAZARDS } from "../modules/notice/service";
-import { invalidateDevice } from "../auth/principal";
 import {
+  DEVICE_COOKIE,
   cookieAttributes,
   createSession,
-  DEVICE_COOKIE,
-} from "../auth/session";
+  invalidateDevice,
+} from "../modules/auth/service";
 import {
   db,
   isUniqueViolation,

@@ -1,7 +1,7 @@
 /**
  * The Operations Center's own sessions: a shared password, not an account.
  *
- * Deliberately apart from `auth/session.ts`. Those sessions carry a subject
+ * Deliberately apart from `modules/auth/session.ts`. Those sessions carry a subject
  * that roles, menus and scopes are resolved from; this one carries nothing
  * but "the password was known", so it must never be mistaken for one of them.
  * Its own Redis prefix and its own cookie are what keep that true — an ops id
@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 
-import { verifyPassword } from "../auth/password";
+import { verifyPassword } from "../modules/auth/service";
 import { env, opsPasswordHash } from "../env";
 import { redis } from "../libs/redis";
 import { opsKey } from "./keys";
@@ -86,7 +86,7 @@ export async function opsLogin(
 
   let valid = false;
   try {
-    // Shares the person login's verification queue (`auth/password`).
+    // Shares the person login's verification queue (`modules/auth/password`).
     valid = await verifyPassword(password, hash);
   } catch {
     // A malformed hash in the environment is a configuration error, not a

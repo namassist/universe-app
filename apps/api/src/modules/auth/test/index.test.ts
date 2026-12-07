@@ -14,12 +14,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { hashPassword } from "../auth/password";
-import { db, schema } from "../db/index";
-import { env } from "../env";
-import { LOGIN_MAX_FAILURES, throttleKey } from "../auth/login-throttle";
-import { redis } from "../libs/redis";
-import { authRoutes } from "./auth";
+import { hashPassword } from "../password";
+import { db, schema } from "../../../db/index";
+import { env } from "../../../env";
+import { LOGIN_MAX_FAILURES, throttleKey } from "../login-throttle";
+import { redis } from "../../../libs/redis";
+import { authRoutes } from "../index";
 
 const app = new Elysia().use(authRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);

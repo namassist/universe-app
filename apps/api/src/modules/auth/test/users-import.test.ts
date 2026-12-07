@@ -9,7 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import ExcelJS from "exceljs";
 
-import { validateWorkbook, type ExistingAccount } from "./users-import";
+import { validateWorkbook, type ExistingAccount } from "../users-import";
 
 const ROLES = new Map([
   ["superadmin", { id: "r-super", name: "Superadmin" }],

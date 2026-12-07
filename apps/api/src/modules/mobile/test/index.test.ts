@@ -21,7 +21,7 @@ import { and, eq, inArray, max } from "drizzle-orm";
 import type { AccessMode, MenuSlug } from "@universe/contracts";
 
 import { buildApk } from "./apk-fixture";
-import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { apkPath, deleteApk } from "../../../libs/storage";

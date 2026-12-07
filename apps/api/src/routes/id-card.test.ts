@@ -13,7 +13,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia, getSchemaValidator } from "elysia";
 import { and, eq, inArray, ne } from "drizzle-orm";
 
-import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
+import {
+  createSession,
+  DEVICE_COOKIE,
+  SESSION_COOKIE,
+} from "../modules/auth/service";
 import { currentShift, type ShiftNow } from "../current-shift";
 import { db, schema } from "../db/index";
 import { shiftGates } from "../stage-time";

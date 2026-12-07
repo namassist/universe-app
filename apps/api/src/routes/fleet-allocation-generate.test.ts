@@ -26,7 +26,7 @@ import {
   type RosterCode,
 } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
+import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { generateShiftAt } from "../plan-generate";
 import { redis } from "../libs/redis";

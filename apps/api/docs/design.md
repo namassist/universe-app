@@ -88,7 +88,7 @@ installation that has not added the stage keeps the changeover it had.
 
 An employee on the register logs in with their NIK and the issued default
 password; if no account exists, login creates one with the `user` role and the
-forced-password-change gate armed (`auth/provision.ts`). The register is
+forced-password-change gate armed (`modules/auth/provision.ts`). The register is
 already the authority on who works here, so an administrator re-typing the same
 NIK into the Users screen was work the system could do itself.
 
@@ -116,7 +116,7 @@ Owner, 2026-10-17: the installation is opened through a Cloudflare Tunnel
 person login had no throttle and D10's issued password was only as exposed as
 the LAN. Three rules now hold:
 
-- **Two guess budgets** (`auth/login-throttle.ts`): 10 failures per address,
+- **Two guess budgets** (`modules/auth/login-throttle.ts`): 10 failures per address,
   everywhere, and 10 per account from outside the site, each per 15 minutes.
   An attempt is reserved in Redis **before** the account is read or the
   password verified, as the Operations Center's is. Success clears the
@@ -127,13 +127,13 @@ the LAN. Three rules now hold:
   on site, so an outsider can exhaust it but cannot lock its owner out at the
   muster. The price, accepted: whoever knows a NIK can keep that person's
   off-site login refused.
-- **A first login happens on site** (`auth/site-network.ts`): provisioning, or
+- **A first login happens on site** (`modules/auth/site-network.ts`): provisioning, or
   an account with `mustChangePassword`, from an address outside
   `SITE_NETWORKS` (default: private ranges and loopback) is a 403
   `first_login_on_site`. It is only said after the right password, so a wrong
   one still reads as `invalid_credentials`. A missing or unreadable address
   is outside.
-- **At most four argon2 verifications at once** (`auth/password.ts`), shared by
+- **At most four argon2 verifications at once** (`modules/auth/password.ts`), shared by
   the person and Operations Center logins. A finishing call hands its slot to
   the next waiter directly, so a newcomer cannot slip in between.
 
@@ -425,7 +425,7 @@ An account holds a default role (`users.role_id`) plus extras
   `session:<id>`). This bends the "nothing about identity travels in the
   session" rule from the session design on purpose. The value is a
   _choice among roles the account holds_, never a grant. `actingAs`
-  (`auth/principal.ts`) re-checks it against the account's current roles on
+  (`modules/auth/principal.ts`) re-checks it against the account's current roles on
   every request, so a role taken away fails the next request with 401, as
   deactivation does. The session is then deleted, not just refused, so it
   does not linger until its TTL (logout itself would 401 on it). Login pins
@@ -458,7 +458,7 @@ An account holds a default role (`users.role_id`) plus extras
   them back over it.
 - **The last roles administrator** is guarded on `PATCH`, `DELETE` and the
   import commit alike, under one advisory lock (`ROLES_ADMIN_LOCK`,
-  `user-roles.ts`). Each path asks `rolesAdminExists` before and after its
+  `modules/auth/user-roles.ts`). Each path asks `rolesAdminExists` before and after its
   write and refuses only when the write removed the last one. An
   installation that already has none is not frozen. The lock is what stops
   two administrators removing each other at once.

@@ -39,7 +39,7 @@ import { Elysia, t } from "elysia";
 import type { RosterCode, SessionPrincipal } from "@universe/contracts";
 
 import { requireAuth } from "../plugins/auth";
-import { scopeWhere } from "../auth/scope";
+import { scopeWhere } from "../modules/auth/service";
 import { db, isUniqueViolation, schema } from "../db/index";
 import { reconcileInductionHolds } from "../induction-hold";
 import { announceRosterChanges, safely } from "../modules/notice/service";

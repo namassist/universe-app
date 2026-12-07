@@ -18,8 +18,8 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { EmployeeStatus } from "@universe/contracts";
 
-import { db, isUniqueViolation, schema } from "../db/index";
-import { env } from "../env";
+import { db, isUniqueViolation, schema } from "../../db/index";
+import { env } from "../../env";
 import { hashPassword } from "./password";
 
 /** What a new account starts as. Anything above it is an administrator's act. */

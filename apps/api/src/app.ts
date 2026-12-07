@@ -13,7 +13,7 @@ import {
   pingPhotoStorage,
   pingSoundStorage,
 } from "./libs/storage";
-import { authRoutes } from "./routes/auth";
+import { authRoutes } from "./modules/auth/index";
 import { dashboardRoutes } from "./modules/report/dashboard";
 import { devicesRoutes, displayRoutes } from "./routes/devices";
 import { runTextsRoutes, soundsRoutes } from "./routes/display-content";
@@ -44,16 +44,16 @@ import {
 } from "./routes/readiness-display";
 import { attendanceScanRoutes } from "./routes/attendance-scans";
 import { idCardRoutes } from "./routes/id-card";
-import { meRoutes } from "./routes/me";
+import { meRoutes } from "./modules/auth/me";
 import { mobileRoutes } from "./modules/mobile/index";
 import { masterRoutes } from "./modules/master/index";
-import { rolesRoutes } from "./routes/roles";
+import { rolesRoutes } from "./modules/auth/roles";
 import { rosterRoutes } from "./routes/roster";
 import { rosterCorrectionRoutes } from "./routes/roster-corrections";
 import { timelineRoutes } from "./routes/timeline";
 import { unitStatusRoutes } from "./routes/unit-status";
 import { busSchedulesRoutes, unitsRoutes } from "./routes/units";
-import { usersRoutes } from "./routes/users";
+import { usersRoutes } from "./modules/auth/users";
 
 /**
  * Everything mounts under /v1 from day one.

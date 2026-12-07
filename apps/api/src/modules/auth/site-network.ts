@@ -13,7 +13,7 @@
 
 import { BlockList, isIP } from "node:net";
 
-import { normalizeIp } from "../modules/integration/service";
+import { normalizeIp } from "../integration/service";
 
 /**
  * The private ranges and loopback. Out of the box that is the site, since a

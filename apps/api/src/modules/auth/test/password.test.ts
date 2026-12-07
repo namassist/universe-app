@@ -6,7 +6,7 @@
 
 import { expect, test } from "bun:test";
 
-import { hashPassword, verifyPassword } from "./password";
+import { hashPassword, verifyPassword } from "../password";
 
 test("a burst past the bound is queued, and every call gets its own answer", async () => {
   const hash = await hashPassword("benar-sekali-123");

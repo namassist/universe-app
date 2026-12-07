@@ -34,8 +34,11 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../plugins/auth";
-import { invalidateUser } from "../auth/principal";
-import { departmentIdOfNik, scopeWhere } from "../auth/scope";
+import {
+  departmentIdOfNik,
+  invalidateUser,
+  scopeWhere,
+} from "../modules/auth/service";
 import {
   db,
   isForeignKeyViolation,

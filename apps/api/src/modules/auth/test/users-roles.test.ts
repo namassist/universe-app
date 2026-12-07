@@ -15,13 +15,13 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 import ExcelJS from "exceljs";
 
-import { requireAuth } from "../plugins/auth";
-import { invalidateUser } from "../auth/principal";
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { rolesRoutes } from "./roles";
-import { usersRoutes } from "./users";
+import { requireAuth } from "../../../plugins/auth";
+import { invalidateUser } from "../principal";
+import { createSession, SESSION_COOKIE } from "../session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { rolesRoutes } from "../roles";
+import { usersRoutes } from "../users";
 
 const probe = new Elysia()
   .use(requireAuth)

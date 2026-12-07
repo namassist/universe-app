@@ -24,7 +24,7 @@ import { Elysia } from "elysia";
 import { DEFAULT_SOUND_OFFSET } from "@universe/contracts";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
+import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { opsKey } from "../ops/keys";
 import { lastSchedulerTick, recordStageRun } from "../ops/stage-log";

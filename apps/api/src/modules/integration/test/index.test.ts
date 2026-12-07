@@ -14,7 +14,7 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 import type { IntegrationScope } from "@universe/contracts";
 
-import { createSession } from "../../../auth/session";
+import { createSession } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { env } from "../../../env";
 import { mintToken } from "../service";

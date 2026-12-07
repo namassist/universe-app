@@ -2,45 +2,42 @@ import { eq, or } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { ROLE_NOT_HELD } from "@universe/contracts";
 
-import {
-  reserveLoginAttempt,
-  settleLoginSuccess,
-} from "../auth/login-throttle";
-import { requireSession, toUserPrincipal } from "../plugins/auth";
+import { reserveLoginAttempt, settleLoginSuccess } from "./login-throttle";
+import { requireSession, toUserPrincipal } from "../../plugins/auth";
 import {
   actingAs,
   invalidateUser,
   loadPermissions,
   loadUser,
-} from "../auth/principal";
+} from "./principal";
 import {
   checkPasswordPolicy,
   DUMMY_HASH,
   hashPassword,
   verifyPassword,
-} from "../auth/password";
+} from "./password";
 import {
   DEFAULT_PASSWORD_HASH,
   provisionableEmployee,
   provisionUser,
-} from "../auth/provision";
+} from "./provision";
 import {
   cookieAttributes,
   createSession,
   deleteSession,
   SESSION_COOKIE,
   setSessionRole,
-} from "../auth/session";
-import { onSiteNetwork } from "../auth/site-network";
-import { forgetSessionDevices } from "../modules/notice/service";
-import { db, schema } from "../db/index";
-import { clientIp } from "../libs/client-ip";
+} from "./session";
+import { onSiteNetwork } from "./site-network";
+import { forgetSessionDevices } from "../notice/service";
+import { db, schema } from "../../db/index";
+import { clientIp } from "../../libs/client-ip";
 import {
   ErrorSchema,
   PermissionsSchema,
   PrincipalSchema,
   UserPrincipalSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 /**
  * One message and one shape for both failure modes. Distinguishing "no such

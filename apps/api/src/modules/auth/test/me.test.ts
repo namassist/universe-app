@@ -11,12 +11,12 @@ import { Elysia } from "elysia";
 import type { TimelineAction } from "@universe/contracts";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { stageTimeOf } from "../stage-time";
-import { ensurePhotoDir, photoPath } from "../libs/storage";
-import { authRoutes } from "./auth";
-import { meRoutes } from "./me";
+import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../session";
+import { db, schema } from "../../../db/index";
+import { stageTimeOf } from "../../../stage-time";
+import { ensurePhotoDir, photoPath } from "../../../libs/storage";
+import { authRoutes } from "../index";
+import { meRoutes } from "../me";
 
 const app = new Elysia().use(meRoutes).use(authRoutes);
 

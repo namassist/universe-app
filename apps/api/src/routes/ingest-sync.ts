@@ -36,7 +36,7 @@ import ExcelJS from "exceljs";
 import { Elysia, t } from "elysia";
 
 import { requireAuth } from "../plugins/auth";
-import { nikInScope } from "../auth/scope";
+import { nikInScope } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { rosterDayInForce } from "../roster-in-force";
 import { ingestDates, syncFtwReadings } from "../ingest";

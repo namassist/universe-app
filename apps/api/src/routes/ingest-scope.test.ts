@@ -15,7 +15,7 @@ import { inArray } from "drizzle-orm";
 import ExcelJS from "exceljs";
 import type { Scope } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
+import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { attendanceSyncRoutes, fitToWorkSyncRoutes } from "./ingest-sync";
 

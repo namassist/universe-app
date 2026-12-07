@@ -24,6 +24,11 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    auth/         # index.ts (/v1/auth), users.ts, roles.ts, user-roles.ts, me.ts (the signed-in
+                  # user's own endpoints); service.ts is what the API takes: session.ts
+                  # (Redis sessions, httpOnly cookie), principal.ts (user or kiosk device),
+                  # scope.ts (all / dept / self), password.ts (hashing; four verifications
+                  # at once), login-throttle.ts (D11), site-network.ts (D11), provision.ts
     notice/       # index.ts (/v1/notifications), photo-submissions.ts; service.ts is what
                   # the rest of the API takes; one file per person-notice kind, all written
                   # through announce.ts (D14); person-notify.ts holds a person's seat notices
@@ -48,16 +53,6 @@ src/
     nik.ts        # NIK normalization (the cross-system join key)
     savera.ts     # FTW verdicts from saverawatch (company-filtered)
     nakula.ts     # first-in/first-out taps from the raw tap log
-  auth/
-    session.ts    # Redis-backed sessions, httpOnly cookie
-    principal.ts  # who is calling (user or kiosk device)
-    scope.ts      # all / dept / self scope resolution
-    password.ts   # hashing; verification bounded to four at once
-    login-throttle.ts # per-address and per-account login budgets (D11)
-    site-network.ts   # SITE_NETWORKS: whether an address is the site (D11)
-  push/
-    fcm.ts        # FCM HTTP v1 sender, WebCrypto-signed JWT, off when unconfigured
-    devices.ts    # phones registered for pushes, dropped at logout
   ops/
     session.ts    # Operations Center password sessions + login lockout
     metrics.ts    # per-request counters, slow/error lists, user activity (Redis)

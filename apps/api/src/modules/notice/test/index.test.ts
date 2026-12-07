@@ -24,7 +24,7 @@ import {
 import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { notify } from "../notify";
 import { redis } from "../../../libs/redis";

@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
-import { createSession, DEVICE_COOKIE } from "../auth/session";
+import { createSession, DEVICE_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { redis } from "../libs/redis";
 import { DEFAULT_SOUND_OFFSET } from "@universe/contracts";

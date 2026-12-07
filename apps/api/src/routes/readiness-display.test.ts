@@ -15,7 +15,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { and, inArray, isNotNull, ne } from "drizzle-orm";
 
-import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../auth/session";
+import {
+  createSession,
+  DEVICE_COOKIE,
+  SESSION_COOKIE,
+} from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { ftwObliged } from "../ftw-obliged";
 import { localDate } from "../scheduler";

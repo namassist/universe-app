@@ -9,14 +9,14 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
-import { redis } from "../libs/redis";
+import { redis } from "../../../libs/redis";
 import {
   LOGIN_LOCKOUT_SECONDS,
   LOGIN_MAX_FAILURES,
   reserveLoginAttempt,
   settleLoginSuccess,
   throttleKey,
-} from "./login-throttle";
+} from "../login-throttle";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 /** A fresh public address per test, from the documentation range. */

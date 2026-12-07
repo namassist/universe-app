@@ -7,7 +7,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { SessionPrincipal } from "@universe/contracts";
 
-import { departmentIdOfNik } from "../../auth/scope";
+import { departmentIdOfNik } from "../auth/service";
 import { db, schema } from "../../db/index";
 
 export type Department = { id: string; name: string };

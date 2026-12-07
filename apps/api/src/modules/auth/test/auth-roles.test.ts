@@ -15,13 +15,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { requireAuth } from "../plugins/auth";
-import { hashPassword } from "../auth/password";
-import { invalidateUser } from "../auth/principal";
-import { createSession, setSessionRole } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { authRoutes } from "./auth";
+import { requireAuth } from "../../../plugins/auth";
+import { hashPassword } from "../password";
+import { invalidateUser } from "../principal";
+import { createSession, setSessionRole } from "../session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { authRoutes } from "../index";
 
 /** A gate per role, so a test can ask "does this session act as X". */
 const gated = new Elysia()

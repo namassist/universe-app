@@ -10,7 +10,7 @@ import { eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { SessionPrincipal } from "@universe/contracts";
 
-import { db, schema } from "../db/index";
+import { db, schema } from "../../db/index";
 
 /** Matches nothing. The shape every unresolvable scope collapses to. */
 const NOTHING: SQL = sql`false`;

@@ -28,7 +28,7 @@ import {
   missingColumnsFailure,
   unknownColumnsFailure,
   type ParseFailure,
-} from "../modules/master/service";
+} from "../master/service";
 
 export { MAX_IMPORT_BYTES };
 

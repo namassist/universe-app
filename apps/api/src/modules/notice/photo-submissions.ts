@@ -23,7 +23,7 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
-import { scopeWhere } from "../../auth/scope";
+import { scopeWhere } from "../auth/service";
 import { db, schema } from "../../db/index";
 import { announcePhotoDecision } from "./photo-decided";
 import { removeQuietly } from "./photos";

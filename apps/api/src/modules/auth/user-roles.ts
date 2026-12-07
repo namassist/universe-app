@@ -11,7 +11,7 @@
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { RoleOption } from "@universe/contracts";
 
-import { db, schema, type RoleRow, type Transaction } from "../db/index";
+import { db, schema, type RoleRow, type Transaction } from "../../db/index";
 import { scopeNeedsNik } from "./roles";
 
 type Executor = typeof db | Transaction;

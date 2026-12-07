@@ -32,6 +32,18 @@ const MODULE_INTERNALS = [
   },
 ];
 
+// Files that are controllers rather than domain code: the one a module is
+// mounted by, and any further ones it holds.
+const CONTROLLERS = [
+  "**/index.ts",
+  "**/clients.ts",
+  "**/dashboard.ts",
+  "**/photo-submissions.ts",
+  "**/me.ts",
+  "**/roles.ts",
+  "**/users.ts",
+];
+
 const NO_ROUTES = {
   group: ["**/routes/*"],
   message:
@@ -66,12 +78,7 @@ function apiModuleBoundaries() {
     },
     {
       files: ["apps/api/src/modules/**/*.ts"],
-      ignores: [
-        "**/index.ts",
-        "**/clients.ts",
-        "**/test/**",
-        ...LEGACY_DOMAIN_ROUTE_IMPORTS,
-      ],
+      ignores: [...CONTROLLERS, "**/test/**", ...LEGACY_DOMAIN_ROUTE_IMPORTS],
       ...restrict([...MODULE_INTERNALS, NO_ROUTES]),
     },
   ];

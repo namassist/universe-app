@@ -11,7 +11,7 @@
  * 2026-10-17). Caddy writes the header on every request it forwards, so one
  * without it did not come through Caddy: its socket is some other container
  * on the compose network, and that private address would read as the site
- * and earn a first login (`auth/site-network.ts`).
+ * and earn a first login (`modules/auth/site-network.ts`).
  */
 
 import { isIP } from "node:net";

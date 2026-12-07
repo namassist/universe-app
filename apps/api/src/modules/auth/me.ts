@@ -22,12 +22,16 @@ import {
   UNIT_STATUSES,
 } from "@universe/contracts";
 
-import { requireSelf } from "../plugins/auth";
-import { currentShift } from "../current-shift";
-import { db, isUniqueViolation, schema } from "../db/index";
-import { myShift } from "../modules/mobile/service";
-import { NOT_ALLOCATED_REASONS } from "../not-allocated";
-import { attendanceRows, ftwListRows, lastSyncedAt } from "./ingest-sync";
+import { requireSelf } from "../../plugins/auth";
+import { currentShift } from "../../current-shift";
+import { db, isUniqueViolation, schema } from "../../db/index";
+import { myShift } from "../mobile/service";
+import { NOT_ALLOCATED_REASONS } from "../../not-allocated";
+import {
+  attendanceRows,
+  ftwListRows,
+  lastSyncedAt,
+} from "../../routes/ingest-sync";
 import {
   checkPhotoFile,
   myNotifications,
@@ -36,23 +40,23 @@ import {
   replacePending,
   submissionOf,
   unregisterDevice,
-} from "../modules/notice/service";
-import { localDate } from "../scheduler";
-import { shiftGates } from "../stage-time";
+} from "../notice/service";
+import { localDate } from "../../scheduler";
+import { shiftGates } from "../../stage-time";
 import {
   deletePhoto,
   MAX_PHOTO_BYTES,
   photoMimeType,
   photoPath,
   writePhoto,
-} from "../libs/storage";
+} from "../../libs/storage";
 import {
   AttendanceListSchema,
   ErrorSchema,
   FtwListSchema,
   ShiftGatesSchema,
   UnitKindSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 const noEmployee = {
   code: "no_employee",

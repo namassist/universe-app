@@ -3,7 +3,7 @@
  * the unit registry (design D10), and the employee register (employee D11).
  *
  * The parsing lives here rather than in the route file for the same reason
- * `users-import.ts` does: it is pure, it is the part worth reading, and it
+ * `modules/auth/users-import.ts` does: it is pure, it is the part worth reading, and it
  * touches no database. The routes hand it the current rows and get back a
  * preview.
  *

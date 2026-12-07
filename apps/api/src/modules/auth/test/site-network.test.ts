@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { onSiteNetwork, parseSiteNetworks } from "./site-network";
+import { onSiteNetwork, parseSiteNetworks } from "../site-network";
 
 describe("the default: private ranges and loopback", () => {
   const networks = parseSiteNetworks(undefined);

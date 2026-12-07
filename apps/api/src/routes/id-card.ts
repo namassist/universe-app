@@ -22,7 +22,7 @@ import { and, eq } from "drizzle-orm";
 import { Elysia, file as elysiaFile, t } from "elysia";
 
 import { requireAuth } from "../plugins/auth";
-import { scopeWhere } from "../auth/scope";
+import { scopeWhere } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { acceptsGzip, stillFresh } from "../libs/http-cache";
 import { idCardsWhere } from "../id-cards";

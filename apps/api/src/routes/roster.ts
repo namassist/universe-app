@@ -40,7 +40,7 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../plugins/auth";
-import { scopeWhere } from "../auth/scope";
+import { scopeWhere } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { monthDays, monthToFirstDay } from "./roster-month";
 import { rosterWorkbook } from "./roster-export";

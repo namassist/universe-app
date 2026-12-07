@@ -1,4 +1,4 @@
-import { env } from "../env";
+import { env } from "../../env";
 
 /**
  * `Bun.password` is argon2id by default — no new dependency, and the algorithm

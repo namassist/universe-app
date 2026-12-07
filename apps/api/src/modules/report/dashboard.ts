@@ -38,7 +38,7 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
-import { scopeWhere } from "../../auth/scope";
+import { scopeWhere } from "../auth/service";
 import { deskShift } from "../../current-shift";
 import { db, schema } from "../../db/index";
 import { ftwObligedWhere } from "../../ftw-obliged";

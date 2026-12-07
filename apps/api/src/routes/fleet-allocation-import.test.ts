@@ -16,7 +16,7 @@ import ExcelJS from "exceljs";
 import { inArray } from "drizzle-orm";
 import type { PlanImportPreview } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
+import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { localDate } from "../scheduler";
 import { redis } from "../libs/redis";

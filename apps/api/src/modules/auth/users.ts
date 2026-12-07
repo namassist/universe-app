@@ -1,17 +1,17 @@
 import { asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../plugins/auth";
-import { hashPassword } from "../auth/password";
-import { invalidateUser } from "../auth/principal";
+import { requireAuth } from "../../plugins/auth";
+import { hashPassword } from "./password";
+import { invalidateUser } from "./principal";
 import {
   db,
   isForeignKeyViolation,
   isUniqueViolation,
   schema,
   type Transaction,
-} from "../db/index";
-import { env } from "../env";
+} from "../../db/index";
+import { env } from "../../env";
 import {
   extraRolesOf,
   isRoleSetFailure,
@@ -30,7 +30,7 @@ import {
   ImportPreviewSchema,
   ImportResultSchema,
   UserSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 import {
   buildTemplate,
   MAX_IMPORT_BYTES,
