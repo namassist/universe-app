@@ -20,9 +20,8 @@ import { Elysia } from "elysia";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { deskShift } from "../current-shift";
+import { deskShift, localDate } from "../modules/muster/service";
 import { db, schema } from "../db/index";
-import { localDate } from "../scheduler";
 import { normalizeNik } from "../modules/external-sources/service";
 import { redis } from "../libs/redis";
 import { fleetAllocationRoutes } from "./fleet-allocation";
@@ -164,7 +163,7 @@ const candidateOf = (rows: Candidate[], person: Person) =>
   rows.find((c) => c.nik === person.nik);
 
 beforeAll(async () => {
-  // scheduler.test.ts disconnects the shared client in its teardown, and bun
+  // modules/muster/test/scheduler.test.ts disconnects the shared client in its teardown, and bun
   // runs every file in one process.
   if (redis.status === "end") await redis.connect();
 

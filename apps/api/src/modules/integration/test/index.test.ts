@@ -19,7 +19,7 @@ import { db, schema } from "../../../db/index";
 import { env } from "../../../env";
 import { mintToken } from "../service";
 import { redis } from "../../../libs/redis";
-import { localDate } from "../../../scheduler";
+import { localDate } from "../../muster/service";
 import {
   deletePhoto,
   storedPhotoName,

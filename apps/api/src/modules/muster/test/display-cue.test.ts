@@ -6,19 +6,19 @@
  * switched on for sound is given one, and a silent stage produces none.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/display-cue.test.ts
+ *   bun --env-file=.env test src/modules/muster/test/display-cue.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
-import { createSession, DEVICE_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
+import { createSession, DEVICE_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
 import { DEFAULT_SOUND_OFFSET } from "@universe/contracts";
-import { displayRoutes } from "./devices";
-import { soundsRoutes } from "./display-content";
+import { displayRoutes } from "../devices";
+import { soundsRoutes } from "../display-content";
 
 const app = new Elysia().use(displayRoutes).use(soundsRoutes);
 

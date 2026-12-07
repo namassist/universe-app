@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { currentShift, deskShift } from "./current-shift";
+import { currentShift, deskShift } from "../current-shift";
 
 /** Local time, since the boundary is a fact about the site's clock. */
 const at = (date: string, time: string) => new Date(`${date}T${time}`);

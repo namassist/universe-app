@@ -25,11 +25,10 @@ import {
   type MergedScan,
 } from "./attendance-scans";
 import { requireAuth } from "../../plugins/auth";
-import { currentShift } from "../../current-shift";
+import { currentShift, shiftGates } from "../muster/service";
 import { db, schema } from "../../db/index";
 import { ticketTapOf } from "../fingerprint/service";
 import { normalizeNik } from "../external-sources/service";
-import { shiftGates } from "../../stage-time";
 import {
   PHOTO_CACHE_CONTROL,
   photoMimeType,

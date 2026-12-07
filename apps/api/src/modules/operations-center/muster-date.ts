@@ -7,12 +7,12 @@
  * yesterday's. Reading today's date there shows tonight's gates, all still
  * ahead, and hides the one muster that is actually running. So a stage of the
  * running shift is placed on that muster's date — the same boundary the walls
- * turn over on (`current-shift.ts`) — and everything else on today's.
+ * turn over on (`modules/muster/current-shift.ts`) — and everything else on today's.
  */
 
 import type { ShiftKind } from "@universe/contracts";
 
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 
 export function stageMusterDate(
   shift: ShiftKind | null,

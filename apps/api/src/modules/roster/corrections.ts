@@ -44,7 +44,7 @@ import { db, isUniqueViolation, schema } from "../../db/index";
 import { reconcileInductionHolds } from "../../induction-hold";
 import { announceRosterChanges, safely } from "../notice/service";
 import { rosterDayInForce } from "./in-force";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import {
   ErrorSchema,
   RosterCodeSchema,

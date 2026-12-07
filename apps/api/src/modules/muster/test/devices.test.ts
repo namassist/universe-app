@@ -7,24 +7,24 @@
  * kind that fail silently — a pick stored on a screen that will never read it
  * looks configured and does nothing.
  *
- *   bun --env-file=.env test src/routes/devices.test.ts
+ *   bun --env-file=.env test src/modules/muster/test/devices.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
 import {
   SPARE_DEVICE_ID,
   SPARE_DEVICE_NAME,
   SUPPORT_DEVICE_ID,
   SUPPORT_DEVICE_NAME,
 } from "@universe/contracts";
-import { redis } from "../libs/redis";
-import { devicesRoutes, effectiveRunTexts } from "./devices";
-import { deviceUnitScope } from "./fleet-actual";
+import { redis } from "../../../libs/redis";
+import { devicesRoutes, effectiveRunTexts } from "../devices";
+import { deviceUnitScope } from "../../../routes/fleet-actual";
 
 const app = new Elysia().use(devicesRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);

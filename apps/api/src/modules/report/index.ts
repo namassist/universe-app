@@ -26,7 +26,7 @@ import {
 import { requireAuth } from "../../plugins/auth";
 import { departmentsFor, reportDepartment, type Department } from "./service";
 import { loadInductionReport, loadReport, type ReportData } from "./data";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import { reportWorkbook } from "./export";
 import {
   ErrorSchema,

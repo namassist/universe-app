@@ -38,7 +38,7 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../plugins/auth";
-import { deskShift } from "../current-shift";
+import { deskShift, localDate } from "../modules/muster/service";
 import {
   db,
   isForeignKeyViolation,
@@ -52,7 +52,6 @@ import {
   safely,
 } from "../modules/notice/service";
 import { rosterDayInForce } from "../modules/roster/service";
-import { localDate } from "../scheduler";
 import { normalizeNik } from "../modules/external-sources/service";
 import {
   buildPlanTemplate,

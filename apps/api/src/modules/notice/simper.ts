@@ -2,7 +2,7 @@
  * A SIMPER running out (docs/prd.md, Mobile app → Notifications on the
  * phone; O6 `simper-expiring`).
  *
- * A daily sweep (`scheduler.ts`) reads everybody whose `employees.simper_exp`
+ * A daily sweep (`modules/muster/scheduler.ts`) reads everybody whose `employees.simper_exp`
  * is 1 to 30 days away. Each is told once per **mark** (30, 7, 3, 1 days):
  * the nearest mark not yet passed is the key, so a person 5 days away who
  * was never told at 7 is told now, once, and again only at 3. A sweep missed

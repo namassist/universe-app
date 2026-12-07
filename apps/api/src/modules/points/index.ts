@@ -45,7 +45,7 @@ import { LEADERBOARD_MAX_DAYS } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
 import { db, schema } from "../../db/index";
 import { monthOf, periodRange, rankLeaderboard } from "./leaderboard";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import {
   OperatorBreakdownSchema,
   operatorBreakdown,

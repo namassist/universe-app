@@ -18,7 +18,7 @@ import type { MenuSlug, Scope } from "@universe/contracts";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { deskShift } from "../../../current-shift";
+import { deskShift } from "../../muster/service";
 import { ftwObliged, ftwObligedWhere } from "../../readiness/service";
 import { dashboardRoutes } from "../dashboard";
 

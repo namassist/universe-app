@@ -12,7 +12,7 @@
 import type { RosterChange } from "@universe/contracts";
 
 import type { PushSender } from "./person-notify";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import { announce, type Announced } from "./announce";
 
 export type PersonRosterChanges = {

@@ -132,7 +132,7 @@ async function createFleet(body: Record<string, unknown>) {
 }
 
 beforeAll(async () => {
-  // scheduler.test.ts disconnects the shared client in its teardown, and bun
+  // modules/muster/test/scheduler.test.ts disconnects the shared client in its teardown, and bun
   // runs every file in one process.
   if (redis.status === "end") await redis.connect();
 

@@ -27,9 +27,9 @@ import { SEAT_NOTIFICATION_KINDS, type ShiftKind } from "@universe/contracts";
 import { db, schema } from "../../db/index";
 import { pushText, type PushTextRow } from "./push-text";
 import { pushSender } from "./fcm";
-import { stageTimeOf } from "../../stage-time";
+import { stageTimeOf } from "../muster/service";
 
-/** As `localDate` in `scheduler.ts`, which imports this module: restated
+/** As `localDate` in `modules/muster/scheduler.ts`, which imports this module: restated
  *  rather than imported, so the two do not import each other. */
 const localDate = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

@@ -30,7 +30,7 @@ import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { generateShiftAt } from "../plan-generate";
 import { redis } from "../libs/redis";
-import { localDate } from "../scheduler";
+import { localDate } from "../modules/muster/service";
 import { planGenerateRoutes } from "./fleet-allocation-generate";
 
 const app = new Elysia().use(planGenerateRoutes);

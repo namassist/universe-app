@@ -33,7 +33,7 @@ import {
 } from "../modules/auth/service";
 import { db, schema } from "../db/index";
 import { redis } from "../libs/redis";
-import { stageTimeOf } from "../stage-time";
+import { stageTimeOf } from "../modules/muster/service";
 import {
   ensurePhotoDir,
   PHOTO_CACHE_CONTROL,

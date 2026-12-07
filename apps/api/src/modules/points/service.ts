@@ -3,7 +3,7 @@
  *
  * A shift is scored from its board's audit — the same lines the audit table
  * and the Report menu read, so the three never disagree about what happened
- * to somebody. It runs when the next shift starts (`scheduler.ts`), by when
+ * to somebody. It runs when the next shift starts (`modules/muster/scheduler.ts`), by when
  * the board's manual placements are done and the morning's late FTW syncs
  * have landed.
  *

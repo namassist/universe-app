@@ -18,25 +18,25 @@ import {
   type RunTextColor,
 } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import { hazardSentence, MAX_HAZARDS } from "../modules/notice/service";
+import { requireAuth } from "../../plugins/auth";
+import { hazardSentence, MAX_HAZARDS } from "../notice/service";
 import {
   DEVICE_COOKIE,
   cookieAttributes,
   createSession,
   invalidateDevice,
-} from "../modules/auth/service";
+} from "../auth/service";
 import {
   db,
   isUniqueViolation,
   schema,
   type DeviceRow,
   type Transaction,
-} from "../db/index";
-import { env } from "../env";
-import { takesPartInAllocation } from "../fleet-scope";
-import { redis } from "../libs/redis";
-import { nextSoundCue } from "../sound-cue";
+} from "../../db/index";
+import { env } from "../../env";
+import { takesPartInAllocation } from "../../fleet-scope";
+import { redis } from "../../libs/redis";
+import { nextSoundCue } from "./sound-cue";
 import {
   CardLayoutSchema,
   SlideGridSchema,
@@ -49,7 +49,7 @@ import {
   ErrorSchema,
   FleetUnitOptionSchema,
   OptionalDeviceKindSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 /**
  * Long enough to walk to the TV, short enough that a link left in a chat

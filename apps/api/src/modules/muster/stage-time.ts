@@ -14,7 +14,7 @@
 import { and, eq } from "drizzle-orm";
 import type { ShiftKind, TimelineAction } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../db/index";
 
 export async function stageTimeOf(
   action: TimelineAction,

@@ -7,7 +7,7 @@
  * twice (a double tap) tells the person once.
  */
 
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import type { PushSender } from "./person-notify";
 import { announce, type Announced } from "./announce";
 

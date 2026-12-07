@@ -29,7 +29,7 @@ import {
 } from "../plan-generate";
 import { rosterDayInForce } from "../modules/roster/service";
 import { simperClasses } from "../spare-class";
-import { localDate } from "../scheduler";
+import { localDate } from "../modules/muster/service";
 import {
   PLAN_DEFAULT_LOCK,
   planActorOf,

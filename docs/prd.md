@@ -856,7 +856,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   the timeline still calls current until 16:00. Noon is also the boundary the
   application already splits the day on everywhere else: `first_in_at` against
   `first_in_pm_at`, the FTW upload shift, and the plan board's crew table. The
-  two live side by side in `current-shift.ts` as `currentShift` and
+  two live side by side in `modules/muster/current-shift.ts` as `currentShift` and
   `deskShift`. Between 12:00 and the night `shift-start` they disagree on
   purpose, and the dashboard says which one it used.
 
@@ -1630,7 +1630,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   date. The browser schedules against `playAt - servedAt` less the time the
   response has been in hand, so the sound lands on the second at any clock
   offset, and plays a given `id` once for the life of the page. The rule is
-  pure and tested without a database (`sound-cue.ts`).
+  pure and tested without a database (`modules/muster/sound-cue.ts`).
 - **A cue whose own instant has passed is never played**, and one more than
   fifteen minutes out is not carried yet — the screen will be told again,
   several times, before it matters. "Passed" is about the sound, not the
@@ -2123,7 +2123,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   Their streak is one run per person, not per type.
 - **Settled once, onto a ledger** (`operator_points`, one row per date ×
   shift × employee). A shift is settled when the next one starts
-  (`shift-start` in `scheduler.ts`, `previousShift`): the day shift at the
+  (`shift-start` in `modules/muster/scheduler.ts`, `previousShift`): the day shift at the
   night's start, a night at the next day's start, filed under the date it
   began. By then manual placements and late FTW uploads have landed. Each row
   keeps the department, NIK, name and unit as they stood, so a later PLAN edit,

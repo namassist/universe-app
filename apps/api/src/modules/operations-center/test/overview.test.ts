@@ -14,7 +14,7 @@ import { db, schema } from "../../../db/index";
 import { flushOpsMetrics, forgetOpsTraffic, opsMetrics } from "../metrics";
 import { recordStageRun } from "../stage-log";
 import { redis } from "../../../libs/redis";
-import { localDate } from "../../../scheduler";
+import { localDate } from "../../muster/service";
 import { OPS_COOKIE, opsRoutes } from "../index";
 
 const tag = `zz${crypto.randomUUID().slice(0, 6)}`;

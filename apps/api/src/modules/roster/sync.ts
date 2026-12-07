@@ -33,7 +33,7 @@ import { isRosterCode, type RosterCode } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import {
   type RosterFetcher,
   fetchRosterRows,

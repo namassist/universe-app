@@ -24,7 +24,7 @@
  * printing them, having printed fine the day before. A printer serves one
  * connection at a time, so its port is left to the slips.
  *
- * This runs as an interval rather than a timeline stage (`scheduler.ts`)
+ * This runs as an interval rather than a timeline stage (`modules/muster/scheduler.ts`)
  * because monitoring is continuous — there is no deadline it is racing.
  */
 

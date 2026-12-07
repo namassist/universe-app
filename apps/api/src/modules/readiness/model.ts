@@ -23,7 +23,7 @@
 
 import type { ShiftKind } from "@universe/contracts";
 
-import { stageTimeOf } from "../../stage-time";
+import { stageTimeOf } from "../muster/service";
 
 /**
  * savera's verdict strings, as they are actually written.

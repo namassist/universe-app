@@ -23,7 +23,7 @@ import {
 } from "@universe/contracts";
 
 import { requireSelf } from "../../plugins/auth";
-import { currentShift } from "../../current-shift";
+import { currentShift, localDate, shiftGates } from "../muster/service";
 import { db, isUniqueViolation, schema } from "../../db/index";
 import { myShift } from "../mobile/service";
 import { NOT_ALLOCATED_REASONS } from "../../not-allocated";
@@ -41,8 +41,6 @@ import {
   submissionOf,
   unregisterDevice,
 } from "../notice/service";
-import { localDate } from "../../scheduler";
-import { shiftGates } from "../../stage-time";
 import {
   deletePhoto,
   MAX_PHOTO_BYTES,

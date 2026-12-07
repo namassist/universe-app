@@ -12,7 +12,7 @@
  *
  * Authorization is per catalogue, not per group. The macro can only gate on a
  * statically declared menu list, so the route declares all eleven and the
- * handler then narrows to the *requested* one — the same shape `devices.ts`
+ * handler then narrows to the *requested* one — the same shape `modules/muster/devices.ts`
  * uses to stop a fleet-board grant revoking an attendance TV. Declaring the
  * union alone would let `manage` on `kelas-unit` create a department.
  */

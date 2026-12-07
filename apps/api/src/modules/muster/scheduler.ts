@@ -29,18 +29,18 @@ import type {
   TimelineAction,
 } from "@universe/contracts";
 
-import { db, schema, type TimelineStageRow } from "./db/index";
-import { env } from "./env";
+import { db, schema, type TimelineStageRow } from "../../db/index";
+import { env } from "../../env";
 // Circular on paper (ingest uses localDate from here) — harmless in practice:
 // both sides only reach through the binding inside function bodies, never at
 // module init.
-import { buildBoard, storeBoard } from "./allocation";
-import { reconcileInductionHolds } from "./induction-hold";
+import { buildBoard, storeBoard } from "../../allocation";
+import { reconcileInductionHolds } from "../../induction-hold";
 import {
   type IngestKind,
   deriveDate,
   runIngestWindow,
-} from "./modules/readiness/service";
+} from "../readiness/service";
 import {
   announceBoardBuilt,
   announceBoardFailed,
@@ -51,10 +51,10 @@ import {
   notify,
   releaseDue,
   safely,
-} from "./modules/notice/service";
-import { previousShift, settleShift } from "./modules/points/service";
-import { runRosterSync } from "./modules/roster/service";
-import { fingerInDeadline, ftwDeadline } from "./modules/readiness/model";
+} from "../notice/service";
+import { previousShift, settleShift } from "../points/service";
+import { runRosterSync } from "../roster/service";
+import { fingerInDeadline, ftwDeadline } from "../readiness/model";
 import {
   nextStartDate,
   pullClosesAt,
@@ -66,13 +66,13 @@ import {
   reportLogSizes,
   retimeListenWindow,
   runListenWindow,
-} from "./modules/fingerprint/service";
-import { runPrinterCheck } from "./modules/ticket/service";
-import { redis } from "./libs/redis";
+} from "../fingerprint/service";
+import { runPrinterCheck } from "../ticket/service";
+import { redis } from "../../libs/redis";
 import {
   markSchedulerTick,
   recordStageRun,
-} from "./modules/operations-center/service";
+} from "../operations-center/service";
 
 /** One tick per minute: the schedule is specified to the minute. */
 const TICK_MS = 60_000;

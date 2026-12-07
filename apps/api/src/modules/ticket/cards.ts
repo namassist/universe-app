@@ -18,10 +18,11 @@ import type { Static } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
 import {
-  currentShift,
   type Deadlines,
   type ShiftNow,
-} from "../../current-shift";
+  currentShift,
+  shiftGates,
+} from "../muster/service";
 import { db, schema } from "../../db/index";
 import {
   cardSeat,
@@ -36,7 +37,6 @@ import { notAllocatedReason } from "../../not-allocated";
 import { rosterDayInForce } from "../roster/service";
 import type { IdCardSchema } from "../../libs/schemas";
 import { spareRideOf } from "../../spare-ride";
-import { shiftGates } from "../../stage-time";
 import { boardExists, firstTapsOf, seatsOf } from "./issue";
 import { unitIdentitiesByCode } from "../fleet/service";
 

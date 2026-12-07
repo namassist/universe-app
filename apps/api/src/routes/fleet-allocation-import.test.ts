@@ -18,7 +18,7 @@ import type { PlanImportPreview } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 import { db, schema } from "../db/index";
-import { localDate } from "../scheduler";
+import { localDate } from "../modules/muster/service";
 import { redis } from "../libs/redis";
 import { fleetAllocationRoutes } from "./fleet-allocation";
 import { snapshotPlanDefault } from "./plan-default-snapshot";
@@ -144,7 +144,7 @@ const commit = async (rows: string[][], cookie = admin.cookie) =>
   );
 
 beforeAll(async () => {
-  // scheduler.test.ts disconnects the shared client in its teardown, and bun
+  // modules/muster/test/scheduler.test.ts disconnects the shared client in its teardown, and bun
   // runs every file in one process.
   if (redis.status === "end") await redis.connect();
   restoreDefault = await snapshotPlanDefault();

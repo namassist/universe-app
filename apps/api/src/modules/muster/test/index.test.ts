@@ -8,7 +8,7 @@
  * without being confused with "unchanged".
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/timeline.test.ts
+ *   bun --env-file=.env test src/modules/muster/test/index.test.ts
  */
 
 import {
@@ -24,16 +24,16 @@ import { Elysia } from "elysia";
 import { DEFAULT_SOUND_OFFSET } from "@universe/contracts";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
 import {
   lastSchedulerTick,
   opsKey,
   recordStageRun,
-} from "../modules/operations-center/service";
-import { redis } from "../libs/redis";
+} from "../../operations-center/service";
+import { redis } from "../../../libs/redis";
 import { localDate } from "../scheduler";
-import { timelineRoutes } from "./timeline";
+import { timelineRoutes } from "../index";
 
 const app = new Elysia().use(timelineRoutes);
 
@@ -114,7 +114,7 @@ async function create(body: Record<string, unknown>, cookie = admin.cookie) {
 }
 
 beforeAll(async () => {
-  // scheduler.test.ts disconnects the shared client in its teardown, and bun
+  // modules/muster/test/scheduler.test.ts disconnects the shared client in its teardown, and bun
   // runs every file in one process.
   if (redis.status === "end") await redis.connect();
   admin = await makeUser("manage");

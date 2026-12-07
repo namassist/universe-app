@@ -19,7 +19,7 @@ import { INTEGRATION_SCOPES } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
 import { db, isUniqueViolation, schema } from "../../db/index";
 import { mintToken, normalizeIp } from "./service";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import { ErrorSchema } from "../../libs/schemas";
 
 const ic = schema.integrationClients;

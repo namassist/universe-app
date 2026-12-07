@@ -18,9 +18,8 @@ import {
   DEVICE_COOKIE,
   SESSION_COOKIE,
 } from "../../auth/service";
-import { currentShift, type ShiftNow } from "../../../current-shift";
+import { type ShiftNow, currentShift, shiftGates } from "../../muster/service";
 import { db, schema } from "../../../db/index";
-import { shiftGates } from "../../../stage-time";
 import { deletePhoto, writePhoto } from "../../../libs/storage";
 import { idCardRoutes } from "../id-card";
 import { IdCardSchema } from "../../../libs/schemas";

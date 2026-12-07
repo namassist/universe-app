@@ -31,7 +31,7 @@ import type { IntegrationScope } from "@universe/contracts";
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
 import { clientIp } from "../../libs/client-ip";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import { takeRequest } from "./rate-limit";
 import { hashToken, ipAllowed, presentedToken } from "./service";
 

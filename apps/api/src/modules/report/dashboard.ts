@@ -39,7 +39,7 @@ import {
 
 import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
-import { deskShift } from "../../current-shift";
+import { deskShift } from "../muster/service";
 import { db, schema } from "../../db/index";
 import { ftwObligedWhere } from "../readiness/service";
 import {

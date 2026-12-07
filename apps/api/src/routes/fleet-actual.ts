@@ -27,7 +27,13 @@ import { buildBoard, storeBoard } from "../allocation";
 import { boardAudit } from "../board-audit";
 import { deriveDate } from "../modules/readiness/service";
 import { spareRideOf } from "../spare-ride";
-import { currentShift } from "../current-shift";
+import {
+  type ShiftGateTimes,
+  currentShift,
+  localDate,
+  shiftGateTimes,
+  shiftGates,
+} from "../modules/muster/service";
 import { requireAuth } from "../plugins/auth";
 import { db, schema } from "../db/index";
 import { rosterDayInForce } from "../modules/roster/service";
@@ -41,10 +47,8 @@ import {
   type FtwVerdict,
 } from "../modules/readiness/model";
 import { clockOf, latestPlacements, placedAtOf } from "../board-card-facts";
-import { shiftGates, shiftGateTimes, type ShiftGateTimes } from "../stage-time";
 import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../libs/storage";
 import { pairingRefusal } from "./fleet-allocation";
-import { localDate } from "../scheduler";
 import {
   announceBoardNow,
   announcePlacementNow,

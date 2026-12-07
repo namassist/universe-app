@@ -7,15 +7,15 @@
  * Two ticks in one process would pass even if the guard were a local variable.
  *
  * Needs the dev Postgres and Redis, the same as `db:seed`:
- *   bun --env-file=.env test src/scheduler.test.ts
+ *   bun --env-file=.env test src/modules/muster/test/scheduler.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { forgetOpsTraffic } from "./modules/operations-center/service";
-import { redis } from "./libs/redis";
+import { db, schema } from "../../../db/index";
+import { forgetOpsTraffic } from "../../operations-center/service";
+import { redis } from "../../../libs/redis";
 import {
   localDate,
   minutesOfDay,
@@ -23,7 +23,7 @@ import {
   stageMinutes,
   sweepSimper,
   tick,
-} from "./scheduler";
+} from "../scheduler";
 
 /** Stages this file created, cleaned up whatever the assertions do. */
 const created: string[] = [];

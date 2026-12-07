@@ -7,7 +7,7 @@
  * somebody noticed and added two rows would be a bad trade for a knob.
  *
  * Needs the dev Postgres, the same as `db:seed`:
- *   bun --env-file=.env test src/stage-time.test.ts
+ *   bun --env-file=.env test src/modules/muster/test/stage-time.test.ts
  */
 
 import {
@@ -21,13 +21,13 @@ import {
 import { eq, inArray } from "drizzle-orm";
 import type { ShiftKind, TimelineAction } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../../db/index";
 import {
   nextStartDate,
   pullClosesAt,
   shiftGates,
   stageGates,
-} from "./stage-time";
+} from "../stage-time";
 
 /** Rows this file created, removed after each test whatever it asserted. */
 let created: string[] = [];

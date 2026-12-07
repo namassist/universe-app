@@ -13,7 +13,7 @@ import { eq, inArray } from "drizzle-orm";
 
 import { createSession, DEVICE_COOKIE, SESSION_COOKIE } from "../session";
 import { db, schema } from "../../../db/index";
-import { stageTimeOf } from "../../../stage-time";
+import { stageTimeOf } from "../../muster/service";
 import { ensurePhotoDir, photoPath } from "../../../libs/storage";
 import { authRoutes } from "../index";
 import { meRoutes } from "../me";

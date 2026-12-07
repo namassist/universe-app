@@ -41,7 +41,7 @@ import {
   type AllocPerson,
   type AllocUnit,
 } from "./routes/fleet-allocation";
-import { localDate } from "./scheduler";
+import { localDate } from "./modules/muster/service";
 import { normalizeNik } from "./modules/external-sources/service";
 import { classIn, simperClasses } from "./spare-class";
 

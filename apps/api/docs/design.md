@@ -69,7 +69,7 @@ decisions taken while those screens existed, and nothing writes to them.
 
 ## D9 — In-process scheduler
 
-The morning timeline is driven by `scheduler.ts` inside the API process, with
+The morning timeline is driven by `modules/muster/scheduler.ts` inside the API process, with
 stages as `timeline_stages` rows (editable). No external cron, no worker
 fleet — single-site scale does not need one yet. It ticks once a minute on
 second :01 of the clock, a chain of timeouts re-measured each time, so a stage
@@ -291,7 +291,7 @@ NOTHING`, only for employees with an active account, then `deliverDue`.
 - `board-built`, `board-failed` — in `allocate`, beside the shared rows.
 - `finger-open` — in the `finger-ingest` hook, detached.
 - `plan-reminder` — the new `plan-notice` stage, detached. It is the one
-  stage about a shift on another day: `nextStartDate` (`stage-time.ts`)
+  stage about a shift on another day: `nextStartDate` (`modules/muster/stage-time.ts`)
   reads the shift's start and announces its next one after the moment it
   fires. Worded by `planFacts` + `standing`, exactly as `/me/shift` before
   a board.
@@ -316,7 +316,7 @@ with the TV or the ops console:
   phone's empty count is the board's (2026-11-13). It carries `gates` (2026-11-13):
   the shift's eight gate times, "HH:MM" (`rosterIngest`, `shiftStart`,
   `fingerIngest` = `finger-ingest`, 2026-11-30, `ftwDeadline`, `fingerIn`, `board` = `spare-validate`, `secondFinger`,
-  `busDepart`), built by `shiftGateTimes` in `stage-time.ts` and shared with
+  `busDepart`), built by `shiftGateTimes` in `modules/muster/stage-time.ts` and shared with
   `/me/shift` through `ShiftGatesSchema`, so the two never name a gate
   differently. All null with no running shift; null per gate with no active
   stage. A supervisor with no seat, and without the `timeline` menu, can draw

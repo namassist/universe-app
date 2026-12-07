@@ -24,6 +24,10 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    muster/       # index.ts (/v1/timeline), devices.ts (walls: /v1/devices, /v1/display),
+                  # display-content.ts (run texts, sounds); service.ts: scheduler.ts (in-process
+                  # scheduled jobs: timeline stages → hooks), stage-time.ts, current-shift.ts,
+                  # sound-cue.ts; test/
     operations-center/ # index.ts (/v1/ops): its own shared-password sessions (session.ts), request
                   # metrics (metrics.ts), the overview, the scheduler's stage log and the
                   # running muster's stages (D14); service.ts is what the rest takes; test/
@@ -67,7 +71,6 @@ src/
     master/       # index.ts controller (/v1/master); service.ts: catalogue map, menus,
                   # `holds`, and what units/employees/fleets take from import.ts
                   # (spreadsheet engine) and import-columns.ts; test/
-  scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
   db/
     schema.ts     # Drizzle schema — source of truth for the database
     index.ts      # client + isUniqueViolation
@@ -219,7 +222,7 @@ prober's own connect is the same `tcpReachable`.
 ## Kiosk devices
 
 TV displays authenticate as devices (`devices` table) with their own cookie,
-separate from user sessions. Device routes live in `routes/devices.ts`.
+separate from user sessions. Device routes live in `modules/muster/devices.ts`.
 
 A device is authorized by the menu owning its **kind** (`MENU_OF_KIND`), not
 by whichever display menu the caller happens to hold — so a role scoped to the

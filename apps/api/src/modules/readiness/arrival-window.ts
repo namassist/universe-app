@@ -14,14 +14,14 @@
  *
  * The window is `shift-start` up to `bus-depart` plus
  * `DEVICE_COLLECT_GRACE_MINUTES`: the same end the booths stop being heard at
- * (`scheduler.ts`, `listenClosesAt`). A missing stage is no window, never a
+ * (`modules/muster/scheduler.ts`, `listenClosesAt`). A missing stage is no window, never a
  * default, and an OUT then stays an OUT, as it did before.
  */
 
 import type { ShiftKind } from "@universe/contracts";
 
 import { env } from "../../env";
-import { stageTimeOf } from "../../stage-time";
+import { stageTimeOf } from "../muster/service";
 
 /** `"HH:MM:SS"` bounds: `from` inclusive, `until` exclusive. */
 export type ArrivalWindow = { from: string; until: string };

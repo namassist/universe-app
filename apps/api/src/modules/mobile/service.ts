@@ -33,7 +33,15 @@ import {
   type UnitStatus,
 } from "@universe/contracts";
 
-import { currentShift, type ShiftNow } from "../../current-shift";
+import {
+  type ShiftGateTimes,
+  type ShiftNow,
+  currentShift,
+  localDate,
+  shiftGateTimes,
+  shiftGates,
+  stageTimeOf,
+} from "../muster/service";
 import { db, schema } from "../../db/index";
 import { takesPartInAllocation } from "../../fleet-scope";
 import {
@@ -47,13 +55,6 @@ import {
   personByNik,
   unitByCode,
 } from "../../routes/fleet-allocation";
-import { localDate } from "../../scheduler";
-import {
-  shiftGates,
-  shiftGateTimes,
-  stageTimeOf,
-  type ShiftGateTimes,
-} from "../../stage-time";
 import { type Seat, firstTapOf } from "../ticket/service";
 import { unitIdentityByCode, type UnitIdentity } from "../fleet/service";
 

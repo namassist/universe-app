@@ -17,7 +17,7 @@ import { sql } from "drizzle-orm";
 
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 import { registeredNiks } from "../roster/service";
 import {
   type FingerFetcher,

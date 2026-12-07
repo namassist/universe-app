@@ -2,14 +2,14 @@
  * Which sound a screen is told to play next, and when.
  *
  * Pure — no database, no clock of its own:
- *   bun test src/sound-cue.test.ts
+ *   bun test src/modules/muster/test/sound-cue.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
 import { DEFAULT_SOUND_OFFSET } from "@universe/contracts";
 
-import { nextSoundCue, type CueStage } from "./sound-cue";
+import { nextSoundCue, type CueStage } from "../sound-cue";
 
 const stage = (extra: Partial<CueStage> = {}): CueStage => ({
   id: "stage-ftw",

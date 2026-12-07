@@ -24,7 +24,7 @@ import { Elysia } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
-import { currentShift } from "../../current-shift";
+import { currentShift, shiftGates } from "../muster/service";
 import { db, schema } from "../../db/index";
 import { ftwObliged } from "./ftw-obliged";
 import { rosterDayInForce } from "../roster/service";
@@ -38,7 +38,6 @@ import {
   type FingerVerdict,
   type FtwVerdict,
 } from "./model";
-import { shiftGates } from "../../stage-time";
 import {
   AttendanceDisplaySchema,
   ErrorSchema,

@@ -42,7 +42,7 @@ Three windows fix their closing time **once, when they open**, and keep it to
 the end: the FTW pull (opened by `ftw-ingest`, closes at `ftw-deadline`), the
 live listen (opened by `finger-ingest`) and the tap collection (opened by
 `shift-start`), the last two closing at `bus-depart` plus the grace period
-(`scheduler.ts`: `ingest`, `listen`, `collect`). Everything else reads the
+(`modules/muster/scheduler.ts`: `ingest`, `listen`, `collect`). Everything else reads the
 timeline live — tickets per tap, the walls per request, the board when
 `spare-validate` fires — so an edit mid-muster changes the rule while the
 windows carry on under the old one.

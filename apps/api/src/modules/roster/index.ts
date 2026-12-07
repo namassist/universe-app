@@ -46,7 +46,7 @@ import { monthDays, monthToFirstDay } from "./month";
 import { rosterWorkbook } from "./export";
 import { syncRoster } from "./sync";
 import { reconcileInductionHolds } from "../../induction-hold";
-import { localDate } from "../../scheduler";
+import { localDate } from "../muster/service";
 
 /** Same wording as the readiness sync routes: one failure, one sentence. */
 const sourceUnreachable = {

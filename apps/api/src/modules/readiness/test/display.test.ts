@@ -22,7 +22,7 @@ import {
 } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { ftwObliged } from "../ftw-obliged";
-import { localDate } from "../../../scheduler";
+import { localDate } from "../../muster/service";
 import {
   deletePhoto,
   PHOTO_CACHE_CONTROL,

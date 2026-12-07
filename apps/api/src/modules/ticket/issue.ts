@@ -37,7 +37,7 @@ import {
 } from "../../routes/fleet-allocation";
 // Circular on paper (scheduler → live-listener → here), harmless for the
 // same reason `allocation.ts` gives: only reached inside a function body.
-import { localDate } from "../../scheduler";
+import { localDate, stageTimeOf } from "../muster/service";
 import {
   fingerInDeadline,
   ftwDeadline,
@@ -46,7 +46,6 @@ import {
   type Readiness,
 } from "../readiness/model";
 import { activeNotices } from "../notice/service";
-import { stageTimeOf } from "../../stage-time";
 import { ticketFor, type Seat, type TicketRole } from "./rules";
 import {
   NOT_UPLOADED,
