@@ -6,16 +6,16 @@
  * needs. The pulls are real but idempotent: they amend today's snapshot the
  * same way the morning window does.
  *
- *   bun --env-file=.env test src/routes/ingest-sync.test.ts
+ *   bun --env-file=.env test src/modules/readiness/test/ingest-sync.test.ts
  */
 
 import { afterAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { attendanceSyncRoutes, fitToWorkSyncRoutes } from "./ingest-sync";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { attendanceSyncRoutes, fitToWorkSyncRoutes } from "../ingest-sync";
 
 const app = new Elysia().use(fitToWorkSyncRoutes).use(attendanceSyncRoutes);
 

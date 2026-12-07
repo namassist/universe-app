@@ -37,12 +37,12 @@ import { fleetsRoutes } from "./modules/fleet/index";
 import {
   attendanceSyncRoutes,
   fitToWorkSyncRoutes,
-} from "./routes/ingest-sync";
+} from "./modules/readiness/ingest-sync";
 import {
   attendanceDisplayRoutes,
   fitWorkDisplayRoutes,
-} from "./routes/readiness-display";
-import { attendanceScanRoutes } from "./routes/attendance-scans";
+} from "./modules/readiness/display";
+import { attendanceScanRoutes } from "./modules/readiness/scans";
 import { idCardRoutes } from "./routes/id-card";
 import { meRoutes } from "./modules/auth/me";
 import { mobileRoutes } from "./modules/mobile/index";

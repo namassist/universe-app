@@ -15,10 +15,10 @@
 
 import { sql } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { env } from "./env";
-import { localDate } from "./scheduler";
-import { registeredNiks } from "./modules/roster/service";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
+import { localDate } from "../../scheduler";
+import { registeredNiks } from "../roster/service";
 import {
   type FingerFetcher,
   type FtwFetcher,
@@ -27,7 +27,7 @@ import {
   fetchFtwRows,
   fetchSleepRules,
   normalizeNik,
-} from "./modules/external-sources/service";
+} from "../external-sources/service";
 import { categoryOf, ruleSetOf, type RuleSet } from "./ftw-rules";
 
 export type SyncResult = {

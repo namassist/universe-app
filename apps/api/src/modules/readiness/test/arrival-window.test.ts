@@ -8,12 +8,12 @@
  * somebody rostered to that muster is an arrival, whatever the button said.
  *
  * Pure — no database.
- *   bun test src/arrival-window.test.ts
+ *   bun test src/modules/readiness/test/arrival-window.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { outIsArrival, windowOf, type ArrivalWindows } from "./arrival-window";
+import { outIsArrival, windowOf, type ArrivalWindows } from "../arrival-window";
 
 /* The seeded schedule, with the default grace of thirty minutes. */
 const windows: ArrivalWindows = {

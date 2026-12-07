@@ -28,7 +28,7 @@
 
 import { and, inArray, sql } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../db/index";
 
 /**
  * The rule as a predicate on `employees`, to drop into an existing `where`.

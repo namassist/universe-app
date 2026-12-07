@@ -12,7 +12,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { ticketFor, type Seat, type TicketInput } from "./ticket-rules";
-import type { FingerVerdict, FtwVerdict, Readiness } from "./readiness";
+import type {
+  FingerVerdict,
+  FtwVerdict,
+  Readiness,
+} from "./modules/readiness/model";
 
 const SECOND_FINGER = "05:28:00";
 
@@ -180,7 +184,7 @@ describe("a spare", () => {
 });
 
 describe("the boundary at the second finger", () => {
-  /* The gate opens *at* 05:28, not after it — the same reading `readiness.ts`
+  /* The gate opens *at* 05:28, not after it — the same reading `modules/readiness/model.ts`
      gives every other deadline on this timeline. */
   test("a spare tapping exactly at the second finger prints", () => {
     expect(

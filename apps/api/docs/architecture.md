@@ -24,6 +24,10 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    readiness/    # service.ts: ingest.ts (source → snapshot, ingest windows), derive-readings.ts
+                  # (taps → readings), ftw-obliged.ts, ftw-rules.ts, arrival-window.ts,
+                  # attendance-scans.ts, rows.ts; model.ts is the pure verdict logic (import it
+                  # directly from libs); controllers ingest-sync.ts, display.ts, scans.ts; test/
     fingerprint/  # index.ts (/v1/fingerprint-machines), monitoring-tap.ts; service.ts: model.ts
                   # (booth health), prober.ts, device-log.ts, device-taps.ts, live-listener.ts; test/
     external-sources/ # read-only adapters (ADR-0007): nakula.ts (taps), savera.ts (FTW
@@ -58,7 +62,6 @@ src/
                   # `holds`, and what units/employees/fleets take from import.ts
                   # (spreadsheet engine) and import-columns.ts; test/
   scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
-  ingest.ts       # readiness sync engine: source → snapshot, ingest windows
   ops/
     session.ts    # Operations Center password sessions + login lockout
     metrics.ts    # per-request counters, slow/error lists, user activity (Redis)

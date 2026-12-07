@@ -6,7 +6,7 @@
  * whole point. An admin revising a shift does it in one place, and the change
  * arrives here on the next pull instead of being typed twice.
  *
- * Three things make this different from the readiness ingest in `ingest.ts`,
+ * Three things make this different from the readiness ingest in `modules/readiness/ingest.ts`,
  * and each of them is a decision rather than an accident:
  *
  * - **It reconciles, it does not only upsert.** A tap that happened cannot

@@ -12,7 +12,7 @@ import {
   FTW_DECISIONS,
   missingExamples,
 } from "../libs/openapi-examples";
-import { KNOWN_CATEGORIES, KNOWN_DECISIONS } from "../readiness";
+import { KNOWN_CATEGORIES, KNOWN_DECISIONS } from "../modules/readiness/model";
 
 type Media = {
   schema?: Record<string, unknown>;

@@ -23,8 +23,8 @@ import type { ShiftKind } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
 import { takesPartInAllocation } from "../../fleet-scope";
-import { ftwObligedWhere } from "../../ftw-obliged";
-import { FTW_PASS_CATEGORY, FTW_PASS_DECISION } from "../../readiness";
+import { ftwObligedWhere } from "../readiness/service";
+import { FTW_PASS_CATEGORY, FTW_PASS_DECISION } from "../readiness/model";
 import { unitCategory } from "../fleet/service";
 
 export type CategoryRatio = {
@@ -78,7 +78,7 @@ const shiftOperators = (date: string, shift: ShiftKind) => sql`
     select
       e.nik,
       (ps.employee_id is null) as is_spare,
-      /* Read by the FTW cards' own rule (\`ftw-obliged.ts\`), so the bar and
+      /* Read by the FTW cards' own rule (\`modules/readiness/ftw-obliged.ts\`), so the bar and
          the cards cannot disagree about who owes a filing. Unaliased inside,
          so the rule's \`employees.*\` columns bind to this row. */
       exists (

@@ -17,7 +17,7 @@ import {
   type PointOutcome,
 } from "@universe/contracts";
 
-import type { FingerVerdict, FtwVerdict } from "../../readiness";
+import type { FingerVerdict, FtwVerdict } from "../readiness/model";
 
 export type ScoreInput = {
   /** The board gave them a seat — engine or manual. */

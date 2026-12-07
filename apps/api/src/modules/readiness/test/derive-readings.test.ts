@@ -11,14 +11,14 @@
  * forgets to switch the machine to OUT before going home.
  *
  * Pure — no database.
- *   bun --env-file=.env test src/derive.test.ts
+ *   bun --env-file=.env test src/modules/readiness/test/derive-readings.test.ts
  */
 
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { deriveDate, deriveSoon, reduceTaps } from "./derive";
+import { db, schema } from "../../../db/index";
+import { deriveDate, deriveSoon, reduceTaps } from "../derive-readings";
 
 const tap = (at: string, direction: "in" | "out" = "in", ip = "10.0.0.1") => ({
   nik: "123",

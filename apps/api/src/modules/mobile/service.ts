@@ -40,7 +40,7 @@ import {
   notAllocatedReason,
   type NotAllocatedReason,
 } from "../../not-allocated";
-import { ftwDeadline, judgeFtw, type FtwVerdict } from "../../readiness";
+import { ftwDeadline, judgeFtw, type FtwVerdict } from "../readiness/model";
 import { rosterDayInForce } from "../roster/service";
 import {
   pairingRefusal,

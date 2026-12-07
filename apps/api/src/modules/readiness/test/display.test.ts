@@ -8,7 +8,7 @@
  * that only a request can answer: the session and the device kind.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/readiness-display.test.ts
+ *   bun --env-file=.env test src/modules/readiness/test/display.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -19,18 +19,22 @@ import {
   createSession,
   DEVICE_COOKIE,
   SESSION_COOKIE,
-} from "../modules/auth/service";
-import { db, schema } from "../db/index";
+} from "../../auth/service";
+import { db, schema } from "../../../db/index";
 import { ftwObliged } from "../ftw-obliged";
-import { localDate } from "../scheduler";
-import { deletePhoto, PHOTO_CACHE_CONTROL, writePhoto } from "../libs/storage";
+import { localDate } from "../../../scheduler";
+import {
+  deletePhoto,
+  PHOTO_CACHE_CONTROL,
+  writePhoto,
+} from "../../../libs/storage";
 import {
   attendanceBoard,
   attendanceDisplayRoutes,
   fitWorkBoard,
   fitWorkDisplayRoutes,
-} from "./readiness-display";
-import { attendanceScanRoutes } from "./attendance-scans";
+} from "../display";
+import { attendanceScanRoutes } from "../scans";
 
 const app = new Elysia()
   .use(attendanceDisplayRoutes)

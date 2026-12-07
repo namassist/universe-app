@@ -20,8 +20,8 @@
 
 import type { ShiftKind } from "@universe/contracts";
 
-import { env } from "./env";
-import { stageTimeOf } from "./stage-time";
+import { env } from "../../env";
+import { stageTimeOf } from "../../stage-time";
 
 /** `"HH:MM:SS"` bounds: `from` inclusive, `until` exclusive. */
 export type ArrivalWindow = { from: string; until: string };

@@ -5,7 +5,7 @@
  * whose time has arrived. The actions themselves are hooks: `shift-start`,
  * `ftw-deadline`, `finger-in`, `bus-depart`, and `other` are markers;
  * `ftw-ingest` and `finger-ingest` open a readiness-ingest window
- * (`ingest.ts`); `roster-ingest` mirrors the
+ * (`modules/readiness/ingest.ts`); `roster-ingest` mirrors the
  * schedule from unggul_att (`modules/roster/sync.ts`) in a single pass, because a
  * roster is not a late-arriving reading and re-pulling it every minute would
  * ask a whole month of another system for nothing; `spare-validate` names work
@@ -36,7 +36,11 @@ import { env } from "./env";
 // module init.
 import { buildBoard, storeBoard } from "./allocation";
 import { reconcileInductionHolds } from "./induction-hold";
-import { runIngestWindow, type IngestKind } from "./ingest";
+import {
+  type IngestKind,
+  deriveDate,
+  runIngestWindow,
+} from "./modules/readiness/service";
 import {
   announceBoardBuilt,
   announceBoardFailed,
@@ -50,7 +54,7 @@ import {
 } from "./modules/notice/service";
 import { previousShift, settleShift } from "./modules/points/service";
 import { runRosterSync } from "./modules/roster/service";
-import { fingerInDeadline, ftwDeadline } from "./readiness";
+import { fingerInDeadline, ftwDeadline } from "./modules/readiness/model";
 import {
   nextStartDate,
   pullClosesAt,
@@ -64,7 +68,6 @@ import {
   runListenWindow,
 } from "./modules/fingerprint/service";
 import { runPrinterCheck } from "./printer-check";
-import { deriveDate } from "./derive";
 import { redis } from "./libs/redis";
 import { markSchedulerTick, recordStageRun } from "./ops/stage-log";
 
@@ -171,7 +174,7 @@ const marker: Hook = async (dispatch) => {
 /**
  * The two ingest stages: fire once here, then `runIngestWindow` keeps
  * re-pulling until the window closes (each pass an idempotent upsert — see
- * `ingest.ts`). The window runs detached: a stage that spends an hour pulling
+ * `modules/readiness/ingest.ts`). The window runs detached: a stage that spends an hour pulling
  * must not hold this tick's loop hostage, and the window logs its own passes
  * and failures, so awaiting it here would add nothing but delay for whatever
  * stage is due in the same minute.

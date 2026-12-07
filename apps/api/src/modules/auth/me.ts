@@ -31,7 +31,7 @@ import {
   attendanceRows,
   ftwListRows,
   lastSyncedAt,
-} from "../../routes/ingest-sync";
+} from "../readiness/service";
 import {
   checkPhotoFile,
   myNotifications,

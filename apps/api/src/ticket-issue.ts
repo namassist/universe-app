@@ -23,7 +23,11 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
-import { arrivalWindows, outIsArrival } from "./arrival-window";
+import {
+  arrivalWindows,
+  ftwObliged,
+  outIsArrival,
+} from "./modules/readiness/service";
 import { db, schema } from "./db/index";
 import { env } from "./env";
 import { takesPartInAllocation } from "./fleet-scope";
@@ -35,7 +39,6 @@ import {
   unitByCode,
   type AllocPerson,
 } from "./routes/fleet-allocation";
-import { ftwObliged } from "./ftw-obliged";
 // Circular on paper (scheduler → live-listener → here), harmless for the
 // same reason `allocation.ts` gives: only reached inside a function body.
 import { localDate } from "./scheduler";
@@ -45,7 +48,7 @@ import {
   judge,
   judgeFtw,
   type Readiness,
-} from "./readiness";
+} from "./modules/readiness/model";
 import { activeNotices } from "./modules/notice/service";
 import { stageTimeOf } from "./stage-time";
 import { ticketFor, type Seat, type TicketRole } from "./ticket-rules";
@@ -611,7 +614,7 @@ export async function firstTapsOf(
   /* The board's own reading of the same taps (`deriveDate`): an OUT the pull
      recorded is not an arrival, and a live tap the pull also holds takes the
      pull's direction — unless the OUT falls inside this muster's window and
-     he is rostered to it (`arrival-window.ts`, 2026-11-14). Then the machine
+     he is rostered to it (`modules/readiness/arrival-window.ts`, 2026-11-14). Then the machine
      was simply left on *Pulang*, and the slip and the board both call it his
      arrival. */
   /* Asked only for people the pull holds an OUT for: this is the live tap
@@ -869,7 +872,7 @@ export async function issueTicket(
     department: person.department ?? "-",
     role,
     /* The category savera's rule gives him — worked out from savera's
-       rules at ingest (`ftw-rules.ts`), not the verdict `judge` made of it:
+       rules at ingest (`modules/readiness/ftw-rules.ts`), not the verdict `judge` made of it:
        the slip states what the rule decided about him, and whether that was
        enough for a unit is said by the allocation lines above. */
     /* No filing reads "Belum Upload" only for somebody who owes one — the

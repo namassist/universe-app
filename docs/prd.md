@@ -597,7 +597,7 @@ fill the gap from the spare pool.
 ### The pass rule — shipped
 
 - **May this person take a unit on this shift?** One named, tested function
-  (`readiness.ts`), not a `where` clause inlined at the single place that
+  (`modules/readiness/model.ts`), not a `where` clause inlined at the single place that
   needs it today. FTW passes when the decision is `FTW aman` **and** the sleep
   category is `Dapat Bekerja`; the fingerprint passes when the first IN tap is
   **strictly before** that shift's `finger-in` deadline, read from the master
@@ -770,7 +770,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   and the dashboard. A night worker going home at 05:45 is not rostered `D`
   that date, so their tap stays an OUT too.
 - **One rule for the slip and the board.** `deriveDate` (the reading) and
-  `firstTapOf` (the slip) both ask `outIsArrival` in `arrival-window.ts`.
+  `firstTapOf` (the slip) both ask `outIsArrival` in `modules/readiness/arrival-window.ts`.
   This reverses the 2026-09-15 rule that an OUT the pull recorded is never an
   arrival, but only inside the muster window and only for those rostered to
   it. A late OUT is still judged `late`, so the wider window seats nobody
@@ -914,7 +914,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   the dashboard is simply not where it is reported.
 - **The FTW section counts who _owes_ a filing, not who is on shift** (owner,
   2026-09-18). The same narrowing the fit-to-work wall has always applied, and
-  now from the same definition: `ftw-obliged.ts` holds the rule once, as a
+  now from the same definition: `modules/readiness/ftw-obliged.ts` holds the rule once, as a
   `where` the dashboard drops into its aggregate and as the set the wall, the
   ingest list and the ticket already asked for. On 2026-09-18 the card read
   "belum lapor 84" where 10 was the answer — of the other 74, seventy-two hold
@@ -985,7 +985,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   **Every operator the shift has lands in exactly one ratio bucket**
   (2026-10-09 trial, when 61 who had tapped in vanished). No tap: _Belum
   finger_. Tapped and owing no FTW — by the FTW cards' own rule
-  (`ftw-obliged.ts`), so a digger, dozer or small excavator whose units ask for
+  (`modules/readiness/ftw-obliged.ts`), so a digger, dozer or small excavator whose units ask for
   none — or tapped with a passing filing: _Siap kerja_. Tapped, owing a filing,
   and none passing or none sent: _Tidak lolos FTW_. A standby employee (an
   induction hold included) is not on the ratio, as the engine gives them no
@@ -2605,7 +2605,7 @@ fleet, unit, bus, area — are filled only for a person who has a unit
 
 - **FTW passes only on `FTW aman` and `Dapat Bekerja` together** (≥ 330 minutes
   of sleep, the category savera assigns), uploaded before `ftw-deadline`. This
-  is the rule `readiness.ts` already enforces; unchanged.
+  is the rule `modules/readiness/model.ts` already enforces; unchanged.
 - **The attendance time is always the person's first tap of the shift.** That is
   why a spare taps twice.
 - **A second tap prints again only when something on the slip changed for the
@@ -2918,7 +2918,7 @@ and bus on the right.
 
 ### Open questions
 
-- **Nakula is no longer read** (owner, 2026-09-14). `derive.ts` writes
+- **Nakula is no longer read** (owner, 2026-09-14). `modules/readiness/derive-readings.ts` writes
   `finger_readings` directly, the finger-ingest stage only listens, and the
   manual Sync button rebuilds from the taps we hold. The comparison tab and the
   shadow table went with the parallel run they belonged to.
@@ -2935,7 +2935,7 @@ and bus on the right.
   hears two machines of sixteen, raw taps are the only place a tap outside the
   scheduled window is visible. When the fleet is fully paired, the tab goes and
   the Excel export moves to Attendance. `device_taps` itself stays either way —
-  `derive.ts` reads it to build `finger_readings`.
+  `modules/readiness/derive-readings.ts` reads it to build `finger_readings`.
 
 ## Operations Center — shipped
 
@@ -3142,7 +3142,7 @@ already handed in, and that is accepted.
     slip is, and shows "SPARE, menunggu finger kedua" until then. A person
     with no seat on the board reads what their slip reads.
 - **Status FTW hari ini**, plus history: verdict, category and upload time,
-  judged by `readiness.ts`. Late reads `late`, not `fail`.
+  judged by `modules/readiness/model.ts`. Late reads `late`, not `fail`.
 - **Jadwal roster saya**: the month's codes from the document in force.
 - **Riwayat kehadiran**: first IN per shift, and whether it beat `finger-in`.
 - **Riwayat unit**: past seats from stored boards and slips.

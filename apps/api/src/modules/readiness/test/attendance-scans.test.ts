@@ -5,12 +5,12 @@
  * one ticket, the order tickets arrive in, and what the slip said about a
  * seat. The route only fetches.
  *
- *   bun --env-file=.env test src/attendance-scans.test.ts
+ *   bun --env-file=.env test src/modules/readiness/test/attendance-scans.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { latestScans, mergeScans, slipSeat } from "./attendance-scans";
+import { latestScans, mergeScans, slipSeat } from "../attendance-scans";
 
 const D = "1998-03-01";
 const seen = (hms: string) => new Date(`${D}T${hms}Z`);

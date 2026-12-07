@@ -402,7 +402,7 @@ savera cells, the `refusal` sentences).
 Every error example shows its route's first refusal code with the API's own
 message. `openapi-examples.test.ts` fails on a field left without an
 example, an error without a code, or an FTW category list that no longer
-matches `readiness.ts`.
+matches `modules/readiness/model.ts`.
 
 ## D15 — Nobody resets, switches off or deletes their own account
 

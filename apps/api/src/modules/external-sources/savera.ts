@@ -5,7 +5,7 @@
  * `summary_insights_v2` on a five-minute job, and that is where this fetcher
  * used to read from. It no longer waits for it: the upload itself is read from
  * `summaries`, the category is worked out from savera's own rules
- * (`ftw-rules.ts`), and the insight row is kept only as savera's word to stand
+ * (`modules/readiness/ftw-rules.ts`), and the insight row is kept only as savera's word to stand
  * beside ours. Nothing here re-runs savera's fatigue math.
  *
  * **Which rows count as "the operator uploaded their FTW" is savera's own
@@ -42,7 +42,7 @@
 import postgres from "postgres";
 
 import { env } from "../../env";
-import type { SleepRule } from "../../ftw-rules";
+import type { SleepRule } from "../readiness/service";
 
 export type FtwSourceRow = {
   /** Raw source NIK (`employees.code` in savera) — normalize before joining. */
@@ -91,7 +91,7 @@ function sql() {
  * insight rows written at 05:21:00–05:21:04, after the last pass before the
  * 05:22 deadline, and read "Belum lapor" all muster. Everything this reads is
  * on `summaries` itself — sleep, the answers, the send time — and the category
- * is worked out from savera's rules (`ftw-rules.ts`), so the insight row is
+ * is worked out from savera's rules (`modules/readiness/ftw-rules.ts`), so the insight row is
  * joined only for savera's own category, which is null until its job has run.
  * Over the fifteen days before the change the two readings returned the same
  * 10,342 rows field for field; they differ only inside those five minutes.
@@ -170,7 +170,7 @@ export const fetchFtwRows: FtwFetcher = async (dates) => {
   return rows as unknown as FtwSourceRow[];
 };
 
-/** savera's sleep rules, as `ftw-rules.ts` applies them. */
+/** savera's sleep rules, as `modules/readiness/ftw-rules.ts` applies them. */
 export type SleepRulesFetcher = () => Promise<SleepRule[]>;
 
 /**

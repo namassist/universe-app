@@ -19,7 +19,7 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { deskShift } from "../../../current-shift";
-import { ftwObliged, ftwObligedWhere } from "../../../ftw-obliged";
+import { ftwObliged, ftwObligedWhere } from "../../readiness/service";
 import { dashboardRoutes } from "../dashboard";
 
 const app = new Elysia().use(dashboardRoutes);

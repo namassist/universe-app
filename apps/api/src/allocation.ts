@@ -35,7 +35,7 @@ import type { ShiftKind } from "@universe/contracts";
 import { db, schema } from "./db/index";
 import { rosterDayInForce } from "./modules/roster/service";
 import { takesPartInAllocation } from "./fleet-scope";
-import { judge, shiftIn, type Readiness } from "./readiness";
+import { judge, shiftIn, type Readiness } from "./modules/readiness/model";
 import {
   pairingRefusal,
   type AllocPerson,

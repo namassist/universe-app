@@ -23,7 +23,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import type { EmployeeStatus } from "@universe/contracts";
 
 import { buildBoard, storeBoard } from "./allocation";
-import { deriveDate } from "./derive";
+import { deriveDate } from "./modules/readiness/service";
 import { pairingRefusal } from "./routes/fleet-allocation";
 import { db, schema } from "./db/index";
 import { redis } from "./libs/redis";

@@ -9,7 +9,7 @@
  *
  * - an `enum` (`t.UnionEnum`) lists its own members in the description;
  * - a free string fed by a closed source names its values from that source:
- *   savera's FTW categories and decisions (`readiness.ts`), the roster codes,
+ *   savera's FTW categories and decisions (`modules/readiness/model.ts`), the roster codes,
  *   the employee statuses, the board's own refusal sentences.
  *
  * A field is found by `parent.name` first, then by `name`, `parent` being the
@@ -25,7 +25,7 @@ import {
   ROSTER_CODES,
 } from "@universe/contracts";
 
-import { KNOWN_CATEGORIES, KNOWN_DECISIONS } from "../readiness";
+import { KNOWN_CATEGORIES, KNOWN_DECISIONS } from "../modules/readiness/model";
 
 type Json = Record<string, unknown>;
 
@@ -37,7 +37,7 @@ type FieldDoc = {
   note?: string;
 };
 
-/** savera's words as it spells them; `readiness.ts` compares them lowercased. */
+/** savera's words as it spells them; `modules/readiness/model.ts` compares them lowercased. */
 const titleCase = (words: string) =>
   words.replace(/\b\w+/g, (w) =>
     w === "ftw" ? "FTW" : w.charAt(0).toUpperCase() + w.slice(1)

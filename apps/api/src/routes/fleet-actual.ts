@@ -25,7 +25,7 @@ import {
 
 import { buildBoard, storeBoard } from "../allocation";
 import { boardAudit } from "../board-audit";
-import { deriveDate } from "../derive";
+import { deriveDate } from "../modules/readiness/service";
 import { spareRideOf } from "../spare-ride";
 import { currentShift } from "../current-shift";
 import { requireAuth } from "../plugins/auth";
@@ -39,7 +39,7 @@ import {
   judge,
   shiftIn,
   type FtwVerdict,
-} from "../readiness";
+} from "../modules/readiness/model";
 import { clockOf, latestPlacements, placedAtOf } from "../board-card-facts";
 import { shiftGates, shiftGateTimes, type ShiftGateTimes } from "../stage-time";
 import { PHOTO_CACHE_CONTROL, photoMimeType, photoPath } from "../libs/storage";

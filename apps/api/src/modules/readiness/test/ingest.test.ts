@@ -8,14 +8,18 @@ import {
 } from "bun:test";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { runIngestWindow, syncFingerReadings, syncFtwReadings } from "./ingest";
+import { db, schema } from "../../../db/index";
+import {
+  runIngestWindow,
+  syncFingerReadings,
+  syncFtwReadings,
+} from "../ingest";
 import {
   type FingerSourceRow,
   type FtwFetcher,
   type FtwSourceRow,
-} from "./modules/external-sources/service";
-import type { SleepRule } from "./ftw-rules";
+} from "../../external-sources/service";
+import type { SleepRule } from "../ftw-rules";
 
 /** Dates no real source will ever emit again — safe to own and wipe. */
 const D1 = "1999-01-01";

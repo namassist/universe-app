@@ -20,7 +20,11 @@ import { shiftCode, type ShiftKind } from "@universe/contracts";
 
 import { candidates } from "./allocation";
 import { db, schema } from "./db/index";
-import { fingerInDeadline, ftwDeadline, type Readiness } from "./readiness";
+import {
+  fingerInDeadline,
+  ftwDeadline,
+  type Readiness,
+} from "./modules/readiness/model";
 import { skillNamesByEmployee } from "./routes/fleet-allocation";
 
 /**

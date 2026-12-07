@@ -23,11 +23,11 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import { currentShift } from "../current-shift";
-import { db, schema } from "../db/index";
-import { ftwObliged } from "../ftw-obliged";
-import { rosterDayInForce } from "../modules/roster/service";
+import { requireAuth } from "../../plugins/auth";
+import { currentShift } from "../../current-shift";
+import { db, schema } from "../../db/index";
+import { ftwObliged } from "./ftw-obliged";
+import { rosterDayInForce } from "../roster/service";
 import {
   fingerInDeadline,
   ftwDeadline,
@@ -37,13 +37,13 @@ import {
   type FingerRecord as FingerReading,
   type FingerVerdict,
   type FtwVerdict,
-} from "../readiness";
-import { shiftGates } from "../stage-time";
+} from "./model";
+import { shiftGates } from "../../stage-time";
 import {
   AttendanceDisplaySchema,
   ErrorSchema,
   FitWorkDisplaySchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 /**
  * How many rows a wall carries.

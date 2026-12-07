@@ -5,12 +5,12 @@
  * 2026-09-21, not thresholds typed in by hand: the point of this engine is to
  * give savera's answer, and the only honest test of that is savera's table.
  *
- *   bun --env-file=.env test src/ftw-rules.test.ts
+ *   bun --env-file=.env test src/modules/readiness/test/ftw-rules.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { categoryOf, ruleSetOf, type SleepRule } from "./ftw-rules";
+import { categoryOf, ruleSetOf, type SleepRule } from "../ftw-rules";
 
 const rule = (over: Partial<SleepRule>): SleepRule => ({
   code: "X",

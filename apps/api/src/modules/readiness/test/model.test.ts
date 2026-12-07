@@ -11,20 +11,20 @@
  * `judge` is pure. The database appears only in the deadline lookup, which has
  * its own suite at the bottom.
  *
- *   bun --env-file=.env test src/readiness.test.ts
+ *   bun --env-file=.env test src/modules/readiness/test/model.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../../db/index";
 import {
   deadlinePassed,
   fingerInDeadline,
   ftwDeadline,
   judge,
   shiftIn,
-} from "./readiness";
+} from "../model";
 
 /** Uploaded before the 04:45 gate, so lateness never confuses another test. */
 const PUNCTUAL = "2026-08-29 04:20:00";

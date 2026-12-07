@@ -21,8 +21,8 @@ import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { rosterShift, type ShiftKind } from "@universe/contracts";
 
 import { arrivalWindows, outIsArrival } from "./arrival-window";
-import { db, schema } from "./db/index";
-import { rosterDayInForce } from "./modules/roster/service";
+import { db, schema } from "../../db/index";
+import { rosterDayInForce } from "../roster/service";
 
 /** One tap, as much of it as the reduction needs. */
 export type ReducibleTap = {

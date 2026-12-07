@@ -20,7 +20,7 @@ import { eq, lt, sql } from "drizzle-orm";
 
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
-import { deriveSoon } from "../../derive";
+import { deriveSoon } from "../readiness/service";
 import { issueTicket } from "../../ticket-issue";
 import {
   openLiveSession,
@@ -82,7 +82,7 @@ export const forgetListens = () => held.clear();
 /**
  * Which muster a tap belongs to, from its own clock.
  *
- * Noon splits the day here exactly as it splits a reading in `readiness.ts`: a
+ * Noon splits the day here exactly as it splits a reading in `modules/readiness/model.ts`: a
  * tap before noon is the morning's, after it the afternoon's. Taking the shift
  * from the tap rather than from the clock on the wall means a ticket issued a
  * moment after midnight still belongs to the muster the person tapped in.

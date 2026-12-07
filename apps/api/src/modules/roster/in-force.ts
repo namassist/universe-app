@@ -14,7 +14,7 @@
  * every operator entered the candidate pool twice, and the dashboard rendered
  * each person's attention row twice under one React key.
  *
- * The rule was already written in `readiness-display` and `ingest-sync`, as an
+ * The rule was already written in `modules/readiness/display.ts` and `modules/readiness/ingest-sync.ts`, as an
  * inner join to the document with `status = 'aktif'`. It was missing from five
  * other readers — which is what a rule kept in copies eventually does. This is
  * that rule with one home.

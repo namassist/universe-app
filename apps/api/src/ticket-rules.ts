@@ -18,7 +18,7 @@
  *    allocation on paper sends a person to a unit that is not theirs.
  */
 
-import type { Readiness } from "./readiness";
+import type { Readiness } from "./modules/readiness/model";
 
 /** What the plan or the board gives a person for this shift. */
 export type Seat = {
@@ -94,7 +94,7 @@ export type TicketDecision =
  * Decide one ticket.
  *
  * Times compare as text because `"HH:MM:SS"` sorts correctly and every clock
- * here is the same day's wall clock — the same comparison `readiness.ts` makes
+ * here is the same day's wall clock — the same comparison `modules/readiness/model.ts` makes
  * against the deadlines.
  */
 export function ticketFor(input: TicketInput): TicketDecision {

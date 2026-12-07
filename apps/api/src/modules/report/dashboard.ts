@@ -41,12 +41,12 @@ import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
 import { deskShift } from "../../current-shift";
 import { db, schema } from "../../db/index";
-import { ftwObligedWhere } from "../../ftw-obliged";
+import { ftwObligedWhere } from "../readiness/service";
 import {
   FTW_PASS_CATEGORY,
   FTW_PASS_DECISION,
   ftwDeadline,
-} from "../../readiness";
+} from "../readiness/model";
 import { rosterDayInForce } from "../roster/service";
 import { dashboardAnalytics } from "./dashboard-analytics";
 import { DashboardSchema, ErrorSchema } from "../../libs/schemas";

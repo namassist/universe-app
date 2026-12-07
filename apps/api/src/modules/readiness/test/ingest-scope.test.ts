@@ -6,7 +6,7 @@
  * the login is reachable from the internet and every employee can claim an
  * account.
  *
- *   bun --env-file=.env test src/routes/ingest-scope.test.ts
+ *   bun --env-file=.env test src/modules/readiness/test/ingest-scope.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -15,9 +15,9 @@ import { inArray } from "drizzle-orm";
 import ExcelJS from "exceljs";
 import type { Scope } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { attendanceSyncRoutes, fitToWorkSyncRoutes } from "./ingest-sync";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { attendanceSyncRoutes, fitToWorkSyncRoutes } from "../ingest-sync";
 
 const app = new Elysia().use(fitToWorkSyncRoutes).use(attendanceSyncRoutes);
 

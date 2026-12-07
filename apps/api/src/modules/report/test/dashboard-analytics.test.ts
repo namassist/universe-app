@@ -6,7 +6,7 @@
  * diggers, dozers and small excavators, whose units ask for none — and fell
  * out of all three buckets, so whole categories read empty. Every operator
  * the shift has must land in exactly one bucket, with "FTW required" read by
- * the same rule as the FTW cards (`ftw-obliged.ts`). A standby employee — an
+ * the same rule as the FTW cards (`modules/readiness/ftw-obliged.ts`). A standby employee — an
  * induction hold, as Jusman was that night — is not on the ratio at all, as
  * the engine gives them no unit.
  *
