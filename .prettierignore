@@ -14,8 +14,7 @@ apps/api/drizzle
 next-env.d.ts
 *.tsbuildinfo
 
-# Vendored agent workflow and skills (ECC, elysiajs) — owned upstream; keep
-# them byte-identical so `scripts/sync-ecc.sh` and `bunx skills update` diffs
-# stay clean
+# Agent config and vendored skills (elysiajs) — owned upstream; keep them
+# byte-identical so `bunx skills update` diffs stay clean
 .claude
 .agents

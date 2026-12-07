@@ -28,7 +28,7 @@ export default defineConfig([
     "**/next-env.d.ts",
     // Drizzle-generated SQL + snapshot metadata — never hand-edited.
     "apps/api/drizzle/**",
-    // Agent workflow and skills vendored from upstream (ECC, elysiajs) —
+    // Agent config and skills vendored from upstream (elysiajs) —
     // markdown and upstream examples, not linted as project code.
     ".claude/**",
     ".agents/**",

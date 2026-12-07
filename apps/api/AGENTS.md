@@ -24,6 +24,9 @@ security-relevant bugs:
   `23505` code sits on `.cause`; a bare `error.code` check turns every duplicate
   into a 500.
 
+Schema changes go through Drizzle: edit the schema, run `bun run db:generate`,
+and never hand-edit `apps/api/drizzle/`.
+
 Also non-negotiable: every route declares `body`, `params`, and `response`
 schemas; all routes live under `/v1`; TypeBox schemas stay in `apps/api` and
 never leak into `@universe/contracts` (the browser bundle).
