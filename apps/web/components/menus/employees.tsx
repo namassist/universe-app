@@ -292,13 +292,17 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                     <div className="flex items-center gap-3">
                       {/* The stored photo, with the initials underneath as the
                           fallback for a row whose file is gone. */}
-                      <Avatar src={photoUrl(r)} alt={r.name}>
+                      <Avatar
+                        src={photoUrl(r)}
+                        alt={r.name}
+                        className="shrink-0"
+                      >
                         {initialsOf(r.name)}
                       </Avatar>
                       <button
                         type="button"
                         onClick={() => router.push(`${base}/${r.nik}`)}
-                        className="cursor-pointer font-semibold text-inherit hover:underline"
+                        className="cursor-pointer text-left font-semibold text-inherit hover:underline"
                       >
                         {r.name}
                       </button>
