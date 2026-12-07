@@ -54,8 +54,7 @@ import {
   stageTimeOf,
   type ShiftGateTimes,
 } from "../../stage-time";
-import { firstTapOf } from "../../ticket-issue";
-import type { Seat } from "../../ticket-rules";
+import { type Seat, firstTapOf } from "../ticket/service";
 import { unitIdentityByCode, type UnitIdentity } from "../fleet/service";
 
 /** The plan's facts about the person's standing unit, or null for none. */

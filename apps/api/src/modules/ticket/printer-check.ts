@@ -19,11 +19,11 @@
 import { and, eq, inArray } from "drizzle-orm";
 import type { ShiftKind } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
-import { env } from "./env";
-import { notify } from "./modules/notice/service";
-import { renderTestSlip } from "./ticket-escpos";
-import { sendToPrinter, type PrintOutcome } from "./ticket-printer";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
+import { notify } from "../notice/service";
+import { renderTestSlip } from "./escpos";
+import { sendToPrinter, type PrintOutcome } from "./printer";
 
 type Send = (ip: string, port: number, bytes: Buffer) => Promise<PrintOutcome>;
 

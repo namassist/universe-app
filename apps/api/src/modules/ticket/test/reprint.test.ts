@@ -9,15 +9,15 @@
  * The send is injected; nothing here reaches a printer.
  *
  * Needs the dev Postgres:
- *   bun --env-file=.env test src/ticket-reprint.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/reprint.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import type { TicketFields } from "./ticket-escpos";
-import { reprintTicket } from "./ticket-issue";
+import { db, schema } from "../../../db/index";
+import type { TicketFields } from "../escpos";
+import { reprintTicket } from "../issue";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Reprint ${uid()}`;

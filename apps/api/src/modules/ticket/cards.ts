@@ -17,8 +17,12 @@ import { and, eq, inArray, type SQL } from "drizzle-orm";
 import type { Static } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
-import { currentShift, type Deadlines, type ShiftNow } from "./current-shift";
-import { db, schema } from "./db/index";
+import {
+  currentShift,
+  type Deadlines,
+  type ShiftNow,
+} from "../../current-shift";
+import { db, schema } from "../../db/index";
 import {
   cardSeat,
   nextDates,
@@ -26,15 +30,15 @@ import {
   UPCOMING_DAYS,
   upcomingRoster,
   type UpcomingDay,
-} from "./id-card";
-import { personShifts } from "./modules/mobile/service";
-import { notAllocatedReason } from "./not-allocated";
-import { rosterDayInForce } from "./modules/roster/service";
-import type { IdCardSchema } from "./libs/schemas";
-import { spareRideOf } from "./spare-ride";
-import { shiftGates } from "./stage-time";
-import { boardExists, firstTapsOf, seatsOf } from "./ticket-issue";
-import { unitIdentitiesByCode } from "./modules/fleet/service";
+} from "./card";
+import { personShifts } from "../mobile/service";
+import { notAllocatedReason } from "../../not-allocated";
+import { rosterDayInForce } from "../roster/service";
+import type { IdCardSchema } from "../../libs/schemas";
+import { spareRideOf } from "../../spare-ride";
+import { shiftGates } from "../../stage-time";
+import { boardExists, firstTapsOf, seatsOf } from "./issue";
+import { unitIdentitiesByCode } from "../fleet/service";
 
 export type IdCard = Static<typeof IdCardSchema>;
 

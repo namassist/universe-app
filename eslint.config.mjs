@@ -60,6 +60,8 @@ const LEGACY_DOMAIN_ROUTE_IMPORTS = [
   "apps/api/src/modules/mobile/service.ts",
   // peopleByIds lives in routes/fleet-allocation too (#73).
   "apps/api/src/modules/notice/plan-reminder.ts",
+  // personByNik again (#73).
+  "apps/api/src/modules/ticket/issue.ts",
 ];
 
 function apiModuleBoundaries() {

@@ -121,7 +121,7 @@ afterAll(async () => {
     await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
   /* The redis client is one object shared by every suite in the process.
      Closing it here left whichever file ran next unable to open a session —
-     which is what `tickets.test.ts` walked into the day it was written. The
+     which is what `modules/ticket/test/index.test.ts` walked into the day it was written. The
      runner exits on its own; nothing needs this. */
 });
 

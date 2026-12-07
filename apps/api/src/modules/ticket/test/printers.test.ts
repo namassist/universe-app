@@ -6,18 +6,18 @@
  * column lives.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/printers.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/printers.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { env } from "../env";
-import { redis } from "../libs/redis";
-import { printerRoutes } from "./printers";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { env } from "../../../env";
+import { redis } from "../../../libs/redis";
+import { printerRoutes } from "../printers";
 
 const app = new Elysia().use(printerRoutes);
 

@@ -16,7 +16,7 @@
  * Pure, so the tests never have to arrange a clock or a database.
  */
 
-import type { TicketFields } from "../../ticket-escpos";
+import type { TicketFields } from "../ticket/service";
 
 /** One source's record of a tap, and when it reached us. */
 export type ScanSighting = {

@@ -4,12 +4,12 @@
  * Where the card sends somebody, and what the simper line reads — the two
  * answers the route assembles rather than reads.
  *
- *   bun --env-file=.env test src/id-card.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/card.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { cardSeat, nextDates, simperCodes, upcomingRoster } from "./id-card";
+import { cardSeat, nextDates, simperCodes, upcomingRoster } from "../card";
 
 const seat = {
   unit: "RD5061",

@@ -338,7 +338,7 @@ with the TV or the ops console:
   its trail (`/unit-status`), and a scanned card (`/id-card/:nik` and its
   photo, scoped as every read of the register; the photo's 200 is published as
   `image/*`). Since 2026-12-02 also every card it may open at once
-  (`GET /id-card/`, for scanning without signal), assembled by `id-cards.ts`
+  (`GET /id-card/`, for scanning without signal), assembled by `modules/ticket/cards.ts`
   with the batched `seatsOf`, `firstTapsOf` and `personShifts` that the
   one-person readers now call; tagged with a weak ETag (304 on a match, named
   in the description rather than as a bodiless response, which Elysia would

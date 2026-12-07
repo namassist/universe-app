@@ -6,7 +6,7 @@
  * NIK is a way to read the register, and that is decided in the where clause.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/id-card.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/id-card.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -17,13 +17,13 @@ import {
   createSession,
   DEVICE_COOKIE,
   SESSION_COOKIE,
-} from "../modules/auth/service";
-import { currentShift, type ShiftNow } from "../current-shift";
-import { db, schema } from "../db/index";
-import { shiftGates } from "../stage-time";
-import { deletePhoto, writePhoto } from "../libs/storage";
-import { idCardRoutes } from "./id-card";
-import { IdCardSchema } from "../libs/schemas";
+} from "../../auth/service";
+import { currentShift, type ShiftNow } from "../../../current-shift";
+import { db, schema } from "../../../db/index";
+import { shiftGates } from "../../../stage-time";
+import { deletePhoto, writePhoto } from "../../../libs/storage";
+import { idCardRoutes } from "../id-card";
+import { IdCardSchema } from "../../../libs/schemas";
 
 const app = new Elysia().use(idCardRoutes);
 

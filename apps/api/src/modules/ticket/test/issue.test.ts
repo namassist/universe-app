@@ -7,14 +7,14 @@
  * failed row somebody can act on rather than a silence.
  *
  * Needs the dev Postgres and a seeded register:
- *   bun --env-file=.env test src/ticket-issue.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/issue.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { firstTapOf, issueTicket, roleOf, seatOf } from "./ticket-issue";
+import { db, schema } from "../../../db/index";
+import { firstTapOf, issueTicket, roleOf, seatOf } from "../issue";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Tiket ${uid()}`;

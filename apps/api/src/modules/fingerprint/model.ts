@@ -44,7 +44,7 @@ export function boothHealth(
   if (machine.checkedAt === null) return "unchecked";
   if (!machine.online) return "offline";
   if (!printer) return "no_printer";
-  /* `ticket-issue.ts` never prints to an inactive printer, so it is as
+  /* `modules/ticket/issue.ts` never prints to an inactive printer, so it is as
      unusable as a dead one — but it is a setting, not an outage. */
   if (!printer.active) return "printer_inactive";
   if (printer.checkedAt === null) return "unchecked";

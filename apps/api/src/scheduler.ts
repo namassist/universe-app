@@ -67,7 +67,7 @@ import {
   retimeListenWindow,
   runListenWindow,
 } from "./modules/fingerprint/service";
-import { runPrinterCheck } from "./printer-check";
+import { runPrinterCheck } from "./modules/ticket/service";
 import { redis } from "./libs/redis";
 import { markSchedulerTick, recordStageRun } from "./ops/stage-log";
 
@@ -665,7 +665,7 @@ const HOOKS: Record<TimelineAction, Hook> = {
   "ftw-deadline": marker,
   "finger-in": marker,
   /* Printing is driven by the tap; its *time* is what holds a spare's slip
-     until the board exists (`ticket-issue.ts`). The same time holds a
+     until the board exists (`modules/ticket/issue.ts`). The same time holds a
      spare's notification, and this releases it: whatever came due at the
      second finger is pushed now. */
   "finger-second": async (dispatch) => {

@@ -8,17 +8,17 @@
  * register has every kind of card in it. Both readings share one `now`.
  *
  * Needs the dev Postgres:
- *   bun --env-file=.env test src/id-cards.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/cards.test.ts
  */
 
 import { expect, test } from "bun:test";
 import { asc, desc, eq, sql } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../../db/index";
 import { getSchemaValidator } from "elysia";
 
-import { idCardsWhere, type IdCard } from "./id-cards";
-import { IdCardSchema } from "./libs/schemas";
+import { idCardsWhere, type IdCard } from "../cards";
+import { IdCardSchema } from "../../../libs/schemas";
 
 /** Up to `n` cards that `keep` picks, spread across the list. */
 function sample(cards: IdCard[], keep: (c: IdCard) => boolean, n = 25) {

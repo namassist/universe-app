@@ -9,9 +9,9 @@
  * Pure, so the tests never have to arrange a board or a clock.
  */
 
-import type { NotAllocatedReason } from "./not-allocated";
-import type { Seat } from "./ticket-rules";
-import type { SpareRide } from "./spare-ride";
+import type { NotAllocatedReason } from "../../not-allocated";
+import type { Seat } from "./rules";
+import type { SpareRide } from "../../spare-ride";
 
 /**
  * Whose word the card's unit is: the board's (`board`, or `manual` for a hand

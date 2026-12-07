@@ -8,17 +8,17 @@
  * "how many failed in my department".
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/tickets.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { env } from "../env";
-import { ticketRoutes } from "./tickets";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { env } from "../../../env";
+import { ticketRoutes } from "../index";
 
 const app = new Elysia().use(ticketRoutes);
 

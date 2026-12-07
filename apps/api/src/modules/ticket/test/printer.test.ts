@@ -14,7 +14,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import net from "node:net";
 
-import { sendToPrinter } from "./ticket-printer";
+import { sendToPrinter } from "../printer";
 
 type Fake = {
   port: number;

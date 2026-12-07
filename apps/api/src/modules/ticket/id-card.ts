@@ -21,14 +21,18 @@ import { createHash } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { Elysia, file as elysiaFile, t } from "elysia";
 
-import { requireAuth } from "../plugins/auth";
-import { scopeWhere } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { acceptsGzip, stillFresh } from "../libs/http-cache";
-import { idCardsWhere } from "../id-cards";
-import { normalizeNik } from "../modules/external-sources/service";
-import { photoMimeType, photoPath } from "../libs/storage";
-import { ErrorSchema, IdCardListSchema, IdCardSchema } from "../libs/schemas";
+import { requireAuth } from "../../plugins/auth";
+import { scopeWhere } from "../auth/service";
+import { db, schema } from "../../db/index";
+import { acceptsGzip, stillFresh } from "../../libs/http-cache";
+import { idCardsWhere } from "./cards";
+import { normalizeNik } from "../external-sources/service";
+import { photoMimeType, photoPath } from "../../libs/storage";
+import {
+  ErrorSchema,
+  IdCardListSchema,
+  IdCardSchema,
+} from "../../libs/schemas";
 
 const notFound = {
   code: "employee_not_found",

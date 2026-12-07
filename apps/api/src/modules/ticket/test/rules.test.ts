@@ -6,17 +6,17 @@
  * by the branch. A wrong unit here is somebody boarding the wrong bus.
  *
  * Needs nothing:
- *   bun --env-file=.env test src/ticket-rules.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/rules.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { ticketFor, type Seat, type TicketInput } from "./ticket-rules";
+import { ticketFor, type Seat, type TicketInput } from "../rules";
 import type {
   FingerVerdict,
   FtwVerdict,
   Readiness,
-} from "./modules/readiness/model";
+} from "../../readiness/model";
 
 const SECOND_FINGER = "05:28:00";
 

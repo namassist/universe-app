@@ -24,6 +24,9 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    ticket/       # index.ts (/v1/tickets), printers.ts, id-card.ts (/v1/id-card); service.ts:
+                  # issue.ts (a slip), rules.ts, escpos.ts + printer.ts (the print path),
+                  # printer-check.ts; card.ts / cards.ts assemble an ID card; test/
     readiness/    # service.ts: ingest.ts (source → snapshot, ingest windows), derive-readings.ts
                   # (taps → readings), ftw-obliged.ts, ftw-rules.ts, arrival-window.ts,
                   # attendance-scans.ts, rows.ts; model.ts is the pure verdict logic (import it

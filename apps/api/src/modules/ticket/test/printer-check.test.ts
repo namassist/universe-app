@@ -7,15 +7,15 @@
  * rows these tests made.
  *
  * Needs the dev Postgres:
- *   bun --env-file=.env test src/printer-check.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/printer-check.test.ts
  */
 
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { and, desc, eq, gte, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { runPrinterCheck, testPrinters } from "./printer-check";
-import type { PrintOutcome } from "./ticket-printer";
+import { db, schema } from "../../../db/index";
+import { runPrinterCheck, testPrinters } from "../printer-check";
+import type { PrintOutcome } from "../printer";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ TesCetak ${uid()}`;

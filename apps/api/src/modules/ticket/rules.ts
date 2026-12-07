@@ -18,7 +18,7 @@
  *    allocation on paper sends a person to a unit that is not theirs.
  */
 
-import type { Readiness } from "./modules/readiness/model";
+import type { Readiness } from "../readiness/model";
 
 /** What the plan or the board gives a person for this shift. */
 export type Seat = {

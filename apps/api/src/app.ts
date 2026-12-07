@@ -20,7 +20,7 @@ import { runTextsRoutes, soundsRoutes } from "./routes/display-content";
 import { employeesRoutes } from "./modules/roster/employees";
 import { photoSubmissionRoutes } from "./modules/notice/photo-submissions";
 import { fingerprintMachineRoutes } from "./modules/fingerprint/index";
-import { printerRoutes } from "./routes/printers";
+import { printerRoutes } from "./modules/ticket/printers";
 import { reportRoutes } from "./modules/report/index";
 import { leaderboardRoutes } from "./modules/points/index";
 import { fleetActualRoutes } from "./routes/fleet-actual";
@@ -32,7 +32,7 @@ import { opsRoutes } from "./routes/ops";
 import { integrationClientRoutes } from "./modules/integration/clients";
 import { integrationRoutes } from "./modules/integration/index";
 import { monitoringTapRoutes } from "./modules/fingerprint/monitoring-tap";
-import { ticketRoutes } from "./routes/tickets";
+import { ticketRoutes } from "./modules/ticket/index";
 import { fleetsRoutes } from "./modules/fleet/index";
 import {
   attendanceSyncRoutes,
@@ -43,7 +43,7 @@ import {
   fitWorkDisplayRoutes,
 } from "./modules/readiness/display";
 import { attendanceScanRoutes } from "./modules/readiness/scans";
-import { idCardRoutes } from "./routes/id-card";
+import { idCardRoutes } from "./modules/ticket/id-card";
 import { meRoutes } from "./modules/auth/me";
 import { mobileRoutes } from "./modules/mobile/index";
 import { masterRoutes } from "./modules/master/index";

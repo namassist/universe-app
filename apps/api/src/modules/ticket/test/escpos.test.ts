@@ -7,7 +7,7 @@
  * can tear.
  *
  * Needs nothing:
- *   bun --env-file=.env test src/ticket-escpos.test.ts
+ *   bun --env-file=.env test src/modules/ticket/test/escpos.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
@@ -17,7 +17,7 @@ import {
   renderTicket,
   ticketPreview,
   type TicketFields,
-} from "./ticket-escpos";
+} from "../escpos";
 
 const full: TicketFields = {
   nik: "501241775",

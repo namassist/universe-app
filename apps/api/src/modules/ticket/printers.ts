@@ -13,11 +13,11 @@
 import { asc, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { requireAuth } from "../plugins/auth";
-import { db, isUniqueViolation, schema, type PrinterRow } from "../db/index";
-import { ErrorSchema, PrinterSchema } from "../libs/schemas";
-import { invalidIp, IPV4 } from "../libs/ipv4";
-import { testPrinters } from "../printer-check";
+import { requireAuth } from "../../plugins/auth";
+import { db, isUniqueViolation, schema, type PrinterRow } from "../../db/index";
+import { ErrorSchema, PrinterSchema } from "../../libs/schemas";
+import { invalidIp, IPV4 } from "../../libs/ipv4";
+import { testPrinters } from "./printer-check";
 
 const toPrinter = (row: PrinterRow) => ({
   id: row.id,

@@ -23,42 +23,38 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
-import {
-  arrivalWindows,
-  ftwObliged,
-  outIsArrival,
-} from "./modules/readiness/service";
-import { db, schema } from "./db/index";
-import { env } from "./env";
-import { takesPartInAllocation } from "./fleet-scope";
-import { rosterDayInForce } from "./modules/roster/service";
-import { spareRideOf } from "./spare-ride";
+import { arrivalWindows, ftwObliged, outIsArrival } from "../readiness/service";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
+import { takesPartInAllocation } from "../../fleet-scope";
+import { rosterDayInForce } from "../roster/service";
+import { spareRideOf } from "../../spare-ride";
 import {
   pairingRefusal,
   personByNik,
   unitByCode,
   type AllocPerson,
-} from "./routes/fleet-allocation";
+} from "../../routes/fleet-allocation";
 // Circular on paper (scheduler → live-listener → here), harmless for the
 // same reason `allocation.ts` gives: only reached inside a function body.
-import { localDate } from "./scheduler";
+import { localDate } from "../../scheduler";
 import {
   fingerInDeadline,
   ftwDeadline,
   judge,
   judgeFtw,
   type Readiness,
-} from "./modules/readiness/model";
-import { activeNotices } from "./modules/notice/service";
-import { stageTimeOf } from "./stage-time";
-import { ticketFor, type Seat, type TicketRole } from "./ticket-rules";
+} from "../readiness/model";
+import { activeNotices } from "../notice/service";
+import { stageTimeOf } from "../../stage-time";
+import { ticketFor, type Seat, type TicketRole } from "./rules";
 import {
   NOT_UPLOADED,
   renderTicket,
   ticketPreview,
   type TicketFields,
-} from "./ticket-escpos";
-import { printWithRetry, sendToPrinter } from "./ticket-printer";
+} from "./escpos";
+import { printWithRetry, sendToPrinter } from "./printer";
 
 /** Noon splits the day, the same way `shiftIn` splits a reading. */
 const inShift = (clock: string, shift: ShiftKind) =>

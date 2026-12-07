@@ -1964,7 +1964,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   exactly what `GET /v1/id-card/:nik` answers, for everybody that route would
   open — the same menu, the same scope, people off, on leave, standby or
   `nonaktif` included — in NIK order. Both routes are one assembly
-  (`id-cards.ts`), so the list cannot say of anybody what the scan would not,
+  (`modules/ticket/cards.ts`), so the list cannot say of anybody what the scan would not,
   and it reads seats, taps and the board once per shift rather than once per
   person: the whole register (2,759 people) in about 150 ms, 1.5 MB of JSON
   and about 110 KB gzipped. A weak `ETag` hashes the cards alone, never

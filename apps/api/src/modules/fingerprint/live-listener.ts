@@ -21,7 +21,7 @@ import { eq, lt, sql } from "drizzle-orm";
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
 import { deriveSoon } from "../readiness/service";
-import { issueTicket } from "../../ticket-issue";
+import { issueTicket } from "../ticket/service";
 import {
   openLiveSession,
   type LiveSession,

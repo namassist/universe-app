@@ -74,7 +74,7 @@ a running window behave the same way.
 Low priority (owner, 2026-10-02). A spare whose FTW is already a final no
 prints SPARE at his first tap, unless some unit in allocation that asks no FTW
 wants a SIMPER he holds. Then his slip waits for the second finger, because the
-board might seat him there. That check (`cannotBeSeated` in `ticket-issue.ts`)
+board might seat him there. That check (`cannotBeSeated` in `modules/ticket/issue.ts`)
 restates eligibility in SQL. It checks that he holds the code but not that his
 SIMPER is in date, nor that the unit's department is his. `pairingRefusal`,
 which the board uses, checks both.
