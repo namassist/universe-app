@@ -18,20 +18,15 @@ import { asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import type { UnitStatus } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import { db, schema } from "../db/index";
+import { requireAuth } from "../../plugins/auth";
+import { statusOf } from "./service";
+import { db, schema } from "../../db/index";
 import {
   ErrorSchema,
   UnitStatusHistorySchema,
   UnitStatusRowSchema,
   UnitStatusSchema,
-} from "../libs/schemas";
-
-/** The reading, ranked worst-first. Shared with the allocation board. */
-export const statusOf = (u: {
-  breakdown: boolean;
-  standby: boolean;
-}): UnitStatus => (u.breakdown ? "breakdown" : u.standby ? "standby" : "ready");
+} from "../../libs/schemas";
 
 /** The write — both flags, every time, so transitions cannot compound. */
 const FLAGS: Record<UnitStatus, { standby: boolean; breakdown: boolean }> = {

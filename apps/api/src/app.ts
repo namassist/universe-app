@@ -33,7 +33,7 @@ import { integrationClientRoutes } from "./modules/integration/clients";
 import { integrationRoutes } from "./modules/integration/index";
 import { monitoringTapRoutes } from "./routes/monitoring-tap";
 import { ticketRoutes } from "./routes/tickets";
-import { fleetsRoutes } from "./routes/fleets";
+import { fleetsRoutes } from "./modules/fleet/index";
 import {
   attendanceSyncRoutes,
   fitToWorkSyncRoutes,
@@ -51,8 +51,8 @@ import { rolesRoutes } from "./modules/auth/roles";
 import { rosterRoutes } from "./routes/roster";
 import { rosterCorrectionRoutes } from "./routes/roster-corrections";
 import { timelineRoutes } from "./routes/timeline";
-import { unitStatusRoutes } from "./routes/unit-status";
-import { busSchedulesRoutes, unitsRoutes } from "./routes/units";
+import { unitStatusRoutes } from "./modules/fleet/unit-status";
+import { busSchedulesRoutes, unitsRoutes } from "./modules/fleet/units";
 import { usersRoutes } from "./modules/auth/users";
 
 /**

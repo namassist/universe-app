@@ -56,7 +56,7 @@ import {
 } from "../../stage-time";
 import { firstTapOf } from "../../ticket-issue";
 import type { Seat } from "../../ticket-rules";
-import { unitIdentityByCode, type UnitIdentity } from "../../unit-identity";
+import { unitIdentityByCode, type UnitIdentity } from "../fleet/service";
 
 /** The plan's facts about the person's standing unit, or null for none. */
 export type PlanFacts = {

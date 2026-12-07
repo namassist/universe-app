@@ -18,7 +18,7 @@ import { Elysia, t } from "elysia";
 
 import type { EffectivePermissions, PendingMaster } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
+import { requireAuth } from "../../plugins/auth";
 import {
   db,
   foreignKeyConstraint,
@@ -27,8 +27,8 @@ import {
   schema,
   type NamedCatalogue,
   type Transaction,
-} from "../db/index";
-import { holds } from "../modules/master/service";
+} from "../../db/index";
+import { holds } from "../master/service";
 import {
   MAX_IMPORT_BYTES,
   readWorkbook,
@@ -38,7 +38,7 @@ import {
   validateWorkbook,
   type UnitDepartment,
   type UnitExisting,
-} from "../modules/master/service";
+} from "../master/service";
 import {
   BusScheduleSchema,
   ErrorSchema,
@@ -46,7 +46,7 @@ import {
   MasterImportResultSchema,
   UnitBulkDeleteResultSchema,
   UnitSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 /** The type name a bus schedule requires of its unit (design D6). */
 const BUS_TYPE_NAME = "BUS";

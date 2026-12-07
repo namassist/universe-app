@@ -340,7 +340,7 @@ export const fingerprintMachineRoutes = new Elysia({
    * Unlike the unit registry's bulk delete this can be a set delete: nothing
    * holds a foreign key to a machine (taps carry the address, not the row), so
    * there is no partial refusal to report. `POST …/bulk-delete` rather than
-   * `DELETE /fingerprint-machines` for the same reason as `units.ts`.
+   * `DELETE /fingerprint-machines` for the same reason as `modules/fleet/units.ts`.
    */
   .post(
     "/bulk-delete",

@@ -328,7 +328,7 @@ with the TV or the ops console:
   from `fleet_placements`, `board-card-facts.ts`) and `ftwCategory` /
   `ftwSentAt` (Universe's category and the filed "HH:MM", from the reading the
   wall already loads). The unit's identity for `/me/shift`, the id card and
-  `/unit-status/` is read by `unit-identity.ts`.
+  `/unit-status/` is read by `modules/fleet/unit-identity.ts`.
 - **The timeline monitor is the Operations Center's reading.**
   `GET /v1/timeline/runs` (menu `timeline`, view) returns the running shift,
   each stage with its claim and last logged run, and the heartbeat, from

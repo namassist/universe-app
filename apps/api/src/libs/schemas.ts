@@ -1188,7 +1188,7 @@ export const EmployeeSchema = t.Object({
 /**
  * The shape a reference failure takes.
  *
- * Names the field, following `units.ts`: a form with five catalogue dropdowns
+ * Names the field, following `modules/fleet/units.ts`: a form with five catalogue dropdowns
  * cannot act on "a reference did not resolve".
  */
 export const ValidationIssuesSchema = t.Object({

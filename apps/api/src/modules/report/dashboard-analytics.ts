@@ -25,7 +25,7 @@ import { db, schema } from "../../db/index";
 import { takesPartInAllocation } from "../../fleet-scope";
 import { ftwObligedWhere } from "../../ftw-obliged";
 import { FTW_PASS_CATEGORY, FTW_PASS_DECISION } from "../../readiness";
-import { unitCategory } from "../../unit-category";
+import { unitCategory } from "../fleet/service";
 
 export type CategoryRatio = {
   category: string;

@@ -24,6 +24,8 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    fleet/        # index.ts (/v1/fleets), units.ts (/v1/units, bus schedules), unit-status.ts;
+                  # service.ts: a unit's status reading, category, identity; fleets-import.ts; test/
     auth/         # index.ts (/v1/auth), users.ts, roles.ts, user-roles.ts, me.ts (the signed-in
                   # user's own endpoints); service.ts is what the API takes: session.ts
                   # (Redis sessions, httpOnly cookie), principal.ts (user or kiosk device),

@@ -10,7 +10,7 @@
 import { eq, inArray } from "drizzle-orm";
 import type { UnitKind } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
+import { db, schema } from "../../db/index";
 
 export type UnitIdentity = {
   className: string;

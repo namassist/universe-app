@@ -1,7 +1,7 @@
 /**
  * The employee register.
  *
- * Shaped after `units.ts`, because the problem is the same one: a person's
+ * Shaped after `modules/fleet/units.ts`, because the problem is the same one: a person's
  * company, position, department, mess, and permit type are foreign keys
  * (design D1/D5), so the interesting work is not CRUD but turning "this
  * position does not exist" into an answer that names the field rather than a
@@ -10,7 +10,7 @@
  * refuse a bad key anyway, but it would not say which of five dropdowns was
  * wrong.
  *
- * Two things here are not in `units.ts`:
+ * Two things here are not in `modules/fleet/units.ts`:
  *
  * - **Scope.** This is the first collection a `dept` or `self` caller is
  *   actually narrowed on (design D9). `scopeWhere` is applied to every read,
@@ -1287,7 +1287,7 @@ export const employeesRoutes = new Elysia({
    * Delete, refused where the person has left a trace (design D10).
    *
    * The checks are explicit rather than a caught foreign-key violation, for the
-   * reason `units.ts` gives — a constraint says only that *something* did not
+   * reason `modules/fleet/units.ts` gives — a constraint says only that *something* did not
    * resolve — and for one more that is specific here: `users.nik` is
    * deliberately **not** a foreign key (auth D5), so without this check an
    * account would be orphaned with no constraint complaining at all.
@@ -1329,7 +1329,7 @@ export const employeesRoutes = new Elysia({
 
       // Roster days and revision entries are traces too (roster D14), and
       // unlike the account they *are* backed by `restrict` foreign keys. The
-      // count is read anyway, for the same reason `units.ts` reads one: a
+      // count is read anyway, for the same reason `modules/fleet/units.ts` reads one: a
       // constraint says only that something did not resolve, and "masih
       // direferensi data lain" is not a sentence anyone can act on. Named
       // separately because the two are fixed in different places, and archived

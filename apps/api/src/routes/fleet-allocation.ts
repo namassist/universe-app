@@ -72,7 +72,7 @@ import {
   PlanResetResultSchema,
   UnitStatusSchema,
 } from "../libs/schemas";
-import { statusOf } from "./unit-status";
+import { statusOf } from "../modules/fleet/service";
 
 export const FA_PLAN_MAX_OPS = 2;
 

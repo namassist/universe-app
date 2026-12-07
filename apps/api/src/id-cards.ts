@@ -34,7 +34,7 @@ import type { IdCardSchema } from "./libs/schemas";
 import { spareRideOf } from "./spare-ride";
 import { shiftGates } from "./stage-time";
 import { boardExists, firstTapsOf, seatsOf } from "./ticket-issue";
-import { unitIdentitiesByCode } from "./unit-identity";
+import { unitIdentitiesByCode } from "./modules/fleet/service";
 
 export type IdCard = Static<typeof IdCardSchema>;
 
