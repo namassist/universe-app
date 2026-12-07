@@ -8,9 +8,14 @@
  * enumerated one NIK at a time. Approval is the only thing that writes
  * `employees.photo_file_name` from a submission, which is what keeps an
  * unchecked photo off the walls, the ID card and the integration API.
+ *
+ * An admin may decide their own photo (owner, 2026-12-07): the same grant can
+ * already put a photo on themselves through the direct upload, so hiding them
+ * from their own queue only blocked the lone admin. It is never anonymous:
+ * `reviewed_by` is always the deciding account.
  */
 
-import { and, asc, count, desc, eq, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
   PHOTO_REJECT_REASON_MAX,
@@ -30,11 +35,6 @@ const sub = schema.employeePhotoSubmissions;
 
 /** Bounds the queue's page: the pending list is worked down, not browsed. */
 const QUEUE_LIMIT = 200;
-
-const ownPhoto = {
-  code: "cannot_review_own_photo",
-  message: "Foto sendiri harus diperiksa admin lain",
-};
 
 const notFound = {
   code: "photo_submission_not_found",
@@ -98,10 +98,6 @@ export const photoSubmissionRoutes = new Elysia({
       const status = query.status ?? "pending";
       const where = and(
         eq(sub.status, status),
-        // Never one's own: somebody else has to look at it.
-        principal.kind === "user" && principal.nik
-          ? ne(emp.nik, principal.nik)
-          : undefined,
         await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik })
       );
       const [items, [total]] = await Promise.all([
@@ -190,7 +186,6 @@ export const photoSubmissionRoutes = new Elysia({
     "/:nik/photo/submission/approve",
     async ({ params, principal, status }) => {
       if (principal.kind !== "user") return status(403, forbidden);
-      if (principal.nik === params.nik) return status(403, ownPhoto);
       const pending = await pendingOfNik(params.nik, principal);
       if (!pending) return status(404, notFound);
       if (!(await Bun.file(photoPath(pending.fileName)).exists()))
@@ -262,7 +257,6 @@ export const photoSubmissionRoutes = new Elysia({
           code: "reason_required",
           message: "Alasan penolakan wajib diisi",
         });
-      if (principal.nik === params.nik) return status(403, ownPhoto);
       const pending = await pendingOfNik(params.nik, principal);
       if (!pending) return status(404, notFound);
 

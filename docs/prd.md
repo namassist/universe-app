@@ -3203,10 +3203,11 @@ that person. Plan: `docs/plans/employee-self-photo-upload.md`.
   flow are reviewed.
 - **Who reviews** is a role holding `employees` + `manage`, narrowed by its
   scope as an employee edit is: a person outside it is a 404 on every route.
-  No new menu and no new role. **Nobody decides their own photo**: an admin who
-  is also an employee gets a 403 (`cannot_review_own_photo`) on approve and
-  reject for their own NIK, and their own submission is left out of their
-  queue, so a second person always looks at it.
+  No new menu and no new role. **An admin may decide their own photo** (owner,
+  2026-12-07): the same grant can already put a photo on themselves through the
+  direct upload below, so keeping them out of their own queue only blocked the
+  lone admin. It is never anonymous: `reviewed_by` is the deciding account. An
+  employee _without_ the grant still cannot decide anything (403).
 - **An admin's direct upload** (`POST /v1/employees/:nik/photo`) is official at
   once. It withdraws the person's waiting submission and clears a refusal they
   had not yet answered, so a reason about a photo that is no longer the

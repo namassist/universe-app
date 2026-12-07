@@ -585,8 +585,8 @@ describe("an admin's own upload", () => {
   });
 });
 
-describe("a reviewer's own photo", () => {
-  test("never reaches the reviewer's own queue", async () => {
+describe("an admin's own photo", () => {
+  test("shows in their own queue like anybody's", async () => {
     await upload(adminA);
 
     const res = await request(
@@ -598,37 +598,40 @@ describe("a reviewer's own photo", () => {
     const niks = ((await res.json()) as { items: { nik: string }[] }).items.map(
       (i) => i.nik
     );
-    expect(niks).not.toContain(adminA.nik);
+    expect(niks).toContain(adminA.nik);
   });
 
-  test("cannot be approved or rejected by the person who sent it", async () => {
-    const approve = await request(
+  test("can be approved by the admin who sent it, and the record says so", async () => {
+    const [pending] = await pendingOfEmployee(adminA.id);
+
+    const res = await request(
       "POST",
       `/employees/${adminA.nik}/photo/submission/approve`,
       deptAdmin.cookie
     );
-    const reject = await request(
-      "POST",
-      `/employees/${adminA.nik}/photo/submission/reject`,
-      deptAdmin.cookie,
-      { reason: "Sendiri" }
-    );
-
-    expect(approve.status).toBe(403);
-    expect(reject.status).toBe(403);
-    expect(await pendingOfEmployee(adminA.id)).toHaveLength(1);
-    expect(await officialOf(adminA.id)).toBeNull();
-  });
-
-  test("can be decided by another admin", async () => {
-    const res = await request(
-      "POST",
-      `/employees/${adminA.nik}/photo/submission/approve`,
-      superAdmin.cookie
-    );
 
     expect(res.status).toBe(200);
-    expect(await officialOf(adminA.id)).not.toBeNull();
+    expect(await officialOf(adminA.id)).toBe(pending!.fileName);
+    const [row] = await db
+      .select()
+      .from(schema.employeePhotoSubmissions)
+      .where(eq(schema.employeePhotoSubmissions.id, pending!.id));
+    // Self-approval is allowed (owner, 2026-12-07), but never anonymous.
+    expect(row!.reviewedBy).toBe(deptAdmin.userId);
+  });
+
+  test("an employee without the Employees manage grant still cannot decide their own", async () => {
+    // Alice has no manage grant: the gate is the permission, not the NIK.
+    await upload(alice);
+
+    const res = await request(
+      "POST",
+      `/employees/${alice.nik}/photo/submission/approve`,
+      alice.cookie
+    );
+
+    expect(res.status).toBe(403);
+    expect(await pendingOfEmployee(alice.id)).toHaveLength(1);
   });
 });
 

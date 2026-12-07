@@ -85,7 +85,12 @@ check each reader has to remember.
 - `POST /:nik/photo/submission/reject`: `reason` required; deletes the file,
   notifies `photo-rejected`.
 - A person outside the caller's scope is a 404, as everywhere in this router.
-- An employee can never approve their own submission through any route.
+- Only the grant decides, never the NIK: an employee without `employees` +
+  `manage` cannot approve or reject anything, their own included. An admin
+  **may** decide their own submission (owner, 2026-12-07; first built the other
+  way and reversed): the same grant already lets them upload a photo for
+  themselves directly, so blocking it only stopped the lone admin. `reviewed_by`
+  records who decided.
 
 ### Web (`apps/web`)
 
