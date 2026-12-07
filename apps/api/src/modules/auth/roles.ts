@@ -4,11 +4,11 @@ import {
   isMenuSlug,
   type EffectivePermissions,
   type MenuSlug,
-  type Scope,
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { invalidateRoleHolders, roleHolderIds } from "./principal";
+import { scopeNeedsNik } from "./user-roles";
 import {
   db,
   isForeignKeyViolation,
@@ -33,9 +33,6 @@ const NAME_WITH_COMMA = {
   code: "role_name_comma",
   message: "Nama role tidak boleh mengandung koma",
 };
-
-/** Both non-trivial scopes resolve through the employee record a NIK names. */
-const NEEDS_NIK: Scope[] = ["dept", "self"];
 
 function slugify(name: string): string {
   return (
@@ -237,11 +234,7 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
       // Narrowing a scope can invalidate accounts that already hold the role.
       // Naming them is the difference between a blocked save and a silently
       // broken account.
-      if (
-        body.scope &&
-        body.scope !== row.scope &&
-        NEEDS_NIK.includes(body.scope)
-      ) {
+      if (body.scope && body.scope !== row.scope && scopeNeedsNik(body.scope)) {
         // A NIK is the sole prerequisite for both dept and self. Every holder
         // counts — an extra role is held just as much as a default one.
         const holders = await roleHolderIds(row.id);
@@ -381,8 +374,3 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
       detail: { summary: "Delete a role" },
     }
   );
-
-/** Exported for the users route, which enforces the same invariant on assign. */
-export function scopeNeedsNik(scope: Scope): boolean {
-  return NEEDS_NIK.includes(scope);
-}

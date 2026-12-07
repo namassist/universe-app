@@ -32,29 +32,27 @@ const MODULE_INTERNALS = [
   },
 ];
 
-// Files that are controllers rather than domain code: the one a module is
-// mounted by, and any further ones it holds.
-const CONTROLLERS = [
-  "**/index.ts",
-  "**/clients.ts",
-  "**/dashboard.ts",
-  "**/photo-submissions.ts",
-  "**/me.ts",
-  "**/roles.ts",
-  "**/users.ts",
-];
-
-const NO_ROUTES = {
-  group: ["**/routes/*"],
-  message:
-    "Domain code does not import from routes/; move what it needs into the module's service.ts (ADR-0011).",
+// The controllers of each module (Elysia instances mounted by `app.ts`). Every
+// other file in a module is domain code, which must not import them.
+const MODULE_CONTROLLERS = {
+  allocation: ["index", "generate", "import", "priority", "actual"],
+  auth: ["index", "users", "roles", "me"],
+  "external-sources": [],
+  fingerprint: ["index", "monitoring-tap"],
+  fleet: ["index", "units", "unit-status"],
+  // `openapi` builds the document from the controllers, so it may import them.
+  integration: ["index", "clients", "openapi"],
+  master: ["index"],
+  mobile: ["index"],
+  muster: ["index", "devices", "display-content"],
+  notice: ["index", "photo-submissions"],
+  "operations-center": ["index"],
+  points: ["index"],
+  readiness: ["ingest-sync", "display", "scans"],
+  report: ["index", "dashboard"],
+  roster: ["index", "corrections", "employees"],
+  ticket: ["index", "printers", "id-card"],
 };
-
-/**
- * Domain files of migrated modules that still import a route because the
- * code they need has not moved yet. Remove each entry when its module does.
- */
-const LEGACY_DOMAIN_ROUTE_IMPORTS = [];
 
 function apiModuleBoundaries() {
   const restrict = (patterns) => ({
@@ -70,11 +68,23 @@ function apiModuleBoundaries() {
       ],
       ...restrict(MODULE_INTERNALS),
     },
-    {
-      files: ["apps/api/src/modules/**/*.ts"],
-      ignores: [...CONTROLLERS, "**/test/**", ...LEGACY_DOMAIN_ROUTE_IMPORTS],
-      ...restrict([...MODULE_INTERNALS, NO_ROUTES]),
-    },
+    // Domain code of a module does not import the module's controllers.
+    ...Object.entries(MODULE_CONTROLLERS)
+      .filter(([, names]) => names.length)
+      .map(([module, names]) => ({
+        files: [`apps/api/src/modules/${module}/*.ts`],
+        ignores: names.map(
+          (name) => `apps/api/src/modules/${module}/${name}.ts`
+        ),
+        ...restrict([
+          ...MODULE_INTERNALS,
+          {
+            regex: `^\\./(${names.join("|")})$`,
+            message:
+              "Domain code does not import a controller of its own module; move what it needs into the module's service.ts or model.ts (ADR-0011).",
+          },
+        ]),
+      })),
   ];
 }
 
@@ -116,13 +126,10 @@ export default defineConfig([
   //     composes the controllers, and cross-feature tests under `src/test`
   //     build the whole app and any test may mount a controller to drive it,
   //     so those are exempt.
-  //  2. Domain code (a module file that is neither a controller nor a test)
-  //     does not import from `routes/`, which the modules are replacing.
-  //
-  // Until every module has moved, old code reaches into modules and modules
-  // into old code. `LEGACY_DOMAIN_ROUTE_IMPORTS` lists the files still allowed
-  // rule 2's exception; it shrinks as modules move and must be empty before
-  // `routes/` is deleted.
+  //  2. Domain code (a module file that is not a controller) does not import
+  //     a controller of its own module, so dependencies run from the
+  //     controller to the logic and never back. `MODULE_CONTROLLERS` lists the
+  //     controllers; add a new one there when a module gets another.
   ...apiModuleBoundaries(),
 
   // Next.js web app.

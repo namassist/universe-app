@@ -35,33 +35,31 @@ never leak into `@universe/contracts` (the browser bundle).
 
 Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
 
-- A feature lives in `src/modules/<feature>/`: `index.ts` (Elysia controller),
-  `model.ts` (TypeBox schemas), `service.ts` (plain functions), and `test/`.
-- A module with several logic files names them by role (`rules.ts`,
-  `breakdown.ts`); `service.ts` is the one other modules import, so it holds
-  what they need (see `modules/points`, the pilot). A test is named after the
-  file it covers (`test/service.test.ts`; `test/index.test.ts` for the HTTP
-  controller).
+- A feature lives in `src/modules/<feature>/`: controllers (Elysia instances,
+  usually `index.ts`; a module with several routes may have more), logic files
+  named by role (`rules.ts`, `breakdown.ts`), `service.ts`, an optional pure
+  `model.ts`, and `test/`. A test is named after the file it covers
+  (`test/service.test.ts`; `test/index.test.ts` for the HTTP controller).
+- `service.ts` is the one file other modules import: it holds, or re-exports,
+  what they need (see `modules/points`, the pilot). `app.ts` mounts the
+  controllers.
 - Shared infrastructure goes in `src/libs/`, shared Elysia plugins in
   `src/plugins/`. `db/` and `env.ts` stay where they are for now.
 - Import another module only through its `service.ts` or `model.ts`, never its
-  `index.ts`. Domain code never imports from a route.
+  controller. Domain code never imports a controller of its own module.
 - `libs/` and `plugins/` may need a constant or schema from a module. Import
   its `model.ts` (pure, no imports of its own), never its `service.ts`: the
   service barrels pull in the module's logic, and a load-order cycle through
   `libs/schemas.ts` surfaces as `Cannot access … before initialization` in
   whichever test file happens to load first.
 - Both import rules are enforced by `no-restricted-imports` in the root
-  `eslint.config.mjs`. A migrated domain file that still needs something from
-  `routes/` goes in `LEGACY_DOMAIN_ROUTE_IMPORTS` there, with the ticket that
-  removes it; the list must be empty before `routes/` is deleted.
-- The flat `src/routes/` and root files are being migrated one module per PR
-  (move and fix imports only; the OpenAPI diff must be empty). Put new code in
-  `modules/`, not in the old locations.
+  `eslint.config.mjs`. When a module gets another controller, add it to
+  `MODULE_CONTROLLERS` there.
+- New code goes in `modules/`; there are no flat route or root files any more.
 
 ### Proving the contract did not change
 
-Every migration PR must show an empty OpenAPI diff:
+Every refactor of the API must show an empty OpenAPI diff:
 
 ```bash
 cd apps/api
@@ -69,6 +67,6 @@ bun run openapi:dump > /tmp/after.json   # needs apps/api/.env; opens no port
 diff docs/openapi-baseline.json /tmp/after.json && echo "contract unchanged"
 ```
 
-`docs/openapi-baseline.json` is the document of the app before the migration
-began. Only a PR that is meant to change the contract refreshes it
-(`bun run openapi:dump --write`); a migration PR never does.
+`docs/openapi-baseline.json` is the document of the app as the migration left it
+(identical to before it began). Only a PR that is meant to change the contract
+refreshes it (`bun run openapi:dump --write`); a refactor never does.

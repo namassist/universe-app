@@ -9,10 +9,17 @@
  */
 
 import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
-import type { RoleOption } from "@universe/contracts";
+import type { RoleOption, Scope } from "@universe/contracts";
 
 import { db, schema, type RoleRow, type Transaction } from "../../db/index";
-import { scopeNeedsNik } from "./roles";
+
+/** Both non-trivial scopes resolve through the employee record a NIK names. */
+const NEEDS_NIK: Scope[] = ["dept", "self"];
+
+/** Whether a scope must name an employee: the roles route and account assign enforce it. */
+export function scopeNeedsNik(scope: Scope): boolean {
+  return NEEDS_NIK.includes(scope);
+}
 
 type Executor = typeof db | Transaction;
 

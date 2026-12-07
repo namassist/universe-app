@@ -10,6 +10,10 @@ src/
   app.ts          # composes every route module under /v1 (no listen)
   index.ts        # process entry: listens, starts scheduler and prober, exports `App`
   env.ts          # validated environment (fails fast at startup)
+  db/
+    schema.ts     # Drizzle schema — source of truth for the database
+    index.ts      # client + isUniqueViolation
+    seed.ts, seed-master.ts
   libs/           # shared infrastructure (see ADR-0011); tests in libs/test/
     redis.ts      # ioredis client
     storage.ts    # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
@@ -20,7 +24,9 @@ src/
     auth.ts       # the auth macro — THE security boundary for every route;
                   # `self` (requireSelf) for /v1/me: a person, no menu (D13)
   test/           # cross-feature OpenAPI tests
-  modules/        # feature modules (ADR-0011), migrated one per PR
+  modules/        # one folder per feature (ADR-0011). Each has controllers (Elysia instances
+                  # `app.ts` mounts), logic files, `service.ts` (what other modules import),
+                  # sometimes a pure `model.ts`, and `test/`. Lint enforces the import rules.
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
@@ -76,12 +82,6 @@ src/
     master/       # index.ts controller (/v1/master); service.ts: catalogue map, menus,
                   # `holds`, and what units/employees/fleets take from import.ts
                   # (spreadsheet engine) and import-columns.ts; test/
-  db/
-    schema.ts     # Drizzle schema — source of truth for the database
-    index.ts      # client + isUniqueViolation
-    seed.ts, seed-master.ts
-  routes/
-    *.ts          # one Elysia instance per domain; *.test.ts colocated
 ```
 
 ## Request flow
