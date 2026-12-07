@@ -12,45 +12,13 @@
  *
  * Needs the same env as the API (`apps/api/.env`: DATABASE_URL, REDIS_URL, …)
  * because the composed app imports the database and cache clients, but it
- * opens no request and reads no table: the document is built from the route
- * definitions. Until the app is split from the entry file, importing it also
- * listens, so the scheduler and the prober are replaced with no-ops below and
- * the port is forced to 0 (any free one).
+ * opens no port, starts no scheduler or prober and reads no table: the
+ * document is built from the route definitions in `src/app.ts`.
  */
 
 import { join } from "node:path";
 
 const BASELINE = join(import.meta.dir, "../docs/openapi-baseline.json");
-
-process.env.PORT = "0";
-
-// The entry file starts both on import; neither may run here (they read and
-// write the database and probe the fingerprint machines).
-Bun.plugin({
-  name: "no-background-work",
-  setup(build) {
-    // Keep every other export of the two modules; only the starters become
-    // no-ops, by returning at the top of their bodies.
-    for (const [file, starter] of [
-      ["scheduler.ts", "startScheduler"],
-      ["prober.ts", "startProber"],
-    ] as const) {
-      build.onLoad(
-        { filter: new RegExp(`/src/${file.replace(".", "\\.")}$`) },
-        async ({ path }) => {
-          const head = `export function ${starter}(): void {`;
-          const source = await Bun.file(path).text();
-          if (!source.includes(head))
-            throw new Error(`${file}: cannot find \`${head}\``);
-          return {
-            contents: source.replace(head, `${head} return;`),
-            loader: "ts",
-          };
-        }
-      );
-    }
-  },
-});
 
 /** Recursively sort object keys so the output does not depend on route order. */
 function sorted(value: unknown): unknown {
@@ -65,11 +33,7 @@ function sorted(value: unknown): unknown {
   return value;
 }
 
-// The entry file logs its listen address; stdout is the document.
-const log = console.log;
-console.log = () => {};
-const { app } = await import("../src/index");
-console.log = log;
+const { app } = await import("../src/app");
 const response = await app.handle(new Request("http://localhost/openapi/json"));
 if (!response.ok) {
   console.error(`openapi/json answered ${response.status}`);

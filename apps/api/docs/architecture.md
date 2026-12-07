@@ -7,7 +7,8 @@ on disk streamed with `Bun.file`. Everything mounts under `/v1`.
 
 ```
 src/
-  index.ts        # composes every route module under /v1, exports `App`
+  app.ts          # composes every route module under /v1 (no listen)
+  index.ts        # process entry: listens, starts scheduler and prober, exports `App`
   env.ts          # validated environment (fails fast at startup)
   redis.ts        # ioredis client
   scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
@@ -59,7 +60,7 @@ src/
 
 ## Request flow
 
-1. `index.ts` mounts each domain router under `/${API_VERSION}` (`/v1`).
+1. `app.ts` mounts each domain router under `/${API_VERSION}` (`/v1`).
    A route module that is not mounted there does not exist.
 2. Every protected route declares the auth macro from `auth/macro.ts`. The
    macro resolves the session cookie → principal → effective permissions
@@ -113,7 +114,7 @@ What a route returns is chosen field by field — see `routes/integrations.ts`.
 
 ## Type export
 
-`index.ts` exports `export type App = typeof app`. The web app's Eden Treaty
+`app.ts` defines `type App = typeof app` and `index.ts` re-exports it, so the package entry stays the same. The web app's Eden Treaty
 client consumes this type directly — no codegen. Renaming a field in a route
 breaks the web typecheck; that is the point.
 

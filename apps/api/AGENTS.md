@@ -51,7 +51,7 @@ Every migration PR must show an empty OpenAPI diff:
 
 ```bash
 cd apps/api
-bun run openapi:dump > /tmp/after.json   # needs apps/api/.env; starts no scheduler or prober
+bun run openapi:dump > /tmp/after.json   # needs apps/api/.env; opens no port
 diff docs/openapi-baseline.json /tmp/after.json && echo "contract unchanged"
 ```
 

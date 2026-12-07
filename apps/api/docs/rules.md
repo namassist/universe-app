@@ -25,7 +25,7 @@ root `README.md` ("Conventions worth keeping").
 4. **Every route declares `body`, `params`, and `response` schemas.** Not
    boilerplate: the generated OpenAPI spec is what a mobile client will build
    from; a route missing `response` produces a useless spec downstream.
-5. **All routes live under `/v1`** and are mounted in `src/index.ts`. Shipped
+5. **All routes live under `/v1`** and are mounted in `src/app.ts`. Shipped
    mobile builds lag for weeks; the API stays backward compatible and
    versioned from day one.
 6. **TypeBox schemas stay in `apps/api`** (`routes/schemas.ts` for shared
