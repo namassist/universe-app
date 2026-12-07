@@ -28,7 +28,7 @@ import { currentShift } from "../current-shift";
 import { readMusterStages } from "../ops/muster-stages";
 import { rearmShift } from "../scheduler";
 import { shiftGates } from "../stage-time";
-import { editRefused, type RunningMuster } from "../timeline-edit";
+import { editRefused, type RunningMuster } from "../modules/roster/service";
 import {
   ErrorSchema,
   MusterStageSchema,

@@ -29,7 +29,7 @@ import {
 } from "./id-card";
 import { personShifts } from "./modules/mobile/service";
 import { notAllocatedReason } from "./not-allocated";
-import { rosterDayInForce } from "./roster-in-force";
+import { rosterDayInForce } from "./modules/roster/service";
 import type { IdCardSchema } from "./libs/schemas";
 import { spareRideOf } from "./spare-ride";
 import { shiftGates } from "./stage-time";

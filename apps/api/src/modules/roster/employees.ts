@@ -33,12 +33,8 @@ import {
   type SessionPrincipal,
 } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import {
-  departmentIdOfNik,
-  invalidateUser,
-  scopeWhere,
-} from "../modules/auth/service";
+import { requireAuth } from "../../plugins/auth";
+import { departmentIdOfNik, invalidateUser, scopeWhere } from "../auth/service";
 import {
   db,
   isForeignKeyViolation,
@@ -46,21 +42,21 @@ import {
   schema,
   type NamedCatalogue,
   type Transaction,
-} from "../db/index";
+} from "../../db/index";
 import {
   checkPhotoFile,
   pendingFileOf,
   removeQuietly,
   withdrawPending,
-} from "../modules/notice/service";
+} from "../notice/service";
 import {
   deletePhoto,
   MAX_PHOTO_BYTES,
   photoMimeType,
   photoPath,
   writePhoto,
-} from "../libs/storage";
-import { holds } from "../modules/master/service";
+} from "../../libs/storage";
+import { holds } from "../master/service";
 import {
   employeeEmail,
   employeeTarget,
@@ -70,7 +66,7 @@ import {
   readWorkbook,
   validateWorkbook,
   type EmployeeExisting,
-} from "../modules/master/service";
+} from "../master/service";
 import {
   EmployeeSchema,
   ErrorSchema,
@@ -80,7 +76,7 @@ import {
   OptionalEmployeeStatusSchema,
   OptionalMcuResultSchema,
   ValidationIssuesSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 /* Aliased so five joins onto five different catalogues stay readable. */
 const emp = schema.employees;

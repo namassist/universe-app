@@ -33,7 +33,7 @@ import { alias } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
 import { db, schema } from "./db/index";
-import { rosterDayInForce } from "./roster-in-force";
+import { rosterDayInForce } from "./modules/roster/service";
 import { takesPartInAllocation } from "./fleet-scope";
 import { judge, shiftIn, type Readiness } from "./readiness";
 import {

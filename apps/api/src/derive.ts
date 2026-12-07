@@ -22,7 +22,7 @@ import { rosterShift, type ShiftKind } from "@universe/contracts";
 
 import { arrivalWindows, outIsArrival } from "./arrival-window";
 import { db, schema } from "./db/index";
-import { rosterDayInForce } from "./roster-in-force";
+import { rosterDayInForce } from "./modules/roster/service";
 
 /** One tap, as much of it as the reduction needs. */
 export type ReducibleTap = {

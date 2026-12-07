@@ -480,7 +480,7 @@ fill the gap from the spare pool.
   rows belonged to nobody in `employees` (187 of 714 on 2026-09-16) — read by
   no screen that decides anything, but listed raw by Monitoring FTW and its
   export. The pull drops them before writing, the same rule the booth pull
-  applies to taps (`registered-niks.ts`, one definition for both), and counts
+  applies to taps (`modules/roster/registered-niks.ts`, one definition for both), and counts
   them under `skipped`. Any employee counts whatever their status. Somebody
   added to the register later is picked up by the next pass while their date
   is still in the pull window (today and yesterday); older days are not
@@ -1572,7 +1572,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   before that time arrives.** Moving a gate the muster has already passed
   rewrites what everyone was judged against, and the people it judged have
   already tapped. The Timeline menu now refuses such an edit
-  (`timeline-edit.ts`, `editRefused`).
+  (`modules/roster/timeline-edit.ts`, `editRefused`).
 - **"Already passed" is about the running muster, not the clock.** An admin
   preparing tomorrow's 05:00 stage at 20:00 is doing ordinary work, and a rule
   reading "05:00 has gone by today" would refuse them; a night stage keeps its

@@ -1448,7 +1448,7 @@ export const rosterDays = pgTable(
  * Kept as its own row rather than as an edit to `roster_days`, because the
  * mirror reconciles: it would put `N` back on its next pull. The correction is
  * written into the day in force *and* laid over every pull that covers its
- * date (`roster-sync.ts`), so every reader of `roster_days` — the board, the
+ * date (`modules/roster/sync.ts`), so every reader of `roster_days` — the board, the
  * slip, the walls — sees it without knowing it exists.
  *
  * `from_code` is what was in force when the correction was made, null where

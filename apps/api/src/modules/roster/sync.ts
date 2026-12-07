@@ -31,11 +31,11 @@
 import { and, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { isRosterCode, type RosterCode } from "@universe/contracts";
 
-import { db, schema } from "./db/index";
-import { env } from "./env";
-import { localDate } from "./scheduler";
-import { normalizeNik } from "./sources/nik";
-import { fetchRosterRows, type RosterFetcher } from "./sources/unggul";
+import { db, schema } from "../../db/index";
+import { env } from "../../env";
+import { localDate } from "../../scheduler";
+import { normalizeNik } from "../../sources/nik";
+import { fetchRosterRows, type RosterFetcher } from "../../sources/unggul";
 
 export type RosterSyncResult = {
   /** Day cells the source returned. */

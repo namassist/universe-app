@@ -207,7 +207,7 @@ export async function loadReport(
 
 /**
  * Who is held on standby for `date`'s induction right now: the rule the
- * employee register's "Standby · Induksi" badge reads (`routes/employees.ts`
+ * employee register's "Standby · Induksi" badge reads (`modules/roster/employees.ts`
  * — an open hold, on someone still on standby), narrowed to holds for `date`.
  * An admin who set them back to aktif has the last word. The badge also shows
  * a hold left open from yesterday, until the first hold run of the new day

@@ -19,9 +19,9 @@ import {
 } from "bun:test";
 import { and, eq, inArray } from "drizzle-orm";
 
-import { db, schema } from "./db/index";
-import { settleCorrectionsMadeDuring, syncRoster } from "./roster-sync";
-import type { RosterSourceRow } from "./sources/unggul";
+import { db, schema } from "../../../db/index";
+import { settleCorrectionsMadeDuring, syncRoster } from "../sync";
+import type { RosterSourceRow } from "../../../sources/unggul";
 
 const tag = "ZZ Roster Sync";
 const FROM = "1999-05-01";

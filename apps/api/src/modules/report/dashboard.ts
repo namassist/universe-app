@@ -47,7 +47,7 @@ import {
   FTW_PASS_DECISION,
   ftwDeadline,
 } from "../../readiness";
-import { rosterDayInForce } from "../../roster-in-force";
+import { rosterDayInForce } from "../roster/service";
 import { dashboardAnalytics } from "./dashboard-analytics";
 import { DashboardSchema, ErrorSchema } from "../../libs/schemas";
 

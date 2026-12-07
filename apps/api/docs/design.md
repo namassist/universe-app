@@ -61,7 +61,7 @@ and out of Cloudflare's cache. Refusals (404) carry no cache rule.
 
 ## D8 — The roster is a mirror of unggul_att, read-only here
 
-`roster-sync.ts` pulls a rolling window from the unggul_att API and reconciles
+`modules/roster/sync.ts` pulls a rolling window from the unggul_att API and reconciles
 it: a plan that was cancelled at the source disappears here too. Consequence —
 there is no upload and no revision screen; correcting a roster means correcting
 it in unggul_att. The `roster_revisions` tables survive as the record of

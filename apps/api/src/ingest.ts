@@ -18,7 +18,7 @@ import { sql } from "drizzle-orm";
 import { db, schema } from "./db/index";
 import { env } from "./env";
 import { localDate } from "./scheduler";
-import { registeredNiks } from "./registered-niks";
+import { registeredNiks } from "./modules/roster/service";
 import { normalizeNik } from "./sources/nik";
 import { categoryOf, ruleSetOf, type RuleSet } from "./ftw-rules";
 import {

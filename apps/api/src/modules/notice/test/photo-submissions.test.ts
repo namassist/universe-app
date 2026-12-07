@@ -15,7 +15,7 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { deletePhoto, ensurePhotoDir, photoPath } from "../../../libs/storage";
-import { employeesRoutes } from "../../../routes/employees";
+import { employeesRoutes } from "../../roster/employees";
 import { meRoutes } from "../../auth/me";
 import { photoSubmissionRoutes } from "../photo-submissions";
 

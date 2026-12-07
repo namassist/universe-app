@@ -33,7 +33,7 @@ import {
 } from "./sources/fingerprint";
 import { normalizeNik } from "./sources/nik";
 import { notify } from "./modules/notice/service";
-import { registeredNiks } from "./registered-niks";
+import { registeredNiks } from "./modules/roster/service";
 
 /** The two questions a pass asks, injectable so the folding is tested dry. */
 export type DeviceClient = {

@@ -30,7 +30,7 @@ import { spareRideOf } from "../spare-ride";
 import { currentShift } from "../current-shift";
 import { requireAuth } from "../plugins/auth";
 import { db, schema } from "../db/index";
-import { rosterDayInForce } from "../roster-in-force";
+import { rosterDayInForce } from "../modules/roster/service";
 import { takesPartInAllocation } from "../fleet-scope";
 import {
   deadlinePassed,

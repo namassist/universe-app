@@ -7,17 +7,17 @@
  * page one and wrong on page two, and a tally that ignored the search would
  * answer a question nobody asked.
  *
- *   bun --env-file=.env test src/routes/roster.test.ts
+ *   bun --env-file=.env test src/modules/roster/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { rosterRoutes } from "./roster";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { rosterRoutes } from "../index";
 
 const app = new Elysia().use(rosterRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);

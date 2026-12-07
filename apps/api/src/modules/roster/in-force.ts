@@ -26,7 +26,7 @@
 
 import { sql } from "drizzle-orm";
 
-import { schema } from "./db/index";
+import { schema } from "../../db/index";
 
 /** The day's document is the one in force for its department and month. */
 export const rosterDayInForce = sql`exists (

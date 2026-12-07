@@ -38,7 +38,7 @@ import { Elysia, t } from "elysia";
 import { requireAuth } from "../plugins/auth";
 import { nikInScope } from "../modules/auth/service";
 import { db, schema } from "../db/index";
-import { rosterDayInForce } from "../roster-in-force";
+import { rosterDayInForce } from "../modules/roster/service";
 import { ingestDates, syncFtwReadings } from "../ingest";
 import { deriveDate } from "../derive";
 import { fingerInDeadline, ftwDeadline, shiftIn } from "../readiness";

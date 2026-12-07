@@ -6,7 +6,7 @@
  * constraint: renaming a NIK left `users.nik` pointing at nobody, and every
  * write route reached past the caller's department while every read route did
  * not. Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/employees-scope.test.ts
+ *   bun --env-file=.env test src/modules/roster/test/employees-scope.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -14,10 +14,10 @@ import { Elysia } from "elysia";
 import ExcelJS from "exceljs";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { employeesRoutes } from "./employees";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { employeesRoutes } from "../employees";
 
 const app = new Elysia().use(employeesRoutes);
 

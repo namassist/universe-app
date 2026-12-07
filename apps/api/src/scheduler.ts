@@ -6,7 +6,7 @@
  * `ftw-deadline`, `finger-in`, `bus-depart`, and `other` are markers;
  * `ftw-ingest` and `finger-ingest` open a readiness-ingest window
  * (`ingest.ts`); `roster-ingest` mirrors the
- * schedule from unggul_att (`roster-sync.ts`) in a single pass, because a
+ * schedule from unggul_att (`modules/roster/sync.ts`) in a single pass, because a
  * roster is not a late-arriving reading and re-pulling it every minute would
  * ask a whole month of another system for nothing; `spare-validate` names work
  * the allocation engine will do and which does not exist yet.
@@ -49,7 +49,7 @@ import {
   safely,
 } from "./modules/notice/service";
 import { previousShift, settleShift } from "./modules/points/service";
-import { runRosterSync } from "./roster-sync";
+import { runRosterSync } from "./modules/roster/service";
 import { fingerInDeadline, ftwDeadline } from "./readiness";
 import {
   nextStartDate,

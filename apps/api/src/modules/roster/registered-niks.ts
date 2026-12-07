@@ -14,8 +14,8 @@
  * Read once per pass by the caller, never per row.
  */
 
-import { db, schema } from "./db/index";
-import { normalizeNik } from "./sources/nik";
+import { db, schema } from "../../db/index";
+import { normalizeNik } from "../../sources/nik";
 
 export async function registeredNiks(): Promise<Set<string>> {
   const rows = await db

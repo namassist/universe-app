@@ -2,7 +2,7 @@
  * An employee's email: optional, a company address only, stored lowercased,
  * and searchable from the employee list.
  *
- *   bun --env-file=.env test src/routes/employees-email.test.ts
+ *   bun --env-file=.env test src/modules/roster/test/employees-email.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -10,10 +10,10 @@ import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 import { isEmployeeEmail } from "@universe/contracts";
 
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { employeesRoutes } from "./employees";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { employeesRoutes } from "../employees";
 
 const app = new Elysia().use(employeesRoutes);
 

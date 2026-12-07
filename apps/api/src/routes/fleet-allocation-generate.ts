@@ -27,7 +27,7 @@ import {
   type GenerateSpare,
   type GenerateUnit,
 } from "../plan-generate";
-import { rosterDayInForce } from "../roster-in-force";
+import { rosterDayInForce } from "../modules/roster/service";
 import { simperClasses } from "../spare-class";
 import { localDate } from "../scheduler";
 import {

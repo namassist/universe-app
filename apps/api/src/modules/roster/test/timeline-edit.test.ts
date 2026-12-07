@@ -2,12 +2,12 @@
  * When the schedule may be edited, and when the muster has moved past it.
  *
  * Pure — no database, no clock of its own:
- *   bun test src/timeline-edit.test.ts
+ *   bun test src/modules/roster/test/timeline-edit.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { editRefused } from "./timeline-edit";
+import { editRefused } from "../timeline-edit";
 
 /** The day muster starts 05:00; the night one 17:00. */
 const day = { shift: "day" as const, startsAt: "05:00" };

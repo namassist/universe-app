@@ -13,7 +13,7 @@ import { shiftCode, type ShiftKind } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
 import type { PushSender } from "./person-notify";
-import { rosterDayInForce } from "../../roster-in-force";
+import { rosterDayInForce } from "../roster/service";
 import { announce, type Announced } from "./announce";
 
 /**

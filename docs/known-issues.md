@@ -162,7 +162,7 @@ Nothing updated `users.nik`, so the account pointed at nobody and its holder
 went silently blind. Now covered by requirement — `employee-data`: _an
 employee's NIK rename carries the account in the same transaction_ (409
 `nik_taken` on collision, race included) — and pinned by
-`apps/api/src/routes/employees-scope.test.ts` ("renaming a NIK carries the
+`apps/api/src/modules/roster/test/employees-scope.test.ts` ("renaming a NIK carries the
 account holding it").
 
 ### Employee write routes reached past the caller's scope _(closed)_

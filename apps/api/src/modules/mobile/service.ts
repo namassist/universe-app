@@ -41,7 +41,7 @@ import {
   type NotAllocatedReason,
 } from "../../not-allocated";
 import { ftwDeadline, judgeFtw, type FtwVerdict } from "../../readiness";
-import { rosterDayInForce } from "../../roster-in-force";
+import { rosterDayInForce } from "../roster/service";
 import {
   pairingRefusal,
   personByNik,

@@ -103,7 +103,7 @@ function ledgerRows(employeeId: string, period: Period, dept: string | null) {
 }
 
 /** The in-force roster days, through a join rather than the `exists` in
-    `roster-in-force.ts`, so the department narrows the same document. */
+    `modules/roster/in-force.ts`, so the department narrows the same document. */
 function rosterRows(employeeId: string, period: Period, dept: string | null) {
   const days = schema.rosterDays;
   const docs = schema.rosterDocuments;

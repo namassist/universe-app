@@ -27,7 +27,7 @@ import { requireAuth } from "../plugins/auth";
 import { currentShift } from "../current-shift";
 import { db, schema } from "../db/index";
 import { ftwObliged } from "../ftw-obliged";
-import { rosterDayInForce } from "../roster-in-force";
+import { rosterDayInForce } from "../modules/roster/service";
 import {
   fingerInDeadline,
   ftwDeadline,

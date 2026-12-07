@@ -27,7 +27,7 @@ import { arrivalWindows, outIsArrival } from "./arrival-window";
 import { db, schema } from "./db/index";
 import { env } from "./env";
 import { takesPartInAllocation } from "./fleet-scope";
-import { rosterDayInForce } from "./roster-in-force";
+import { rosterDayInForce } from "./modules/roster/service";
 import { spareRideOf } from "./spare-ride";
 import {
   pairingRefusal,

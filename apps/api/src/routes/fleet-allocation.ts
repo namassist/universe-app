@@ -51,7 +51,7 @@ import {
   announcePlanChanges,
   safely,
 } from "../modules/notice/service";
-import { rosterDayInForce } from "../roster-in-force";
+import { rosterDayInForce } from "../modules/roster/service";
 import { localDate } from "../scheduler";
 import { normalizeNik } from "../sources/nik";
 import {

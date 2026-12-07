@@ -39,14 +39,14 @@ import {
   type SessionPrincipal,
 } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import { scopeWhere } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { monthDays, monthToFirstDay } from "./roster-month";
-import { rosterWorkbook } from "./roster-export";
-import { syncRoster } from "../roster-sync";
-import { reconcileInductionHolds } from "../induction-hold";
-import { localDate } from "../scheduler";
+import { requireAuth } from "../../plugins/auth";
+import { scopeWhere } from "../auth/service";
+import { db, schema } from "../../db/index";
+import { monthDays, monthToFirstDay } from "./month";
+import { rosterWorkbook } from "./export";
+import { syncRoster } from "./sync";
+import { reconcileInductionHolds } from "../../induction-hold";
+import { localDate } from "../../scheduler";
 
 /** Same wording as the readiness sync routes: one failure, one sentence. */
 const sourceUnreachable = {
@@ -62,7 +62,7 @@ import {
   RosterGridSchema,
   RosterInForceSchema,
   RosterSyncResultSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 const doc = schema.rosterDocuments;
 const day = schema.rosterDays;

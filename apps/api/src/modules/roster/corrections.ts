@@ -38,19 +38,19 @@ import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import type { RosterCode, SessionPrincipal } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import { scopeWhere } from "../modules/auth/service";
-import { db, isUniqueViolation, schema } from "../db/index";
-import { reconcileInductionHolds } from "../induction-hold";
-import { announceRosterChanges, safely } from "../modules/notice/service";
-import { rosterDayInForce } from "../roster-in-force";
-import { localDate } from "../scheduler";
+import { requireAuth } from "../../plugins/auth";
+import { scopeWhere } from "../auth/service";
+import { db, isUniqueViolation, schema } from "../../db/index";
+import { reconcileInductionHolds } from "../../induction-hold";
+import { announceRosterChanges, safely } from "../notice/service";
+import { rosterDayInForce } from "./in-force";
+import { localDate } from "../../scheduler";
 import {
   ErrorSchema,
   RosterCodeSchema,
   RosterCorrectionSchema,
   ValidationIssuesSchema,
-} from "../libs/schemas";
+} from "../../libs/schemas";
 
 const fix = schema.rosterCorrections;
 const day = schema.rosterDays;

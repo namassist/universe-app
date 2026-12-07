@@ -9,7 +9,7 @@
  * Dates are 1998 so no real roster can ever cover them.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/routes/roster-corrections.test.ts
+ *   bun --env-file=.env test src/modules/roster/test/corrections.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -22,12 +22,12 @@ import type {
   Scope,
 } from "@universe/contracts";
 
-import { candidates } from "../allocation";
-import { createSession, SESSION_COOKIE } from "../modules/auth/service";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { rosterRoutes } from "./roster";
-import { rosterCorrectionRoutes } from "./roster-corrections";
+import { candidates } from "../../../allocation";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { rosterRoutes } from "../index";
+import { rosterCorrectionRoutes } from "../corrections";
 
 const app = new Elysia().use(rosterRoutes).use(rosterCorrectionRoutes);
 

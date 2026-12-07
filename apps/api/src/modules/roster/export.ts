@@ -15,7 +15,7 @@
 import ExcelJS from "exceljs";
 import type { RosterCode } from "@universe/contracts";
 
-import { dayHeader, monthDays } from "./roster-month";
+import { dayHeader, monthDays } from "./month";
 
 const HEADER_ROW = 1;
 

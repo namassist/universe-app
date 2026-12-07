@@ -24,6 +24,9 @@ src/
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
+    roster/       # index.ts (/v1/roster), corrections.ts, employees.ts (/v1/employees);
+                  # service.ts: roster in force (in-force.ts), sync.ts, registered-niks.ts,
+                  # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook; test/
     fleet/        # index.ts (/v1/fleets), units.ts (/v1/units, bus schedules), unit-status.ts;
                   # service.ts: a unit's status reading, category, identity; fleets-import.ts; test/
     auth/         # index.ts (/v1/auth), users.ts, roles.ts, user-roles.ts, me.ts (the signed-in
