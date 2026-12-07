@@ -3,7 +3,7 @@
  * the caller picks — per unit type or for all of them, ranked.
  *
  * Read-only — the ledger is written by the scheduler as each shift closes
- * (`points-settle.ts`) and nothing here scores anything. The grant is
+ * (`modules/points/service.ts`) and nothing here scores anything. The grant is
  * `leaderboard: view`.
  *
  * Scope is the Report menu's rule (`reportDepartment`): a `dept` role reads its
@@ -42,16 +42,16 @@ import {
 import { Elysia, t } from "elysia";
 import { LEADERBOARD_MAX_DAYS } from "@universe/contracts";
 
-import { requireAuth } from "../plugins/auth";
-import { db, schema } from "../db/index";
-import { monthOf, periodRange, rankLeaderboard } from "../leaderboard";
-import { localDate } from "../scheduler";
+import { requireAuth } from "../../plugins/auth";
+import { db, schema } from "../../db/index";
+import { monthOf, periodRange, rankLeaderboard } from "./leaderboard";
+import { localDate } from "../../scheduler";
 import {
   OperatorBreakdownSchema,
   operatorBreakdown,
-} from "./leaderboard-breakdown";
-import { departmentsFor, reportDepartment } from "./reports";
-import { ErrorSchema } from "../libs/schemas";
+} from "./operator-breakdown";
+import { departmentsFor, reportDepartment } from "../../routes/reports";
+import { ErrorSchema } from "../../libs/schemas";
 
 const forbidden = { code: "forbidden", message: "Akses ditolak" };
 const unknownDepartment = {

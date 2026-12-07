@@ -2087,7 +2087,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   an _All units_ board.
 - **Points are scored from the board's audit lines** (`board-audit.ts`), the
   same lines as the audit table and the per-shift reports, so the three never
-  name a different outcome for one operator. Scoring is `points-rules.ts`;
+  name a different outcome for one operator. Scoring is `modules/points/rules.ts`;
   the values are `POINTS` in `@universe/contracts` (`points.ts`).
 
   | Outcome       | When                                                    | Points                                         | Streak |

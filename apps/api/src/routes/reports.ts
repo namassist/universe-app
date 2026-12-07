@@ -78,7 +78,7 @@ async function departmentById(id: string): Promise<Department | null> {
 
 /**
  * The department a caller's report is narrowed to — never wider than theirs.
- * Peringkat Operator narrows by the same rule (`routes/leaderboard.ts`).
+ * Peringkat Operator narrows by the same rule (`modules/points/index.ts`).
  */
 export async function reportDepartment(
   principal: SessionPrincipal,

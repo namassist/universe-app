@@ -3,7 +3,7 @@
  * the roster days the ledger has none for, and the sums the board shows for
  * the same person.
  *
- *   bun test src/leaderboard-breakdown.test.ts
+ *   bun test src/modules/points/test/breakdown.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
@@ -13,7 +13,7 @@ import {
   homeType,
   type LedgerLine,
   type RosterLine,
-} from "./leaderboard-breakdown";
+} from "../breakdown";
 
 const DUMP = "type-dump";
 const EXCA = "type-exca";

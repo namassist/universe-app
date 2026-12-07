@@ -6,17 +6,17 @@
  * board carries names, NIKs and a month of attendance, and `admin` and
  * `manajer` read their own department only, whatever the query asks for.
  *
- *   bun --env-file=.env test src/routes/leaderboard.test.ts
+ *   bun --env-file=.env test src/modules/points/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { leaderboardRoutes } from "./leaderboard";
+import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { leaderboardRoutes } from "../index";
 
 const app = new Elysia().use(leaderboardRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);

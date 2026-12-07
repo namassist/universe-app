@@ -18,10 +18,10 @@
 import { and, desc, eq, inArray, lt, or } from "drizzle-orm";
 import type { ShiftKind } from "@universe/contracts";
 
-import { boardAudit, type AuditLine } from "./board-audit";
-import { db, schema } from "./db/index";
-import { scoreShift } from "./points-rules";
-import { normalizeNik } from "./sources/nik";
+import { boardAudit, type AuditLine } from "../../board-audit";
+import { db, schema } from "../../db/index";
+import { scoreShift } from "./rules";
+import { normalizeNik } from "../../sources/nik";
 
 export type ShiftKey = { date: string; shift: ShiftKind };
 
@@ -56,7 +56,7 @@ export function previousShift(date: string, shift: ShiftKind): ShiftKey {
  * person's standing unit, so a stood-down or not-ready shift lands on the board
  * of the unit they were there for. A spare has neither, and the row is stored
  * with no type: the leaderboard credits it to the type they operated most that
- * month (`routes/leaderboard.ts`), so a type's board does not undercount spares
+ * month (`modules/points/index.ts`), so a type's board does not undercount spares
  * against PLAN holders.
  */
 export function pointRows(

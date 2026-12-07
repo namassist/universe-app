@@ -10,7 +10,7 @@
  * The sums are the board's, by the board's rules, so the number clicked is the
  * number at the foot of the page: on a type's board only that type's shifts
  * count, an untyped shift counting on the type the person operated most
- * (`routes/leaderboard.ts`). Every shift is still listed — the streak runs over
+ * (`modules/points/index.ts`). Every shift is still listed — the streak runs over
  * all of them — and `onBoard` says which ones were summed.
  */
 

@@ -3,17 +3,17 @@
  * page the board's points open. Who may read it is the board's rule — and
  * the sums are the board's, so the number clicked is the number shown.
  *
- *   bun --env-file=.env test src/routes/leaderboard-breakdown.test.ts
+ *   bun --env-file=.env test src/modules/points/test/operator-breakdown.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../auth/session";
-import { db, schema } from "../db/index";
-import { redis } from "../libs/redis";
-import { leaderboardRoutes } from "./leaderboard";
+import { createSession, SESSION_COOKIE } from "../../../auth/session";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { leaderboardRoutes } from "../index";
 
 const app = new Elysia().use(leaderboardRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);

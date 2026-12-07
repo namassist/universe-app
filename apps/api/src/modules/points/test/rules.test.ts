@@ -7,12 +7,12 @@
  * nothing here takes a role at all.
  *
  * Needs nothing:
- *   bun --env-file=.env test src/points-rules.test.ts
+ *   bun --env-file=.env test src/modules/points/test/rules.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
 
-import { scoreShift, type ScoreInput } from "./points-rules";
+import { scoreShift, type ScoreInput } from "../rules";
 
 const score = (over: Partial<ScoreInput>) =>
   scoreShift({

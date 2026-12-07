@@ -1,7 +1,7 @@
 /**
  * Ranking a month of settled points. Pure.
  *
- *   bun --env-file=.env test src/leaderboard.test.ts
+ *   bun --env-file=.env test src/modules/points/test/leaderboard.test.ts
  */
 
 import { describe, expect, test } from "bun:test";
@@ -11,7 +11,7 @@ import {
   periodRange,
   rankLeaderboard,
   type Rankable,
-} from "./leaderboard";
+} from "../leaderboard";
 
 const tally = (over: Partial<Rankable>): Rankable => ({
   employeeId: "e",

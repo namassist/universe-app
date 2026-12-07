@@ -20,6 +20,10 @@ src/
     auth.ts       # the auth macro — THE security boundary for every route;
                   # `self` (requireSelf) for /v1/me: a person, no menu (D13)
   test/           # cross-feature OpenAPI tests
+  modules/        # feature modules (ADR-0011), migrated one per PR
+    points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
+                  # (used by the scheduler); rules, leaderboard, breakdown: pure logic
+                  # operator-breakdown.ts: the breakdown reads + schema; test/
   scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
   ingest.ts       # readiness sync engine: source → snapshot, ingest windows
   sources/        # the two external readiness sources, read-only
@@ -27,10 +31,6 @@ src/
     savera.ts     # FTW verdicts from saverawatch (company-filtered)
     nakula.ts     # first-in/first-out taps from the raw tap log
   apk-manifest.ts # package / versionCode / versionName from an APK's binary manifest
-  points-rules.ts # one shift's points from its audit line (pure)
-  points-settle.ts # a closed shift's points onto operator_points
-  leaderboard.ts  # month range + ranking for the leaderboard (pure)
-  leaderboard-breakdown.ts # one operator's lines + the board's sums (pure)
   auth/
     session.ts    # Redis-backed sessions, httpOnly cookie
     principal.ts  # who is calling (user or kiosk device)
@@ -157,8 +157,8 @@ for `shift-start`. A shift with no board writes nothing.
 `GET /v1/leaderboard/operators/:employeeId` breaks one person's points down
 shift by shift for the same period, type and department: their ledger rows,
 plus the in-force roster days the ledger has none for (`off-roster`,
-`unsettled`), summed by the board's rules (`leaderboard-breakdown.ts`, reads
-in `routes/leaderboard-breakdown.ts`). Nobody in scope with a settled shift
+`unsettled`), summed by the board's rules (`modules/points/breakdown.ts`, reads
+in `modules/points/operator-breakdown.ts`). Nobody in scope with a settled shift
 is a 404.
 
 ## The prober

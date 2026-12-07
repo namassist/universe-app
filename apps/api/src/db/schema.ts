@@ -1532,7 +1532,7 @@ export const inductionHolds = pgTable(
  * Settled, not derived on read, because the audit it is scored from reads the
  * PLAN and the register *as they stand now*: a leaderboard computed on every
  * request would rescore last month whenever somebody edits the PLAN. So a
- * shift is scored once, when the next one starts (`points-settle.ts`), and
+ * shift is scored once, when the next one starts (`modules/points/service.ts`), and
  * what it was is kept here.
  *
  * Every rostered operator in the shift's pool gets a row, zero or negative

@@ -37,6 +37,11 @@ Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
 
 - A feature lives in `src/modules/<feature>/`: `index.ts` (Elysia controller),
   `model.ts` (TypeBox schemas), `service.ts` (plain functions), and `test/`.
+- A module with several logic files names them by role (`rules.ts`,
+  `breakdown.ts`); `service.ts` is the one other modules import, so it holds
+  what they need (see `modules/points`, the pilot). A test is named after the
+  file it covers (`test/service.test.ts`; `test/index.test.ts` for the HTTP
+  controller).
 - Shared infrastructure goes in `src/libs/`, shared Elysia plugins in
   `src/plugins/`. `db/` and `env.ts` stay where they are for now.
 - Import another module only through its `service.ts` or `model.ts`, never its

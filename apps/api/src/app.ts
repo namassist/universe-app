@@ -22,7 +22,7 @@ import { photoSubmissionRoutes } from "./routes/photo-submissions";
 import { fingerprintMachineRoutes } from "./routes/fingerprint-machines";
 import { printerRoutes } from "./routes/printers";
 import { reportRoutes } from "./routes/reports";
-import { leaderboardRoutes } from "./routes/leaderboard";
+import { leaderboardRoutes } from "./modules/points/index";
 import { fleetActualRoutes } from "./routes/fleet-actual";
 import { fleetAllocationRoutes } from "./routes/fleet-allocation";
 import { planGenerateRoutes } from "./routes/fleet-allocation-generate";

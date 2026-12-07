@@ -1,7 +1,7 @@
 /**
  * The reads behind one operator's breakdown on Peringkat Operator — the page
  * a board's points open (`GET /v1/leaderboard/operators/:employeeId`, in
- * `leaderboard.ts`). The layout and the sums are `../leaderboard-breakdown.ts`.
+ * `index.ts`). The layout and the sums are `breakdown.ts`.
  *
  * Scope is the board's, row by row: the ledger rows are the ones whose
  * department (as it stood when the shift settled) is in scope, and the roster
@@ -15,8 +15,8 @@ import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { t } from "elysia";
 import { BREAKDOWN_KINDS, ROSTER_CODES } from "@universe/contracts";
 
-import { db, schema } from "../db/index";
-import { breakdown } from "../leaderboard-breakdown";
+import { db, schema } from "../../db/index";
+import { breakdown } from "./breakdown";
 
 const LineSchema = t.Object({
   date: t.String(),

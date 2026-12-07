@@ -38,7 +38,7 @@ import { buildBoard, storeBoard } from "./allocation";
 import { reconcileInductionHolds } from "./induction-hold";
 import { runIngestWindow, type IngestKind } from "./ingest";
 import { notify } from "./notify";
-import { previousShift, settleShift } from "./points-settle";
+import { previousShift, settleShift } from "./modules/points/service";
 import { announceBoardNow, releaseDue } from "./person-notify";
 import { safely } from "./notices/announce";
 import { announceBoardBuilt, announceBoardFailed } from "./notices/board";
@@ -578,7 +578,7 @@ const listen: Hook = async (dispatch) => {
 
 /**
  * Score the shift this one's start closes onto the points ledger
- * (`points-settle.ts`): the day shift at the night's start, the night at the
+ * (`modules/points/service.ts`): the day shift at the night's start, the night at the
  * next day's. The timeline says when; nothing here names a time.
  *
  * Detached, and a failure is logged rather than thrown: points are a record

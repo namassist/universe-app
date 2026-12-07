@@ -1,14 +1,14 @@
 /**
  * Settling a shift's points onto the ledger.
  *
- * The scoring itself is `points-rules.test.ts`; this is what surrounds it —
+ * The scoring itself is `rules.test.ts`; this is what surrounds it —
  * which unit type a shift is credited to, how the streak carries from one
  * shift to the next, and that settling twice leaves one answer.
  *
  * The ledger half runs against the test database. Dates are 1999, so no real
  * board or roster covers them.
  *
- *   bun --env-file=.env test ./src/points-settle.test.ts
+ *   bun --env-file=.env test ./src/modules/points/test/service.test.ts
  */
 
 import {
@@ -21,8 +21,8 @@ import {
 } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
-import type { AuditLine, AuditRow } from "./board-audit";
-import { db, schema } from "./db/index";
+import type { AuditLine, AuditRow } from "../../../board-audit";
+import { db, schema } from "../../../db/index";
 import {
   pointRows,
   previousShift,
@@ -30,7 +30,7 @@ import {
   replaceShift,
   settleShift,
   type PointContext,
-} from "./points-settle";
+} from "../service";
 
 function line(
   over: Partial<AuditRow> & Partial<Omit<AuditLine, "row">> = {}

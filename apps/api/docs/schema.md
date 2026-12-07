@@ -180,7 +180,7 @@ the definition — when they disagree, the code wins. Change flow: edit
 **Points ledger** (Peringkat Operator)
 
 - `operator_points` — one row per `(date, shift, employee_id)` (unique), written
-  when the shift is settled at the next `shift-start` (`points-settle.ts`) and
+  when the shift is settled at the next `shift-start` (`modules/points/service.ts`) and
   replaced as a whole shift if settled again. The `outcome` (`point_outcome`
   enum) and the point parts (`base`, `on_time`, `sleep`, `streak_bonus`,
   `total`) as scored, plus the `streak` the shift ended on, which the next
