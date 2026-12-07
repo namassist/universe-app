@@ -3181,6 +3181,69 @@ sees every formation (owner, 2026-10-17) and changes nothing.
   heartbeat, read from the Operations Center's stage log. Editing stays on the
   web.
 
+### Profile photo from the phone (owner, 2026-12-07)
+
+Only a role with `employees` + `manage` could put a photo on an employee, so
+the admin carried every one of the ~2000. An employee now sends their own from
+the phone, and an admin looks at it before it is official: the SOP names no
+fixed criteria, so the check is only that the photo is not odd and is really
+that person. Plan: `docs/plans/employee-self-photo-upload.md`.
+
+- **A submission is not the photo.** `employees.photo_file_name` is what the
+  walls, the ID card, the leaderboard, `/v1/me/photo` and the integration API
+  read, and a submission never touches it. Only an approval writes it, so an
+  unchecked photo cannot reach any of them.
+- **While one waits, the current photo stays official** (owner). The employee
+  sees "menunggu verifikasi" on Profil.
+- **One waiting submission per person** (`employee_photo_submissions`, a
+  partial unique index on `pending`). Sending another replaces it and removes
+  its file. Rows of decided submissions stay as the audit trail
+  (`reviewed_by`, `reviewed_at`, `reject_reason`).
+- **Existing photos count as verified** (owner). Only photos sent through this
+  flow are reviewed.
+- **Who reviews** is a role holding `employees` + `manage`, narrowed by its
+  scope as an employee edit is: a person outside it is a 404 on every route.
+  No new menu and no new role. **Nobody decides their own photo**: an admin who
+  is also an employee gets a 403 (`cannot_review_own_photo`) on approve and
+  reject for their own NIK, and their own submission is left out of their
+  queue, so a second person always looks at it.
+- **An admin's direct upload** (`POST /v1/employees/:nik/photo`) is official at
+  once. It withdraws the person's waiting submission and clears a refusal they
+  had not yet answered, so a reason about a photo that is no longer the
+  question does not come back on Profil. Approved rows stay as the audit trail.
+  Deleting an employee removes the file that was waiting for them.
+- **A refusal needs a reason** (1–300 characters, trimmed). The employee reads
+  it on Profil, and is told through `photo-rejected`; an approval is
+  `photo-approved`. Neither carries a shift.
+- **Same file rules as the admin's upload** (`checkPhotoFile`): `image/*`,
+  `.jpg`/`.jpeg`/`.png`/`.webp`, 5 MB, a generated name, and the bytes must
+  begin like a JPEG, PNG or WebP: a page called `x.png` is refused rather than
+  stored for the admin's browser. The file routes send `nosniff`.
+
+| Route                                              | Who                    | What                                                                                                                                    |
+| -------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /v1/me/photo`                                | the signed-in employee | multipart `file`; answers `{ photoSubmission }`                                                                                         |
+| `GET /v1/me/photo/submission`                      | the signed-in employee | their own waiting file; 404 when none                                                                                                   |
+| `GET /v1/me/profile`                               | the signed-in employee | `photoSubmission: { status: pending \| rejected, rejectReason, submittedAt } \| null`                                                   |
+| `GET /v1/employees/photo-submissions`              | `employees` + `manage` | the queue (waiting: oldest first), with `total` for the badge; `?status=` pending (default), approved, rejected (history: newest first) |
+| `GET /v1/employees/:nik/photo/submission`          | `employees` + `manage` | the file under review                                                                                                                   |
+| `POST /v1/employees/:nik/photo/submission/approve` | `employees` + `manage` | the submission becomes the official photo; the old file is deleted                                                                      |
+| `POST /v1/employees/:nik/photo/submission/reject`  | `employees` + `manage` | body `{ reason }`; the file is deleted                                                                                                  |
+
+- **Web**: Employees → "Verifikasi Foto" (with the waiting count). The dialog
+  shows the current photo beside the new one. There is no checklist: the SOP
+  has no fixed criteria, so the admin only looks that the photo is not odd and
+  is really that person (owner, 2026-12-07). Approving needs nothing more;
+  rejecting needs the reason.
+- Code: `photo-submissions.ts`, `routes/photo-submissions.ts`, the `/photo`
+  routes in `routes/me.ts`, `notices/photo-decided.ts`. Web:
+  `employee-photo-review.tsx`, `photo-review-rules.ts`. Tests:
+  `routes/photo-submissions.test.ts`, `push-text.test.ts`, web
+  `photo-review-rules.test.ts`.
+- Not built, on purpose: a rate limit on `POST /v1/me/photo` (the one-waiting
+  rule already bounds the queue and the disk), and an image-content check (the
+  SOP is a human's call).
+
 ### Notifications on the phone
 
 - **Pengawas Lapangan and Superadmin keep the shared notification** that
@@ -3219,6 +3282,8 @@ Only somebody with an active account is ever written to.
 | `finger-open`     | everybody rostered to the shift that day            | `finger-ingest` (04:30 / 16:30), operators and Pengawas alike, while the phone is still in hand.                                                                                        |
 | `board-built`     | the Pengawas Lapangan                               | `spare-validate`, beside the shared `allocation-generated`: crewed, units, spares and the codes of the units left empty.                                                                |
 | `board-failed`    | the Pengawas Lapangan                               | `spare-validate` refused or threw, beside `allocation-failed`, with its reason from `ALLOCATION_FAILURES`.                                                                              |
+| `photo-approved`  | the person who sent the photo                       | an admin approved it (`POST .../photo/submission/approve`). No params.                                                                                                                  |
+| `photo-rejected`  | the person who sent the photo                       | an admin refused it, with `reason` as the admin wrote it.                                                                                                                               |
 
 - **Who is the Pengawas** for `board-built` and `board-failed` is a grant,
   not a role name: an active account with an employee NIK that holds,
@@ -3228,7 +3293,7 @@ Only somebody with an active account is ever written to.
   and keeps the web bell; a role scoped to one department does not either.
   A Superadmin account that also holds Pengawas Lapangan is told.
 - **A notice of no shift** (`plan-changed`, `simper-expiring`,
-  `roster-changed`) carries a null `shift`, and its `date` is the day it was
+  `roster-changed`, `photo-approved`, `photo-rejected`) carries a null `shift`, and its `date` is the day it was
   written. `GET /v1/me/notifications` returns `shift: null` for it.
 - **The push carries** `data { id, kind, date, shift, unit }`, strings, so
   the app can open the right screen and mark the right row read; `shift` is
