@@ -13,7 +13,8 @@ Before touching allocation, the walls (`/display/*`) or tickets, read
 not break.
 
 This is a Bun monorepo: use `bun run`, `bun test` and `bunx`, not `npm`, `npx`,
-`jest` or `vitest`.
+`jest` or `vitest`. In a fresh git worktree, run `bun run worktree:setup`
+first: git does not carry the env files or `node_modules`.
 
 Before review and before every commit, from the repo root:
 
@@ -25,7 +26,8 @@ bun run build            # web changes: rm -rf apps/web/.next first
 ```
 
 Two stops for the user, whatever the skill: approve the spec or plan before any
-implementation starts, and confirm the commit before anything is committed.
+implementation starts, and confirm the commit before anything is committed
+(`/implement-spec` has one exception, in `docs/workflow.md`).
 
 When the codebase-memory-mcp server is connected, explore through its graph
 before grepping (`get_architecture`, `search_graph`, `trace_path`,

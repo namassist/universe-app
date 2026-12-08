@@ -302,9 +302,9 @@ claude plugin install mattpocock-skills@claude-plugins-official
 ```
 
 Work starts with `/grill-with-docs`, then `/to-spec` and `/to-tickets`, and is
-built with `/implement`. Domain terms live in `GLOSSARY.md`. The root
-`CLAUDE.md` says how each step is done in this repo and which two steps need
-human approval.
+built with `/implement-spec` (or `/implement` for one ticket). Domain terms
+live in `GLOSSARY.md`. The root `CLAUDE.md` says how each step is done in this
+repo and which two steps need human approval.
 
 ```bash
 bunx skills update                 # bump the committed ElysiaJS skill (.agents/skills/elysiajs, pinned in skills-lock.json)

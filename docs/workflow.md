@@ -6,16 +6,22 @@ and `CLAUDE.md` or a per-app `AGENTS.md` disagree, the repo files win.
 
 ## Which skill for which work
 
-| Work                                      | Skill                                              |
-| ----------------------------------------- | -------------------------------------------------- |
-| Anything non-trivial: align on the change | `/grill-with-docs <what>`                          |
-| Turn the agreed change into a spec        | `/to-spec`, then `/to-tickets`                     |
-| Build a spec or ticket set                | `/implement` (runs `/tdd`, ends in `/code-review`) |
-| A hard bug or performance regression      | `/diagnosing-bugs`                                 |
-| End of a session                          | `/retro`                                           |
+| Work                                      | Skill                                                           |
+| ----------------------------------------- | --------------------------------------------------------------- |
+| Anything non-trivial: align on the change | `/grill-with-docs <what>`                                       |
+| Turn the agreed change into a spec        | `/to-spec`, then `/to-tickets`                                  |
+| Build a spec and its ticket graph         | `/implement-spec` (integration branch, one worktree per ticket) |
+| Build one ticket or a small change        | `/implement` (runs `/tdd`, ends in `/code-review`)              |
+| A hard bug or performance regression      | `/diagnosing-bugs`                                              |
+| End of a session                          | `/retro`                                                        |
 
 Two stops for the user, whatever the skill: approve the spec or plan before any
 implementation starts, and confirm the commit before anything is committed.
+
+One exception: once the user runs `/implement-spec` on an approved spec, that
+run commits to its ticket and integration branches, pushes the integration
+branch and opens it as a draft PR without asking again. The PR is where the user
+reviews; merging into `development` stays the user's call.
 
 ## How each phase is done here
 
@@ -36,8 +42,11 @@ These override the skills' generic defaults.
 4. **Test first on the API:** a failing `bun test` next to the code, then green,
    then refactor. In `apps/web`, pure logic gets a `bun test` file beside it;
    there are no component tests, so verify UI through typecheck, lint and
-   build. Do not add a test framework without asking. There is no E2E suite and
-   no enforced coverage percentage.
+   build, then in a real browser: `bun run verify:session <file>` (in
+   `apps/api`) signs in the account set in `apps/api/.env` and writes a
+   Playwright `storageState` for headless Brave, with `playwright-core`
+   installed outside the repo. Do not add a test framework without asking.
+   There is no E2E suite and no enforced coverage percentage.
 5. **Review.** `/code-review` on the diff. Anything touching auth, RBAC,
    sessions, uploads or request validation also gets a dedicated security
    review. Schema and query changes get a look at indexes, migration safety and
@@ -48,7 +57,13 @@ These override the skills' generic defaults.
    in the same change.
 7. **Commit** small, conventional messages scoped by area, as in the history:
    `feat(reports): …`, `fix(api): …`, `docs(web): …`.
-8. **Close the tickets.** Tickets stay open while their work sits on a branch.
-   The PR body lists `Closes #N` for every ticket it finishes, so GitHub closes
-   them on merge and clears the "blocked" marker on their dependents. The parent
-   spec is closed by hand after the last PR merges.
+8. **Open the PR as the review surface.** Work merges into `development`
+   through a PR. The branch is pushed and the PR opened as a draft as soon as
+   it carries a commit, so CI runs on it; once `/code-review` is answered it is
+   marked ready, and the user reviews it there before merging. The body lists
+   every ticket it finishes as `Closes #N`.
+9. **Close the tickets after the merge.** Tickets stay open while their work
+   sits on a branch. GitHub honours `Closes #N` only on the default branch
+   (`main`), so after the PR merges into `development` each ticket is closed by
+   hand with a comment naming the PR, which also clears the "blocked" marker on
+   its dependents. The parent spec is closed last, after its last PR merges.
