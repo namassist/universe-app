@@ -76,6 +76,13 @@ nowhere.
   — type-only import, no server code in the bundle, no codegen.
 - React Query definitions per domain in `lib/queries/{domain}.ts`
   (`query-client.ts` holds defaults). Menus call these, never raw fetch.
+- The Karyawan list is server-paged: `employeesQueryOptions` takes
+  `page`/`pageSize` beside the filters, passes the query's abort signal to
+  Eden, and answers `{ rows, total, page, pageSize }` of slim rows
+  (`EmployeeListRow`); the full record (`EmployeeRow`) comes from
+  `employeeQueryOptions`. `menus/employees.tsx` keeps the previous page as
+  placeholder data, prefetches the next, and clamps after a delete. Roster
+  detail still pages the same way from component state.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never

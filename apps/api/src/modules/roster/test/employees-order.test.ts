@@ -130,7 +130,7 @@ const send = (method: string, path: string, body?: unknown) =>
 async function order(): Promise<string[]> {
   const res = await send("GET", `/employees?q=${encodeURIComponent(tag)}`);
   expect(res.status).toBe(200);
-  const rows = (await res.json()) as { name: string }[];
+  const { rows } = (await res.json()) as { rows: { name: string }[] };
   return rows
     .map((r) => r.name.slice(tag.length + 1))
     .filter((label) => label !== "Clerk");
@@ -409,10 +409,11 @@ describe("the induction hold", () => {
 
     await reconcileInductionHolds(FIRST_DAY_BACK);
     const res = await send("GET", `/employees?q=${encodeURIComponent(a.name)}`);
-    const [held] = (await res.json()) as {
-      status: string;
-      inductionHold: boolean;
-    }[];
+    const {
+      rows: [held],
+    } = (await res.json()) as {
+      rows: { status: string; inductionHold: boolean }[];
+    };
     expect(held).toMatchObject({ status: "standby", inductionHold: true });
     expect(await order()).toEqual(["D", "C", "B", "A", "Gone"]);
 

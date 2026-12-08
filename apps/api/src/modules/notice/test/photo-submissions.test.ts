@@ -506,7 +506,7 @@ describe("approving", () => {
         `/employees?q=${encodeURIComponent(tag)}`,
         deptAdmin.cookie
       );
-      return ((await res.json()) as { nik: string }[])[0]?.nik;
+      return ((await res.json()) as { rows: { nik: string }[] }).rows[0]?.nik;
     };
     expect(await firstName()).not.toBe(dave.nik);
 

@@ -33,14 +33,16 @@ let placement = { companyId: "", departmentId: "", positionId: "" };
 
 type Row = { nik: string; name: string };
 
+/** One full page of hits: the fixtures are the freshest rows, so they lead. */
 const search = async (q: string): Promise<Row[]> => {
   const res = await app.handle(
-    new Request(`http://localhost/employees?q=${encodeURIComponent(q)}`, {
-      headers: { cookie },
-    })
+    new Request(
+      `http://localhost/employees?q=${encodeURIComponent(q)}&pageSize=100`,
+      { headers: { cookie } }
+    )
   );
   expect(res.status).toBe(200);
-  return (await res.json()) as Row[];
+  return ((await res.json()) as { rows: Row[] }).rows;
 };
 
 const niks = async (q: string) => (await search(q)).map((e) => e.nik).sort();

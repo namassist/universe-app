@@ -6912,6 +6912,46 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -6919,260 +6959,135 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "block": {
-                        "type": "string"
-                      },
-                      "blood": {
-                        "anyOf": [
-                          {
-                            "default": "A",
-                            "enum": [
-                              "A",
-                              "B",
-                              "AB",
-                              "O"
-                            ],
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "companyId": {
-                        "type": "string"
-                      },
-                      "companyName": {
-                        "type": "string"
-                      },
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "departmentId": {
-                        "type": "string"
-                      },
-                      "departmentName": {
-                        "type": "string"
-                      },
-                      "email": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "emergency": {
-                        "type": "string"
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "inductionHold": {
-                        "type": "boolean"
-                      },
-                      "joinDate": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "license": {
-                        "type": "string"
-                      },
-                      "mcu": {
-                        "anyOf": [
-                          {
-                            "default": "Fit",
-                            "enum": [
-                              "Fit",
-                              "Fit dengan catatan",
-                              "Unfit sementara"
-                            ],
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "mcuExp": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "medical": {
-                        "type": "string"
-                      },
-                      "messId": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "messName": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "nik": {
-                        "type": "string"
-                      },
-                      "phone": {
-                        "type": "string"
-                      },
-                      "photoFileName": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "positionId": {
-                        "type": "string"
-                      },
-                      "positionName": {
-                        "type": "string"
-                      },
-                      "room": {
-                        "type": "string"
-                      },
-                      "simperExp": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "simperNo": {
-                        "type": "string"
-                      },
-                      "simperTypeId": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "simperTypeName": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "skills": {
-                        "items": {
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "name"
-                          ],
-                          "type": "object"
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
                         },
-                        "type": "array"
-                      },
-                      "status": {
-                        "default": "aktif",
-                        "enum": [
-                          "aktif",
-                          "standby",
-                          "nonaktif"
-                        ],
-                        "type": "string"
-                      }
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     },
-                    "required": [
-                      "id",
-                      "nik",
-                      "name",
-                      "email",
-                      "companyId",
-                      "companyName",
-                      "positionId",
-                      "positionName",
-                      "departmentId",
-                      "departmentName",
-                      "messId",
-                      "messName",
-                      "simperTypeId",
-                      "simperTypeName",
-                      "joinDate",
-                      "license",
-                      "simperNo",
-                      "simperExp",
-                      "mcu",
-                      "mcuExp",
-                      "blood",
-                      "medical",
-                      "block",
-                      "room",
-                      "phone",
-                      "emergency",
-                      "photoFileName",
-                      "status",
-                      "inductionHold",
-                      "skills",
-                      "createdAt"
-                    ],
-                    "type": "object"
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "departmentName": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "inductionHold": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "nik": {
+                            "type": "string"
+                          },
+                          "photoFileName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "positionName": {
+                            "type": "string"
+                          },
+                          "simperExp": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "simperNo": {
+                            "type": "string"
+                          },
+                          "simperTypeName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "status": {
+                            "default": "aktif",
+                            "enum": [
+                              "aktif",
+                              "standby",
+                              "nonaktif"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "nik",
+                          "name",
+                          "departmentName",
+                          "positionName",
+                          "simperTypeName",
+                          "simperNo",
+                          "simperExp",
+                          "status",
+                          "inductionHold",
+                          "photoFileName"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -7223,7 +7138,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "List employees with their resolved catalogue names",
+        "summary": "A page of the employee register, one slim row per person",
         "tags": [
           "employees"
         ]

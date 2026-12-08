@@ -9,24 +9,25 @@ export type EmployeeFilters = {
   /** A department id. */
   departmentId?: string;
   status?: EmployeeStatus;
+  page?: number;
+  pageSize?: number;
 };
 
 export const employeesKey = (filters: EmployeeFilters = {}) =>
   ["employees", filters] as const;
 
 /**
- * Search and the filters are served by the API rather than applied to a full
- * list in the browser (design D12).
+ * One page of the register, served by the API (design D12).
  *
- * Two reasons, and the second is the one that decides it: a real site's
- * register runs to hundreds or thousands of people, and the search has to reach
- * the *joined* catalogue names — department, position, company — which the
- * client holds only as rendered text and does not index.
+ * Search, the filters and the page are the server's work: the search has to
+ * reach the *joined* catalogue names, which the client holds only as rendered
+ * text, and the register is thousands of rows. The query's abort signal goes to
+ * the request, so a superseded search is abandoned rather than awaited.
  */
 export const employeesQueryOptions = (filters: EmployeeFilters = {}) =>
   queryOptions({
     queryKey: employeesKey(filters),
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       unwrap(
         api.v1.employees.get({
           query: {
@@ -35,7 +36,10 @@ export const employeesQueryOptions = (filters: EmployeeFilters = {}) =>
               ? { departmentId: filters.departmentId }
               : {}),
             ...(filters.status ? { status: filters.status } : {}),
+            ...(filters.page ? { page: filters.page } : {}),
+            ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
           },
+          fetch: { signal },
         })
       ),
   });
@@ -48,9 +52,15 @@ export const employeeQueryOptions = (nik: string) =>
     queryFn: () => unwrap(api.v1.employees({ nik }).get()),
   });
 
+/** The full record, as the detail and the form read it. */
 export type EmployeeRow = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof employeeQueryOptions>["queryFn"]>>
+>;
+
+/** One row of the register's table: the slim shape, not the full record. */
+export type EmployeeListRow = Awaited<
   ReturnType<NonNullable<ReturnType<typeof employeesQueryOptions>["queryFn"]>>
->[number];
+>["rows"][number];
 
 /**
  * Where an employee's photo is served from, or `null` when there is none.

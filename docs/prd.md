@@ -2221,6 +2221,33 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
 
 ## Employee register (Karyawan) — shipped
 
+### The register is paged by the server, one slim page per request
+
+- **Contract:** `GET /v1/employees` takes `page` (at least 1, default 1) and
+  `pageSize` (1-100, default 10) beside `q`, `departmentId` and `status`, and
+  answers `{ rows, total, page, pageSize }`, the roster grid's dialect. There is
+  no mode that returns everything. A page past the end answers `rows: []` with
+  the true `total`; the screen clamps, the API does not redirect.
+- **Scope and total:** the caller's scope is a where clause on the page query
+  and on the count, which run in parallel, so `total` follows search,
+  department, status and scope. A department-scoped admin never sees a count
+  that includes other departments.
+- **Slim row:** each row carries only what the table shows: id, NIK, name,
+  department and position name, SIMPER type name, number and expiry, status,
+  the induction-hold flag and the photo file name. No skills, and no blood
+  type, medical, phone, emergency, mess, block or room. The detail read
+  (`GET /v1/employees/:nik`) keeps the full record.
+- **Screen:** Karyawan drives the footer range, total and pager from the
+  response. Search, department, status and page-size changes return to page 1;
+  the previous page stays on screen while the next loads; the next page is
+  prefetched; deleting the last row of the last page lands on the new last
+  page. Add, edit, import, delete and photo approval invalidate the
+  `["employees"]` prefix, with no optimistic updates. Page state is still
+  component state; URL state is a later step of the same spec.
+- **Measured, no index** (2026-12-08, production copy, 2,759 people): the page
+  query takes 1-3 ms and the count under 3 ms for the unfiltered page, a
+  search and the largest department, so no index was added.
+
 ### The register reads most recently edited first (owner, 2026-12-02)
 
 - **Order:** inactive (`nonaktif`) last, then `updated_at` descending, then

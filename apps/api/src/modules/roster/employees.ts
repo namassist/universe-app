@@ -24,7 +24,17 @@
  *   who silently matches the wrong units.
  */
 
-import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+} from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
@@ -69,6 +79,7 @@ import {
   type EmployeeExisting,
 } from "../master/service";
 import {
+  EmployeePageSchema,
   EmployeeSchema,
   ErrorSchema,
   MasterImportPreviewSchema,
@@ -127,6 +138,23 @@ const employeeColumns = {
   ))`,
   createdAt: emp.createdAt,
 };
+
+/** What the register's table shows; see `EmployeeListRowSchema`. */
+const listColumns = {
+  id: emp.id,
+  nik: emp.nik,
+  name: emp.name,
+  departmentName: dpt.name,
+  positionName: pos.name,
+  simperTypeName: spt.name,
+  simperNo: emp.simperNo,
+  simperExp: emp.simperExp,
+  status: emp.status,
+  inductionHold: employeeColumns.inductionHold,
+  photoFileName: emp.photoFileName,
+};
+
+const DEFAULT_PAGE_SIZE = 10;
 
 /**
  * `leftJoin` for the two nullable references — mess and permit type.
@@ -696,19 +724,43 @@ export const employeesRoutes = new Elysia({
           : undefined,
       ].filter((f) => f !== undefined);
 
-      const rows = await employeeQuery()
-        .where(and(...filters))
-        // Most recently edited first, the inactive at the bottom (owner,
-        // 2026-12-02). `created_at` orders rows older than `updated_at`; the
-        // id keeps equal rows in a stable order.
-        .orderBy(
-          sql`(${emp.status} = 'nonaktif')`,
-          desc(emp.updatedAt),
-          desc(emp.createdAt),
-          asc(emp.name),
-          asc(emp.id)
-        );
-      return withSkills(rows);
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const where = and(...filters);
+
+      // The joins are the search's reach; the three are inner joins on
+      // not-null keys, so they never drop a person. The count runs beside the
+      // page, over the same where clause, scope included.
+      const [rows, [totals]] = await Promise.all([
+        db
+          .select(listColumns)
+          .from(emp)
+          .innerJoin(cmp, eq(cmp.id, emp.companyId))
+          .innerJoin(pos, eq(pos.id, emp.positionId))
+          .innerJoin(dpt, eq(dpt.id, emp.departmentId))
+          .leftJoin(spt, eq(spt.id, emp.simperTypeId))
+          .where(where)
+          // Most recently edited first, the inactive at the bottom (owner,
+          // 2026-12-02). `created_at` orders rows older than `updated_at`; the
+          // id keeps equal rows in a stable order, so pages never overlap.
+          .orderBy(
+            sql`(${emp.status} = 'nonaktif')`,
+            desc(emp.updatedAt),
+            desc(emp.createdAt),
+            asc(emp.name),
+            asc(emp.id)
+          )
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db
+          .select({ total: count() })
+          .from(emp)
+          .innerJoin(cmp, eq(cmp.id, emp.companyId))
+          .innerJoin(pos, eq(pos.id, emp.positionId))
+          .innerJoin(dpt, eq(dpt.id, emp.departmentId))
+          .where(where),
+      ]);
+      return { rows, total: totals?.total ?? 0, page, pageSize };
     },
     {
       auth: { menu: "employees", mode: "view" },
@@ -716,13 +768,17 @@ export const employeesRoutes = new Elysia({
         q: t.Optional(t.String()),
         departmentId: t.Optional(t.String()),
         status: OptionalEmployeeStatusSchema,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
       response: {
-        200: t.Array(EmployeeSchema),
+        200: EmployeePageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List employees with their resolved catalogue names" },
+      detail: {
+        summary: "A page of the employee register, one slim row per person",
+      },
     }
   )
 
