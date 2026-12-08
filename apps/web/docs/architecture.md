@@ -82,7 +82,17 @@ nowhere.
   (`EmployeeListRow`); the full record (`EmployeeRow`) comes from
   `employeeQueryOptions`. `menus/employees.tsx` keeps the previous page as
   placeholder data, prefetches the next, and clamps after a delete. Roster
-  detail still pages the same way from component state.
+  detail still pages the same way from component state (ADR-0012).
+- The register's state lives in the URL. `lib/employees-url-state.ts` is the
+  pure seam (parse, serialize, transitions, `toFilters`) and is the only place
+  the URL is read or written. The route (`app/(app)/employees/page.tsx`) parses
+  the same search parameters, prefetches the page, the active departments and
+  (manage access only) the photo queue through `serverApi()`, and hands them
+  over in a `HydrationBoundary` inside `<Suspense>`. The server and the screen
+  must build the query key from `toFilters(state)`, or the prefetch is silently
+  unused. The screen writes the URL with `window.history.replaceState`, not
+  `router.replace`, which would re-run the server prefetch on every change; the
+  search is debounced 250 ms before it reaches the URL.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never

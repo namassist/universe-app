@@ -2242,8 +2242,24 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   the previous page stays on screen while the next loads; the next page is
   prefetched; deleting the last row of the last page lands on the new last
   page. Add, edit, import, delete and photo approval invalidate the
-  `["employees"]` prefix, with no optimistic updates. Page state is still
-  component state; URL state is a later step of the same spec.
+  `["employees"]` prefix, with no optimistic updates.
+- **URL state:** the URL holds `q`, `departmentId`, `status`, `page` and
+  `pageSize`, the API's own names, and is the one source of truth. Values at
+  their defaults are not written, so the default view is a bare `/employees`.
+  Changes are written with the native `history.replaceState` (no server round
+  trip, no history entry), the search is debounced 250 ms before it reaches the
+  URL, and `pageSize` is limited to 5, 10 or 25. A malformed link (unknown
+  status, `page=abc`, `pageSize=999`) opens the default for that field; a page
+  past the end clamps to the last. Back from an employee's detail, a refresh
+  and a shared link all reopen the same view, a shared link within the
+  opener's own scope.
+- **First paint from the server:** the route is an async server component that
+  parses the same parameters and prefetches, in parallel, the requested page,
+  the active departments and, only when the session has manage access, the
+  waiting-photo count. The HTML therefore holds the rows, the department filter
+  and the badge; a viewer without manage access makes no photo-queue request.
+  A failed prefetch is not rethrown: the client query runs instead. Decision:
+  ADR-0012.
 - **Measured, no index** (2026-12-08, production copy, 2,759 people): the page
   query takes 1-3 ms and the count under 3 ms for the unfiltered page, a
   search and the largest department, so no index was added.
