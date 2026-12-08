@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   clampPage,
   DEFAULT_STATE,
+  isPastEnd,
   parseRegisterState,
   serializeRegisterState,
   toFilters,
@@ -151,6 +152,15 @@ describe("transitions", () => {
     expect(clampPage(s, 25)).toBe(s);
     expect(clampPage(s, 21)).toBe(s);
     expect(clampPage({ ...DEFAULT_STATE, page: 4 }, 0).page).toBe(1);
+  });
+});
+
+describe("isPastEnd", () => {
+  test("is true only for a page beyond the last", () => {
+    expect(isPastEnd({ ...DEFAULT_STATE, page: 3 }, 25)).toBe(false);
+    expect(isPastEnd({ ...DEFAULT_STATE, page: 4 }, 25)).toBe(true);
+    expect(isPastEnd(DEFAULT_STATE, 0)).toBe(false);
+    expect(isPastEnd({ ...DEFAULT_STATE, page: 2 }, 0)).toBe(true);
   });
 });
 

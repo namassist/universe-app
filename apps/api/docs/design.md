@@ -511,6 +511,26 @@ An account holds a default role (`users.role_id`) plus extras
   rejection not yet replaced; `null` otherwise). Files are served with
   `nosniff`.
 
+## D18 — The employee register is paged, and its rows are slim
+
+`GET /v1/employees` returns one page, never the whole register (thousands of
+people). It takes `page` (at least 1, default 1) and `pageSize` (1-100, default 10) beside `q`, `departmentId` and `status`, and answers
+`{ rows, total, page, pageSize }`, the roster grid's dialect.
+
+- **Total follows the filters.** The page and the count are built from one
+  shared source (`registerSource` in `modules/roster/employees.ts`) and one
+  where clause, scope included, so `total` can never describe a different set
+  than `rows`, and a department-scoped caller never counts other departments.
+  The count leaves out the permit-type left join: it only adds a name.
+- **A page past the end is not an error.** It answers `rows: []` with the true
+  `total`; clamping is the client's job.
+- **Order is stable.** Inactive last, then `updated_at` and `created_at`
+  descending, then name, then id, so adjacent pages never overlap.
+- **Slim row.** Each row carries only what the table shows (`EmployeeListRowSchema`:
+  id, NIK, name, department, position, permit type name, number and expiry,
+  status, induction hold, photo file name). Skills and the personal and housing
+  fields stay on `GET /v1/employees/:nik`, which is the full record.
+
 ## Known debt
 
 - `users` links to employees by NIK string; renaming a NIK orphans the

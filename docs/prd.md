@@ -2250,7 +2250,8 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   trip, no history entry), the search is debounced 250 ms before it reaches the
   URL, and `pageSize` is limited to 5, 10 or 25. A malformed link (unknown
   status, `page=abc`, `pageSize=999`) opens the default for that field; a page
-  past the end clamps to the last. Back from an employee's detail, a refresh
+  past the end clamps to the last, showing the loading skeleton (never the
+  empty state) until it has. Back from an employee's detail, a refresh
   and a shared link all reopen the same view, a shared link within the
   opener's own scope.
 - **First paint from the server:** the route is an async server component that

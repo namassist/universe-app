@@ -82,6 +82,9 @@ export async function serverApi() {
   });
 }
 
+/** Either client: the browser one, or the per-request server one. */
+export type ApiClient = typeof api;
+
 export type EdenResult<T> = { data: T | null; error: unknown };
 
 /**

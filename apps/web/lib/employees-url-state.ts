@@ -87,10 +87,20 @@ export const withPage = (s: RegisterState, page: number): RegisterState => ({
   page,
 });
 
+const pageCountOf = (s: RegisterState, total: number) =>
+  Math.max(1, Math.ceil(total / s.pageSize));
+
+/**
+ * Whether `page` lies past the last page of `total` rows. The result for such a
+ * page is empty by construction, not because nobody matches, so the screen must
+ * not present it as "no results" while it clamps.
+ */
+export const isPastEnd = (s: RegisterState, total: number): boolean =>
+  s.page > pageCountOf(s, total);
+
 /** A page past the last becomes the last; an empty result is page 1. */
 export function clampPage(s: RegisterState, total: number): RegisterState {
-  const pageCount = Math.max(1, Math.ceil(total / s.pageSize));
-  return s.page > pageCount ? { ...s, page: pageCount } : s;
+  return isPastEnd(s, total) ? { ...s, page: pageCountOf(s, total) } : s;
 }
 
 /** The list query's filters. Both sides build their key from this. */

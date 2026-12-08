@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import type { MasterKind, UnitKind } from "@universe/contracts";
 
-import { api, unwrap } from "@/lib/api";
+import { api, unwrap, type ApiClient } from "@/lib/api";
 
 export const masterKey = (kind: MasterKind, activeOnly = false) =>
   ["master", kind, activeOnly ? "active" : "all"] as const;
@@ -17,12 +17,16 @@ export const masterKey = (kind: MasterKind, activeOnly = false) =>
  * entries because they are separate questions — sharing one would mean a
  * dropdown either showing retired options or a management screen hiding them.
  */
-export const masterQueryOptions = (kind: MasterKind, activeOnly = false) =>
+export const masterQueryOptions = (
+  kind: MasterKind,
+  activeOnly = false,
+  client: ApiClient = api
+) =>
   queryOptions({
     queryKey: masterKey(kind, activeOnly),
     queryFn: () =>
       unwrap(
-        api.v1
+        client.v1
           .master({ kind })
           .get(activeOnly ? { query: { active: true } } : { query: {} })
       ),

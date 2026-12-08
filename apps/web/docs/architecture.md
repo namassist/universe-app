@@ -84,13 +84,19 @@ nowhere.
   placeholder data, prefetches the next, and clamps after a delete. Roster
   detail still pages the same way from component state (ADR-0012).
 - The register's state lives in the URL. `lib/employees-url-state.ts` is the
-  pure seam (parse, serialize, transitions, `toFilters`) and is the only place
-  the URL is read or written. The route (`app/(app)/employees/page.tsx`) parses
-  the same search parameters, prefetches the page, the active departments and
-  (manage access only) the photo queue through `serverApi()`, and hands them
-  over in a `HydrationBoundary` inside `<Suspense>`. The server and the screen
-  must build the query key from `toFilters(state)`, or the prefetch is silently
-  unused. The screen writes the URL with `window.history.replaceState`, not
+  pure seam: the only place that knows the parameter names and how they parse,
+  serialize and transition (`parseRegisterState`, `serializeRegisterState`,
+  `with*`, `toFilters`). Two callers do the actual I/O through it: the route
+  (`app/(app)/employees/page.tsx`) reads the server's `searchParams`, and the
+  screen reads `useSearchParams` and is the only writer. The route stays a thin
+  wrapper; `lib/employees-prefetch.ts` prefetches the page, the active
+  departments and (manage access only) the photo queue by calling the screen's
+  own query options (`employeesQueryOptions`, `masterQueryOptions`,
+  `photoSubmissionsQueryOptions`) with `serverApi()` as the client, so key and
+  `queryFn` cannot drift. They are handed over in a `HydrationBoundary` inside
+  `<Suspense>`. The screen writes the URL with `window.history.replaceState(null, …)` (never
+  `window.history.state`: Next skips its `useSearchParams` sync for a state that
+  carries its own `__NA` marker), not
   `router.replace`, which would re-run the server prefetch on every change; the
   search is debounced 250 ms before it reaches the URL.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).

@@ -26,6 +26,7 @@ import { api, errorMessage, fetchBlob } from "@/lib/api";
 import {
   clampPage,
   DEFAULT_STATE,
+  isPastEnd,
   PAGE_SIZES,
   parseRegisterState,
   serializeRegisterState,
@@ -132,8 +133,12 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
      leaves the register, and coming back lands on the URL that holds the view. */
   const update = React.useCallback((next: RegisterState) => {
     const qs = serializeRegisterState(next);
+    // `null`, not `window.history.state`: Next's patched `replaceState` treats
+    // a state carrying its own `__NA` marker as an internal call and skips the
+    // sync into `useSearchParams`, so the screen would never see the change.
+    // Next copies its internals into the new entry itself.
     window.history.replaceState(
-      window.history.state,
+      null,
       "",
       qs ? `${window.location.pathname}?${qs}` : window.location.pathname
     );
@@ -180,18 +185,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
 
   // A page past the end (a stale link, or a delete that emptied the last page)
   // lands on the new last page.
+  // Until it lands, the skeleton stands in for the empty state: the page is
+  // empty because it is past the end, not because nothing matches.
+  const pastEnd =
+    !!employeesQ.data &&
+    !employeesQ.isPlaceholderData &&
+    isPastEnd(state, total);
   React.useEffect(() => {
-    if (employeesQ.data && !employeesQ.isPlaceholderData && page > pageCount)
-      update(clampPage(state, total));
-  }, [
-    employeesQ.data,
-    employeesQ.isPlaceholderData,
-    page,
-    pageCount,
-    state,
-    total,
-    update,
-  ]);
+    if (pastEnd) update(clampPage(state, total));
+  }, [pastEnd, state, total, update]);
 
   // The next page is fetched ahead of the click that asks for it.
   React.useEffect(() => {
@@ -360,7 +362,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           </ToolbarGroup>
         </Toolbar>
 
-        {employeesQ.isPending ? (
+        {employeesQ.isPending || pastEnd ? (
           <TableSkeleton rows={8} />
         ) : rows.length ? (
           <Table>

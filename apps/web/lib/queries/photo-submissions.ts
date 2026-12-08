@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { api, API_URL, unwrap } from "@/lib/api";
+import { api, API_URL, unwrap, type ApiClient } from "@/lib/api";
 
 export const photoSubmissionsKey = ["photo-submissions"] as const;
 
@@ -9,11 +9,14 @@ export const photoSubmissionsKey = ["photo-submissions"] as const;
  * on the Employees page should notice a new one without a reload, and an admin
  * who has the page open for a shift does not need it faster than a minute.
  */
-export const photoSubmissionsQueryOptions = (enabled = true) =>
+export const photoSubmissionsQueryOptions = (
+  enabled = true,
+  client: ApiClient = api
+) =>
   queryOptions({
     queryKey: photoSubmissionsKey,
     queryFn: () =>
-      unwrap(api.v1.employees["photo-submissions"].get({ query: {} })),
+      unwrap(client.v1.employees["photo-submissions"].get({ query: {} })),
     refetchInterval: 60_000,
     enabled,
   });

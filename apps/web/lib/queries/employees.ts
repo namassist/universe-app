@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import type { EmployeeStatus } from "@universe/contracts";
 
-import { api, API_URL, unwrap } from "@/lib/api";
+import { api, API_URL, unwrap, type ApiClient } from "@/lib/api";
 
 export type EmployeeFilters = {
   q?: string;
@@ -23,13 +23,19 @@ export const employeesKey = (filters: EmployeeFilters = {}) =>
  * reach the *joined* catalogue names, which the client holds only as rendered
  * text, and the register is thousands of rows. The query's abort signal goes to
  * the request, so a superseded search is abandoned rather than awaited.
+ *
+ * `client` is the browser's by default; the route passes the server's, so the
+ * prefetch and the screen share one key and one `queryFn`.
  */
-export const employeesQueryOptions = (filters: EmployeeFilters = {}) =>
+export const employeesQueryOptions = (
+  filters: EmployeeFilters = {},
+  client: ApiClient = api
+) =>
   queryOptions({
     queryKey: employeesKey(filters),
     queryFn: ({ signal }) =>
       unwrap(
-        api.v1.employees.get({
+        client.v1.employees.get({
           query: {
             ...(filters.q ? { q: filters.q } : {}),
             ...(filters.departmentId

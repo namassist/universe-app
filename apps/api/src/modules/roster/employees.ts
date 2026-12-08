@@ -35,6 +35,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
+import type { PgSelect } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
@@ -155,6 +156,19 @@ const listColumns = {
 };
 
 const DEFAULT_PAGE_SIZE = 10;
+
+/**
+ * The joins the register's search reaches through: company, position and
+ * department, all inner joins on not-null keys, so they never drop a person.
+ * The permit type is a left join and is only selected, never filtered on, so it
+ * is not here: the page adds it where it reads its name.
+ */
+function registerSource<T extends PgSelect>(query: T) {
+  return query
+    .innerJoin(cmp, eq(cmp.id, emp.companyId))
+    .innerJoin(pos, eq(pos.id, emp.positionId))
+    .innerJoin(dpt, eq(dpt.id, emp.departmentId));
+}
 
 /**
  * `leftJoin` for the two nullable references — mess and permit type.
@@ -728,16 +742,11 @@ export const employeesRoutes = new Elysia({
       const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const where = and(...filters);
 
-      // The joins are the search's reach; the three are inner joins on
-      // not-null keys, so they never drop a person. The count runs beside the
-      // page, over the same where clause, scope included.
+      // The page and its count share one source (`registerSource`), so the
+      // total can never describe a different set than the rows. The count runs
+      // beside the page, over the same where clause, scope included.
       const [rows, [totals]] = await Promise.all([
-        db
-          .select(listColumns)
-          .from(emp)
-          .innerJoin(cmp, eq(cmp.id, emp.companyId))
-          .innerJoin(pos, eq(pos.id, emp.positionId))
-          .innerJoin(dpt, eq(dpt.id, emp.departmentId))
+        registerSource(db.select(listColumns).from(emp).$dynamic())
           .leftJoin(spt, eq(spt.id, emp.simperTypeId))
           .where(where)
           // Most recently edited first, the inactive at the bottom (owner,
@@ -752,13 +761,9 @@ export const employeesRoutes = new Elysia({
           )
           .limit(pageSize)
           .offset((page - 1) * pageSize),
-        db
-          .select({ total: count() })
-          .from(emp)
-          .innerJoin(cmp, eq(cmp.id, emp.companyId))
-          .innerJoin(pos, eq(pos.id, emp.positionId))
-          .innerJoin(dpt, eq(dpt.id, emp.departmentId))
-          .where(where),
+        registerSource(
+          db.select({ total: count() }).from(emp).$dynamic()
+        ).where(where),
       ]);
       return { rows, total: totals?.total ?? 0, page, pageSize };
     },
