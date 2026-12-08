@@ -23,6 +23,7 @@
     "stage:rearm": "bun scripts/rearm-stage.ts",
     "photos:upload": "bun scripts/upload-photos.ts",
     "ops:hash": "bun scripts/ops-hash.ts",
+    "verify:session": "bun --env-file=.env scripts/verify-session.ts",
     "openapi:integration": "bun scripts/integration-openapi.ts",
     "openapi:dump": "bun --env-file=.env scripts/openapi-dump.ts",
     "openapi:check": "bun --no-env-file scripts/openapi-dump.ts --check",

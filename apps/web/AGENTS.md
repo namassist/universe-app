@@ -18,14 +18,14 @@ extend the existing components instead.
 
 ## Layers (dependency flows downward only)
 
-| Layer         | Path                        | Role                                                                                                                    |
-| ------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Routes        | `app/(app)/{menu}/page.tsx` | Thin wrappers only — set `metadata`, render a menu component. Never put logic here.                                     |
-| Pages         | `components/menus/*`        | One component per menu/sub-page. Owns local state, fetches through `lib/queries`. Registered in `menus/registry.tsx`.   |
-| Shell         | `components/layout/*`       | Sidebar, topbar, role shell. Filtered by `lib/access.ts` — never hardcode per-role UI here.                             |
-| Design system | `components/ui/*`           | 24 vendored compound components. **Backend/data-agnostic — never import from `menus/`, `lib/access`, or data modules.** |
-| Contexts      | `components/providers/*`    | Theme, i18n, toast, role. No data stores.                                                                               |
-| Data & rules  | `lib/*`                     | `api.ts`, `queries/*`, `access.ts` (re-export from contracts), `nav.ts`, `i18n/`. Full map: `docs/architecture.md`.     |
+| Layer         | Path                        | Role                                                                                                                                                                                                                                                       |
+| ------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Routes        | `app/(app)/{menu}/page.tsx` | Thin wrappers — set `metadata`, render a menu component, and may prefetch its first data (ADR-0012). New prefetches go through a `lib/` helper that reuses the menu's query options, like `lib/employees-prefetch.ts`; older routes still prefetch inline. |
+| Pages         | `components/menus/*`        | One component per menu/sub-page. Owns local state, fetches through `lib/queries`. Registered in `menus/registry.tsx`.                                                                                                                                      |
+| Shell         | `components/layout/*`       | Sidebar, topbar, role shell. Filtered by `lib/access.ts` — never hardcode per-role UI here.                                                                                                                                                                |
+| Design system | `components/ui/*`           | 24 vendored compound components. **Backend/data-agnostic — never import from `menus/`, `lib/access`, or data modules.**                                                                                                                                    |
+| Contexts      | `components/providers/*`    | Theme, i18n, toast, role. No data stores.                                                                                                                                                                                                                  |
+| Data & rules  | `lib/*`                     | `api.ts`, `queries/*`, `access.ts` (re-export from contracts), `nav.ts`, `i18n/`. Full map: `docs/architecture.md`.                                                                                                                                        |
 
 Compound examples already in the system — follow this shape:
 `Dialog/DialogIcon/DialogTitle/DialogBody/DialogActions`,

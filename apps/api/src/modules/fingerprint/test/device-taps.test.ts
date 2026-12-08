@@ -20,7 +20,7 @@ import {
   expect,
   test,
 } from "bun:test";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { collectOnce, forgetCounts, type DeviceClient } from "../device-taps";
 import { db, schema } from "../../../db/index";
@@ -97,11 +97,16 @@ const storedFor = (ip: string) =>
   db.select().from(schema.deviceTaps).where(eq(schema.deviceTaps.ip, ip));
 
 /* One real operator, borrowed from the register rather than invented, so the
-   "known NIK" case exercises the join we actually ship. */
+   "known NIK" case exercises the join we actually ship. Only a NIK already in
+   the form `normalizeNik` stores qualifies: another file's "ZZbob1a2b" fixture,
+   left behind by a run that died before its cleanup, is stored as "12" and
+   failed the equality below on whichever run happened to borrow it. */
 beforeAll(async () => {
   const [first] = await db
     .select({ nik: schema.employees.nik })
     .from(schema.employees)
+    .where(sql`${schema.employees.nik} ~ '^[1-9][0-9]*$'`)
+    .orderBy(schema.employees.nik)
     .limit(1);
   known = first?.nik ?? "";
   expect(known).not.toBe("");
