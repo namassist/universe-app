@@ -14,17 +14,15 @@
  * Opens no port, starts no scheduler or prober and reads no table: the
  * document is built from the route definitions in `src/app.ts`. The composed
  * app still imports the database and cache clients, which need their env
- * vars to exist; placeholders fill in whatever `.env` does not supply.
+ * vars to exist; `placeholder-env.ts` fills in whatever `.env` does not supply.
  */
 
 import { join } from "node:path";
 
-// Import-time placeholders; nothing here connects to them.
-process.env.DATABASE_URL ??=
-  "postgresql://placeholder@localhost:5432/placeholder";
-process.env.REDIS_URL ??= "redis://localhost:6379/0";
-process.env.SUPERADMIN_PASSWORD ??= "placeholder-password";
-process.env.DEFAULT_USER_PASSWORD ??= "placeholder-default";
+import { withPlaceholderEnv } from "./placeholder-env";
+
+// Nothing connects to the placeholders; a real `.env` value wins.
+Object.assign(process.env, withPlaceholderEnv());
 
 const BASELINE = join(import.meta.dir, "../docs/openapi-baseline.json");
 

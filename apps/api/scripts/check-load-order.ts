@@ -15,6 +15,8 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { withPlaceholderEnv } from "./placeholder-env";
+
 const src = join(import.meta.dir, "../src");
 const SKIP = [
   join(src, "index.ts"), // listens and starts the scheduler and prober
@@ -34,22 +36,20 @@ function sources(dir: string): string[] {
 }
 const entries = sources(src).sort();
 
-// Import-time placeholders; nothing here connects to them.
-const env = {
-  ...process.env,
-  DATABASE_URL:
-    process.env.DATABASE_URL ?? "postgresql://placeholder@localhost:5432/p",
-  REDIS_URL: process.env.REDIS_URL ?? "redis://localhost:6379/0",
-  SUPERADMIN_PASSWORD: process.env.SUPERADMIN_PASSWORD ?? "placeholder-pass",
-  DEFAULT_USER_PASSWORD: process.env.DEFAULT_USER_PASSWORD ?? "placeholder-def",
-};
+// Nothing connects to the placeholders; a real `.env` value wins.
+const env = withPlaceholderEnv();
 
 const failures: string[] = [];
 const queue = [...entries];
 async function worker() {
   for (let entry = queue.shift(); entry; entry = queue.shift()) {
     const run = Bun.spawn(
-      ["bun", "-e", `await import(${JSON.stringify(entry)}); process.exit(0)`],
+      [
+        "bun",
+        "--no-env-file",
+        "-e",
+        `await import(${JSON.stringify(entry)}); process.exit(0)`,
+      ],
       { env, stdout: "ignore", stderr: "pipe" }
     );
     const [stderr, code] = await Promise.all([
