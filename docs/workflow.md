@@ -48,3 +48,7 @@ These override the skills' generic defaults.
    in the same change.
 7. **Commit** small, conventional messages scoped by area, as in the history:
    `feat(reports): …`, `fix(api): …`, `docs(web): …`.
+8. **Close the tickets.** Tickets stay open while their work sits on a branch.
+   The PR body lists `Closes #N` for every ticket it finishes, so GitHub closes
+   them on merge and clears the "blocked" marker on their dependents. The parent
+   spec is closed by hand after the last PR merges.
