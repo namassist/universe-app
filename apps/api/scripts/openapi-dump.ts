@@ -7,16 +7,24 @@
  *   bun run openapi:dump > /tmp/after.json
  *   diff apps/api/docs/openapi-baseline.json /tmp/after.json
  *
- * `bun run openapi:dump --write` rewrites the baseline instead. Do that only in
- * a PR that is meant to change the contract, never in a migration PR.
+ * `bun run openapi:check` does the diff for you and exits 1 on any difference
+ * (CI runs it). `bun run openapi:dump --write` rewrites the baseline instead:
+ * do that only in a PR that is meant to change the contract.
  *
- * Needs the same env as the API (`apps/api/.env`: DATABASE_URL, REDIS_URL, …)
- * because the composed app imports the database and cache clients, but it
- * opens no port, starts no scheduler or prober and reads no table: the
- * document is built from the route definitions in `src/app.ts`.
+ * Opens no port, starts no scheduler or prober and reads no table: the
+ * document is built from the route definitions in `src/app.ts`. The composed
+ * app still imports the database and cache clients, which need their env
+ * vars to exist; placeholders fill in whatever `.env` does not supply.
  */
 
 import { join } from "node:path";
+
+// Import-time placeholders; nothing here connects to them.
+process.env.DATABASE_URL ??=
+  "postgresql://placeholder@localhost:5432/placeholder";
+process.env.REDIS_URL ??= "redis://localhost:6379/0";
+process.env.SUPERADMIN_PASSWORD ??= "placeholder-password";
+process.env.DEFAULT_USER_PASSWORD ??= "placeholder-default";
 
 const BASELINE = join(import.meta.dir, "../docs/openapi-baseline.json");
 
@@ -41,7 +49,18 @@ if (!response.ok) {
 }
 const text = `${JSON.stringify(sorted(await response.json()), null, 2)}\n`;
 
-if (process.argv.includes("--write")) {
+if (process.argv.includes("--check")) {
+  const baseline = await Bun.file(BASELINE).text();
+  if (baseline !== text) {
+    console.error(
+      "The OpenAPI document differs from docs/openapi-baseline.json.\n" +
+        "A refactor must not change the contract. If the change is intended, run\n" +
+        "`bun run openapi:dump --write` and say so in the PR."
+    );
+    process.exit(1);
+  }
+  console.error("OpenAPI document matches the baseline.");
+} else if (process.argv.includes("--write")) {
   await Bun.write(BASELINE, text);
   console.error(`wrote ${BASELINE}`);
 } else {

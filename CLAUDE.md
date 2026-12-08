@@ -1,5 +1,8 @@
 # universe-app
 
+Any non-trivial change starts from `docs/workflow.md` (skills, phases, the two
+stops for the user).
+
 UNIVERSE is fleet automation for a mining company: a qualified, fit operator on
 every unit the moment a shift starts. Read `README.md` for the domain model and
 "Conventions worth keeping"; per-app rules live in `apps/api/AGENTS.md` (Elysia
@@ -7,8 +10,7 @@ on Bun) and `apps/web/AGENTS.md` (Next.js, vendored compound components).
 
 Before touching allocation, the walls (`/display/*`) or tickets, read
 `GLOSSARY.md` and the ADRs in `docs/adr/`: the terms and the decisions that must
-not break. For how a change is made here (skills, phases, review, docs), see
-`docs/workflow.md`.
+not break.
 
 This is a Bun monorepo: use `bun run`, `bun test` and `bunx`, not `npm`, `npx`,
 `jest` or `vitest`.
@@ -18,6 +20,7 @@ Before review and before every commit, from the repo root:
 ```bash
 bun run format:check && bun run lint && bun run typecheck
 (cd apps/api && bun test) && (cd apps/web && bun test)
+(cd apps/api && bun run openapi:check && bun run check:load-order)
 bun run build            # web changes: rm -rf apps/web/.next first
 ```
 

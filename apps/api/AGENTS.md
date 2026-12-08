@@ -55,18 +55,19 @@ Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
 - Both import rules are enforced by `no-restricted-imports` in the root
   `eslint.config.mjs`. When a module gets another controller, add it to
   `MODULE_CONTROLLERS` there.
-- New code goes in `modules/`; there are no flat route or root files any more.
 
-### Proving the contract did not change
-
-Every refactor of the API must show an empty OpenAPI diff:
+### Checks that keep the layout honest
 
 ```bash
 cd apps/api
-bun run openapi:dump > /tmp/after.json   # needs apps/api/.env; opens no port
-diff docs/openapi-baseline.json /tmp/after.json && echo "contract unchanged"
+bun run openapi:check      # the HTTP contract equals docs/openapi-baseline.json
+bun run check:load-order   # every source file loads alone; catches import cycles
 ```
 
-`docs/openapi-baseline.json` is the document of the app as the migration left it
-(identical to before it began). Only a PR that is meant to change the contract
-refreshes it (`bun run openapi:dump --write`); a refactor never does.
+CI runs both. `openapi:check` is the proof that a refactor changed no endpoint,
+request or response. Only a PR meant to change the contract refreshes the
+baseline (`bun run openapi:dump --write`). `check:load-order` exists because
+a cycle between modules fails only when the wrong file happens to load first.
+
+To see the contract or run the app code, use these scripts, not `src/index.ts`:
+starting it runs the scheduler and prober against the configured database.
