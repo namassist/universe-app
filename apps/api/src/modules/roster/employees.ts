@@ -56,6 +56,7 @@ import {
   photoPath,
   writePhoto,
 } from "../../libs/storage";
+import { literalPattern } from "../../libs/like";
 import { holds } from "../master/service";
 import {
   employeeEmail,
@@ -670,6 +671,7 @@ export const employeesRoutes = new Elysia({
     "/",
     async ({ query, principal }) => {
       const needle = query.q?.trim();
+      const pattern = needle ? literalPattern(needle) : "";
       const filters = [
         // Scope is a where clause, not a filter over rows already fetched
         // (design D9). A `dept` caller resolves through its own employee
@@ -684,12 +686,12 @@ export const employeesRoutes = new Elysia({
         // searching — and none of it is indexed client-side (design D12).
         needle
           ? or(
-              ilike(emp.nik, `%${needle}%`),
-              ilike(emp.name, `%${needle}%`),
-              ilike(emp.email, `%${needle}%`),
-              ilike(cmp.name, `%${needle}%`),
-              ilike(pos.name, `%${needle}%`),
-              ilike(dpt.name, `%${needle}%`)
+              ilike(emp.nik, pattern),
+              ilike(emp.name, pattern),
+              ilike(emp.email, pattern),
+              ilike(cmp.name, pattern),
+              ilike(pos.name, pattern),
+              ilike(dpt.name, pattern)
             )
           : undefined,
       ].filter((f) => f !== undefined);
