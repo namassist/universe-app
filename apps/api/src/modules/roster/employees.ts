@@ -24,7 +24,7 @@
  *   who silently matches the wrong units.
  */
 
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
@@ -696,7 +696,16 @@ export const employeesRoutes = new Elysia({
 
       const rows = await employeeQuery()
         .where(and(...filters))
-        .orderBy(asc(emp.name));
+        // Most recently edited first, the inactive at the bottom (owner,
+        // 2026-12-02). `created_at` orders rows older than `updated_at`; the
+        // id keeps equal rows in a stable order.
+        .orderBy(
+          sql`(${emp.status} = 'nonaktif')`,
+          desc(emp.updatedAt),
+          desc(emp.createdAt),
+          asc(emp.name),
+          asc(emp.id)
+        );
       return withSkills(rows);
     },
     {
@@ -884,7 +893,10 @@ export const employeesRoutes = new Elysia({
             // An unchanged row is skipped rather than rewritten, which is what
             // makes re-importing an untouched export report zero changed.
             if (!row.changed) continue;
-            await tx.update(emp).set(values).where(eq(emp.id, row.current.id));
+            await tx
+              .update(emp)
+              .set({ ...values, updatedAt: new Date() })
+              .where(eq(emp.id, row.current.id));
             await replaceSkills(tx, row.current.id, p.skillIds);
             updated++;
           } else {
@@ -1166,6 +1178,9 @@ export const employeesRoutes = new Elysia({
           const [updated] = await tx
             .update(emp)
             .set({
+              // An admin's edit, skills included: stamped here, not by an
+              // on-update hook, so the induction hold's status flips are not.
+              updatedAt: new Date(),
               ...(body.nik !== undefined ? { nik: body.nik.trim() } : {}),
               ...(body.name !== undefined ? { name: body.name.trim() } : {}),
               ...(email !== undefined ? { email } : {}),
@@ -1471,7 +1486,7 @@ export const employeesRoutes = new Elysia({
       await writePhoto(fileName, checked.bytes);
       await db
         .update(emp)
-        .set({ photoFileName: fileName })
+        .set({ photoFileName: fileName, updatedAt: new Date() })
         .where(eq(emp.id, row.id));
       // The old file goes only once the row points at the new one, so a crash
       // in between leaves a photo that still resolves rather than a broken one.

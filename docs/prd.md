@@ -2219,6 +2219,24 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     `GET /v1/leaderboard/operators/:employeeId` takes the board's `from`,
     `to`, `unitType` and `department`; an unknown unit type is a 422.
 
+## Employee register (Karyawan) — shipped
+
+### The register reads most recently edited first (owner, 2026-12-02)
+
+- **Order:** inactive (`nonaktif`) last, then `updated_at` descending, then
+  `created_at` descending, then name, then id as the final tie-breaker.
+  Active and standby people sit together above the inactive. Rows older than
+  the `updated_at` column all carry the migration's time, which is why
+  `created_at` breaks the tie.
+- **What counts as an edit** (stamps `updated_at`): an admin saving the
+  employee form, skills included; an admin's photo upload; an import row that
+  changes the stored record; approving a photo the employee sent from the
+  phone. An import row identical to what is stored does not stamp. The
+  induction hold's automatic status flips never stamp.
+- **Set by the writers, not by a hook.** Each writer stamps `updated_at`
+  explicitly; there is no automatic on-update behaviour, because that would
+  count the system's own status flips as edits.
+
 ## Accounts and roles
 
 ### One account, several roles — shipped
@@ -3073,11 +3091,12 @@ is its own business; Universe provides the read.
   is only as good as Caddy being the API's sole way in. The token response is
   `Cache-Control: no-store`. If Redis is down, integration reads fail closed
   (500) rather than run without a budget.
-- **Deferred:** `updatedSince`. The register has no `updated_at`, and the
-  employee row is written from several paths (form, import, photo, skills,
-  NIK rename, organisation changes); a timestamp only some of them stamp would
-  silently drop changes from a sync. Until then a service re-reads the pages
-  and re-fetches photos only when `version` moves. Consumer guide:
+- **Deferred:** `updatedSince`. The register now has `updated_at`, stamped by
+  an admin's edits only (see _Employee register_); the other writers of the
+  employee row (NIK rename, organisation changes, the induction hold's status
+  flips) do not stamp it, so it is not yet a complete change feed and a sync
+  built on it would silently miss those. Until then a service re-reads the
+  pages and re-fetches photos only when `version` moves. Consumer guide:
   `docs/integration-api.md`.
 
 ## Mobile app — operator screens built, staff screens planned
