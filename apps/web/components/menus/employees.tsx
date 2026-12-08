@@ -1,8 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Download,
   Eye,
@@ -18,11 +23,27 @@ import type { EmployeeStatus } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
+import {
+  clampPage,
+  DEFAULT_STATE,
+  isPastEnd,
+  PAGE_SIZES,
+  parseRegisterState,
+  serializeRegisterState,
+  toFilters,
+  withDepartment,
+  withPage,
+  withPageSize,
+  withSearch,
+  withStatus,
+  type PageSize,
+  type RegisterState,
+} from "@/lib/employees-url-state";
 import { useI18n } from "@/lib/i18n";
 import {
   employeesQueryOptions,
   photoUrl,
-  type EmployeeRow,
+  type EmployeeListRow,
 } from "@/lib/queries/employees";
 import { masterQueryOptions } from "@/lib/queries/master";
 import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
@@ -36,7 +57,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Pagination, usePagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
   PageTitle,
@@ -95,25 +116,92 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const base = `/employees`;
   const canW = mode === "manage";
 
-  const [q, setQ] = React.useState("");
-  const [debouncedQ, setDebouncedQ] = React.useState("");
-  const [status, setStatus] = React.useState("");
-  const [departmentId, setDepartmentId] = React.useState("");
-  const [delTarget, setDelTarget] = React.useState<EmployeeRow | null>(null);
-
-  React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQ(q), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [q]);
-
-  const employeesQ = useQuery(
-    employeesQueryOptions({
-      ...(debouncedQ.trim() ? { q: debouncedQ.trim() } : {}),
-      ...(departmentId ? { departmentId } : {}),
-      ...(status ? { status: status as EmployeeStatus } : {}),
-    })
+  // The URL is the one source of truth for what the register shows. It is read
+  // through the same parser the server prefetch uses, so both build the same
+  // query key.
+  const searchParams = useSearchParams();
+  const state = React.useMemo(
+    () => parseRegisterState(searchParams),
+    [searchParams]
   );
-  const rows = React.useMemo(() => employeesQ.data ?? [], [employeesQ.data]);
+  const { page, pageSize } = state;
+  const filters = toFilters(state);
+
+  /* Written with the native `history.replaceState`, which Next syncs into
+     `useSearchParams` without a server round trip; `router.replace` would
+     re-run the page's prefetch on every change. `replace`, not `push`: Back
+     leaves the register, and coming back lands on the URL that holds the view. */
+  const update = React.useCallback((next: RegisterState) => {
+    const qs = serializeRegisterState(next);
+    // `null`, not `window.history.state`: Next's patched `replaceState` treats
+    // a state carrying its own `__NA` marker as an internal call and skips the
+    // sync into `useSearchParams`, so the screen would never see the change.
+    // Next copies its internals into the new entry itself.
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  // The search box keeps what is typed; only the debounced value reaches the
+  // URL. `lastQ` tells our own write apart from Back or a link changing `q`.
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  const [delTarget, setDelTarget] = React.useState<EmployeeListRow | null>(
+    null
+  );
+
+  // The previous page stays on screen while the next one loads.
+  const employeesQ = useQuery({
+    ...employeesQueryOptions(filters),
+    placeholderData: keepPreviousData,
+  });
+  const rows = React.useMemo(
+    () => employeesQ.data?.rows ?? [],
+    [employeesQ.data]
+  );
+  const total = employeesQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  // A page past the end (a stale link, or a delete that emptied the last page)
+  // lands on the new last page.
+  // Until it lands, the skeleton stands in for the empty state: the page is
+  // empty because it is past the end, not because nothing matches.
+  const pastEnd =
+    !!employeesQ.data &&
+    !employeesQ.isPlaceholderData &&
+    isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  // The next page is fetched ahead of the click that asks for it.
+  React.useEffect(() => {
+    if (employeesQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      employeesQueryOptions(toFilters(withPage(state, page + 1)))
+    );
+  }, [queryClient, state, page, pageCount, employeesQ.isPlaceholderData]);
 
   // Active rows only: a retired department is not something anyone filters for,
   // and the employees still in it keep showing its name in their own column.
@@ -124,7 +212,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const waiting = useQuery(photoSubmissionsQueryOptions(canW)).data?.total ?? 0;
 
   const del = useMutation({
-    mutationFn: async (row: EmployeeRow) => {
+    mutationFn: async (row: EmployeeListRow) => {
       const { error } = await api.v1.employees({ nik: row.nik }).delete();
       if (error) throw error;
     },
@@ -161,14 +249,12 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   }
 
   function resetFilters() {
-    setQ("");
-    setStatus("");
-    setDepartmentId("");
+    lastQ.current = "";
+    setQInput("");
+    update({ ...DEFAULT_STATE, pageSize });
   }
 
-  const pg = usePagination(rows);
-
-  function statusBadge(row: EmployeeRow) {
+  function statusBadge(row: EmployeeListRow) {
     const map: Record<EmployeeStatus, { v: BadgeVariant; l: string }> = {
       aktif: { v: "success", l: t.stAktif },
       // Warning, not danger: standby is on the payroll, just not on a unit.
@@ -223,16 +309,20 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               className="w-[280px]"
               placeholder={t.searchEmp}
               aria-label={t.searchEmp}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              onClear={() => setQ("")}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(withSearch(state, ""));
+              }}
               clearLabel={t.clearSearch}
             />
             <Select
               wrapperClassName="w-[190px]"
               aria-label={t.allDepts}
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
+              value={state.departmentId}
+              onChange={(e) => update(withDepartment(state, e.target.value))}
             >
               <option value="">{t.allDepts}</option>
               {(departments.data ?? []).map((d) => (
@@ -244,8 +334,10 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
             <Select
               wrapperClassName="w-[160px]"
               aria-label={t.thStatus}
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
+              value={state.status}
+              onChange={(e) =>
+                update(withStatus(state, e.target.value as EmployeeStatus | ""))
+              }
             >
               <option value="">{t.allStatus}</option>
               <option value="aktif">{t.stAktif}</option>
@@ -270,9 +362,9 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           </ToolbarGroup>
         </Toolbar>
 
-        {employeesQ.isPending ? (
+        {employeesQ.isPending || pastEnd ? (
           <TableSkeleton rows={8} />
-        ) : pg.rows.length ? (
+        ) : rows.length ? (
           <Table>
             <TableHeader>
               <tr>
@@ -286,7 +378,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r) => (
+              {rows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -381,16 +473,17 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.empSumB}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.empSumB}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["5", "10", "25"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>

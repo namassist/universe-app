@@ -2219,6 +2219,68 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     `GET /v1/leaderboard/operators/:employeeId` takes the board's `from`,
     `to`, `unitType` and `department`; an unknown unit type is a 422.
 
+## Employee register (Karyawan) — shipped
+
+### The register is paged by the server, one slim page per request
+
+- **Contract:** `GET /v1/employees` takes `page` (at least 1, default 1) and
+  `pageSize` (1-100, default 10) beside `q`, `departmentId` and `status`, and
+  answers `{ rows, total, page, pageSize }`, the roster grid's dialect. There is
+  no mode that returns everything. A page past the end answers `rows: []` with
+  the true `total`; the screen clamps, the API does not redirect.
+- **Scope and total:** the caller's scope is a where clause on the page query
+  and on the count, which run in parallel, so `total` follows search,
+  department, status and scope. A department-scoped admin never sees a count
+  that includes other departments.
+- **Slim row:** each row carries only what the table shows: id, NIK, name,
+  department and position name, SIMPER type name, number and expiry, status,
+  the induction-hold flag and the photo file name. No skills, and no blood
+  type, medical, phone, emergency, mess, block or room. The detail read
+  (`GET /v1/employees/:nik`) keeps the full record.
+- **Screen:** Karyawan drives the footer range, total and pager from the
+  response. Search, department, status and page-size changes return to page 1;
+  the previous page stays on screen while the next loads; the next page is
+  prefetched; deleting the last row of the last page lands on the new last
+  page. Add, edit, import, delete and photo approval invalidate the
+  `["employees"]` prefix, with no optimistic updates.
+- **URL state:** the URL holds `q`, `departmentId`, `status`, `page` and
+  `pageSize`, the API's own names, and is the one source of truth. Values at
+  their defaults are not written, so the default view is a bare `/employees`.
+  Changes are written with the native `history.replaceState` (no server round
+  trip, no history entry), the search is debounced 250 ms before it reaches the
+  URL, and `pageSize` is limited to 5, 10 or 25. A malformed link (unknown
+  status, `page=abc`, `pageSize=999`) opens the default for that field; a page
+  past the end clamps to the last, showing the loading skeleton (never the
+  empty state) until it has. Back from an employee's detail, a refresh
+  and a shared link all reopen the same view, a shared link within the
+  opener's own scope.
+- **First paint from the server:** the route is an async server component that
+  parses the same parameters and prefetches, in parallel, the requested page,
+  the active departments and, only when the session has manage access, the
+  waiting-photo count. The HTML therefore holds the rows, the department filter
+  and the badge; a viewer without manage access makes no photo-queue request.
+  A failed prefetch is not rethrown: the client query runs instead. Decision:
+  ADR-0012.
+- **Measured, no index** (2026-12-08, production copy, 2,759 people): the page
+  query takes 1-3 ms and the count under 3 ms for the unfiltered page, a
+  search and the largest department, so no index was added.
+
+### The register reads most recently edited first (owner, 2026-12-02)
+
+- **Order:** inactive (`nonaktif`) last, then `updated_at` descending, then
+  `created_at` descending, then name, then id as the final tie-breaker.
+  Active and standby people sit together above the inactive. Rows older than
+  the `updated_at` column all carry the migration's time, which is why
+  `created_at` breaks the tie.
+- **What counts as an edit** (stamps `updated_at`): an admin saving the
+  employee form, skills included; an admin's photo upload; an import row that
+  changes the stored record; approving a photo the employee sent from the
+  phone. An import row identical to what is stored does not stamp. The
+  induction hold's automatic status flips never stamp.
+- **Set by the writers, not by a hook.** Each writer stamps `updated_at`
+  explicitly; there is no automatic on-update behaviour, because that would
+  count the system's own status flips as edits.
+
 ## Accounts and roles
 
 ### One account, several roles — shipped
@@ -3073,11 +3135,12 @@ is its own business; Universe provides the read.
   is only as good as Caddy being the API's sole way in. The token response is
   `Cache-Control: no-store`. If Redis is down, integration reads fail closed
   (500) rather than run without a budget.
-- **Deferred:** `updatedSince`. The register has no `updated_at`, and the
-  employee row is written from several paths (form, import, photo, skills,
-  NIK rename, organisation changes); a timestamp only some of them stamp would
-  silently drop changes from a sync. Until then a service re-reads the pages
-  and re-fetches photos only when `version` moves. Consumer guide:
+- **Deferred:** `updatedSince`. The register now has `updated_at`, stamped by
+  an admin's edits only (see _Employee register_); the other writers of the
+  employee row (NIK rename, organisation changes, the induction hold's status
+  flips) do not stamp it, so it is not yet a complete change feed and a sync
+  built on it would silently miss those. Until then a service re-reads the
+  pages and re-fetches photos only when `version` moves. Consumer guide:
   `docs/integration-api.md`.
 
 ## Mobile app — operator screens built, staff screens planned

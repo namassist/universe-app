@@ -76,6 +76,29 @@ nowhere.
   — type-only import, no server code in the bundle, no codegen.
 - React Query definitions per domain in `lib/queries/{domain}.ts`
   (`query-client.ts` holds defaults). Menus call these, never raw fetch.
+- The Karyawan list is server-paged: `employeesQueryOptions` takes
+  `page`/`pageSize` beside the filters, passes the query's abort signal to
+  Eden, and answers `{ rows, total, page, pageSize }` of slim rows
+  (`EmployeeListRow`); the full record (`EmployeeRow`) comes from
+  `employeeQueryOptions`. `menus/employees.tsx` keeps the previous page as
+  placeholder data, prefetches the next, and clamps after a delete. Roster
+  detail still pages the same way from component state (ADR-0012).
+- The register's state lives in the URL. `lib/employees-url-state.ts` is the
+  pure seam: the only place that knows the parameter names and how they parse,
+  serialize and transition (`parseRegisterState`, `serializeRegisterState`,
+  `with*`, `toFilters`). Two callers do the actual I/O through it: the route
+  (`app/(app)/employees/page.tsx`) reads the server's `searchParams`, and the
+  screen reads `useSearchParams` and is the only writer. The route stays a thin
+  wrapper; `lib/employees-prefetch.ts` prefetches the page, the active
+  departments and (manage access only) the photo queue by calling the screen's
+  own query options (`employeesQueryOptions`, `masterQueryOptions`,
+  `photoSubmissionsQueryOptions`) with `serverApi()` as the client, so key and
+  `queryFn` cannot drift. They are handed over in a `HydrationBoundary` inside
+  `<Suspense>`. The screen writes the URL with `window.history.replaceState(null, …)` (never
+  `window.history.state`: Next skips its `useSearchParams` sync for a state that
+  carries its own `__NA` marker), not
+  `router.replace`, which would re-run the server prefetch on every change; the
+  search is debounced 250 ms before it reaches the URL.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never

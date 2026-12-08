@@ -497,6 +497,31 @@ describe("approving", () => {
     expect(body.photoSubmission).toBeNull();
   });
 
+  test("moves the employee to the top of the register", async () => {
+    // Read through the list order only: the register shows the most recently
+    // edited first, and `adminA` (created last) starts there.
+    const firstName = async () => {
+      const res = await request(
+        "GET",
+        `/employees?q=${encodeURIComponent(tag)}`,
+        deptAdmin.cookie
+      );
+      return ((await res.json()) as { rows: { nik: string }[] }).rows[0]?.nik;
+    };
+    expect(await firstName()).not.toBe(dave.nik);
+
+    expect((await upload(dave)).status).toBe(200);
+    expect(await firstName()).not.toBe(dave.nik);
+    const res = await request(
+      "POST",
+      `/employees/${dave.nik}/photo/submission/approve`,
+      deptAdmin.cookie
+    );
+    expect(res.status).toBe(200);
+
+    expect(await firstName()).toBe(dave.nik);
+  });
+
   test("with nothing pending there is nothing to approve", async () => {
     const res = await request(
       "POST",

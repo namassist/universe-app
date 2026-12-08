@@ -1186,6 +1186,39 @@ export const EmployeeSchema = t.Object({
 });
 
 /**
+ * One row of the register's table, and nothing else.
+ *
+ * Slimmer than `EmployeeSchema` on purpose: the list ships a page of these on
+ * every move, so it carries what the table renders (the SIMPER number and
+ * expiry are the badge's tooltip) and none of the personal, medical or
+ * accommodation fields, nor the skills. The detail read keeps the full shape.
+ */
+export const EmployeeListRowSchema = t.Object({
+  id: t.String(),
+  nik: t.String(),
+  name: t.String(),
+  departmentName: t.String(),
+  positionName: t.String(),
+  simperTypeName: t.Nullable(t.String()),
+  simperNo: t.String(),
+  simperExp: t.Nullable(t.String()),
+  status: EmployeeStatusSchema,
+  /** `standby` set by today's induction hold rather than by an admin. */
+  inductionHold: t.Boolean(),
+  /** Only to bust the photo URL's cache; null when there is no photo. */
+  photoFileName: t.Nullable(t.String()),
+});
+
+/** A page of the register, in the roster grid's dialect. */
+export const EmployeePageSchema = t.Object({
+  rows: t.Array(EmployeeListRowSchema),
+  /** Everything matching the filters and the caller's scope, not this page. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
+});
+
+/**
  * The shape a reference failure takes.
  *
  * Names the field, following `modules/fleet/units.ts`: a form with five catalogue dropdowns

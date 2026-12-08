@@ -24,7 +24,18 @@
  *   who silently matches the wrong units.
  */
 
-import { and, asc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+} from "drizzle-orm";
+import type { PgSelect } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
@@ -56,6 +67,7 @@ import {
   photoPath,
   writePhoto,
 } from "../../libs/storage";
+import { literalPattern } from "../../libs/like";
 import { holds } from "../master/service";
 import {
   employeeEmail,
@@ -68,6 +80,7 @@ import {
   type EmployeeExisting,
 } from "../master/service";
 import {
+  EmployeePageSchema,
   EmployeeSchema,
   ErrorSchema,
   MasterImportPreviewSchema,
@@ -126,6 +139,36 @@ const employeeColumns = {
   ))`,
   createdAt: emp.createdAt,
 };
+
+/** What the register's table shows; see `EmployeeListRowSchema`. */
+const listColumns = {
+  id: emp.id,
+  nik: emp.nik,
+  name: emp.name,
+  departmentName: dpt.name,
+  positionName: pos.name,
+  simperTypeName: spt.name,
+  simperNo: emp.simperNo,
+  simperExp: emp.simperExp,
+  status: emp.status,
+  inductionHold: employeeColumns.inductionHold,
+  photoFileName: emp.photoFileName,
+};
+
+const DEFAULT_PAGE_SIZE = 10;
+
+/**
+ * The joins the register's search reaches through: company, position and
+ * department, all inner joins on not-null keys, so they never drop a person.
+ * The permit type is a left join and is only selected, never filtered on, so it
+ * is not here: the page adds it where it reads its name.
+ */
+function registerSource<T extends PgSelect>(query: T) {
+  return query
+    .innerJoin(cmp, eq(cmp.id, emp.companyId))
+    .innerJoin(pos, eq(pos.id, emp.positionId))
+    .innerJoin(dpt, eq(dpt.id, emp.departmentId));
+}
 
 /**
  * `leftJoin` for the two nullable references — mess and permit type.
@@ -670,6 +713,7 @@ export const employeesRoutes = new Elysia({
     "/",
     async ({ query, principal }) => {
       const needle = query.q?.trim();
+      const pattern = needle ? literalPattern(needle) : "";
       const filters = [
         // Scope is a where clause, not a filter over rows already fetched
         // (design D9). A `dept` caller resolves through its own employee
@@ -684,20 +728,44 @@ export const employeesRoutes = new Elysia({
         // searching — and none of it is indexed client-side (design D12).
         needle
           ? or(
-              ilike(emp.nik, `%${needle}%`),
-              ilike(emp.name, `%${needle}%`),
-              ilike(emp.email, `%${needle}%`),
-              ilike(cmp.name, `%${needle}%`),
-              ilike(pos.name, `%${needle}%`),
-              ilike(dpt.name, `%${needle}%`)
+              ilike(emp.nik, pattern),
+              ilike(emp.name, pattern),
+              ilike(emp.email, pattern),
+              ilike(cmp.name, pattern),
+              ilike(pos.name, pattern),
+              ilike(dpt.name, pattern)
             )
           : undefined,
       ].filter((f) => f !== undefined);
 
-      const rows = await employeeQuery()
-        .where(and(...filters))
-        .orderBy(asc(emp.name));
-      return withSkills(rows);
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const where = and(...filters);
+
+      // The page and its count share one source (`registerSource`), so the
+      // total can never describe a different set than the rows. The count runs
+      // beside the page, over the same where clause, scope included.
+      const [rows, [totals]] = await Promise.all([
+        registerSource(db.select(listColumns).from(emp).$dynamic())
+          .leftJoin(spt, eq(spt.id, emp.simperTypeId))
+          .where(where)
+          // Most recently edited first, the inactive at the bottom (owner,
+          // 2026-12-02). `created_at` orders rows older than `updated_at`; the
+          // id keeps equal rows in a stable order, so pages never overlap.
+          .orderBy(
+            sql`(${emp.status} = 'nonaktif')`,
+            desc(emp.updatedAt),
+            desc(emp.createdAt),
+            asc(emp.name),
+            asc(emp.id)
+          )
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        registerSource(
+          db.select({ total: count() }).from(emp).$dynamic()
+        ).where(where),
+      ]);
+      return { rows, total: totals?.total ?? 0, page, pageSize };
     },
     {
       auth: { menu: "employees", mode: "view" },
@@ -705,13 +773,17 @@ export const employeesRoutes = new Elysia({
         q: t.Optional(t.String()),
         departmentId: t.Optional(t.String()),
         status: OptionalEmployeeStatusSchema,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
       response: {
-        200: t.Array(EmployeeSchema),
+        200: EmployeePageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List employees with their resolved catalogue names" },
+      detail: {
+        summary: "A page of the employee register, one slim row per person",
+      },
     }
   )
 
@@ -884,7 +956,10 @@ export const employeesRoutes = new Elysia({
             // An unchanged row is skipped rather than rewritten, which is what
             // makes re-importing an untouched export report zero changed.
             if (!row.changed) continue;
-            await tx.update(emp).set(values).where(eq(emp.id, row.current.id));
+            await tx
+              .update(emp)
+              .set({ ...values, updatedAt: new Date() })
+              .where(eq(emp.id, row.current.id));
             await replaceSkills(tx, row.current.id, p.skillIds);
             updated++;
           } else {
@@ -1166,6 +1241,9 @@ export const employeesRoutes = new Elysia({
           const [updated] = await tx
             .update(emp)
             .set({
+              // An admin's edit, skills included: stamped here, not by an
+              // on-update hook, so the induction hold's status flips are not.
+              updatedAt: new Date(),
               ...(body.nik !== undefined ? { nik: body.nik.trim() } : {}),
               ...(body.name !== undefined ? { name: body.name.trim() } : {}),
               ...(email !== undefined ? { email } : {}),
@@ -1471,7 +1549,7 @@ export const employeesRoutes = new Elysia({
       await writePhoto(fileName, checked.bytes);
       await db
         .update(emp)
-        .set({ photoFileName: fileName })
+        .set({ photoFileName: fileName, updatedAt: new Date() })
         .where(eq(emp.id, row.id));
       // The old file goes only once the row points at the new one, so a crash
       // in between leaves a photo that still resolves rather than a broken one.

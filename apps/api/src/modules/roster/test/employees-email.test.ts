@@ -205,7 +205,7 @@ describe("an employee's email", () => {
       "GET",
       `/employees?q=${encodeURIComponent(`cari.${run.toLowerCase()}`)}`
     );
-    const found = (await res.json()) as EmployeeBody[];
+    const { rows: found } = (await res.json()) as { rows: EmployeeBody[] };
     expect(found.map((e) => e.nik)).toEqual([`ZZE${run}05`]);
   });
 });
