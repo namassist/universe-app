@@ -14,11 +14,9 @@ build/
 # WSL/Windows "mark of the web" artifacts that appear next to downloaded files
 *:Zone.Identifier
 
-# AI workflow: ECC (https://github.com/affaan-m/ECC). The curated agents,
-# commands, skills and rules under .claude/ are committed so every machine runs
-# the same workflow — see .claude/ECC.md. The elysiajs skill is committed too,
-# under .agents/skills/ (pinned in skills-lock.json). Only personal settings
-# stay out.
+# AI workflow: the mattpocock/skills plugin is installed per machine (see
+# README.md), so nothing under .claude/ is tracked. The elysiajs skill lives
+# under .agents/skills/ (pinned in skills-lock.json). Personal settings stay out.
 .claude/settings.local.json
 CLAUDE.local.md
 

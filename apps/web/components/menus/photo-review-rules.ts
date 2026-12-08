@@ -1,6 +1,6 @@
 /**
- * The pure rules of the photo review dialog (docs/plans/
- * employee-self-photo-upload.md): what counts as a reason for refusing, and who
+ * The pure rules of the photo review dialog (D17 in
+ * apps/api/docs/design.md): what counts as a reason for refusing, and who
  * comes up after a decision. There is no checklist: the SOP has no fixed
  * criteria, the admin only looks that the photo is not odd and is really them
  * (owner, 2026-12-07).

@@ -1,91 +1,47 @@
-# universe-app — agent workflow
+# universe-app
+
+Any non-trivial change starts from `docs/workflow.md` (skills, phases, the two
+stops for the user).
 
 UNIVERSE is fleet automation for a mining company: a qualified, fit operator on
 every unit the moment a shift starts. Read `README.md` for the domain model and
 "Conventions worth keeping"; per-app rules live in `apps/api/AGENTS.md` (Elysia
 on Bun) and `apps/web/AGENTS.md` (Next.js, vendored compound components).
 
-**Before touching allocation, the walls (`/display/*`) or tickets, read
-`docs/domain-map.md`.** It has the glossary, the timeline gates, the rules
-that must not break, and where each lives in code, tests and `docs/prd.md`.
+Before touching allocation, the walls (`/display/*`) or tickets, read
+`GLOSSARY.md` and the ADRs in `docs/adr/`: the terms and the decisions that must
+not break.
 
-The workflow is **ECC** — a curated subset under `.claude/` (see
-`.claude/ECC.md`). Where an ECC rule and this file disagree, this file and the
-per-app `AGENTS.md` win.
+This is a Bun monorepo: use `bun run`, `bun test` and `bunx`, not `npm`, `npx`,
+`jest` or `vitest`.
 
-## Code navigation: codebase-memory-mcp
+Before review and before every commit, from the repo root:
 
-When the [codebase-memory-mcp](https://github.com/DeusData/codebase-memory-mcp)
-server is connected, explore through its graph before grepping: `get_architecture`
-for the layout, `search_graph` / `search_code` to find symbols, `trace_path` for
-call chains, `get_code_snippet` / `get_file_outline` to read, and
-`detect_changes` to see what a diff touches. This applies to ECC agents too —
-`code-explorer`, `planner` and the reviewers should use it when available. If
-`index_status` says the repo is stale or missing, run `index_repository` first.
+```bash
+bun run format:check && bun run lint && bun run typecheck
+(cd apps/api && bun test) && (cd apps/web && bun test)
+(cd apps/api && bun run openapi:check && bun run check:load-order)
+bun run build            # web changes: rm -rf apps/web/.next first
+```
 
-## Adding or changing a feature
+Two stops for the user, whatever the skill: approve the spec or plan before any
+implementation starts, and confirm the commit before anything is committed.
 
-Start from the ECC `orch-*` command that matches the kind of work:
+When the codebase-memory-mcp server is connected, explore through its graph
+before grepping (`get_architecture`, `search_graph`, `trace_path`,
+`detect_changes`); if `index_status` says the repo is stale, run
+`index_repository` first.
 
-| Work                                     | Command                       |
-| ---------------------------------------- | ----------------------------- |
-| A capability that does not exist yet     | `/orch-add-feature <what>`    |
-| Working behavior that should differ      | `/orch-change-feature <what>` |
-| Behavior that is broken or wrong         | `/orch-fix-defect <what>`     |
-| Structure to improve, behavior unchanged | `/orch-refine-code <what>`    |
+## Agent skills
 
-They classify the size, then run Research → Plan → TDD → Review → Commit with
-two stops for the user: **approve the plan** before any implementation, and
-**confirm the commit** before anything is committed. Honor both. `/plan` and
-`/feature-dev` remain for planning without the rest of the pipeline.
+### Issue tracker
 
-The steps below are how each phase is done in this repo, and they override the
-pipeline's generic defaults:
+Issues live in GitHub Issues (`namassist/universe-app`, via the `gh` CLI). See `docs/agents/issue-tracker.md`.
 
-1. **Research = this repo first.** Before any library or web search, read
-   `docs/domain-map.md`, the `docs/prd.md` section it points to, and explore
-   the code through codebase-memory (`code-explorer`). Search GitHub, docs or
-   package registries only when the plan needs a new dependency.
-2. **The requirement record is part of the plan.** Read the relevant
-   `apps/*/docs/` (architecture, design, rules, schema) too. Agreed changes to
-   behavior are written into `docs/prd.md` as part of the change, not
-   afterwards.
-3. **Build in dependency order.** `packages/contracts` (shared types and enums)
-   → `apps/api` (schema, migration, routes) → `apps/web` (queries, menus, UI).
-4. **Test-first on the API.** Use the `tdd-workflow` skill: write the failing
-   `bun test` case next to the code (`apps/api/src/*.test.ts`), make it pass,
-   refactor. In `apps/web`, pure logic gets a `bun test` file beside it (e.g.
-   `components/menus/fleet-allocation/crew-rows.test.ts`); there are no
-   component tests — verify UI through typecheck, lint and build, and do not
-   add a test framework without asking.
-5. **Database changes** go through Drizzle: edit `apps/api/src/db/schema.ts`,
-   then `bun run db:generate`; never hand-edit `apps/api/drizzle/`. Have
-   `database-reviewer` look at schema and query changes.
-6. **Verify** (the `verification-loop` skill), all from the repo root:
-   ```bash
-   bun run format:check && bun run lint && bun run typecheck
-   (cd apps/api && bun test) && (cd apps/web && bun test)
-   bun run build            # web changes: rm -rf apps/web/.next first
-   ```
-   A failing build or type error → `/build-fix`.
-7. **Review.** `/code-review` on the diff; `/react-review` when `apps/web`
-   changed; `security-reviewer` for anything touching auth, RBAC, sessions,
-   uploads or request validation.
-8. **Docs.** Update `docs/prd.md`, the touched `apps/*/docs/`, and
-   `docs/domain-map.md` when a rule, gate, endpoint or file it names changes
-   (`/update-docs` or the `doc-updater` agent), in the same change.
-9. **Commit** small, conventional messages scoped by area, as in the history:
-   `feat(reports): …`, `fix(api): …`, `docs(web): …`.
+### Triage labels
 
-## Where ECC defaults do not apply here
+Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
 
-- **Package manager is Bun.** Use `bun run`, `bun test`, `bunx` — not `npm`,
-  `npx`, `jest` or `vitest`, even where an ECC command suggests them.
-- **Coverage / E2E.** ECC's "80% coverage, unit + integration + E2E all
-  required" is a target, not a gate: new logic gets tests; there is no E2E
-  suite and no component tests.
-- **UI.** Never add Radix or another headless UI library, and never inline a
-  color — extend `components/ui/*` with variants and use tokens from
-  `app/globals.css` (see `apps/web/AGENTS.md`).
-- **Next.js** in this repo is a modified version; read
-  `node_modules/next/dist/docs/` before relying on stock behavior.
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.

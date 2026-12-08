@@ -1,6 +1,6 @@
 /**
- * A profile photo an employee submits from the phone (docs/plans/
- * employee-self-photo-upload.md). It is not the official photo until an admin
+ * A profile photo an employee submits from the phone (D17 in
+ * apps/api/docs/design.md). It is not the official photo until an admin
  * has checked it against the SOP (for example, the company uniform).
  *
  * - `pending` — waiting for an admin. At most one per employee.

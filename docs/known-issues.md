@@ -42,7 +42,7 @@ Three windows fix their closing time **once, when they open**, and keep it to
 the end: the FTW pull (opened by `ftw-ingest`, closes at `ftw-deadline`), the
 live listen (opened by `finger-ingest`) and the tap collection (opened by
 `shift-start`), the last two closing at `bus-depart` plus the grace period
-(`scheduler.ts`: `ingest`, `listen`, `collect`). Everything else reads the
+(`modules/muster/scheduler.ts`: `ingest`, `listen`, `collect`). Everything else reads the
 timeline live — tickets per tap, the walls per request, the board when
 `spare-validate` fires — so an edit mid-muster changes the rule while the
 windows carry on under the old one.
@@ -74,7 +74,7 @@ a running window behave the same way.
 Low priority (owner, 2026-10-02). A spare whose FTW is already a final no
 prints SPARE at his first tap, unless some unit in allocation that asks no FTW
 wants a SIMPER he holds. Then his slip waits for the second finger, because the
-board might seat him there. That check (`cannotBeSeated` in `ticket-issue.ts`)
+board might seat him there. That check (`cannotBeSeated` in `modules/ticket/issue.ts`)
 restates eligibility in SQL. It checks that he holds the code but not that his
 SIMPER is in date, nor that the unit's department is his. `pairingRefusal`,
 which the board uses, checks both.
@@ -97,7 +97,7 @@ first if operators start holding codes for both kinds of unit.
 ### Signing a low-privileged account into a paired TV's browser darkens it
 
 `/display/*` now admits a user session as well as the device cookie, and the
-API's auth macro resolves the **user** session first (`auth/macro.ts`). A TV
+API's auth macro resolves the **user** session first (`plugins/auth.ts`). A TV
 that holds both credentials is therefore judged as the person, not as the
 screen: if that account lacks the kiosk menu's `view` grant the read is a 403,
 and the device cookie sitting beside it is never consulted.
@@ -151,7 +151,7 @@ Now covered by `fleet_actual_fleets`: the board carries its own copy of its
 formations, written by `storeBoard` from what Fleet Setting said at generate
 time, and every reader groups by that copy. Pinned by `allocation.test.ts`
 ("keeps the formation after Fleet Setting disbands it") and
-`routes/fleet-actual.test.ts` ("a board whose formation was disbanded
+`modules/allocation/test/actual.test.ts` ("a board whose formation was disbanded
 afterwards"). Boards generated before the change keep no formation and are left
 that way — the record was never written, and borrowing today's is what the
 defect was.
@@ -162,7 +162,7 @@ Nothing updated `users.nik`, so the account pointed at nobody and its holder
 went silently blind. Now covered by requirement — `employee-data`: _an
 employee's NIK rename carries the account in the same transaction_ (409
 `nik_taken` on collision, race included) — and pinned by
-`apps/api/src/routes/employees-scope.test.ts` ("renaming a NIK carries the
+`apps/api/src/modules/roster/test/employees-scope.test.ts` ("renaming a NIK carries the
 account holding it").
 
 ### Employee write routes reached past the caller's scope _(closed)_

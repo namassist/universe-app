@@ -1,0 +1,94 @@
+# UNIVERSE
+
+Fleet automation for a mining company: a qualified, fit operator on every unit the moment a shift starts.
+
+## Language
+
+### Fleet
+
+**Unit**:
+A machine (dump truck, excavator, dozer…) that needs an operator.
+_Avoid_: Vehicle, equipment
+
+**Formation**:
+One leader unit (usually a digger) plus 1–20 haulers, working one work area.
+_Avoid_: Fleet group, convoy
+
+**Support unit**:
+A crewed unit that belongs to no formation, grouped together as Support.
+
+**No fleet**:
+An active unit in no formation and not support. It is never allocated, only listed so it does not go unnoticed.
+
+### Operators
+
+**Operator**:
+An employee who can be seated on a unit.
+_Avoid_: Driver
+
+**Standing operator**:
+An operator with a slot in the PLAN.
+_Avoid_: Holder
+
+**Spare**:
+An allocatable operator with no seat today: no PLAN slot, or a slot on a unit that is outside allocation, broken down, or taken by the shift partner.
+_Avoid_: Reserve, backup
+
+**SIMPER**:
+An operator's permit. Its codes are the skill key: a unit with a SIMPER code only takes an operator holding it, unexpired.
+_Avoid_: License
+
+**SIMPER class**:
+A spare's best Prioritas Alokasi rank among the units whose SIMPER code they hold, per unit type. It orders spares within a tier.
+
+**Employee status**:
+`aktif`, `standby` or `nonaktif`. Only `aktif` is ever allocated or printed a seat; `standby` may be planned, never seated.
+
+**Roster code**:
+A person's code for a day. `D` is day shift, `N` is night shift; anything else (`CR`, `OFF`, `A`, `TGS`…) means not working.
+
+**FTW (Fit To Work)**:
+The sleep-based verdict on whether an operator is fit to start.
+_Avoid_: Fatigue check
+
+**Tap**:
+A fingerprint attendance event at a booth.
+_Avoid_: Scan, absen
+
+### Allocation
+
+**PLAN**:
+The standing pairs of unit and operator, at most two per unit, with no date and no shift.
+_Avoid_: Template
+
+**Default plan**:
+The saved whole-file PLAN that Reset restores. The allocation never reads it.
+
+**Board** (ACTUAL):
+One shift's generated allocation of operators to units.
+_Avoid_: Roster, schedule
+
+**Prioritas Alokasi**:
+The rank of a unit description. It orders vacancies and defines SIMPER class.
+
+### Muster
+
+**Muster**:
+One shift's run through the timeline gates.
+
+**Gate** (stage):
+A timed step of the muster, such as `finger-in` or `spare-validate`.
+
+**Wall**:
+A paired TV page shown on the floor.
+_Avoid_: Dashboard, screen
+
+**Slip** (ticket):
+Paper printed at a booth after a tap, proving attendance and naming the seat.
+_Avoid_: Receipt
+
+### Operations
+
+**Operations Center**:
+The page where the people running the system see whether the application is healthy and whether this shift's muster is running. It opens with its own shared password, not with an account, and nothing else opens with that password.
+_Avoid_: Ops, admin panel

@@ -7,61 +7,88 @@ on disk streamed with `Bun.file`. Everything mounts under `/v1`.
 
 ```
 src/
-  index.ts        # composes every route module under /v1, exports `App`
+  app.ts          # composes every route module under /v1 (no listen)
+  index.ts        # process entry: listens, starts scheduler and prober, exports `App`
   env.ts          # validated environment (fails fast at startup)
-  redis.ts        # ioredis client
-  scheduler.ts    # in-process scheduled jobs (timeline stages → hooks)
-  ingest.ts       # readiness sync engine: source → snapshot, ingest windows
-  sources/        # the two external readiness sources, read-only
-    nik.ts        # NIK normalization (the cross-system join key)
-    savera.ts     # FTW verdicts from saverawatch (company-filtered)
-    nakula.ts     # first-in/first-out taps from the raw tap log
-  storage.ts      # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
-  apk-manifest.ts # package / versionCode / versionName from an APK's binary manifest
-  points-rules.ts # one shift's points from its audit line (pure)
-  points-settle.ts # a closed shift's points onto operator_points
-  leaderboard.ts  # month range + ranking for the leaderboard (pure)
-  leaderboard-breakdown.ts # one operator's lines + the board's sums (pure)
-  auth/
-    macro.ts      # the auth macro — THE security boundary for every route;
-                  # `self` (requireSelf) for /v1/me: a person, no menu (D13)
-    session.ts    # Redis-backed sessions, httpOnly cookie
-    principal.ts  # who is calling (user or kiosk device)
-    scope.ts      # all / dept / self scope resolution
-    password.ts   # hashing; verification bounded to four at once
-    login-throttle.ts # per-address and per-account login budgets (D11)
-    site-network.ts   # SITE_NETWORKS: whether an address is the site (D11)
-  my-shift.ts     # "Unit saya": holder or spare and why, from plan or board (D13)
-  photo-submissions.ts # a photo an employee sent: file checks, replace, withdraw (D17)
-  notices/      # one module per person-notice kind, all written through announce.ts (D14)
-  person-notify.ts # a person's seat notices, held until the slip would print (D14)
-  push/
-    fcm.ts        # FCM HTTP v1 sender, WebCrypto-signed JWT, off when unconfigured
-    devices.ts    # phones registered for pushes, dropped at logout
-  ops/
-    session.ts    # Operations Center password sessions + login lockout
-    metrics.ts    # per-request counters, slow/error lists, user activity (Redis)
-    stage-log.ts  # scheduler runs + heartbeat, for the Operations Center
-    muster-stages.ts # the running muster's stages, for ops and /timeline/runs (D14)
-    overview.ts   # composes GET /v1/ops/overview (read-only)
-  integrations/
-    tokens.ts     # mint / hash / read `uvk_` tokens, IP allow-list check
-    auth.ts       # the `integration` macro — the boundary for /v1/integrations
-    rate-limit.ts # per-client requests per minute (Redis)
   db/
     schema.ts     # Drizzle schema — source of truth for the database
     index.ts      # client + isUniqueViolation
     seed.ts, seed-master.ts
-  routes/
-    *.ts          # one Elysia instance per domain; *.test.ts colocated
+  libs/           # shared infrastructure (see ADR-0011); tests in libs/test/
+    redis.ts      # ioredis client
+    storage.ts    # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
+    http-cache.ts, netcheck.ts, ipv4.ts, client-ip.ts
+    openapi-30.ts, openapi-examples.ts, openapi-responses.ts
     schemas.ts    # TypeBox schemas shared between route modules
+  plugins/
+    auth.ts       # the auth macro — THE security boundary for every route;
+                  # `self` (requireSelf) for /v1/me: a person, no menu (D13)
+  test/           # cross-feature OpenAPI tests
+  modules/        # one folder per feature (ADR-0011). Each has controllers (Elysia instances
+                  # `app.ts` mounts), logic files, `service.ts` (what other modules import),
+                  # sometimes a pure `model.ts`, and `test/`. Lint enforces the import rules.
+    points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
+                  # (used by the scheduler); rules, leaderboard, breakdown: pure logic
+                  # operator-breakdown.ts: the breakdown reads + schema; test/
+    allocation/   # index.ts (/v1/fleet-allocation), generate.ts (plan), import.ts, priority.ts,
+                  # actual.ts (the board); service.ts: allocation.ts (the seat), board-audit.ts,
+                  # fleet-scope.ts, induction-hold.ts, lookups.ts (unit / person / pairing),
+                  # spare-ride.ts; plan.ts (recording a PLAN change); model.ts (pure
+                  # not-allocated reasons); plan-generate.ts, board-card-facts.ts; test/
+    muster/       # index.ts (/v1/timeline), devices.ts (walls: /v1/devices, /v1/display),
+                  # display-content.ts (run texts, sounds); service.ts: scheduler.ts (in-process
+                  # scheduled jobs: timeline stages → hooks), stage-time.ts, current-shift.ts,
+                  # sound-cue.ts; test/
+    operations-center/ # index.ts (/v1/ops): its own shared-password sessions (session.ts), request
+                  # metrics (metrics.ts), the overview, the scheduler's stage log and the
+                  # running muster's stages (D14); service.ts is what the rest takes; test/
+    ticket/       # index.ts (/v1/tickets), printers.ts, id-card.ts (/v1/id-card); service.ts:
+                  # issue.ts (a slip), rules.ts, escpos.ts + printer.ts (the print path),
+                  # printer-check.ts; card.ts / cards.ts assemble an ID card; test/
+    readiness/    # service.ts: ingest.ts (source → snapshot, ingest windows), derive-readings.ts
+                  # (taps → readings), ftw-obliged.ts, ftw-rules.ts, arrival-window.ts,
+                  # attendance-scans.ts, rows.ts; model.ts is the pure verdict logic (import it
+                  # directly from libs); controllers ingest-sync.ts, display.ts, scans.ts; test/
+    fingerprint/  # index.ts (/v1/fingerprint-machines), monitoring-tap.ts; service.ts: model.ts
+                  # (booth health), prober.ts, device-log.ts, device-taps.ts, live-listener.ts; test/
+    external-sources/ # read-only adapters (ADR-0007): nakula.ts (taps), savera.ts (FTW
+                  # verdicts), unggul.ts (roster), fingerprint*.ts (machines), nik.ts (NIK
+                  # normalisation, the cross-system join key); service.ts is the public face
+    roster/       # index.ts (/v1/roster), corrections.ts, employees.ts (/v1/employees);
+                  # service.ts: roster in force (in-force.ts), sync.ts, registered-niks.ts,
+                  # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook; test/
+    fleet/        # index.ts (/v1/fleets), units.ts (/v1/units, bus schedules), unit-status.ts;
+                  # service.ts: a unit's status reading, category, identity; fleets-import.ts; test/
+    auth/         # index.ts (/v1/auth), users.ts, roles.ts, user-roles.ts, me.ts (the signed-in
+                  # user's own endpoints); service.ts is what the API takes: session.ts
+                  # (Redis sessions, httpOnly cookie), principal.ts (user or kiosk device),
+                  # scope.ts (all / dept / self), password.ts (hashing; four verifications
+                  # at once), login-throttle.ts (D11), site-network.ts (D11), provision.ts
+    notice/       # index.ts (/v1/notifications), photo-submissions.ts; service.ts is what
+                  # the rest of the API takes; one file per person-notice kind, all written
+                  # through announce.ts (D14); person-notify.ts holds a person's seat notices
+                  # until the slip would print; photos.ts: a photo an employee sent (D17);
+                  # devices.ts, fcm.ts (push); safety-notices.ts; test/
+    report/       # index.ts (/v1/reports), dashboard.ts (/v1/dashboard) + dashboard-analytics.ts;
+                  # service.ts: which departments a caller may read; rows.ts builds the
+                  # sheets, data.ts loads their inputs, export.ts writes the workbook; test/
+    mobile/       # index.ts controller (/v1/mobile); service.ts is "Unit saya": holder or
+                  # spare and why, from plan or board (D13); apk-manifest.ts reads the
+                  # package / versionCode / versionName from an APK; test/
+    integration/  # index.ts (/v1/integrations), clients.ts (/v1/integration-clients);
+                  # service.ts mints / hashes / reads `uvk_` tokens + IP allow-list check;
+                  # auth.ts is the `integration` macro, rate-limit.ts per-client limits,
+                  # openapi.ts the document handed to other services; test/
+    master/       # index.ts controller (/v1/master); service.ts: catalogue map, menus,
+                  # `holds`, and what units/employees/fleets take from import.ts
+                  # (spreadsheet engine) and import-columns.ts; test/
 ```
 
 ## Request flow
 
-1. `index.ts` mounts each domain router under `/${API_VERSION}` (`/v1`).
+1. `app.ts` mounts each domain router under `/${API_VERSION}` (`/v1`).
    A route module that is not mounted there does not exist.
-2. Every protected route declares the auth macro from `auth/macro.ts`. The
+2. Every protected route declares the auth macro from `plugins/auth.ts`. The
    macro resolves the session cookie → principal → effective permissions
    (menu × mode × scope) and rejects before the handler runs. The web proxy
    and shell are user experience; **this macro is the boundary**.
@@ -79,7 +106,7 @@ a user or device session open it. Unset, every route there is 404. Five wrong
 passwords lock a client address out for fifteen minutes; the address comes
 from `X-Forwarded-For` only with `TRUST_PROXY=true`.
 
-`ops/metrics.ts` is mounted first on the root app. Its hooks are global and run
+`modules/operations-center/metrics.ts` is mounted first on the root app. Its hooks are global and run
 after the response, never awaited by it: every request bumps a per-minute
 Redis hash (count, 4xx, 5xx, duration sum and max, per route pattern), slow
 requests and 5xx land in short lists (an error by its _name_, never its
@@ -89,7 +116,7 @@ for a day — never their NIK or address. `/health`, `/openapi` and `/v1/ops/*` 
 ## Integration API
 
 `/v1/integrations/*` is read by other services on the site network, not by
-people. It is guarded by its own macro (`integrations/auth.ts`), never by the
+people. It is guarded by its own macro (`modules/integration/auth.ts`), never by the
 auth macro, and the two never read each other's credentials: the user macro
 takes a bearer as a session id, and the integration macro only accepts a
 `uvk_` token (`presentedToken` refuses anything else). A token is minted
@@ -105,15 +132,15 @@ Refusals: no/unknown/revoked token 401, before `valid_from` 401
 dates (same token) and `/:id/rotate` replaces the token in place.
 The document handed to other teams is `docs/openapi/integration-api.openapi.json`,
 generated by `bun run openapi:integration` from an app that mounts only these
-routes (`integrations/openapi.ts`) — never a filter of `/openapi`, which
+routes (`modules/integration/openapi.ts`) — never a filter of `/openapi`, which
 describes every internal route; a test fails when the committed copy drifts.
 Every read and refusal is logged as `[integration] …` with the client's name,
 path and address — never the token.
-What a route returns is chosen field by field — see `routes/integrations.ts`.
+What a route returns is chosen field by field — see `modules/integration/index.ts`.
 
 ## Type export
 
-`index.ts` exports `export type App = typeof app`. The web app's Eden Treaty
+`app.ts` defines `type App = typeof app` and `index.ts` re-exports it, so the package entry stays the same. The web app's Eden Treaty
 client consumes this type directly — no codegen. Renaming a field in a route
 breaks the web typecheck; that is the point.
 
@@ -151,13 +178,13 @@ for `shift-start`. A shift with no board writes nothing.
 `GET /v1/leaderboard/operators/:employeeId` breaks one person's points down
 shift by shift for the same period, type and department: their ledger rows,
 plus the in-force roster days the ledger has none for (`off-roster`,
-`unsettled`), summed by the board's rules (`leaderboard-breakdown.ts`, reads
-in `routes/leaderboard-breakdown.ts`). Nobody in scope with a settled shift
+`unsettled`), summed by the board's rules (`modules/points/breakdown.ts`, reads
+in `modules/points/operator-breakdown.ts`). Nobody in scope with a settled shift
 is a 404.
 
 ## The prober
 
-`prober.ts` runs an interval (`PROBE_INTERVAL_SECONDS`, 30 s) — not a timeline
+`modules/fingerprint/prober.ts` runs an interval (`PROBE_INTERVAL_SECONDS`, 30 s) — not a timeline
 stage, because monitoring is continuous rather than deadline-driven. A full
 sweep of ~58 machines takes about 3.5 s, so the interval is chosen for how fast
 an outage should surface, not for cost. Each cycle TCP-connects to every active
@@ -171,7 +198,7 @@ never become slips, but probing the port every 30 s coincided with most booth
 printers swallowing their slips (2026-10-10), so the port is left to the slips.
 Both checks are injectable (`probe(ip, port)`, `ping(ip)`), so tests never
 touch a network. The two pools run one after the other so the concurrency bound
-is never doubled. `fingerprint-health.ts`
+is never doubled. `modules/fingerprint/model.ts`
 folds a machine and its printer into one verdict (`ready`, `unchecked`, `offline`,
 `printer_offline`, `printer_inactive`, `no_printer`) that the registry list and
 the wall both read.
@@ -187,7 +214,7 @@ same mechanism as the scheduler's claim.
 
 ### The on-demand network check
 
-`netcheck.ts` is the prober's opposite. A person clicks Ping in the machine
+`libs/netcheck.ts` is the prober's opposite. A person clicks Ping in the machine
 registry and `POST /fingerprint-machines/:id/netcheck` asks the hardware right
 then: ICMP ping, TCP to the machine's SOAP port and to 4370, and ping plus the
 raw port of its paired printer. Each result comes back separately (`ok`,
@@ -200,7 +227,7 @@ prober's own connect is the same `tcpReachable`.
 ## Kiosk devices
 
 TV displays authenticate as devices (`devices` table) with their own cookie,
-separate from user sessions. Device routes live in `routes/devices.ts`.
+separate from user sessions. Device routes live in `modules/muster/devices.ts`.
 
 A device is authorized by the menu owning its **kind** (`MENU_OF_KIND`), not
 by whichever display menu the caller happens to hold — so a role scoped to the

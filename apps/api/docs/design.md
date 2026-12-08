@@ -52,7 +52,7 @@ mounted volumes or uploads vanish while rows survive.
 The walls' photos (`GET /v1/fleet-allocation/actual/display/photo/:nik` and
 `GET /v1/attendance/display/photo/:nik`) are sent with
 `Cache-Control: private, max-age=86400, immutable` (`PHOTO_CACHE_CONTROL` in
-`storage.ts`, 2026-12-04). Both walls ask for them as `?v=<file name>`,
+`libs/storage.ts`, 2026-12-04). Both walls ask for them as `?v=<file name>`,
 and a replaced photo gets a new file name, so a kept copy can never be the
 wrong face. Before this, every wall fetched every face again at each slide:
 16,672 requests and 700 MB in one hour through the tunnel, enough to fill the
@@ -61,7 +61,7 @@ and out of Cloudflare's cache. Refusals (404) carry no cache rule.
 
 ## D8 — The roster is a mirror of unggul_att, read-only here
 
-`roster-sync.ts` pulls a rolling window from the unggul_att API and reconciles
+`modules/roster/sync.ts` pulls a rolling window from the unggul_att API and reconciles
 it: a plan that was cancelled at the source disappears here too. Consequence —
 there is no upload and no revision screen; correcting a roster means correcting
 it in unggul_att. The `roster_revisions` tables survive as the record of
@@ -69,7 +69,7 @@ decisions taken while those screens existed, and nothing writes to them.
 
 ## D9 — In-process scheduler
 
-The morning timeline is driven by `scheduler.ts` inside the API process, with
+The morning timeline is driven by `modules/muster/scheduler.ts` inside the API process, with
 stages as `timeline_stages` rows (editable). No external cron, no worker
 fleet — single-site scale does not need one yet. It ticks once a minute on
 second :01 of the clock, a chain of timeouts re-measured each time, so a stage
@@ -88,7 +88,7 @@ installation that has not added the stage keeps the changeover it had.
 
 An employee on the register logs in with their NIK and the issued default
 password; if no account exists, login creates one with the `user` role and the
-forced-password-change gate armed (`auth/provision.ts`). The register is
+forced-password-change gate armed (`modules/auth/provision.ts`). The register is
 already the authority on who works here, so an administrator re-typing the same
 NIK into the Users screen was work the system could do itself.
 
@@ -116,7 +116,7 @@ Owner, 2026-10-17: the installation is opened through a Cloudflare Tunnel
 person login had no throttle and D10's issued password was only as exposed as
 the LAN. Three rules now hold:
 
-- **Two guess budgets** (`auth/login-throttle.ts`): 10 failures per address,
+- **Two guess budgets** (`modules/auth/login-throttle.ts`): 10 failures per address,
   everywhere, and 10 per account from outside the site, each per 15 minutes.
   An attempt is reserved in Redis **before** the account is read or the
   password verified, as the Operations Center's is. Success clears the
@@ -127,13 +127,13 @@ the LAN. Three rules now hold:
   on site, so an outsider can exhaust it but cannot lock its owner out at the
   muster. The price, accepted: whoever knows a NIK can keep that person's
   off-site login refused.
-- **A first login happens on site** (`auth/site-network.ts`): provisioning, or
+- **A first login happens on site** (`modules/auth/site-network.ts`): provisioning, or
   an account with `mustChangePassword`, from an address outside
   `SITE_NETWORKS` (default: private ranges and loopback) is a 403
   `first_login_on_site`. It is only said after the right password, so a wrong
   one still reads as `invalid_credentials`. A missing or unreadable address
   is outside.
-- **At most four argon2 verifications at once** (`auth/password.ts`), shared by
+- **At most four argon2 verifications at once** (`modules/auth/password.ts`), shared by
   the person and Operations Center logins. A finishing call hands its slot to
   the next waiter directly, so a newcomer cannot slip in between.
 
@@ -182,7 +182,7 @@ Consequences, all deliberate:
 Owner (2026-10-30): the PLAN tab fills the units nobody works today from the
 shift's spares, so a unit whose operator is on leave is crewed in the plan
 before the board is built. The rule is pure (`planGenerate` in
-`src/plan-generate.ts`); `routes/fleet-allocation-generate.ts` loads and
+`src/modules/allocation/plan-generate.ts`); `modules/allocation/generate.ts` loads and
 writes, and is mounted beside the PLAN routes under `/fleet-allocation`.
 
 - **The engine's spare step without readiness.** Same eligibility
@@ -262,7 +262,7 @@ pushed_at IS NULL RETURNING` before sending, so the `finger-second` stage
 - **Only an account that may still be told**: active and past its password
   change. A deactivated or reset account's phone may be in somebody else's
   hand. Every platform since 2026-12-04: an iOS token is an FCM token, and
-  FCM hands its message to APNs (the `apns` block in `push/fcm.ts`).
+  FCM hands its message to APNs (the `apns` block in `modules/notice/fcm.ts`).
 - **A regenerated board reconciles.** What each person was last told about
   each unit is compared with the new board: a seat still waiting for the
   second finger is taken back, one already shown is retracted with
@@ -277,8 +277,8 @@ pushed_at IS NULL RETURNING` before sending, so the `finger-second` stage
 ### Every notice after the seats (2026-12-04)
 
 The seven kinds the owner agreed (docs/prd.md, _The notices beyond the
-seat_) live under `src/notices/`, one module per kind, and are all written
-through `notices/announce.ts`: rows inserted `ON CONFLICT (dedupe_key) DO
+seat_) live in `src/modules/notice/`, one file per kind, and are all written
+through `modules/notice/announce.ts`: rows inserted `ON CONFLICT (dedupe_key) DO
 NOTHING`, only for employees with an active account, then `deliverDue`.
 `announce` never throws, and callers wrap their recipients query in
 `safely`, so a notice cannot fail the work it reports. Callers announce
@@ -291,7 +291,7 @@ NOTHING`, only for employees with an active account, then `deliverDue`.
 - `board-built`, `board-failed` — in `allocate`, beside the shared rows.
 - `finger-open` — in the `finger-ingest` hook, detached.
 - `plan-reminder` — the new `plan-notice` stage, detached. It is the one
-  stage about a shift on another day: `nextStartDate` (`stage-time.ts`)
+  stage about a shift on another day: `nextStartDate` (`modules/muster/stage-time.ts`)
   reads the shift's start and announces its next one after the moment it
   fires. Worded by `planFacts` + `standing`, exactly as `/me/shift` before
   a board.
@@ -300,7 +300,7 @@ NOTHING`, only for employees with an active account, then `deliverDue`.
 
 `announceBoard` reads only the `seat-*` rows when it reconciles, so a plan
 reminder naming the same unit is never taken for a seat. `pushText`
-(`notices/push-text.ts`) words every kind; `pushData` sends
+(`modules/notice/push-text.ts`) words every kind; `pushData` sends
 `{ id, kind, date, shift, unit }`.
 
 ## D14 — The phone reads what the walls and the Operations Center read
@@ -316,7 +316,7 @@ with the TV or the ops console:
   phone's empty count is the board's (2026-11-13). It carries `gates` (2026-11-13):
   the shift's eight gate times, "HH:MM" (`rosterIngest`, `shiftStart`,
   `fingerIngest` = `finger-ingest`, 2026-11-30, `ftwDeadline`, `fingerIn`, `board` = `spare-validate`, `secondFinger`,
-  `busDepart`), built by `shiftGateTimes` in `stage-time.ts` and shared with
+  `busDepart`), built by `shiftGateTimes` in `modules/muster/stage-time.ts` and shared with
   `/me/shift` through `ShiftGatesSchema`, so the two never name a gate
   differently. All null with no running shift; null per gate with no active
   stage. A supervisor with no seat, and without the `timeline` menu, can draw
@@ -325,10 +325,10 @@ with the TV or the ops console:
   spare wall) for the Beranda's empty-units-per-class list. Since 2026-11-30 it
   also carries `typeName` and `unitKind` (`unit_types.name` and `.kind`, the
   latter null on the spare wall), `placedAt` (the hand placement that stands,
-  from `fleet_placements`, `board-card-facts.ts`) and `ftwCategory` /
+  from `fleet_placements`, `modules/allocation/board-card-facts.ts`) and `ftwCategory` /
   `ftwSentAt` (Universe's category and the filed "HH:MM", from the reading the
   wall already loads). The unit's identity for `/me/shift`, the id card and
-  `/unit-status/` is read by `unit-identity.ts`.
+  `/unit-status/` is read by `modules/fleet/unit-identity.ts`.
 - **The timeline monitor is the Operations Center's reading.**
   `GET /v1/timeline/runs` (menu `timeline`, view) returns the running shift,
   each stage with its claim and last logged run, and the heartbeat, from
@@ -338,11 +338,11 @@ with the TV or the ops console:
   its trail (`/unit-status`), and a scanned card (`/id-card/:nik` and its
   photo, scoped as every read of the register; the photo's 200 is published as
   `image/*`). Since 2026-12-02 also every card it may open at once
-  (`GET /id-card/`, for scanning without signal), assembled by `id-cards.ts`
+  (`GET /id-card/`, for scanning without signal), assembled by `modules/ticket/cards.ts`
   with the batched `seatsOf`, `firstTapsOf` and `personShifts` that the
   one-person readers now call; tagged with a weak ETag (304 on a match, named
   in the description rather than as a bodiless response, which Elysia would
-  publish as invalid `content`) and gzipped on request (`http-cache.ts`). The spec publishes those GETs only; a status change and the
+  publish as invalid `content`) and gzipped on request (`libs/http-cache.ts`). The spec publishes those GETs only; a status change and the
   wall's photo feed stay out (test-asserted).
 - **The Superadmin acts through the web's own routes** (S6): the Actual
   tab's candidates and hand placement (with its FTW acknowledgement), account
@@ -379,11 +379,11 @@ with the TV or the ops console:
 
 The phone app lives in its own repository (2026-11-25) and generates its
 client from `/openapi`. This repo no longer commits a mobile document; the
-integration document (`integrations/openapi.ts`) is the only one, converted to
-OpenAPI 3.0 by `openapi-30.ts`. Counts and minutes are `t.Integer`, so a
+integration document (`modules/integration/openapi.ts`) is the only one, converted to
+OpenAPI 3.0 by `libs/openapi-30.ts`. Counts and minutes are `t.Integer`, so a
 generated client reads them as integers rather than doubles.
 
-The committed document describes every answer (`openapi-responses.ts`,
+The committed document describes every answer (`libs/openapi-responses.ts`,
 2026-11-09): each operation's success; its route's refusals with the `code`
 values it can send (named in the description, never an `enum`); the session
 gate's `unauthenticated` / `forbidden` / `password_change_required`; and the
@@ -392,7 +392,7 @@ two the app adds around every route in `onError`, 422 `validation_failed`
 everywhere. A test fails on a placeholder description, a missing 422 or 500,
 or a documented code on a status the route does not declare.
 
-Every answer also carries a real example (`openapi-examples.ts`, 2026-11-09),
+Every answer also carries a real example (`libs/openapi-examples.ts`, 2026-11-09),
 because a viewer otherwise shows each field as `""`. Each success field gets
 a value from `FIELDS`, curated per `parent.name` (a NIK, a unit code, an ISO
 time…). Every closed set is listed in the field's description as
@@ -402,7 +402,7 @@ savera cells, the `refusal` sentences).
 Every error example shows its route's first refusal code with the API's own
 message. `openapi-examples.test.ts` fails on a field left without an
 example, an error without a code, or an FTW category list that no longer
-matches `readiness.ts`.
+matches `modules/readiness/model.ts`.
 
 ## D15 — Nobody resets, switches off or deletes their own account
 
@@ -425,7 +425,7 @@ An account holds a default role (`users.role_id`) plus extras
   `session:<id>`). This bends the "nothing about identity travels in the
   session" rule from the session design on purpose. The value is a
   _choice among roles the account holds_, never a grant. `actingAs`
-  (`auth/principal.ts`) re-checks it against the account's current roles on
+  (`modules/auth/principal.ts`) re-checks it against the account's current roles on
   every request, so a role taken away fails the next request with 401, as
   deactivation does. The session is then deleted, not just refused, so it
   does not linger until its TTL (logout itself would 401 on it). Login pins
@@ -458,7 +458,7 @@ An account holds a default role (`users.role_id`) plus extras
   them back over it.
 - **The last roles administrator** is guarded on `PATCH`, `DELETE` and the
   import commit alike, under one advisory lock (`ROLES_ADMIN_LOCK`,
-  `user-roles.ts`). Each path asks `rolesAdminExists` before and after its
+  `modules/auth/user-roles.ts`). Each path asks `rolesAdminExists` before and after its
   write and refuses only when the write removed the last one. An
   installation that already has none is not frozen. The lock is what stops
   two administrators removing each other at once.
@@ -474,7 +474,7 @@ An account holds a default role (`users.role_id`) plus extras
 
 ## D17 — A photo an employee sends waits in its own table until an admin approves it
 
-(owner, 2026-12-07; docs/plans/employee-self-photo-upload.md)
+(owner, 2026-12-07)
 
 - **The official photo is still `employees.photo_file_name`, and only approval
   writes it.** A photo sent from the phone lands in
@@ -488,7 +488,7 @@ An account holds a default role (`users.role_id`) plus extras
   and rejected rows stay as the trail; rejected, replaced and withdrawn files
   are deleted.
 - **The same checks as the admin upload, plus the bytes**: `checkPhotoFile`
-  (`photo-submissions.ts`) refuses a wrong type or size, and a file whose magic
+  (`modules/notice/photos.ts`) refuses a wrong type or size, and a file whose magic
   bytes are not an image, before anything is written. The stored name is
   generated, as D7.
 - **The grant decides, never the NIK.** `/v1/employees/photo-submissions` and
@@ -502,7 +502,7 @@ An account holds a default role (`users.role_id`) plus extras
 - **Approval locks the employee row** (`FOR UPDATE`), writes the official
   column, deletes the replaced official file after the commit, then announces
   `photo-approved`. Rejection needs a reason (1–300, trimmed), deletes the file
-  and announces `photo-rejected`; both go through `notices/photo-decided.ts`
+  and announces `photo-rejected`; both go through `modules/notice/photo-decided.ts`
   and `announce`, so only a person with an active account is told.
 - **An admin's direct upload** (`POST /employees/:nik/photo`) is official at
   once and withdraws the person's pending submission and any rejection not yet

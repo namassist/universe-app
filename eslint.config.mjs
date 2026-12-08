@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
@@ -11,6 +12,97 @@ import prettier from "eslint-config-prettier/flat";
 // "apps/web" would become apps/web/apps/web in the second case and the plugin
 // would fail to find the App Router directory. An absolute path is stable.
 const WEB_ROOT = path.join(import.meta.dirname, "apps/web");
+
+// Every folder under src/modules, so a relative import between sibling modules
+// (`../master/index`) is caught without also catching `../db/index`.
+const MODULES = readdirSync(
+  path.join(import.meta.dirname, "apps/api/src/modules")
+).filter((name) => !name.includes("."));
+
+const MODULE_INTERNALS = [
+  {
+    group: ["**/modules/*/*", "!**/modules/*/service", "!**/modules/*/model"],
+    message:
+      "Import another module through its service.ts or model.ts, never its controller or internals (ADR-0011).",
+  },
+  {
+    regex: `^(\\.\\./)+(${MODULES.join("|")})/(?!service$|model$)`,
+    message:
+      "Import another module through its service.ts or model.ts, never its controller or internals (ADR-0011).",
+  },
+];
+
+// The controllers of each module (Elysia instances mounted by `app.ts`). Every
+// other file in a module is domain code, which must not import them.
+const MODULE_CONTROLLERS = {
+  allocation: ["index", "generate", "import", "priority", "actual"],
+  auth: ["index", "users", "roles", "me"],
+  "external-sources": [],
+  fingerprint: ["index", "monitoring-tap"],
+  fleet: ["index", "units", "unit-status"],
+  // `openapi` builds the document from the controllers, so it may import them.
+  integration: ["index", "clients", "openapi"],
+  master: ["index"],
+  mobile: ["index"],
+  muster: ["index", "devices", "display-content"],
+  notice: ["index", "photo-submissions"],
+  "operations-center": ["index"],
+  points: ["index"],
+  readiness: ["ingest-sync", "display", "scans"],
+  report: ["index", "dashboard"],
+  roster: ["index", "corrections", "employees"],
+  ticket: ["index", "printers", "id-card"],
+};
+
+function apiModuleBoundaries() {
+  const restrict = (patterns) => ({
+    rules: { "no-restricted-imports": ["error", { patterns }] },
+  });
+  return [
+    {
+      files: ["apps/api/src/**/*.ts"],
+      ignores: [
+        "apps/api/src/app.ts",
+        "apps/api/src/test/**",
+        "apps/api/src/**/*.test.ts",
+      ],
+      ...restrict(MODULE_INTERNALS),
+    },
+    // `plugins/` is covered by the block above: a module's service.ts or
+    // model.ts, never a controller or internal file. `libs/` is stricter:
+    // every file loads `libs/schemas.ts`, so a service.ts barrel (the module's
+    // whole logic) can close a load-order cycle through it. model.ts only.
+    {
+      files: ["apps/api/src/libs/**/*.ts"],
+      ignores: ["apps/api/src/libs/**/*.test.ts"],
+      ...restrict([
+        ...MODULE_INTERNALS,
+        {
+          group: ["**/modules/*/service"],
+          message:
+            "libs/ imports a module's model.ts only: a service.ts barrel can close a load-order cycle (ADR-0011).",
+        },
+      ]),
+    },
+    // Domain code of a module does not import the module's controllers.
+    ...Object.entries(MODULE_CONTROLLERS)
+      .filter(([, names]) => names.length)
+      .map(([module, names]) => ({
+        files: [`apps/api/src/modules/${module}/*.ts`],
+        ignores: names.map(
+          (name) => `apps/api/src/modules/${module}/${name}.ts`
+        ),
+        ...restrict([
+          ...MODULE_INTERNALS,
+          {
+            regex: `^\\./(${names.join("|")})$`,
+            message:
+              "Domain code does not import a controller of its own module; move what it needs into the module's service.ts or model.ts (ADR-0011).",
+          },
+        ]),
+      })),
+  ];
+}
 
 /**
  * One flat config for the whole monorepo. ESLint 9 walks up from each file to
@@ -28,7 +120,7 @@ export default defineConfig([
     "**/next-env.d.ts",
     // Drizzle-generated SQL + snapshot metadata — never hand-edited.
     "apps/api/drizzle/**",
-    // Agent workflow and skills vendored from upstream (ECC, elysiajs) —
+    // Agent config and skills vendored from upstream (elysiajs) —
     // markdown and upstream examples, not linted as project code.
     ".claude/**",
     ".agents/**",
@@ -39,6 +131,22 @@ export default defineConfig([
     files: ["apps/api/**/*.ts", "packages/**/*.ts"],
     extends: [tseslint.configs.recommended],
   },
+
+  // Feature-module boundaries in the API (ADR-0011). `no-restricted-imports`
+  // keeps only the *last* matching block's options, so each block below lists
+  // every pattern that applies to its files.
+  //
+  //  1. A module is imported through its `service.ts` or `model.ts`, never its
+  //     controller (`index.ts`, or a second controller such as
+  //     `integration/clients.ts`) and never a file deeper in it. `app.ts`
+  //     composes the controllers, and cross-feature tests under `src/test`
+  //     build the whole app and any test may mount a controller to drive it,
+  //     so those are exempt.
+  //  2. Domain code (a module file that is not a controller) does not import
+  //     a controller of its own module, so dependencies run from the
+  //     controller to the logic and never back. `MODULE_CONTROLLERS` lists the
+  //     controllers; add a new one there when a module gets another.
+  ...apiModuleBoundaries(),
 
   // Next.js web app.
   {

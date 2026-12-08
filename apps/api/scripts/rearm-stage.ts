@@ -24,11 +24,11 @@
 
 import { and, eq } from "drizzle-orm";
 
-import { db } from "../src/db";
+import { db } from "../src/db/index";
 import { timelineStages } from "../src/db/schema";
 import { env } from "../src/env";
-import { redis } from "../src/redis";
-import { localDate } from "../src/scheduler";
+import { redis } from "../src/libs/redis";
+import { localDate } from "../src/modules/muster/service";
 
 if (env.NODE_ENV === "production") {
   console.error("tidak untuk production.");

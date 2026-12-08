@@ -429,7 +429,7 @@ export const deviceUnits = pgTable(
  * constraint is what makes a duplicate a 409 instead of a silent second card
  * on the wall.
  *
- * The reachability columns are written only by the prober (`prober.ts`) and
+ * The reachability columns are written only by the prober (`modules/fingerprint/prober.ts`) and
  * read by everything else; no request path ever opens a socket to a machine.
  */
 /**
@@ -1236,7 +1236,7 @@ export const employees = pgTable(
     /* When an admin last changed the record — the form (skills included), the
        photo, or an import that changed the row. Set by those writers, not by
        `$onUpdate`: the system's own status flips for an induction hold
-       (`induction-hold.ts`) are not an edit, and must not reshuffle the
+       (`modules/allocation/induction-hold.ts`) are not an edit, and must not reshuffle the
        register, which reads most recently edited first (owner, 2026-12-02).
        Rows older than the column carry the migration's time, so the list
        breaks the tie on `created_at`. */
@@ -1256,7 +1256,7 @@ export const employees = pgTable(
 
 /**
  * A profile photo an employee sent from the phone, waiting for an admin to
- * check it against the SOP (docs/plans/employee-self-photo-upload.md).
+ * check it against the SOP (D17 in apps/api/docs/design.md).
  *
  * Kept apart from `employees.photo_file_name` on purpose: that column is what
  * every wall, the ID card and the integration API read, so a photo that has
@@ -1448,7 +1448,7 @@ export const rosterDays = pgTable(
  * Kept as its own row rather than as an edit to `roster_days`, because the
  * mirror reconciles: it would put `N` back on its next pull. The correction is
  * written into the day in force *and* laid over every pull that covers its
- * date (`roster-sync.ts`), so every reader of `roster_days` — the board, the
+ * date (`modules/roster/sync.ts`), so every reader of `roster_days` — the board, the
  * slip, the walls — sees it without knowing it exists.
  *
  * `from_code` is what was in force when the correction was made, null where
@@ -1532,7 +1532,7 @@ export const inductionHolds = pgTable(
  * Settled, not derived on read, because the audit it is scored from reads the
  * PLAN and the register *as they stand now*: a leaderboard computed on every
  * request would rescore last month whenever somebody edits the PLAN. So a
- * shift is scored once, when the next one starts (`points-settle.ts`), and
+ * shift is scored once, when the next one starts (`modules/points/service.ts`), and
  * what it was is kept here.
  *
  * Every rostered operator in the shift's pool gets a row, zero or negative
@@ -2057,7 +2057,7 @@ export const ftwReadings = pgTable(
      * savera's own category, as its insight row read at this pull.
      *
      * `sleep_category` above is worked out here from savera's rules
-     * (`ftw-rules.ts`), because savera's row can lag its own rules by an hour.
+     * (`modules/readiness/ftw-rules.ts`), because savera's row can lag its own rules by an hour.
      * This keeps savera's word beside ours so a disagreement stays visible
      * rather than being overwritten — and it is what `sleep_category` falls
      * back to on a pass where the rules could not be read.

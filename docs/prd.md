@@ -480,7 +480,7 @@ fill the gap from the spare pool.
   rows belonged to nobody in `employees` (187 of 714 on 2026-09-16) — read by
   no screen that decides anything, but listed raw by Monitoring FTW and its
   export. The pull drops them before writing, the same rule the booth pull
-  applies to taps (`registered-niks.ts`, one definition for both), and counts
+  applies to taps (`modules/roster/registered-niks.ts`, one definition for both), and counts
   them under `skipped`. Any employee counts whatever their status. Somebody
   added to the register later is picked up by the next pass while their date
   is still in the pull window (today and yesterday); older days are not
@@ -597,7 +597,7 @@ fill the gap from the spare pool.
 ### The pass rule — shipped
 
 - **May this person take a unit on this shift?** One named, tested function
-  (`readiness.ts`), not a `where` clause inlined at the single place that
+  (`modules/readiness/model.ts`), not a `where` clause inlined at the single place that
   needs it today. FTW passes when the decision is `FTW aman` **and** the sleep
   category is `Dapat Bekerja`; the fingerprint passes when the first IN tap is
   **strictly before** that shift's `finger-in` deadline, read from the master
@@ -770,7 +770,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   and the dashboard. A night worker going home at 05:45 is not rostered `D`
   that date, so their tap stays an OUT too.
 - **One rule for the slip and the board.** `deriveDate` (the reading) and
-  `firstTapOf` (the slip) both ask `outIsArrival` in `arrival-window.ts`.
+  `firstTapOf` (the slip) both ask `outIsArrival` in `modules/readiness/arrival-window.ts`.
   This reverses the 2026-09-15 rule that an OUT the pull recorded is never an
   arrival, but only inside the muster window and only for those rostered to
   it. A late OUT is still judged `late`, so the wider window seats nobody
@@ -856,7 +856,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   the timeline still calls current until 16:00. Noon is also the boundary the
   application already splits the day on everywhere else: `first_in_at` against
   `first_in_pm_at`, the FTW upload shift, and the plan board's crew table. The
-  two live side by side in `current-shift.ts` as `currentShift` and
+  two live side by side in `modules/muster/current-shift.ts` as `currentShift` and
   `deskShift`. Between 12:00 and the night `shift-start` they disagree on
   purpose, and the dashboard says which one it used.
 
@@ -914,7 +914,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   the dashboard is simply not where it is reported.
 - **The FTW section counts who _owes_ a filing, not who is on shift** (owner,
   2026-09-18). The same narrowing the fit-to-work wall has always applied, and
-  now from the same definition: `ftw-obliged.ts` holds the rule once, as a
+  now from the same definition: `modules/readiness/ftw-obliged.ts` holds the rule once, as a
   `where` the dashboard drops into its aggregate and as the set the wall, the
   ingest list and the ticket already asked for. On 2026-09-18 the card read
   "belum lapor 84" where 10 was the answer — of the other 74, seventy-two hold
@@ -985,7 +985,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   **Every operator the shift has lands in exactly one ratio bucket**
   (2026-10-09 trial, when 61 who had tapped in vanished). No tap: _Belum
   finger_. Tapped and owing no FTW — by the FTW cards' own rule
-  (`ftw-obliged.ts`), so a digger, dozer or small excavator whose units ask for
+  (`modules/readiness/ftw-obliged.ts`), so a digger, dozer or small excavator whose units ask for
   none — or tapped with a passing filing: _Siap kerja_. Tapped, owing a filing,
   and none passing or none sent: _Tidak lolos FTW_. A standby employee (an
   induction hold included) is not on the ratio, as the engine gives them no
@@ -1133,7 +1133,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   column stopped being empty is exactly the accident it exists to prevent.
 - **The cost that remains, accepted knowingly.** An active unit the import
   never names is not allocated and is not reported idle either — it goes quiet
-  rather than loudly empty. This is the failure `allocation.ts` was rewritten
+  rather than loudly empty. This is the failure `modules/allocation/allocation.ts` was rewritten
   to escape once before, when a PLAN-driven board hid nine of fifteen units.
   What answers it is the no-fleet entry: the units are listed, in Fleet
   Setting, where someone deciding formations is already looking.
@@ -1209,8 +1209,8 @@ until someone pressed Sync at 07:07 — although they were on time.
   seats stayed at 269 of 281. Vinsensius did not reach EX4011: Simon Bota
   holds the same class and tapped first. Counted across types instead, six
   rear dumps would have reshuffled on cross-type rank alone.
-- Code: `spare-class.ts` (`simperClasses`, `classIn`), used by `allocation.ts`
-  and `plan-generate.ts`.
+- Code: `modules/allocation/spare-class.ts` (`simperClasses`, `classIn`), used by `modules/allocation/allocation.ts`
+  and `modules/allocation/plan-generate.ts`.
 
 ### The board's audit table — shipped
 
@@ -1572,7 +1572,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   before that time arrives.** Moving a gate the muster has already passed
   rewrites what everyone was judged against, and the people it judged have
   already tapped. The Timeline menu now refuses such an edit
-  (`timeline-edit.ts`, `editRefused`).
+  (`modules/roster/timeline-edit.ts`, `editRefused`).
 - **"Already passed" is about the running muster, not the clock.** An admin
   preparing tomorrow's 05:00 stage at 20:00 is doing ordinary work, and a rule
   reading "05:00 has gone by today" would refuse them; a night stage keeps its
@@ -1630,7 +1630,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   date. The browser schedules against `playAt - servedAt` less the time the
   response has been in hand, so the sound lands on the second at any clock
   offset, and plays a given `id` once for the life of the page. The rule is
-  pure and tested without a database (`sound-cue.ts`).
+  pure and tested without a database (`modules/muster/sound-cue.ts`).
 - **A cue whose own instant has passed is never played**, and one more than
   fifteen minutes out is not carried yet — the screen will be told again,
   several times, before it matters. "Passed" is about the sound, not the
@@ -1958,14 +1958,13 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   no longer working who is OFF today read `off` and "back on Thursday";
   only `status` can say they no longer work here. Clients treat a value they
   do not know as not `aktif`, the register's own rule.
-- **The list for scanning offline** (2026-12-02, asked by mobile,
-  `docs/handover/backend-offline-scan*.md`). The pit has no signal for a
+- **The list for scanning offline** (2026-12-02, asked by mobile). The pit has no signal for a
   whole shift, so the Pengawas's phone keeps every card it may open and reads
   them there. `GET /v1/id-card/` returns `{ generatedAt, cards }`: each card
   exactly what `GET /v1/id-card/:nik` answers, for everybody that route would
   open — the same menu, the same scope, people off, on leave, standby or
   `nonaktif` included — in NIK order. Both routes are one assembly
-  (`id-cards.ts`), so the list cannot say of anybody what the scan would not,
+  (`modules/ticket/cards.ts`), so the list cannot say of anybody what the scan would not,
   and it reads seats, taps and the board once per shift rather than once per
   person: the whole register (2,759 people) in about 150 ms, 1.5 MB of JSON
   and about 110 KB gzipped. A weak `ETag` hashes the cards alone, never
@@ -2028,7 +2027,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     before narrowing, and the choice resets when date, shift or department
     changes.
   - **Induction Operators** (owner, 2026-10-30): everyone on standby for
-    today's induction, the first day back from leave (`induction-hold.ts`).
+    today's induction, the first day back from leave (`modules/allocation/induction-hold.ts`).
     The rule is the employee register's _Standby · Induksi_ badge (an open
     hold, on someone still `standby`), narrowed to holds for today. An
     admin who set them back to `aktif` drops off the list. The badge also
@@ -2048,7 +2047,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     from the morning board on; the sheet is pulled between about 06:00 and
     10:00.
 - **The per-shift reports are built on the board's audit lines**
-  (`board-audit.ts`), the same lines the Actual tab's audit table shows, extracted from that route so a sheet and the
+  (`modules/allocation/board-audit.ts`), the same lines the Actual tab's audit table shows, extracted from that route so a sheet and the
   screen cannot name a different outcome for one operator. The readiness
   columns are therefore read as they stand now, not as the engine saw them.
 - **A board that was never generated is said, not shown as empty.** The three
@@ -2086,9 +2085,9 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   `superadmin` has it (`manage`) by reconciliation. Read-only.
   A period of points per operator, ranked, on one board per unit type plus
   an _All units_ board.
-- **Points are scored from the board's audit lines** (`board-audit.ts`), the
+- **Points are scored from the board's audit lines** (`modules/allocation/board-audit.ts`), the
   same lines as the audit table and the per-shift reports, so the three never
-  name a different outcome for one operator. Scoring is `points-rules.ts`;
+  name a different outcome for one operator. Scoring is `modules/points/rules.ts`;
   the values are `POINTS` in `@universe/contracts` (`points.ts`).
 
   | Outcome       | When                                                    | Points                                         | Streak |
@@ -2124,7 +2123,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   Their streak is one run per person, not per type.
 - **Settled once, onto a ledger** (`operator_points`, one row per date ×
   shift × employee). A shift is settled when the next one starts
-  (`shift-start` in `scheduler.ts`, `previousShift`): the day shift at the
+  (`shift-start` in `modules/muster/scheduler.ts`, `previousShift`): the day shift at the
   night's start, a night at the next day's start, filed under the date it
   began. By then manual placements and late FTW uploads have landed. Each row
   keeps the department, NIK, name and unit as they stood, so a later PLAN edit,
@@ -2419,7 +2418,7 @@ runs intermittently.
   to the slips. No `ping` on the server leaves a printer unchecked rather than
   calling it dead.
 - **A booth's health** is one verdict, computed in the API
-  (`fingerprint-health.ts`) and shown the same on the registry page and the
+  (`modules/fingerprint/model.ts`) and shown the same on the registry page and the
   wall: **Siap** (machine and printer both answer), **Offline** (machine
   down), **Printer mati** (printer down), **Printer nonaktif** (printer
   switched off in the registry — tickets are never sent to it) and **Tanpa
@@ -2606,7 +2605,7 @@ fleet, unit, bus, area — are filled only for a person who has a unit
 
 - **FTW passes only on `FTW aman` and `Dapat Bekerja` together** (≥ 330 minutes
   of sleep, the category savera assigns), uploaded before `ftw-deadline`. This
-  is the rule `readiness.ts` already enforces; unchanged.
+  is the rule `modules/readiness/model.ts` already enforces; unchanged.
 - **The attendance time is always the person's first tap of the shift.** That is
   why a spare taps twice.
 - **A second tap prints again only when something on the slip changed for the
@@ -2919,7 +2918,7 @@ and bus on the right.
 
 ### Open questions
 
-- **Nakula is no longer read** (owner, 2026-09-14). `derive.ts` writes
+- **Nakula is no longer read** (owner, 2026-09-14). `modules/readiness/derive-readings.ts` writes
   `finger_readings` directly, the finger-ingest stage only listens, and the
   manual Sync button rebuilds from the taps we hold. The comparison tab and the
   shadow table went with the parallel run they belonged to.
@@ -2936,7 +2935,7 @@ and bus on the right.
   hears two machines of sixteen, raw taps are the only place a tap outside the
   scheduled window is visible. When the fleet is fully paired, the tab goes and
   the Excel export moves to Attendance. `device_taps` itself stays either way —
-  `derive.ts` reads it to build `finger_readings`.
+  `modules/readiness/derive-readings.ts` reads it to build `finger_readings`.
 
 ## Operations Center — shipped
 
@@ -3143,7 +3142,7 @@ already handed in, and that is accepted.
     slip is, and shows "SPARE, menunggu finger kedua" until then. A person
     with no seat on the board reads what their slip reads.
 - **Status FTW hari ini**, plus history: verdict, category and upload time,
-  judged by `readiness.ts`. Late reads `late`, not `fail`.
+  judged by `modules/readiness/model.ts`. Late reads `late`, not `fail`.
 - **Jadwal roster saya**: the month's codes from the document in force.
 - **Riwayat kehadiran**: first IN per shift, and whether it beat `finger-in`.
 - **Riwayat unit**: past seats from stored boards and slips.
@@ -3187,7 +3186,7 @@ Only a role with `employees` + `manage` could put a photo on an employee, so
 the admin carried every one of the ~2000. An employee now sends their own from
 the phone, and an admin looks at it before it is official: the SOP names no
 fixed criteria, so the check is only that the photo is not odd and is really
-that person. Plan: `docs/plans/employee-self-photo-upload.md`.
+that person. Decision: D17 in `apps/api/docs/design.md`.
 
 - **A submission is not the photo.** `employees.photo_file_name` is what the
   walls, the ID card, the leaderboard, `/v1/me/photo` and the integration API
@@ -3239,10 +3238,10 @@ that person. Plan: `docs/plans/employee-self-photo-upload.md`.
   has no fixed criteria, so the admin only looks that the photo is not odd and
   is really that person (owner, 2026-12-07). Approving needs nothing more;
   rejecting needs the reason.
-- Code: `photo-submissions.ts`, `routes/photo-submissions.ts`, the `/photo`
-  routes in `routes/me.ts`, `notices/photo-decided.ts`. Web:
+- Code: `modules/notice/photos.ts`, `modules/notice/photo-submissions.ts`, the `/photo`
+  routes in `modules/auth/me.ts`, `modules/notice/photo-decided.ts`. Web:
   `employee-photo-review.tsx`, `photo-review-rules.ts`. Tests:
-  `routes/photo-submissions.test.ts`, `push-text.test.ts`, web
+  `modules/notice/test/photo-submissions.test.ts`, `modules/notice/test/push-text.test.ts`, web
   `photo-review-rules.test.ts`.
 - Not built, on purpose: a rate limit on `POST /v1/me/photo` (the one-waiting
   rule already bounds the queue and the disk), and an image-content check (the
@@ -3546,8 +3545,7 @@ lists, manage changes).
   its file cannot be restored.
 - **Not checked by the server: the signature.** An APK signed with another
   key (a debug build, a lost keystore) uploads fine and then fails to install
-  over the app. The app checks this before calling the installer
-  (`docs/handover/backend-app-update.md`).
+  over the app. The app checks this before calling the installer.
 - **Google Play Protect asks first.** Before a sideloaded APK installs,
   Android shows "App scan recommended". The operator has to choose _More
   details → Install without scanning_. Nothing in UNIVERSE can skip this, so
@@ -3567,7 +3565,7 @@ lists, manage changes).
   reach FCM and APNs.
 - **The client address must survive the tunnel.** Behind cloudflared, Caddy
   sees every request coming from cloudflared, and `X-Forwarded-For`'s last
-  entry (`ops/client-ip.ts`) would be that one address. The Operations
+  entry (`libs/client-ip.ts`) would be that one address. The Operations
   Center lockout would then lock everyone out at once, and the integration
   allow-list would admit everyone. So Caddy has two listeners, each writing
   `X-Forwarded-For` itself: the site one writes the peer, and the tunnel

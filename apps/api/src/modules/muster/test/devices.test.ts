@@ -1,0 +1,1104 @@
+/**
+ * The display registry's newer half: how long a screen dwells on one subject,
+ * and which formations it is pointed at.
+ *
+ * The pairing and heartbeat halves are exercised through the display routes;
+ * what is pinned here is the fleet-pick contract, because its rules are the
+ * kind that fail silently — a pick stored on a screen that will never read it
+ * looks configured and does nothing.
+ *
+ *   bun --env-file=.env test src/modules/muster/test/devices.test.ts
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { Elysia } from "elysia";
+import { eq, inArray } from "drizzle-orm";
+
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import {
+  SPARE_DEVICE_ID,
+  SPARE_DEVICE_NAME,
+  SUPPORT_DEVICE_ID,
+  SUPPORT_DEVICE_NAME,
+} from "@universe/contracts";
+import { redis } from "../../../libs/redis";
+import { devicesRoutes, effectiveRunTexts } from "../devices";
+import { deviceUnitScope } from "../../allocation/actual";
+
+const app = new Elysia().use(devicesRoutes);
+const uid = () => crypto.randomUUID().slice(0, 8);
+const tag = `ZZ Display ${uid()}`;
+
+const made = {
+  users: [] as string[],
+  roles: [] as string[],
+  devices: [] as string[],
+  fleets: [] as string[],
+  units: [] as string[],
+  areas: [] as string[],
+  catalogues: [] as {
+    table: "unitClasses" | "unitTypes" | "unitModels" | "unitBrands";
+    id: string;
+  }[],
+};
+
+/**
+ * Five formations of this suite's own.
+ *
+ * Borrowing whatever the dev database happened to hold was a mistake: these
+ * tests are about how many formations a screen may carry, and the answer
+ * changed the day somebody disbanded a fleet — a failure that says nothing
+ * about the code under test.
+ */
+async function makeFleets(count: number): Promise<string[]> {
+  const [cls] = await db
+    .insert(schema.unitClasses)
+    .values({ name: `${tag} CLASS` })
+    .returning({ id: schema.unitClasses.id });
+  const [typ] = await db
+    .insert(schema.unitTypes)
+    .values({ name: `${tag} TYPE` })
+    .returning({ id: schema.unitTypes.id });
+  const [mdl] = await db
+    .insert(schema.unitModels)
+    .values({ name: `${tag} MODEL` })
+    .returning({ id: schema.unitModels.id });
+  const [brd] = await db
+    .insert(schema.unitBrands)
+    .values({ name: `${tag} BRAND` })
+    .returning({ id: schema.unitBrands.id });
+  made.catalogues.push(
+    { table: "unitClasses", id: cls!.id },
+    { table: "unitTypes", id: typ!.id },
+    { table: "unitModels", id: mdl!.id },
+    { table: "unitBrands", id: brd!.id }
+  );
+  const ids: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const [unit] = await db
+      .insert(schema.units)
+      .values({
+        code: `ZZF${uid().toUpperCase()}`,
+        classId: cls!.id,
+        typeId: typ!.id,
+        modelId: mdl!.id,
+        brandId: brd!.id,
+      })
+      .returning({ id: schema.units.id });
+    made.units.push(unit!.id);
+    const [fleet] = await db
+      .insert(schema.fleets)
+      .values({ leaderUnitId: unit!.id })
+      .returning({ id: schema.fleets.id });
+    made.fleets.push(fleet!.id);
+    ids.push(fleet!.id);
+  }
+  return ids;
+}
+
+/** The ids the layout tests pick from — created once, in beforeAll. */
+let fixtureFleets: string[] = [];
+let admin: { cookie: string };
+
+const send = (method: string, path: string, cookie?: string, body?: unknown) =>
+  app.handle(
+    new Request(`http://localhost${path}`, {
+      method,
+      headers: {
+        ...(cookie ? { cookie } : {}),
+        ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    })
+  );
+
+/** A device id nothing else in the dev database will collide with. */
+const newId = () => {
+  const id = `ZZD${uid().toUpperCase()}`;
+  made.devices.push(id);
+  return id;
+};
+
+beforeAll(async () => {
+  if (redis.status === "end") await redis.connect();
+  const [role] = await db
+    .insert(schema.roles)
+    .values({ slug: `zz-disp-${uid()}`, name: tag, scope: "all" })
+    .returning({ id: schema.roles.id });
+  made.roles.push(role!.id);
+  await db.insert(schema.rolePermissions).values([
+    { roleId: role!.id, menuSlug: "display-fleet", mode: "manage" },
+    { roleId: role!.id, menuSlug: "display-fitwork", mode: "manage" },
+  ]);
+  const [user] = await db
+    .insert(schema.users)
+    .values({
+      email: `zz-${uid()}@uji.local`,
+      name: tag,
+      passwordHash: "x",
+      roleId: role!.id,
+      mustChangePassword: false,
+    })
+    .returning({ id: schema.users.id });
+  made.users.push(user!.id);
+  const session = await createSession("user", user!.id, "cookie");
+  admin = { cookie: `${SESSION_COOKIE}=${session.id}` };
+
+  fixtureFleets = await makeFleets(5);
+});
+
+afterAll(async () => {
+  // Devices first: `device_fleets` cascades from both sides, so the picks go
+  // with whichever end is deleted, but the fleets must outlive nothing.
+  if (made.devices.length)
+    await db
+      .delete(schema.devices)
+      .where(inArray(schema.devices.id, made.devices));
+  if (made.users.length)
+    await db.delete(schema.users).where(inArray(schema.users.id, made.users));
+  if (made.roles.length)
+    await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
+  if (made.fleets.length)
+    await db
+      .delete(schema.fleets)
+      .where(inArray(schema.fleets.id, made.fleets));
+  if (made.units.length)
+    await db.delete(schema.units).where(inArray(schema.units.id, made.units));
+  for (const { table, id } of made.catalogues)
+    await db.delete(schema[table]).where(eq(schema[table].id, id));
+});
+
+describe("the support wall exists on its own and stays fixed", () => {
+  test("listing brings it into being, once", async () => {
+    /* Part of the product rather than something somebody set up: the yard
+       always has support units, so the screen for them is there the first time
+       anybody opens the menu. */
+    const first = await send("GET", "/devices?kind=fleet", admin.cookie);
+    expect(first.status).toBe(200);
+    const rows = (await first.json()) as { id: string; name: string }[];
+    const support = rows.find((r) => r.id === SUPPORT_DEVICE_ID);
+    expect(support?.name).toBe(SUPPORT_DEVICE_NAME);
+
+    // A second call must not clobber a dwell somebody has since set.
+    await send("PATCH", `/devices/${SUPPORT_DEVICE_ID}`, admin.cookie, {
+      rotateSeconds: 45,
+    });
+    await send("GET", "/devices?kind=fleet", admin.cookie);
+    const again = (await (
+      await send("GET", "/devices?kind=fleet", admin.cookie)
+    ).json()) as { id: string; rotateSeconds: number }[];
+    expect(again.find((r) => r.id === SUPPORT_DEVICE_ID)?.rotateSeconds).toBe(
+      45
+    );
+  });
+
+  test("its dwell is editable and everything else is refused", async () => {
+    const ok = await send(
+      "PATCH",
+      `/devices/${SUPPORT_DEVICE_ID}`,
+      admin.cookie,
+      {
+        rotateSeconds: 20,
+      }
+    );
+    expect(ok.status).toBe(200);
+
+    for (const body of [
+      { name: "Bukan Support" },
+      { layout: "monitor-2" },
+      { fleetIds: [crypto.randomUUID()] },
+    ]) {
+      const refused = await send(
+        "PATCH",
+        `/devices/${SUPPORT_DEVICE_ID}`,
+        admin.cookie,
+        body
+      );
+      /* Refused rather than ignored: what this screen shows is decided by
+         which screen it is, so there is no version of the request that could
+         have been meant. */
+      expect(refused.status).toBe(422);
+      expect(await refused.json()).toMatchObject({ code: "device_locked" });
+    }
+  });
+
+  test("it cannot be deleted, and its id cannot be taken", async () => {
+    const gone = await send(
+      "DELETE",
+      `/devices/${SUPPORT_DEVICE_ID}`,
+      admin.cookie
+    );
+    expect(gone.status).toBe(422);
+
+    const taken = await send("POST", "/devices", admin.cookie, {
+      id: SUPPORT_DEVICE_ID,
+      name: "Palsu",
+      kind: "fleet",
+    });
+    expect(taken.status).toBe(422);
+    expect(await taken.json()).toMatchObject({ code: "reserved_id" });
+  });
+});
+
+describe("the spare wall exists on its own and stays fixed, like support", () => {
+  test("listing brings it into being, once", async () => {
+    /* Part of the product rather than something somebody set up: the yard
+       always has support units, so the screen for them is there the first time
+       anybody opens the menu. */
+    const first = await send("GET", "/devices?kind=fleet", admin.cookie);
+    expect(first.status).toBe(200);
+    const rows = (await first.json()) as { id: string; name: string }[];
+    const spareWall = rows.find((r) => r.id === SPARE_DEVICE_ID);
+    expect(spareWall?.name).toBe(SPARE_DEVICE_NAME);
+
+    // A second call must not clobber a dwell somebody has since set.
+    await send("PATCH", `/devices/${SPARE_DEVICE_ID}`, admin.cookie, {
+      rotateSeconds: 45,
+    });
+    await send("GET", "/devices?kind=fleet", admin.cookie);
+    const again = (await (
+      await send("GET", "/devices?kind=fleet", admin.cookie)
+    ).json()) as { id: string; rotateSeconds: number }[];
+    expect(again.find((r) => r.id === SPARE_DEVICE_ID)?.rotateSeconds).toBe(45);
+  });
+
+  test("its dwell is editable and everything else is refused", async () => {
+    const ok = await send(
+      "PATCH",
+      `/devices/${SPARE_DEVICE_ID}`,
+      admin.cookie,
+      {
+        rotateSeconds: 20,
+      }
+    );
+    expect(ok.status).toBe(200);
+
+    for (const body of [
+      { name: "Bukan Spare" },
+      { layout: "monitor-2" },
+      { fleetIds: [crypto.randomUUID()] },
+    ]) {
+      const refused = await send(
+        "PATCH",
+        `/devices/${SPARE_DEVICE_ID}`,
+        admin.cookie,
+        body
+      );
+      /* Refused rather than ignored: what this screen shows is decided by
+         which screen it is, so there is no version of the request that could
+         have been meant. */
+      expect(refused.status).toBe(422);
+      expect(await refused.json()).toMatchObject({ code: "device_locked" });
+    }
+  });
+
+  test("it cannot be deleted, and its id cannot be taken", async () => {
+    const gone = await send(
+      "DELETE",
+      `/devices/${SPARE_DEVICE_ID}`,
+      admin.cookie
+    );
+    expect(gone.status).toBe(422);
+
+    const taken = await send("POST", "/devices", admin.cookie, {
+      id: SPARE_DEVICE_ID,
+      name: "Palsu",
+      kind: "fleet",
+    });
+    expect(taken.status).toBe(422);
+    expect(await taken.json()).toMatchObject({ code: "reserved_id" });
+  });
+});
+
+describe("how long a screen dwells", () => {
+  test("defaults to thirty seconds when the caller says nothing", async () => {
+    const res = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fleet",
+    });
+    expect(res.status).toBe(201);
+    expect(
+      ((await res.json()) as { rotateSeconds: number }).rotateSeconds
+    ).toBe(30);
+  });
+
+  test("takes the caller's own duration", async () => {
+    const id = newId();
+    await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      rotateSeconds: 45,
+    });
+    const res = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      rotateSeconds: 8,
+    });
+    expect(
+      ((await res.json()) as { rotateSeconds: number }).rotateSeconds
+    ).toBe(8);
+  });
+
+  test("refuses a duration nothing could be read at", async () => {
+    const res = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fleet",
+      rotateSeconds: 1,
+    });
+    expect(res.status).toBe(422);
+  });
+});
+
+describe("which formations a screen shows", () => {
+  test("starts unscoped, which means every fleet", async () => {
+    const res = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fleet",
+    });
+    expect(((await res.json()) as { fleetIds: string[] }).fleetIds).toEqual([]);
+  });
+
+  test("refuses a pick on a screen that is not a fleet wall", async () => {
+    // Storing it would leave a setting that looks configured and does nothing:
+    // no other kiosk reads `device_fleets`.
+    const res = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fitwork",
+      fleetIds: [crypto.randomUUID()],
+    });
+    expect(res.status).toBe(422);
+  });
+
+  test("refuses a fleet that no longer exists", async () => {
+    const res = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fleet",
+      fleetIds: [crypto.randomUUID()],
+    });
+    expect(res.status).toBe(422);
+    expect(((await res.json()) as { code: string }).code).toBe(
+      "fleet_not_found"
+    );
+  });
+
+  test("an empty list hands the screen back to every fleet", async () => {
+    const id = newId();
+    await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+    });
+    // Absent and empty are different on purpose: absent leaves the picks
+    // alone, empty is how a scoped screen is widened again.
+    const res = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      fleetIds: [],
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { fleetIds: string[] }).fleetIds).toEqual([]);
+    const rows = await db
+      .select()
+      .from(schema.deviceFleets)
+      .where(eq(schema.deviceFleets.deviceId, id));
+    expect(rows).toHaveLength(0);
+  });
+});
+
+describe("how a screen spends itself", () => {
+  test("is a slideshow unless the caller says otherwise", async () => {
+    // Every wall registered before the column existed is one, so the default
+    // has to be the behaviour they already have.
+    const res = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fleet",
+    });
+    expect(((await res.json()) as { layout: string }).layout).toBe("slideshow");
+  });
+
+  test("can be turned into a monitor and back", async () => {
+    const id = newId();
+    await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      layout: "monitor-2",
+    });
+    const back = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      layout: "slideshow",
+    });
+    expect(((await back.json()) as { layout: string }).layout).toBe(
+      "slideshow"
+    );
+  });
+
+  test("a patch about something else leaves a monitor a monitor", async () => {
+    // `t.UnionEnum` fills an omitted field with its first member, so a rename
+    // arrived carrying `layout: "slideshow"` and turned the wall back into one.
+    const id = newId();
+    await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      layout: "monitor-2",
+    });
+    const res = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      name: `${tag} renamed`,
+    });
+    expect(((await res.json()) as { layout: string }).layout).toBe("monitor-2");
+  });
+
+  test("can be a four-formation monitor", async () => {
+    // A control room sits close to its screen and wants the whole shift on
+    // it; the two-formation monitor stays for walls read from further away.
+    const id = newId();
+    const made = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      layout: "monitor-4",
+    });
+    expect(((await made.json()) as { layout: string }).layout).toBe(
+      "monitor-4"
+    );
+    const back = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      layout: "monitor-2",
+    });
+    expect(((await back.json()) as { layout: string }).layout).toBe(
+      "monitor-2"
+    );
+  });
+
+  test("the old unsized monitor value is refused", async () => {
+    const res = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fleet",
+      layout: "monitor",
+    });
+    expect(res.status).toBe(422);
+  });
+
+  test("takes more formations than fit one page", async () => {
+    // A monitor is not a smaller slideshow: it shows four at a time and pages
+    // through the rest, so nothing here is capped. The cap that used to live
+    // in this test was a misreading of the requirement.
+    const id = newId();
+    const res = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      layout: "monitor-2",
+      fleetIds: fixtureFleets,
+    });
+    expect(res.status).toBe(201);
+    expect(
+      ((await res.json()) as { fleetIds: string[] }).fleetIds
+    ).toHaveLength(5);
+  });
+
+  test("switching an existing screen to monitor keeps every pick", async () => {
+    // Layout and picks are independent: changing one must not silently drop
+    // the other, which is what a cap here would have done.
+    const id = newId();
+    await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      fleetIds: fixtureFleets,
+    });
+    const res = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      layout: "monitor-2",
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { layout: string; fleetIds: string[] };
+    expect(body.layout).toBe("monitor-2");
+    expect(body.fleetIds).toHaveLength(5);
+  });
+
+  test("stores the picks in the order they were given", async () => {
+    // Pick order is the quadrant a monitor draws a pit in, and the sequence a
+    // slideshow rotates through. Alphabetical would overrule both.
+    const picked = [fixtureFleets[2]!, fixtureFleets[0]!, fixtureFleets[1]!];
+    const id = newId();
+    const res = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      layout: "monitor-2",
+      fleetIds: picked,
+    });
+    expect(res.status).toBe(201);
+    const read = await send("GET", `/devices?kind=fleet`, admin.cookie);
+    const rows = (await read.json()) as { id: string; fleetIds: string[] }[];
+    expect(rows.find((r) => r.id === id)!.fleetIds).toEqual(picked);
+  });
+});
+
+describe("which card a fleet screen draws", () => {
+  type Row = { cardLayout: string; layout: string; name: string };
+
+  test("is the portrait overlay unless the caller says otherwise", async () => {
+    // The overlay is the card every wall already drew, so an existing screen
+    // must not change its look because the column arrived.
+    const res = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fleet",
+    });
+    expect(((await res.json()) as Row).cardLayout).toBe("overlay");
+  });
+
+  test("can be set to identity-first and back", async () => {
+    const id = newId();
+    const made = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      cardLayout: "identity",
+    });
+    expect(((await made.json()) as Row).cardLayout).toBe("identity");
+    const back = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      cardLayout: "overlay",
+    });
+    expect(((await back.json()) as Row).cardLayout).toBe("overlay");
+  });
+
+  test("a patch about something else leaves it alone", async () => {
+    // `t.UnionEnum` fills an omitted field with its first member; a rename
+    // must not quietly put an identity-first wall back on the overlay.
+    const id = newId();
+    await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+      cardLayout: "identity",
+    });
+    const res = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      name: `${tag} renamed`,
+    });
+    expect(((await res.json()) as Row).cardLayout).toBe("identity");
+  });
+
+  test("is editable on the built-in support wall", async () => {
+    // The support wall is fixed in what it shows, not in how a card looks.
+    try {
+      const res = await send(
+        "PATCH",
+        `/devices/${SUPPORT_DEVICE_ID}`,
+        admin.cookie,
+        { cardLayout: "identity" }
+      );
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as Row).cardLayout).toBe("identity");
+    } finally {
+      await send("PATCH", `/devices/${SUPPORT_DEVICE_ID}`, admin.cookie, {
+        cardLayout: "overlay",
+      });
+    }
+  });
+});
+
+/**
+ * How many rows a built-in wall's slide holds (owner, 2026-10-06): the six by
+ * two every wall drew, or six by three — eighteen cards a turn, for a yard
+ * whose support gear or spare crew would otherwise take many turns to show.
+ */
+describe("how many rows a built-in wall's slide holds", () => {
+  type Row = { slideGrid: string };
+
+  test("is two unless somebody chose three", async () => {
+    // Two rows is what every wall drew before the setting existed.
+    const fresh = await send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: tag,
+      kind: "fleet",
+    });
+    expect(((await fresh.json()) as Row).slideGrid).toBe("6x2");
+  });
+
+  for (const id of [SUPPORT_DEVICE_ID, SPARE_DEVICE_ID]) {
+    test(`${id} can be set to three rows and back`, async () => {
+      try {
+        const three = await send("PATCH", `/devices/${id}`, admin.cookie, {
+          slideGrid: "6x3",
+        });
+        expect(three.status).toBe(200);
+        expect(((await three.json()) as Row).slideGrid).toBe("6x3");
+
+        // A dwell change must not quietly put the wall back on two rows.
+        const dwell = await send("PATCH", `/devices/${id}`, admin.cookie, {
+          rotateSeconds: 25,
+        });
+        expect(((await dwell.json()) as Row).slideGrid).toBe("6x3");
+      } finally {
+        const back = await send("PATCH", `/devices/${id}`, admin.cookie, {
+          slideGrid: "6x2",
+        });
+        expect(((await back.json()) as Row).slideGrid).toBe("6x2");
+      }
+    });
+  }
+
+  test("a formation wall is refused three rows", async () => {
+    /* A formation holds at most eleven units, so a third row would be blank
+       on every turn — and shrink every card to make room for it. */
+    const id = newId();
+    await send("POST", "/devices", admin.cookie, {
+      id,
+      name: tag,
+      kind: "fleet",
+    });
+    const refused = await send("PATCH", `/devices/${id}`, admin.cookie, {
+      slideGrid: "6x3",
+    });
+    expect(refused.status).toBe(422);
+    expect(await refused.json()).toMatchObject({
+      code: "slide_grid_built_in_only",
+    });
+  });
+});
+
+/**
+ * What the ticker actually shows once hazards are rows rather than a sentence.
+ *
+ * Eight locations stored one a row is right for the ticket and for the admin
+ * who adds them; scrolled past one at a time it would be eight fragments, none
+ * of them saying what they are. So the wall gets the joined sentence, in the
+ * place the first of them held.
+ */
+describe("the running text a wall receives", () => {
+  const runTag = `ZZ ${crypto.randomUUID().slice(0, 8)}`;
+  const runRows: string[] = [];
+
+  const addText = async (
+    text: string,
+    kind: "hazard" | "safety" | "general"
+  ) => {
+    const [row] = await db
+      .insert(schema.runTexts)
+      .values({ text, color: "Oranye", kind })
+      .returning({ id: schema.runTexts.id });
+    runRows.push(row!.id);
+  };
+
+  afterAll(async () => {
+    if (runRows.length)
+      await db
+        .delete(schema.runTexts)
+        .where(inArray(schema.runTexts.id, runRows));
+  });
+
+  test("joins the hazards into one line and leaves the rest alone", async () => {
+    await addText(`${runTag} PIT`, "hazard");
+    await addText(`${runTag} pengumuman`, "general");
+    await addText(`${runTag} KASTURI ATAS`, "hazard");
+
+    const shown = (await effectiveRunTexts(null)).map((r) => r.text);
+    const ours = shown.filter((t) => t.includes(runTag));
+
+    expect(ours).toEqual([
+      `Lokasi berbahaya: ${runTag} PIT, ${runTag} KASTURI ATAS`,
+      `${runTag} pengumuman`,
+    ]);
+  });
+
+  /* The joined line sits where the first hazard was, so a location added last
+     does not jump ahead of an announcement that was already running. */
+  test("keeps the first hazard's place in the run", async () => {
+    const shown = (await effectiveRunTexts(null)).map((r) => r.text);
+    const joined = shown.findIndex((t) => t.startsWith("Lokasi berbahaya:"));
+    const notice = shown.findIndex((t) => t === `${runTag} pengumuman`);
+    expect(joined).toBeLessThan(notice);
+  });
+});
+
+/*
+ * Owner, 2026-11-05: a fleet wall may show units picked one by one instead of
+ * formations — only units in Fleet Setting, at least one, always a slideshow.
+ */
+describe("a wall pointed at units", () => {
+  type Device = {
+    id: string;
+    subject: "fleet" | "unit";
+    unitIds: string[];
+    fleetIds: string[];
+    layout: string;
+    slideGrid: string;
+  };
+  /** Leaders of this suite's formations: in Fleet Setting by being one. */
+  let leaders: string[] = [];
+  let support = "";
+  let noFleet = "";
+  let inactive = "";
+
+  async function unit(values: { fleetSupport?: boolean; active?: boolean }) {
+    const of = (table: (typeof made.catalogues)[number]["table"]) =>
+      made.catalogues.find((c) => c.table === table)!.id;
+    const [row] = await db
+      .insert(schema.units)
+      .values({
+        code: `ZZU${uid().toUpperCase()}`,
+        classId: of("unitClasses"),
+        typeId: of("unitTypes"),
+        modelId: of("unitModels"),
+        brandId: of("unitBrands"),
+        workArea: `${tag} AREA`,
+        ...values,
+      })
+      .returning({ id: schema.units.id });
+    made.units.push(row!.id);
+    return row!.id;
+  }
+
+  beforeAll(async () => {
+    const rows = await db
+      .select({ id: schema.fleets.id, leader: schema.fleets.leaderUnitId })
+      .from(schema.fleets)
+      .where(inArray(schema.fleets.id, fixtureFleets));
+    leaders = fixtureFleets.map((f) => rows.find((r) => r.id === f)!.leader!);
+    support = await unit({ fleetSupport: true });
+    noFleet = await unit({});
+    inactive = await unit({ fleetSupport: true, active: false });
+  });
+
+  const create = (body: Record<string, unknown>) =>
+    send("POST", "/devices", admin.cookie, {
+      id: newId(),
+      name: `${tag} unit wall`,
+      kind: "fleet",
+      ...body,
+    });
+
+  test("a new wall is about formations unless told otherwise", async () => {
+    const res = await create({});
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ subject: "fleet", unitIds: [] });
+  });
+
+  test("keeps the picked units in the order given, from formations and support", async () => {
+    const res = await create({
+      subject: "unit",
+      unitIds: [support, leaders[2], leaders[0]],
+    });
+    expect(res.status).toBe(201);
+    const made = (await res.json()) as Device;
+    expect(made.subject).toBe("unit");
+    expect(made.unitIds).toEqual([support, leaders[2]!, leaders[0]!]);
+
+    const listed = (await (
+      await send("GET", "/devices?kind=fleet", admin.cookie)
+    ).json()) as Device[];
+    expect(listed.find((d) => d.id === made.id)?.unitIds).toEqual([
+      support,
+      leaders[2]!,
+      leaders[0]!,
+    ]);
+  });
+
+  test("needs at least one unit", async () => {
+    const res = await create({ subject: "unit", unitIds: [] });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: "units_required" });
+    expect((await create({ subject: "unit" })).status).toBe(422);
+  });
+
+  test("refuses a unit outside Fleet Setting, inactive, or unknown", async () => {
+    for (const stray of [noFleet, inactive, crypto.randomUUID()]) {
+      const res = await create({
+        subject: "unit",
+        unitIds: [leaders[0], stray],
+      });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({
+        code: "unit_not_in_fleet_setting",
+      });
+    }
+  });
+
+  test("a refused wall is not created", async () => {
+    const id = newId();
+    const res = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: `${tag} unit wall`,
+      kind: "fleet",
+      subject: "unit",
+      unitIds: [noFleet],
+    });
+    expect(res.status).toBe(422);
+    const [row] = await db
+      .select({ id: schema.devices.id })
+      .from(schema.devices)
+      .where(eq(schema.devices.id, id));
+    expect(row).toBeUndefined();
+  });
+
+  test("fleets on a unit wall, or units on a fleet wall, are refused", async () => {
+    const mixed = await create({
+      subject: "unit",
+      unitIds: [leaders[0]],
+      fleetIds: [fixtureFleets[0]],
+    });
+    expect(mixed.status).toBe(422);
+    expect(await mixed.json()).toMatchObject({ code: "subject_mismatch" });
+
+    const units = await create({ unitIds: [leaders[0]] });
+    expect(units.status).toBe(422);
+    expect(await units.json()).toMatchObject({ code: "subject_mismatch" });
+  });
+
+  test("is always a slideshow", async () => {
+    const res = await create({
+      subject: "unit",
+      unitIds: [leaders[0]],
+      layout: "monitor-2",
+    });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({
+      code: "unit_wall_slideshow_only",
+    });
+
+    const wall = (await (
+      await create({ subject: "unit", unitIds: [leaders[0]] })
+    ).json()) as Device;
+    const patched = await send("PATCH", `/devices/${wall.id}`, admin.cookie, {
+      layout: "monitor-4",
+    });
+    expect(patched.status).toBe(422);
+    expect(await patched.json()).toMatchObject({
+      code: "unit_wall_slideshow_only",
+    });
+  });
+
+  test("may take three rows, which a formation wall may not", async () => {
+    const created = await create({
+      subject: "unit",
+      unitIds: [leaders[0]],
+      slideGrid: "6x3",
+    });
+    expect(created.status).toBe(201);
+    expect(await created.json()).toMatchObject({ slideGrid: "6x3" });
+
+    const formation = await create({ slideGrid: "6x3" });
+    expect(formation.status).toBe(422);
+    expect(await formation.json()).toMatchObject({
+      code: "slide_grid_built_in_only",
+    });
+  });
+
+  test("switching what a wall is about clears the other picks", async () => {
+    const wall = (await (
+      await create({ fleetIds: [fixtureFleets[1], fixtureFleets[0]] })
+    ).json()) as Device;
+
+    const toUnits = await send("PATCH", `/devices/${wall.id}`, admin.cookie, {
+      subject: "unit",
+      unitIds: [leaders[3]],
+    });
+    expect(toUnits.status).toBe(200);
+    expect(await toUnits.json()).toMatchObject({
+      subject: "unit",
+      unitIds: [leaders[3]],
+      fleetIds: [],
+    });
+    const fleetRows = await db
+      .select()
+      .from(schema.deviceFleets)
+      .where(eq(schema.deviceFleets.deviceId, wall.id));
+    expect(fleetRows).toHaveLength(0);
+
+    const back = await send("PATCH", `/devices/${wall.id}`, admin.cookie, {
+      subject: "fleet",
+    });
+    expect(back.status).toBe(200);
+    expect(await back.json()).toMatchObject({
+      subject: "fleet",
+      unitIds: [],
+      fleetIds: [],
+    });
+  });
+
+  test("leaving the units out of an edit keeps them", async () => {
+    const wall = (await (
+      await create({ subject: "unit", unitIds: [leaders[1], support] })
+    ).json()) as Device;
+    const renamed = await send("PATCH", `/devices/${wall.id}`, admin.cookie, {
+      name: `${tag} renamed`,
+      rotateSeconds: 20,
+    });
+    expect(renamed.status).toBe(200);
+    expect(await renamed.json()).toMatchObject({
+      unitIds: [leaders[1], support],
+    });
+
+    const reordered = await send("PATCH", `/devices/${wall.id}`, admin.cookie, {
+      unitIds: [support, leaders[1]],
+    });
+    expect(await reordered.json()).toMatchObject({
+      unitIds: [support, leaders[1]],
+    });
+
+    const emptied = await send("PATCH", `/devices/${wall.id}`, admin.cookie, {
+      unitIds: [],
+    });
+    expect(emptied.status).toBe(422);
+    expect(await emptied.json()).toMatchObject({ code: "units_required" });
+  });
+
+  test("the built-in walls and other kinds cannot be pointed at units", async () => {
+    await send("GET", "/devices?kind=fleet", admin.cookie);
+    for (const id of [SUPPORT_DEVICE_ID, SPARE_DEVICE_ID]) {
+      const res = await send("PATCH", `/devices/${id}`, admin.cookie, {
+        subject: "unit",
+        unitIds: [leaders[0]],
+      });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({ code: "device_locked" });
+    }
+
+    const fitwork = await create({
+      kind: "fitwork",
+      subject: "unit",
+      unitIds: [leaders[0]],
+    });
+    expect(fitwork.status).toBe(422);
+    expect(await fitwork.json()).toMatchObject({ code: "validation_failed" });
+  });
+
+  test("a deleted unit leaves the wall's picks", async () => {
+    const gone = await unit({ fleetSupport: true });
+    const wall = (await (
+      await create({ subject: "unit", unitIds: [gone, leaders[4]] })
+    ).json()) as Device;
+    await db.delete(schema.units).where(eq(schema.units.id, gone));
+    const listed = (await (
+      await send("GET", "/devices?kind=fleet", admin.cookie)
+    ).json()) as Device[];
+    expect(listed.find((d) => d.id === wall.id)?.unitIds).toEqual([
+      leaders[4]!,
+    ]);
+  });
+
+  test("a pick that leaves Fleet Setting drops off the screen quietly", async () => {
+    const leaving = await unit({ fleetSupport: true });
+    const wall = (await (
+      await create({ subject: "unit", unitIds: [leaving, leaders[1]] })
+    ).json()) as Device;
+    expect(await deviceUnitScope(wall.id)).toEqual([leaving, leaders[1]!]);
+
+    await db
+      .update(schema.units)
+      .set({ fleetSupport: false })
+      .where(eq(schema.units.id, leaving));
+    expect(await deviceUnitScope(wall.id)).toEqual([leaders[1]!]);
+    /* The pick itself stays, so the admin page can flag it. */
+    const listed = (await (
+      await send("GET", "/devices?kind=fleet", admin.cookie)
+    ).json()) as Device[];
+    expect(listed.find((d) => d.id === wall.id)?.unitIds).toEqual([
+      leaving,
+      leaders[1]!,
+    ]);
+  });
+
+  test("a refused edit leaves the wall as it was", async () => {
+    /* Review, 2026-11-05: the subject switch used to be written before the
+       fleet picks were checked, so a 422 still turned the wall over. */
+    const wall = (await (
+      await create({ subject: "unit", unitIds: [leaders[2], support] })
+    ).json()) as Device;
+    const res = await send("PATCH", `/devices/${wall.id}`, admin.cookie, {
+      subject: "fleet",
+      fleetIds: [crypto.randomUUID()],
+    });
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: "fleet_not_found" });
+    const listed = (await (
+      await send("GET", "/devices?kind=fleet", admin.cookie)
+    ).json()) as Device[];
+    expect(listed.find((d) => d.id === wall.id)).toMatchObject({
+      subject: "unit",
+      unitIds: [leaders[2], support],
+    });
+  });
+
+  test("a formation wall refused for its fleets is not created", async () => {
+    const id = newId();
+    const res = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: `${tag} fleet wall`,
+      kind: "fleet",
+      fleetIds: [crypto.randomUUID()],
+    });
+    expect(res.status).toBe(422);
+    const [row] = await db
+      .select({ id: schema.devices.id })
+      .from(schema.devices)
+      .where(eq(schema.devices.id, id));
+    expect(row).toBeUndefined();
+  });
+
+  test("names every pick by its code, stale or not", async () => {
+    const [supportCodeRow] = await db
+      .select({ code: schema.units.code })
+      .from(schema.units)
+      .where(eq(schema.units.id, support));
+    const supportCode = supportCodeRow!.code;
+    const [noFleetCodeRow] = await db
+      .select({ code: schema.units.code })
+      .from(schema.units)
+      .where(eq(schema.units.id, noFleet));
+    const noFleetCode = noFleetCodeRow!.code;
+    const wall = (await (
+      await create({ subject: "unit", unitIds: [support] })
+    ).json()) as Device & { unitCodes: string[] };
+    expect(wall.unitCodes).toEqual([supportCode]);
+
+    /* A pick gone stale — written straight to the table, as Fleet Setting
+       changing under a saved wall would leave it — keeps its name. */
+    await db
+      .insert(schema.deviceUnits)
+      .values({ deviceId: wall.id, unitId: noFleet, sortOrder: 1 });
+    const listed = (await (
+      await send("GET", "/devices?kind=fleet", admin.cookie)
+    ).json()) as (Device & { unitCodes: string[] })[];
+    expect(listed.find((d) => d.id === wall.id)?.unitCodes).toEqual([
+      supportCode,
+      noFleetCode,
+    ]);
+  });
+
+  test("the picker offers what Fleet Setting holds, and nothing else", async () => {
+    const res = await send("GET", "/devices/fleet-units", admin.cookie);
+    expect(res.status).toBe(200);
+    const units = (await res.json()) as {
+      id: string;
+      code: string;
+      groupKind: "fleet" | "support";
+      leaderCode: string | null;
+      area: string | null;
+    }[];
+    const ids = new Set(units.map((u) => u.id));
+    for (const id of leaders) expect(ids.has(id)).toBe(true);
+    expect(ids.has(support)).toBe(true);
+    expect(ids.has(noFleet)).toBe(false);
+    expect(ids.has(inactive)).toBe(false);
+
+    expect(units.find((u) => u.id === support)).toMatchObject({
+      groupKind: "support",
+      leaderCode: null,
+      area: `${tag} AREA`,
+    });
+    const lead = units.find((u) => u.id === leaders[0])!;
+    expect(lead.groupKind).toBe("fleet");
+    expect(lead.leaderCode).toBe(lead.code);
+  });
+
+  test("the picker needs the display-fleet menu", async () => {
+    expect((await send("GET", "/devices/fleet-units")).status).toBe(401);
+  });
+});

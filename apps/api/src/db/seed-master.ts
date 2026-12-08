@@ -468,7 +468,7 @@ const FLEET_COMPANY = "UDU";
  * pulled until the *next* morning's run, roughly fourteen hours after the
  * night board needs them.
  *
- * Nothing in `scheduler.ts` changes to support this. Stages are claimed per
+ * Nothing in `modules/muster/scheduler.ts` changes to support this. Stages are claimed per
  * row (`stage:${id}:${date}`), so a second row carrying the same action fires
  * on its own, and both ingest hooks are idempotent upserts.
  *

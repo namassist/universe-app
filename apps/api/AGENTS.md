@@ -24,6 +24,51 @@ security-relevant bugs:
   `23505` code sits on `.cause`; a bare `error.code` check turns every duplicate
   into a 500.
 
+Schema changes go through Drizzle: edit the schema, run `bun run db:generate`,
+and never hand-edit `apps/api/drizzle/`.
+
 Also non-negotiable: every route declares `body`, `params`, and `response`
 schemas; all routes live under `/v1`; TypeBox schemas stay in `apps/api` and
 never leak into `@universe/contracts` (the browser bundle).
+
+## Where code goes
+
+Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
+
+- A feature lives in `src/modules/<feature>/`: controllers (Elysia instances,
+  usually `index.ts`; a module with several routes may have more), logic files
+  named by role (`rules.ts`, `breakdown.ts`), `service.ts`, an optional pure
+  `model.ts`, and `test/`. A test is named after the file it covers
+  (`test/service.test.ts`; `test/index.test.ts` for the HTTP controller).
+- `service.ts` is the one file other modules import: it holds, or re-exports,
+  what they need (see `modules/points`, the pilot). `app.ts` mounts the
+  controllers.
+- Shared infrastructure goes in `src/libs/`, shared Elysia plugins in
+  `src/plugins/`. `db/` and `env.ts` stay where they are for now.
+- Import another module only through its `service.ts` or `model.ts`, never its
+  controller. Domain code never imports a controller of its own module.
+- `libs/` may need a constant or schema from a module. Import its `model.ts`
+  (pure, no imports of its own), never its `service.ts`: the service barrels
+  pull in the module's logic, and a load-order cycle through `libs/schemas.ts`
+  surfaces as `Cannot access … before initialization` in whichever test file
+  happens to load first. `plugins/` may import a module's `service.ts` or
+  `model.ts`, never its controller or internals.
+- These import rules are enforced by `no-restricted-imports` in the root
+  `eslint.config.mjs`. When a module gets another controller, add it to
+  `MODULE_CONTROLLERS` there.
+
+### Checks that keep the layout honest
+
+```bash
+cd apps/api
+bun run openapi:check      # the HTTP contract equals docs/openapi-baseline.json
+bun run check:load-order   # every source file loads alone; catches import cycles
+```
+
+CI runs both. `openapi:check` is the proof that a refactor changed no endpoint,
+request or response. Only a PR meant to change the contract refreshes the
+baseline (`bun run openapi:dump --write`). `check:load-order` exists because
+a cycle between modules fails only when the wrong file happens to load first.
+
+To see the contract or run the app code, use these scripts, not `src/index.ts`:
+starting it runs the scheduler and prober against the configured database.
