@@ -68,6 +68,22 @@ function apiModuleBoundaries() {
       ],
       ...restrict(MODULE_INTERNALS),
     },
+    // `plugins/` is covered by the block above: a module's service.ts or
+    // model.ts, never a controller or internal file. `libs/` is stricter:
+    // every file loads `libs/schemas.ts`, so a service.ts barrel (the module's
+    // whole logic) can close a load-order cycle through it. model.ts only.
+    {
+      files: ["apps/api/src/libs/**/*.ts"],
+      ignores: ["apps/api/src/libs/**/*.test.ts"],
+      ...restrict([
+        ...MODULE_INTERNALS,
+        {
+          group: ["**/modules/*/service"],
+          message:
+            "libs/ imports a module's model.ts only: a service.ts barrel can close a load-order cycle (ADR-0011).",
+        },
+      ]),
+    },
     // Domain code of a module does not import the module's controllers.
     ...Object.entries(MODULE_CONTROLLERS)
       .filter(([, names]) => names.length)

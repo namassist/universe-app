@@ -47,12 +47,13 @@ Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
   `src/plugins/`. `db/` and `env.ts` stay where they are for now.
 - Import another module only through its `service.ts` or `model.ts`, never its
   controller. Domain code never imports a controller of its own module.
-- `libs/` and `plugins/` may need a constant or schema from a module. Import
-  its `model.ts` (pure, no imports of its own), never its `service.ts`: the
-  service barrels pull in the module's logic, and a load-order cycle through
-  `libs/schemas.ts` surfaces as `Cannot access … before initialization` in
-  whichever test file happens to load first.
-- Both import rules are enforced by `no-restricted-imports` in the root
+- `libs/` may need a constant or schema from a module. Import its `model.ts`
+  (pure, no imports of its own), never its `service.ts`: the service barrels
+  pull in the module's logic, and a load-order cycle through `libs/schemas.ts`
+  surfaces as `Cannot access … before initialization` in whichever test file
+  happens to load first. `plugins/` may import a module's `service.ts` or
+  `model.ts`, never its controller or internals.
+- These import rules are enforced by `no-restricted-imports` in the root
   `eslint.config.mjs`. When a module gets another controller, add it to
   `MODULE_CONTROLLERS` there.
 
