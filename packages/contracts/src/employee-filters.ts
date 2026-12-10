@@ -10,6 +10,9 @@ export const EMPLOYEE_FILTER_SPEC = {
   /** Nullable: `empty` finds a person with no expiry recorded. */
   simperExp: { type: "date" },
   department: { type: "choice" },
+  position: { type: "choice" },
+  /** Nullable: `empty` finds a person with no SIMPER category recorded. */
+  simperCategory: { type: "choice", nullable: true },
   status: { type: "choice" },
 } as const satisfies FilterSpec;
 

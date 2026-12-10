@@ -773,15 +773,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function choiceWhere(
   column: PgColumn,
   filter: Filter | undefined,
-  valid: (value: string) => boolean
+  valid: (value: string) => boolean,
+  /** A nullable column: `notin` keeps the rows that hold nothing. */
+  nullable = false
 ) {
   if (filter?.type !== "choice") return undefined;
   if (filter.operator === "empty") return isNull(column);
   if (filter.operator === "notempty") return isNotNull(column);
   const values = filter.values.filter(valid);
   if (!values.length) return undefined;
-  return filter.operator === "in"
-    ? inArray(column, values)
+  if (filter.operator === "in") return inArray(column, values);
+  return nullable
+    ? or(isNull(column), not(inArray(column, values)))
     : not(inArray(column, values));
 }
 
@@ -798,6 +801,8 @@ const registerQuery = {
   nik: t.Optional(t.String()),
   simperExp: t.Optional(t.String()),
   department: t.Optional(t.String()),
+  position: t.Optional(t.String()),
+  simperCategory: t.Optional(t.String()),
   status: t.Optional(t.String()),
 };
 const RegisterQuerySchema = t.Object(registerQuery);
@@ -818,6 +823,8 @@ async function registerWhere(
     name === "nik" ||
     name === "simperExp" ||
     name === "department" ||
+    name === "position" ||
+    name === "simperCategory" ||
     name === "status"
       ? query[name]
       : undefined
@@ -832,6 +839,13 @@ async function registerWhere(
     textWhere(emp.nik, listFilters.nik),
     dateWhere(emp.simperExp, listFilters.simperExp),
     choiceWhere(emp.departmentId, listFilters.department, (v) => UUID.test(v)),
+    choiceWhere(emp.positionId, listFilters.position, (v) => UUID.test(v)),
+    choiceWhere(
+      emp.simperTypeId,
+      listFilters.simperCategory,
+      (v) => UUID.test(v),
+      true
+    ),
     choiceWhere(emp.status, listFilters.status, isEmployeeStatus),
     // Reaches the joined catalogue names as well as the person's own
     // columns, because that is what the operator sees in the table they are
