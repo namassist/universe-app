@@ -2279,9 +2279,14 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   and status selects are gone: both are choice filters below.
 - **Pills:** an applied filter shows as a pill beneath, with **Hapus semua** at
   the end of the row; the row is absent while nothing is applied. The menu lists
-  one field per column in column order, then **Lainnya** (hidden while empty).
-- **Text filters:** `GET /v1/employees` also takes `name` and `nik`, each
-  `operator.value` with `contains`, `notcontains` or `eq`. They are
+  the columns that own a filter, in column order, then **Lainnya** (hidden
+  while empty). Nama and NIK own none (owner, 2026-12-10): the search box
+  already matches them, and a text filter on them does nothing the search does
+  not; they are found through the search.
+- **Text filters:** `GET /v1/employees` still takes `name` and `nik`, each
+  `operator.value` with `contains`, `notcontains` or `eq`, though the register's
+  menu does not offer them (a list whose search does not reach a text column
+  uses the type). They are
   case-insensitive, `%`, `_` and `\` match themselves, and they are where
   clauses shared by the page and the count, under the caller's scope. A
   malformed or unknown parameter is ignored.
@@ -2315,7 +2320,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   2026-12-10). A caller with employees view but no master view gets 403 for the
   department, position, SIMPER category and SIMPER code catalogues; those
   fields leave the Tambah filter menu rather than open an editor on an empty
-  list. Name, NIK, SIMPER expiry and status stay.
+  list. SIMPER expiry and status stay.
 - **Jabatan and Kategori SIMPER:** `position` (position ids) and
   `simperCategory` (SIMPER category ids), the same `in` and `notin`. A person
   always has a position, so `position` ignores `empty`; `simperCategory` is

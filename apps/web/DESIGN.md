@@ -467,12 +467,16 @@ paging (ADR-0012), one list per change.
   import) live in the page title, never among the filters. There is no list
   title inside the panel, because the page title already names it.
 - **Pill row.** Beneath the search row, shown only while a filter is applied.
-  One pill per filter, read as a sentence ("Nama berisi budi"), a click on it
+  One pill per filter, read as a sentence ("Departemen salah satu dari Produksi"), a click on it
   opens its editor, its x removes it, and **Hapus semua** ends the row. A long
   value list shows its first three values, then "+N".
-- **Field menu.** Searchable, in two sections: the table's columns in column
-  order, then **Lainnya** for fields the table does not show (hidden while
-  empty). A field already in use is removed from the menu. Picking a field
+- **Field menu.** Searchable, in two sections: the columns that own a filter,
+  in column order, then **Lainnya** for fields the table does not show (hidden
+  while empty). A column earns a filter only if it can do what the search box
+  cannot: pick from a closed list, pick several values, exclude, pick a date or
+  range, or find the empty. Identity columns (name, NIK, a unit's code) are
+  free text the search already matches, so they own no filter. A text field
+  belongs only to a column the search does not reach. A field already in use is removed from the menu. Picking a field
   opens its editor at once.
 - **Editor.** An operator select, a value editor chosen by the field's type,
   **Terapkan** (disabled while the value is empty) and, for an applied filter,

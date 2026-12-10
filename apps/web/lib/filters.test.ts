@@ -6,6 +6,7 @@ import { registerFilterFields } from "./employees-filters";
 import {
   joinValues,
   menuSections,
+  operatorsFor,
   pillText,
   type FilterFieldDef,
 } from "./filters";
@@ -43,8 +44,6 @@ describe("menuSections", () => {
     const [col] = menuSections(fields, {});
     expect(col!.section).toBe("column");
     expect(col!.fields.map((f) => f.key)).toEqual([
-      "name",
-      "nik",
       "department",
       "position",
       "simperCategory",
@@ -54,11 +53,15 @@ describe("menuSections", () => {
     ]);
   });
 
+  test("the identity columns (Nama, NIK) are left to the search box", () => {
+    const keys = menuSections(fields, {})[0]!.fields.map((f) => f.key);
+    expect(keys).not.toContain("name");
+    expect(keys).not.toContain("nik");
+  });
+
   test("Jabatan sits after Departemen and Kategori SIMPER under SIMPER", () => {
     const [col] = menuSections(fields, {});
     expect(col!.fields.map((f) => f.label)).toEqual([
-      "Nama",
-      "NIK",
       "Departemen",
       "Jabatan",
       "Kategori SIMPER",
@@ -77,8 +80,6 @@ describe("menuSections", () => {
     });
     const [col] = menuSections(scoped, {});
     expect(col!.fields.map((f) => f.key)).toEqual([
-      "name",
-      "nik",
       "position",
       "simperCategory",
       "simperCode",
@@ -98,19 +99,12 @@ describe("menuSections", () => {
       unavailable: ["department", "position", "simperCategory", "simperCode"],
     });
     const [col] = menuSections(noMaster, {});
-    expect(col!.fields.map((f) => f.key)).toEqual([
-      "name",
-      "nik",
-      "simperExp",
-      "status",
-    ]);
+    expect(col!.fields.map((f) => f.key)).toEqual(["simperExp", "status"]);
   });
 
   test("a used field leaves the menu", () => {
-    const [col] = menuSections(fields, { name: text("contains", "budi") });
+    const [col] = menuSections(fields, { department: choice("in", ["d1"]) });
     expect(col!.fields.map((f) => f.key)).toEqual([
-      "nik",
-      "department",
       "position",
       "simperCategory",
       "simperCode",
@@ -138,8 +132,6 @@ describe("menuSections", () => {
 
   test("a section whose fields are all used disappears", () => {
     const used = {
-      name: text("eq", "a"),
-      nik: text("eq", "b"),
       simperCode: { type: "set", operator: "empty", values: [] } as Filter,
       simperExp: { type: "date", operator: "expired", value: "" } as Filter,
       department: choice("in", ["d1"]),
@@ -151,27 +143,45 @@ describe("menuSections", () => {
   });
 
   test("a hidden field is never offered", () => {
-    const hidden = fields.map((f) => ({ ...f, hidden: f.key === "nik" }));
+    const hidden = fields.map((f) => ({ ...f, hidden: f.key === "status" }));
     expect(menuSections(hidden, {})[0]!.fields.map((f) => f.key)).toEqual([
-      "name",
       "department",
       "position",
       "simperCategory",
       "simperCode",
       "simperExp",
-      "status",
     ]);
   });
 
   test("the search matches labels, ignoring case", () => {
-    const [col] = menuSections(fields, {}, "ni");
-    expect(col!.fields.map((f) => f.key)).toEqual(["nik"]);
+    const [col] = menuSections(fields, {}, "KODE");
+    expect(col!.fields.map((f) => f.key)).toEqual(["simperCode"]);
     expect(menuSections(fields, {}, "zzz")).toEqual([]);
   });
 });
 
 describe("pillText (Indonesian)", () => {
-  const field = (key: string) => fields.find((f) => f.key === key)!;
+  // The register offers no text field (the search covers Nama and NIK), but
+  // other lists will: the text type is covered with a field built here.
+  const textField = (key: string, label: string): FilterFieldDef => ({
+    key,
+    label,
+    type: "text",
+    section: "column",
+    operators: operatorsFor("text", (op) =>
+      op === "contains"
+        ? id.fltOpContains
+        : op === "notcontains"
+          ? id.fltOpNotContains
+          : id.fltOpEq
+    ),
+  });
+  const field = (key: string) =>
+    key === "name"
+      ? textField("name", "Nama")
+      : key === "nik"
+        ? textField("nik", "NIK")
+        : fields.find((f) => f.key === key)!;
 
   test("reads as a sentence", () => {
     expect(pillText(field("name"), text("contains", "budi"))).toBe(
@@ -220,7 +230,13 @@ describe("joinValues", () => {
 
 describe("operators", () => {
   test("a text field offers contains, notcontains and eq, in Indonesian", () => {
-    expect(fields[0]!.operators).toEqual([
+    const label = (op: string) =>
+      op === "contains"
+        ? id.fltOpContains
+        : op === "notcontains"
+          ? id.fltOpNotContains
+          : id.fltOpEq;
+    expect(operatorsFor("text", label)).toEqual([
       { value: "contains", label: "berisi" },
       { value: "notcontains", label: "tidak berisi" },
       { value: "eq", label: "sama dengan" },

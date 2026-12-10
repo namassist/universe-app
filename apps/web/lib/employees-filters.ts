@@ -27,16 +27,11 @@ export const REGISTER_COLUMNS: readonly {
     label: keyof Dict;
   }[];
 }[] = [
-  {
-    id: "name",
-    label: "thNama",
-    filters: [{ key: "name", type: "text", label: "thNama" }],
-  },
-  {
-    id: "nik",
-    label: "cmNik",
-    filters: [{ key: "nik", type: "text", label: "cmNik" }],
-  },
+  // Identity columns own no filter: the search box already matches them (and
+  // the email, company, position and department), and a text filter on them
+  // offers nothing the search does not (ADR-0013, "what earns a filter").
+  { id: "name", label: "thNama", filters: [] },
+  { id: "nik", label: "cmNik", filters: [] },
   {
     id: "department",
     label: "thDept",
