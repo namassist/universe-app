@@ -218,11 +218,11 @@ describe("toExportQuery", () => {
 
   test("carries the search and filters but never the page", () => {
     const state = parse(
-      "q=budi&status=aktif&name=contains.x&page=3&pageSize=50"
+      "q=budi&status=in.aktif&name=contains.x&page=3&pageSize=50"
     );
     const params = new URLSearchParams(toExportQuery(state));
     expect(params.get("q")).toBe("budi");
-    expect(params.get("status")).toBe("aktif");
+    expect(params.get("status")).toBe("in.aktif");
     expect(params.get("name")).toBe("contains.x");
     expect(params.has("page")).toBe(false);
     expect(params.has("pageSize")).toBe(false);
