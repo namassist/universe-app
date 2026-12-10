@@ -116,6 +116,7 @@ export default defineConfig([
     "**/node_modules/**",
     "**/dist/**",
     "**/.next/**",
+    "**/.next-check/**",
     "**/.turbo/**",
     "**/next-env.d.ts",
     // Drizzle-generated SQL + snapshot metadata — never hand-edited.
@@ -165,6 +166,40 @@ export default defineConfig([
             "JSXAttribute[name.name='className'] Literal[value=/\\[#[0-9a-fA-F]/]",
           message:
             "Do not use arbitrary hex colors (e.g. bg-[#fff]). Use a design token from globals.css.",
+        },
+      ],
+    },
+  },
+
+  // The web design system (`components/ui`) stays backend- and data-agnostic
+  // (apps/web/AGENTS.md, layer table): it takes data through props and never
+  // reaches into pages, the shell, access rules or the API.
+  {
+    files: ["apps/web/components/ui/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "@/components/menus",
+                "@/components/menus/*",
+                "@/components/layout",
+                "@/components/layout/*",
+                "../menus",
+                "../menus/*",
+                "../layout",
+                "../layout/*",
+                "@/lib/access",
+                "@/lib/api",
+                "@/lib/queries",
+                "@/lib/queries/*",
+              ],
+              message:
+                "components/ui is data-agnostic: take this through props from the menu instead (apps/web/AGENTS.md, layer table).",
+            },
+          ],
         },
       ],
     },

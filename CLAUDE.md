@@ -14,7 +14,9 @@ not break.
 
 This is a Bun monorepo: use `bun run`, `bun test` and `bunx`, not `npm`, `npx`,
 `jest` or `vitest`. In a fresh git worktree, run `bun run worktree:setup`
-first: git does not carry the env files or `node_modules`.
+first: git does not carry the env files or `node_modules`. When a worktree's
+work is merged, `bun run worktree:teardown <path>` stops what still runs in it
+and removes it.
 
 Before review and before every commit, from the repo root:
 
@@ -22,7 +24,7 @@ Before review and before every commit, from the repo root:
 bun run format:check && bun run lint && bun run typecheck
 (cd apps/api && bun test) && (cd apps/web && bun test)
 (cd apps/api && bun run openapi:check && bun run check:load-order)
-bun run build            # web changes: rm -rf apps/web/.next first
+bun run build:check      # clean build in its own folder, safe beside next dev
 ```
 
 Two stops for the user, whatever the skill: approve the spec or plan before any

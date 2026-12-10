@@ -9,12 +9,14 @@
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
+    "build:check": "rm -rf apps/web/.next-check && NEXT_DIST_DIR=.next-check turbo run build --force",
     "lint": "turbo run lint",
     "lint:fix": "turbo run lint:fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "turbo run typecheck",
     "worktree:setup": "bash scripts/worktree-setup.sh",
+    "worktree:teardown": "bash scripts/worktree-teardown.sh",
     "prepare": "husky"
   },
   "devDependencies": {

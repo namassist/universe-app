@@ -7,7 +7,14 @@
     },
     "build": {
       "dependsOn": ["^build"],
-      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+      "outputs": [
+        ".next/**",
+        "!.next/cache/**",
+        ".next-check/**",
+        "!.next-check/cache/**",
+        "dist/**"
+      ],
+      "env": ["NEXT_DIST_DIR"]
     },
     "typecheck": {
       "dependsOn": ["^build"]
