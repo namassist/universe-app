@@ -485,7 +485,9 @@ paging (ADR-0012), one list per change.
   column). Set: punya salah satu dari, punya semua dari, tidak punya, tanpa
   kode. Date: one day or a range, plus presets stored as presets (sudah
   kedaluwarsa, habis dalam N hari, kosong) so a saved link stays relative to
-  today. The text and date types are built so far.
+  today. The text, choice and date types are built so far. A choice editor is the
+  inline `CheckboxList` (searchable past eight options), and its pill reads
+  "Departemen salah satu dari Produksi, Hauling, Workshop +2".
 - **Date editor.** A date field has no operator select: the editor is the
   calendar (`components/ui/calendar`), two months side by side with
   previous/next, the week starting Monday, and a column of presets supplied by

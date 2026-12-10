@@ -20,7 +20,9 @@ import {
 } from "lucide-react";
 
 import {
+  draftRaw,
   EXPIRING_SIMPER_DAYS,
+  filterValueText,
   parseFilter,
   type EmployeeStatus,
 } from "@universe/contracts";
@@ -37,14 +39,12 @@ import {
   serializeRegisterState,
   toExportQuery,
   toFilters,
-  withDepartment,
   withFilter,
   withoutFilter,
   withoutFilters,
   withPage,
   withPageSize,
   withSearch,
-  withStatus,
   type PageSize,
   type RegisterState,
 } from "@/lib/employees-url-state";
@@ -58,6 +58,7 @@ import {
 } from "@/lib/queries/employees";
 import { masterQueryOptions } from "@/lib/queries/master";
 import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
+import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -72,7 +73,6 @@ import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -155,6 +155,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const router = useRouter();
   const base = `/employees`;
   const canW = mode === "manage";
+  const { scope } = useRole();
 
   // The URL is the one source of truth for what the register shows. It is read
   // through the same parser the server prefetch uses, so both build the same
@@ -300,8 +301,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
 
   // The filter menu is derived from the column definitions, in column order.
   const filterFields = React.useMemo(
-    () => registerFilterFields(t, localToday()),
-    [t]
+    () =>
+      registerFilterFields(t, localToday(), {
+        scoped: scope !== "all",
+        departments: (departments.data ?? []).map((d) => ({
+          value: d.id,
+          label: d.name,
+        })),
+      }),
+    [t, scope, departments.data]
   );
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];
@@ -310,7 +318,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           {
             key: field.key,
             operator: f.operator,
-            value: f.value,
+            value: filterValueText(f),
             text: pillText(field, f),
           },
         ]
@@ -329,6 +337,12 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     activeFilters: t.fltActive,
     removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
     editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
   };
 
   function statusBadge(row: EmployeeListRow) {
@@ -397,12 +411,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
             const field = filterFields.find((f) => f.key === key);
             const next =
               field &&
-              parseFilter(
-                field.type,
-                draft.value
-                  ? `${draft.operator}.${draft.value}`
-                  : draft.operator
-              );
+              parseFilter(field.type, draftRaw(draft.operator, draft.value));
             if (next) update(withFilter(state, key, next));
           }}
           onRemove={(key) => update(withoutFilter(state, key))}
@@ -421,38 +430,6 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               }}
               clearLabel={t.clearSearch}
             />
-          }
-          extras={
-            <>
-              <Select
-                wrapperClassName="w-[190px]"
-                aria-label={t.allDepts}
-                value={state.departmentId}
-                onChange={(e) => update(withDepartment(state, e.target.value))}
-              >
-                <option value="">{t.allDepts}</option>
-                {(departments.data ?? []).map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Select>
-              <Select
-                wrapperClassName="w-[160px]"
-                aria-label={t.thStatus}
-                value={state.status}
-                onChange={(e) =>
-                  update(
-                    withStatus(state, e.target.value as EmployeeStatus | "")
-                  )
-                }
-              >
-                <option value="">{t.allStatus}</option>
-                <option value="aktif">{t.stAktif}</option>
-                <option value="standby">{t.stStandby}</option>
-                <option value="nonaktif">{t.stNonaktif}</option>
-              </Select>
-            </>
           }
           actions={
             <Button variant="secondary" onClick={exportSheet}>

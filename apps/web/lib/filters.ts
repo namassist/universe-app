@@ -21,6 +21,8 @@ export type FilterSection = "column" | "other";
 
 export type FilterOperatorDef = { value: string; label: string };
 
+export type FilterOption = { value: string; label: string };
+
 export type FilterFieldDef = {
   /** The query parameter, the same in the URL and the API. */
   key: string;
@@ -29,6 +31,8 @@ export type FilterFieldDef = {
   /** A table column's field, or one the table does not show (Lainnya). */
   section: FilterSection;
   operators: FilterOperatorDef[];
+  /** A choice field's closed list; the pill shows their labels. */
+  options?: FilterOption[];
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
   /** A date field's calendar: the value-less presets offered, and its copy. */
@@ -48,9 +52,12 @@ export type MenuSection = { section: FilterSection; fields: FilterFieldDef[] };
 /** The operators a field type allows, labelled by the caller's dictionary. */
 export const operatorsFor = (
   type: FilterType,
-  label: (operator: string) => string
+  label: (operator: string) => string,
+  allow: (operator: string) => boolean = () => true
 ): FilterOperatorDef[] =>
-  OPERATORS_BY_TYPE[type].map((value) => ({ value, label: label(value) }));
+  OPERATORS_BY_TYPE[type]
+    .filter(allow)
+    .map((value) => ({ value, label: label(value) }));
 
 /**
  * The menu's content: used and hidden fields removed, narrowed by what was
@@ -104,10 +111,14 @@ export function dateValueText(
   return `${dayText(from, months, !sameYear)} – ${dayText(to, months)}`;
 }
 
-const valuesOf = (field: FilterFieldDef, filter: Filter): string[] =>
-  filter.type === "date"
-    ? [dateValueText(filter, field.months ?? [])]
-    : [filter.value];
+function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
+  if (filter.type === "text") return [filter.value];
+  if (filter.type === "date")
+    return [dateValueText(filter, field.months ?? [])];
+  const label = (v: string) =>
+    field.options?.find((o) => o.value === v)?.label ?? v;
+  return filter.values.map(label);
+}
 
 const isPreset = (operator: string) =>
   (DATE_PRESETS as readonly string[]).includes(operator);
@@ -123,5 +134,5 @@ export function pillText(field: FilterFieldDef, filter: Filter): string {
     filter.operator;
   if (filter.type === "date" && isPreset(filter.operator))
     return `${field.label}: ${operator}`;
-  return `${field.label} ${operator} ${joinValues(valuesOf(field, filter))}`;
+  return `${field.label} ${operator} ${joinValues(valuesOf(field, filter))}`.trimEnd();
 }

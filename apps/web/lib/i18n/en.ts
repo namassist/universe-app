@@ -213,6 +213,8 @@ export const en: Dict = {
   calHintStart: "Pick a start date",
   calHintEnd: "Pick an end date, or Apply for one day",
   calHintApply: "Click another day to start over, or Apply",
+  fltOpIn: "is any of",
+  fltOpNotIn: "is none of",
   empSumB: "employees",
   photoReviewBtn: "Verify Photos",
   photoReviewTitle: "Verify employee photos",

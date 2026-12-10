@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { DateOperator } from "@universe/contracts";
+import type { DateOperator, Filter } from "@universe/contracts";
 
 import {
   clampPage,
@@ -11,14 +11,12 @@ import {
   serializeRegisterState,
   toExportQuery,
   toFilters,
-  withDepartment,
   withFilter,
   withoutFilter,
   withoutFilters,
   withPage,
   withPageSize,
   withSearch,
-  withStatus,
 } from "./employees-url-state";
 
 const parse = (query: string) => parseRegisterState(new URLSearchParams(query));
@@ -28,8 +26,6 @@ describe("parseRegisterState", () => {
     expect(parse("")).toEqual(DEFAULT_STATE);
     expect(DEFAULT_STATE).toEqual({
       q: "",
-      departmentId: "",
-      status: "",
       filters: {},
       page: 1,
       pageSize: 10,
@@ -37,13 +33,11 @@ describe("parseRegisterState", () => {
   });
 
   test("reads every parameter", () => {
-    expect(
-      parse("q=budi&departmentId=d1&status=standby&page=3&pageSize=25")
-    ).toEqual({
+    expect(parse("q=budi&status=in.standby&page=3&pageSize=25")).toEqual({
       q: "budi",
-      departmentId: "d1",
-      status: "standby",
-      filters: {},
+      filters: {
+        status: { type: "choice", operator: "in", values: ["standby"] },
+      },
       page: 3,
       pageSize: 25,
     });
@@ -54,8 +48,12 @@ describe("parseRegisterState", () => {
     expect(parse("q=%20%20").q).toBe("");
   });
 
-  test("drops an unknown status", () => {
-    expect(parse("status=cuti").status).toBe("");
+  test("old departmentId and status=<value> links open unfiltered", () => {
+    expect(parse("departmentId=d1&status=standby")).toEqual(DEFAULT_STATE);
+    expect(toFilters(parse("departmentId=d1&status=standby"))).toEqual({
+      page: 1,
+      pageSize: 10,
+    });
   });
 
   test("falls back to page 1 for a non-numeric or out-of-range page", () => {
@@ -77,10 +75,16 @@ describe("parseRegisterState", () => {
     expect(
       parseRegisterState({
         page: "2",
-        status: ["aktif", "standby"],
+        status: ["in.aktif", "in.standby"],
         q: undefined,
       })
-    ).toEqual({ ...DEFAULT_STATE, page: 2, status: "aktif" });
+    ).toEqual({
+      ...DEFAULT_STATE,
+      page: 2,
+      filters: {
+        status: { type: "choice", operator: "in", values: ["aktif"] },
+      },
+    });
   });
 });
 
@@ -96,10 +100,12 @@ describe("serializeRegisterState", () => {
     expect(
       serializeRegisterState({
         ...DEFAULT_STATE,
-        status: "aktif",
+        filters: {
+          status: { type: "choice", operator: "notin", values: ["aktif"] },
+        },
         pageSize: 5,
       })
-    ).toBe("status=aktif&pageSize=5");
+    ).toBe("status=notin.aktif&pageSize=5");
   });
 
   test("encodes the search", () => {
@@ -111,9 +117,17 @@ describe("serializeRegisterState", () => {
   test("round-trips", () => {
     const state = {
       q: "ahmad 100%",
-      departmentId: "dept-1",
-      status: "nonaktif" as const,
       filters: {
+        department: {
+          type: "choice" as const,
+          operator: "in" as const,
+          values: ["d1", "d2", "d3", "d4"],
+        },
+        status: {
+          type: "choice" as const,
+          operator: "notin" as const,
+          values: ["nonaktif"],
+        },
         name: {
           type: "text" as const,
           operator: "contains" as const,
@@ -132,18 +146,19 @@ describe("serializeRegisterState", () => {
 describe("transitions", () => {
   const onPage3 = { ...DEFAULT_STATE, page: 3 };
 
-  test("a search, department, status or page-size change goes back to page 1", () => {
+  const dept: Filter = { type: "choice", operator: "in", values: ["d1"] };
+
+  test("a search, filter or page-size change goes back to page 1", () => {
     expect(withSearch(onPage3, "budi").page).toBe(1);
-    expect(withDepartment(onPage3, "d1").page).toBe(1);
-    expect(withStatus(onPage3, "aktif").page).toBe(1);
+    expect(withFilter(onPage3, "department", dept).page).toBe(1);
     expect(withPageSize(onPage3, 25).page).toBe(1);
   });
 
   test("they set their own field and keep the others", () => {
-    const s = { ...onPage3, q: "x", status: "aktif" as const };
-    expect(withDepartment(s, "d1")).toEqual({
+    const s = { ...onPage3, q: "x" };
+    expect(withFilter(s, "department", dept)).toEqual({
       ...s,
-      departmentId: "d1",
+      filters: { department: dept },
       page: 1,
     });
     expect(withSearch(s, "  y ").q).toBe("y");
@@ -185,8 +200,14 @@ describe("toFilters", () => {
   test("omits empty fields and always carries the page", () => {
     expect(toFilters(DEFAULT_STATE)).toEqual({ page: 1, pageSize: 10 });
     expect(
-      toFilters({ ...DEFAULT_STATE, q: "x", status: "aktif", page: 2 })
-    ).toEqual({ q: "x", status: "aktif", page: 2, pageSize: 10 });
+      toFilters(parse("q=x&status=in.aktif,standby&department=notin.d1&page=2"))
+    ).toEqual({
+      q: "x",
+      department: "notin.d1",
+      status: "in.aktif,standby",
+      page: 2,
+      pageSize: 10,
+    });
   });
 });
 
@@ -197,11 +218,11 @@ describe("toExportQuery", () => {
 
   test("carries the search and filters but never the page", () => {
     const state = parse(
-      "q=budi&status=aktif&name=contains.x&page=3&pageSize=50"
+      "q=budi&status=in.aktif&name=contains.x&page=3&pageSize=50"
     );
     const params = new URLSearchParams(toExportQuery(state));
     expect(params.get("q")).toBe("budi");
-    expect(params.get("status")).toBe("aktif");
+    expect(params.get("status")).toBe("in.aktif");
     expect(params.get("name")).toBe("contains.x");
     expect(params.has("page")).toBe(false);
     expect(params.has("pageSize")).toBe(false);
@@ -231,7 +252,7 @@ describe("text filters", () => {
       nik: name("eq", "9"),
     });
     expect(parse("name=starts.x&nik=contains.").filters).toEqual({});
-    expect(parse("department=in.x").filters).toEqual({});
+    expect(parse("undeclared=in.x").filters).toEqual({});
   });
 
   test("reach the query as the API's own parameters", () => {
@@ -274,7 +295,6 @@ describe("text filters", () => {
     const s = {
       ...DEFAULT_STATE,
       q: "x",
-      departmentId: "d",
       pageSize: 5 as const,
       filters: { nik: name("eq", "1") },
     };
@@ -330,5 +350,45 @@ describe("SIMPER expiry date filter", () => {
       "expired.1",
     ])
       expect(parse(`simperExp=${bad}`).filters).toEqual({});
+  });
+});
+
+describe("choice filters", () => {
+  const pick = (operator: "in" | "notin", values: string[]) =>
+    ({ type: "choice", operator, values }) as const;
+
+  test("round-trip, with several values", () => {
+    const s = parse("department=in.d1,d2,d3&status=notin.nonaktif");
+    expect(s.filters).toEqual({
+      department: pick("in", ["d1", "d2", "d3"]),
+      status: pick("notin", ["nonaktif"]),
+    });
+    expect(serializeRegisterState(s)).toBe(
+      "department=in.d1%2Cd2%2Cd3&status=notin.nonaktif"
+    );
+    expect(parse(serializeRegisterState(s))).toEqual(s);
+  });
+
+  test("duplicates collapse and blanks go", () => {
+    expect(parse("status=in.aktif,,aktif, standby").filters.status).toEqual(
+      pick("in", ["aktif", "standby"])
+    );
+  });
+
+  test("a malformed one is dropped alone", () => {
+    for (const bad of [
+      "status=aktif",
+      "status=in.",
+      "status=in.,",
+      "status=any.aktif",
+      "status=.aktif",
+    ])
+      expect(parse(`${bad}&department=in.d1`).filters).toEqual({
+        department: pick("in", ["d1"]),
+      });
+  });
+
+  test("empty and notempty are dropped on a field that is never empty", () => {
+    expect(parse("status=empty&department=notempty").filters).toEqual({});
   });
 });

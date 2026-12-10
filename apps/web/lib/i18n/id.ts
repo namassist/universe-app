@@ -211,6 +211,8 @@ export const id = {
   calHintStart: "Pilih tanggal mulai",
   calHintEnd: "Pilih tanggal akhir, atau Terapkan untuk satu hari",
   calHintApply: "Klik tanggal lain untuk memulai ulang, atau Terapkan",
+  fltOpIn: "salah satu dari",
+  fltOpNotIn: "bukan salah satu dari",
   empSumB: "karyawan",
   photoReviewBtn: "Verifikasi Foto",
   photoReviewTitle: "Verifikasi foto karyawan",

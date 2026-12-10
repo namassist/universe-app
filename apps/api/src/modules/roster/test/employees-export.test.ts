@@ -216,9 +216,9 @@ describe("export follows the list", () => {
   });
 
   test("department, status and filters combine with AND", async () => {
-    const q = `${mine}&departmentId=${deptB}&name=contains.budi`;
+    const q = `${mine}&department=in.${deptB}&status=in.aktif&name=contains.budi`;
     expect((await exported(q)).niks).toEqual([`ZZF${run}08`]);
-    expect((await exported(`${mine}&status=nonaktif`)).niks).toEqual([]);
+    expect((await exported(`${mine}&status=in.nonaktif`)).niks).toEqual([]);
   });
 
   test("a malformed filter is ignored, as in the list", async () => {

@@ -6894,27 +6894,6 @@
           },
           {
             "in": "query",
-            "name": "departmentId",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "enum": [
-                "aktif",
-                "standby",
-                "nonaktif"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
             "name": "name",
             "required": false,
             "schema": {
@@ -6932,6 +6911,22 @@
           {
             "in": "query",
             "name": "simperExp",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
             "required": false,
             "schema": {
               "type": "string"
@@ -8143,27 +8138,6 @@
           },
           {
             "in": "query",
-            "name": "departmentId",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "enum": [
-                "aktif",
-                "standby",
-                "nonaktif"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
             "name": "name",
             "required": false,
             "schema": {
@@ -8181,6 +8155,22 @@
           {
             "in": "query",
             "name": "simperExp",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
             "required": false,
             "schema": {
               "type": "string"
