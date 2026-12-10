@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { api, API_URL, unwrap, type ApiClient } from "@/lib/api";
+import { employeesRequestQuery } from "@/lib/employees-request";
 
 export type EmployeeFilters = {
   q?: string;
@@ -42,17 +43,7 @@ export const employeesQueryOptions = (
     queryFn: ({ signal }) =>
       unwrap(
         client.v1.employees.get({
-          query: {
-            ...(filters.q ? { q: filters.q } : {}),
-            ...(filters.name ? { name: filters.name } : {}),
-            ...(filters.nik ? { nik: filters.nik } : {}),
-            ...(filters.simperExp ? { simperExp: filters.simperExp } : {}),
-            ...(filters.simperCode ? { simperCode: filters.simperCode } : {}),
-            ...(filters.department ? { department: filters.department } : {}),
-            ...(filters.status ? { status: filters.status } : {}),
-            ...(filters.page ? { page: filters.page } : {}),
-            ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
-          },
+          query: employeesRequestQuery(filters),
           fetch: { signal },
         })
       ),
