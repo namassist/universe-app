@@ -2271,6 +2271,26 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   query takes 1-3 ms and the count under 3 ms for the unfiltered page, a
   search and the largest department, so no index was added.
 
+### The register filters with field pills (ADR-0013, owner 2026-12-10)
+
+- **Toolbar:** the panel has no list title of its own. Its first row holds the
+  search box, **+ Tambah filter** and, at the right, Export. Import moved to
+  the page title, beside Verifikasi foto and Tambah karyawan. The department
+  and status selects stay until their own filter ticket replaces them.
+- **Pills:** an applied filter shows as a pill beneath, with **Hapus semua** at
+  the end of the row; the row is absent while nothing is applied. The menu lists
+  one field per column in column order, then **Lainnya** (hidden while empty).
+- **Text filters:** `GET /v1/employees` also takes `name` and `nik`, each
+  `operator.value` with `contains`, `notcontains` or `eq`. They are
+  case-insensitive, `%`, `_` and `\` match themselves, and they are where
+  clauses shared by the page and the count, under the caller's scope. A
+  malformed or unknown parameter is ignored.
+- **URL:** the filters live in the URL under the API's parameter names, with
+  the ADR-0012 rules (`replaceState`, defaults omitted, the prefetch building
+  the same query key). Any filter change returns to page 1.
+- **Empty state:** its action reads **Hapus semua filter** and clears the
+  search and every filter, keeping the page size.
+
 ### The register reads most recently edited first (owner, 2026-12-02)
 
 - **Order:** inactive (`nonaktif`) last, then `updated_at` descending, then

@@ -9,6 +9,9 @@ export type EmployeeFilters = {
   /** A department id. */
   departmentId?: string;
   status?: EmployeeStatus;
+  /** Text filters in the grammar's `operator.value` form, by field. */
+  name?: string;
+  nik?: string;
   page?: number;
   pageSize?: number;
 };
@@ -42,6 +45,8 @@ export const employeesQueryOptions = (
               ? { departmentId: filters.departmentId }
               : {}),
             ...(filters.status ? { status: filters.status } : {}),
+            ...(filters.name ? { name: filters.name } : {}),
+            ...(filters.nik ? { nik: filters.nik } : {}),
             ...(filters.page ? { page: filters.page } : {}),
             ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
           },
