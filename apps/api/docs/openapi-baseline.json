@@ -7032,6 +7032,12 @@
                           "positionName": {
                             "type": "string"
                           },
+                          "simperCodes": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
                           "simperExp": {
                             "anyOf": [
                               {
@@ -7076,6 +7082,7 @@
                           "simperTypeName",
                           "simperNo",
                           "simperExp",
+                          "simperCodes",
                           "status",
                           "inductionHold",
                           "photoFileName"

@@ -528,7 +528,7 @@ people). It takes `page` (at least 1, default 1) and `pageSize` (1-100, default 
   descending, then name, then id, so adjacent pages never overlap.
 - **Slim row.** Each row carries only what the table shows (`EmployeeListRowSchema`:
   id, NIK, name, department, position, permit type name, number and expiry,
-  status, induction hold, photo file name). Skills and the personal and housing
+  SIMPER code names, status, induction hold, photo file name). The rest of the skills and the personal and housing
   fields stay on `GET /v1/employees/:nik`, which is the full record.
 
 ## Known debt

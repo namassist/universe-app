@@ -2233,10 +2233,16 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   department, status and scope. A department-scoped admin never sees a count
   that includes other departments.
 - **Slim row:** each row carries only what the table shows: id, NIK, name,
-  department and position name, SIMPER type name, number and expiry, status,
-  the induction-hold flag and the photo file name. No skills, and no blood
+  department and position name, SIMPER type name, number and expiry, the
+  person's SIMPER code names (alphabetical, one query for the whole page, an
+  empty list when they hold none), status, the induction-hold flag and the
+  photo file name. Nothing else of the skills, and no blood
   type, medical, phone, emergency, mess, block or room. The detail read
   (`GET /v1/employees/:nik`) keeps the full record.
+- **SIMPER cell:** the category badge (F or P) coloured by the Expiring SIMPER
+  threshold, then up to three code chips and a "+N" chip whose tooltip lists
+  every code. Codes show even without a category; a dash only when there is
+  neither.
 - **Screen:** Karyawan drives the footer range, total and pager from the
   response. Search, department, status and page-size changes return to page 1;
   the previous page stays on screen while the next loads; the next page is

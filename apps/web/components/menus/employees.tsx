@@ -96,6 +96,45 @@ function simperVariant(exp: string): BadgeVariant {
   return days <= EXPIRING_SIMPER_DAYS ? "warning" : "info";
 }
 
+/** How many code chips the SIMPER cell shows before folding into "+N". */
+const SIMPER_CODES_SHOWN = 3;
+
+/**
+ * Category badge (coloured by expiry), up to three code chips, then a "+N"
+ * chip whose tooltip lists every code. Codes show without a category; a dash
+ * only when there is neither.
+ */
+function SimperCell({ row: r }: { row: EmployeeListRow }) {
+  const codes = r.simperCodes;
+  if (!r.simperTypeName && !codes.length)
+    return <span className="text-(--text-tertiary)">—</span>;
+  const rest = codes.length - SIMPER_CODES_SHOWN;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {r.simperTypeName ? (
+        <Badge
+          variant={r.simperExp ? simperVariant(r.simperExp) : "info"}
+          title={[r.simperNo, r.simperExp && `s/d ${r.simperExp}`]
+            .filter(Boolean)
+            .join(" · ")}
+        >
+          {r.simperTypeName}
+        </Badge>
+      ) : null}
+      {codes.slice(0, SIMPER_CODES_SHOWN).map((code) => (
+        <Badge key={code} className="px-1.5 py-0 font-medium">
+          {code}
+        </Badge>
+      ))}
+      {rest > 0 ? (
+        <Badge className="px-1.5 py-0 font-medium" title={codes.join(", ")}>
+          +{rest}
+        </Badge>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * The employee register.
  *
@@ -456,20 +495,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                   </TableCell>
                   <TableCell>{r.positionName}</TableCell>
                   <TableCell>
-                    {r.simperTypeName ? (
-                      <Badge
-                        variant={
-                          r.simperExp ? simperVariant(r.simperExp) : "info"
-                        }
-                        title={[r.simperNo, r.simperExp && `s/d ${r.simperExp}`]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      >
-                        {r.simperTypeName}
-                      </Badge>
-                    ) : (
-                      <span className="text-(--text-tertiary)">—</span>
-                    )}
+                    <SimperCell row={r} />
                   </TableCell>
                   <TableCell>{statusBadge(r)}</TableCell>
                   <TableCell>
