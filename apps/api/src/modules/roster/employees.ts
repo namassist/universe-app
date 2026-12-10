@@ -32,6 +32,8 @@ import {
   eq,
   ilike,
   inArray,
+  isNotNull,
+  isNull,
   not,
   or,
   sql,
@@ -41,6 +43,7 @@ import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
   EMPLOYEE_FILTER_SPEC,
+  isEmployeeStatus,
   parseFilters,
   type EffectivePermissions,
   type Filter,
@@ -709,7 +712,7 @@ const dateOrNull = (value: string | null | undefined) =>
 
 /** A text filter as a where clause on `column`, case-insensitive and literal. */
 function textWhere(column: PgColumn, filter: Filter | undefined) {
-  if (!filter) return undefined;
+  if (filter?.type !== "text") return undefined;
   switch (filter.operator) {
     case "contains":
       return ilike(column, literalPattern(filter.value));
@@ -718,6 +721,29 @@ function textWhere(column: PgColumn, filter: Filter | undefined) {
     case "eq":
       return ilike(column, literalExact(filter.value));
   }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A choice filter as a where clause on `column`. Values `valid` refuses are
+ * dropped, and a filter left with none is ignored like any malformed one, so
+ * a stale or mistyped id never reaches the database (a uuid column errors on
+ * text that is not a uuid).
+ */
+function choiceWhere(
+  column: PgColumn,
+  filter: Filter | undefined,
+  valid: (value: string) => boolean
+) {
+  if (filter?.type !== "choice") return undefined;
+  if (filter.operator === "empty") return isNull(column);
+  if (filter.operator === "notempty") return isNotNull(column);
+  const values = filter.values.filter(valid);
+  if (!values.length) return undefined;
+  return filter.operator === "in"
+    ? inArray(column, values)
+    : not(inArray(column, values));
 }
 
 export const employeesRoutes = new Elysia({
@@ -732,20 +758,25 @@ export const employeesRoutes = new Elysia({
       const needle = query.q?.trim();
       const pattern = needle ? literalPattern(needle) : "";
       const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
-        name === "name" || name === "nik" ? query[name] : undefined
+        name === "name" ||
+        name === "nik" ||
+        name === "department" ||
+        name === "status"
+          ? query[name]
+          : undefined
       );
       const filters = [
         // Scope is a where clause, not a filter over rows already fetched
         // (design D9). A `dept` caller resolves through its own employee
         // record; one whose NIK matches nobody still sees nothing.
         await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
-        query.departmentId === undefined || query.departmentId === ""
-          ? undefined
-          : eq(emp.departmentId, query.departmentId),
-        query.status === undefined ? undefined : eq(emp.status, query.status),
         // The list filters (ADR-0013). A malformed one is dropped, not refused.
         textWhere(emp.name, listFilters.name),
         textWhere(emp.nik, listFilters.nik),
+        choiceWhere(emp.departmentId, listFilters.department, (v) =>
+          UUID.test(v)
+        ),
+        choiceWhere(emp.status, listFilters.status, isEmployeeStatus),
         // Reaches the joined catalogue names as well as the person's own
         // columns, because that is what the operator sees in the table they are
         // searching — and none of it is indexed client-side (design D12).
@@ -794,11 +825,12 @@ export const employeesRoutes = new Elysia({
       auth: { menu: "employees", mode: "view" },
       query: t.Object({
         q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
-        status: OptionalEmployeeStatusSchema,
-        // `operator.value` text filters, see `@universe/contracts` filters.
+        // `operator.value` filters, see `@universe/contracts` filters. The
+        // old `departmentId` and `status=<value>` parameters no longer filter.
         name: t.Optional(t.String()),
         nik: t.Optional(t.String()),
+        department: t.Optional(t.String()),
+        status: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),

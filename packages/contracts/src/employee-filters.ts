@@ -7,6 +7,8 @@ import type { FilterSpec } from "./filters";
 export const EMPLOYEE_FILTER_SPEC = {
   name: { type: "text" },
   nik: { type: "text" },
+  department: { type: "choice" },
+  status: { type: "choice" },
 } as const satisfies FilterSpec;
 
 export type EmployeeFilterField = keyof typeof EMPLOYEE_FILTER_SPEC;

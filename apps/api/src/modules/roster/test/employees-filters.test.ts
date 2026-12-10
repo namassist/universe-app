@@ -8,7 +8,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
@@ -146,6 +146,14 @@ beforeAll(async () => {
   await makeEmployee("07", "UnderXscore");
   await makeEmployee("08", "Budi Outsider", deptB, posB);
   const clerk = await makeEmployee("09", "Clerk");
+  for (const [label, status] of [
+    ["03", "standby"],
+    ["04", "nonaktif"],
+  ] as const)
+    await db
+      .update(schema.employees)
+      .set({ status })
+      .where(eq(schema.employees.nik, `ZZF${run}${label}`));
 
   adminCookie = await makeAccount("all", null);
   deptCookie = await makeAccount("dept", clerk);
@@ -267,5 +275,101 @@ describe("malformed parameters", () => {
     const base = `nik=contains.${run}`;
     const all = (await ask(base)).total;
     expect((await ask(`${base}&position=in.x&email=eq.y`)).total).toBe(all);
+  });
+});
+
+describe("department filter", () => {
+  test("in keeps the listed departments", async () => {
+    expect(await names(`department=in.${deptB}`)).toEqual(["Budi Outsider"]);
+    expect((await names(`department=in.${deptA},${deptB}`)).length).toBe(9);
+  });
+
+  test("notin drops them", async () => {
+    expect(await names(`department=notin.${deptA}`)).toEqual(["Budi Outsider"]);
+    expect((await names(`department=notin.${deptA},${deptB}`)).length).toBe(0);
+  });
+
+  test("ANDs with name and nik, and the total is the filtered set", async () => {
+    expect(
+      await names(
+        `department=in.${deptA}&name=contains.budi&nik=contains.${run}`
+      )
+    ).toEqual(["BUDIMAN Hakim", "Budi Santoso"]);
+    const page = await ask(
+      `department=in.${deptA}&nik=contains.${run}&pageSize=2`
+    );
+    expect(page.rows).toHaveLength(2);
+    expect(page.total).toBe(8);
+  });
+});
+
+describe("status filter", () => {
+  test("in and notin over the three statuses", async () => {
+    expect(await names("status=in.standby")).toEqual(["Siti Aminah"]);
+    expect(await names("status=in.standby,nonaktif")).toEqual([
+      "Rate 50% off",
+      "Siti Aminah",
+    ]);
+    const notActive = await names("status=notin.aktif");
+    expect(notActive).toEqual(["Rate 50% off", "Siti Aminah"]);
+    expect((await names("status=notin.nonaktif")).length).toBe(8);
+  });
+
+  test("combines with department", async () => {
+    expect(await names(`status=in.aktif&department=in.${deptB}`)).toEqual([
+      "Budi Outsider",
+    ]);
+    expect(await names(`status=in.standby&department=in.${deptB}`)).toEqual([]);
+  });
+
+  test("the old selects' parameters no longer filter", async () => {
+    const all = (await ask(`nik=contains.${run}`)).total;
+    expect(all).toBe(9);
+    expect((await ask(`nik=contains.${run}&status=standby`)).total).toBe(all);
+    expect((await ask(`nik=contains.${run}&status=nonaktif`)).total).toBe(all);
+    expect((await ask(`nik=contains.${run}&departmentId=${deptB}`)).total).toBe(
+      all
+    );
+  });
+});
+
+describe("a department caller under a choice filter", () => {
+  test("notin on their own department shows nothing outside it", async () => {
+    const page = await ask(
+      `department=notin.${deptA}&nik=contains.${run}`,
+      deptCookie
+    );
+    expect(page.rows).toEqual([]);
+    expect(page.total).toBe(0);
+  });
+
+  test("in on another department shows nothing either", async () => {
+    const page = await ask(
+      `department=in.${deptB}&nik=contains.${run}`,
+      deptCookie
+    );
+    expect(page.total).toBe(0);
+  });
+});
+
+describe("malformed choice values", () => {
+  test("are ignored, and the rest still applies", async () => {
+    const base = `nik=contains.${run}`;
+    const all = (await ask(base)).total;
+    for (const bad of [
+      "department=",
+      "department=in.",
+      "department=deptB",
+      "department=in.not-a-uuid",
+      "department=any.x",
+      "department=empty",
+      "department=notempty",
+      "status=in.bogus",
+      "status=in.",
+      "status=empty",
+      "status=standby",
+    ])
+      expect((await ask(`${base}&${bad}`)).total).toBe(all);
+    expect((await ask(`${base}&status=in.bogus,standby`)).total).toBe(1);
   });
 });
