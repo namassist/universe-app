@@ -8117,6 +8117,53 @@
     "/v1/employees/export": {
       "get": {
         "operationId": "getV1EmployeesExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "departmentId",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "aktif",
+                "standby",
+                "nonaktif"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "name",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "nik",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -8136,7 +8183,7 @@
             "description": "Lacks view on employees"
           }
         },
-        "summary": "Export employees as a spreadsheet",
+        "summary": "Export the employees the register shows for this search and these filters, as a spreadsheet",
         "tags": [
           "employees"
         ]
