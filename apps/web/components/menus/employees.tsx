@@ -35,6 +35,7 @@ import {
   parseRegisterState,
   resetView,
   serializeRegisterState,
+  toExportQuery,
   toFilters,
   withDepartment,
   withFilter,
@@ -231,7 +232,11 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     try {
       // fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
       // mangles the workbook past recovery (lib/api.ts).
-      const blob = await fetchBlob("/v1/employees/export");
+      // What is on screen: the search and filters, never the page.
+      const qs = toExportQuery(state);
+      const blob = await fetchBlob(
+        qs ? `/v1/employees/export?${qs}` : "/v1/employees/export"
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
