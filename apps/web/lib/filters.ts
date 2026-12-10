@@ -19,7 +19,12 @@ import type { CalendarLabels } from "@/components/ui/calendar";
 
 export type FilterSection = "column" | "other";
 
-export type FilterOperatorDef = { value: string; label: string };
+export type FilterOperatorDef = {
+  value: string;
+  label: string;
+  /** Takes no value ("tanpa kode"): Terapkan needs nothing ticked. */
+  noValue?: boolean;
+};
 
 export type FilterOption = { value: string; label: string };
 
@@ -31,7 +36,7 @@ export type FilterFieldDef = {
   /** A table column's field, or one the table does not show (Lainnya). */
   section: FilterSection;
   operators: FilterOperatorDef[];
-  /** A choice field's closed list; the pill shows their labels. */
+  /** A choice or set field's closed list; the pill shows their labels. */
   options?: FilterOption[];
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
@@ -49,15 +54,23 @@ export type FilterFieldDef = {
 
 export type MenuSection = { section: FilterSection; fields: FilterFieldDef[] };
 
+/** Operators that carry no value, by field type. */
+const NO_VALUE: Partial<Record<FilterType, readonly string[]>> = {
+  set: ["empty"],
+  choice: ["empty", "notempty"],
+};
+
 /** The operators a field type allows, labelled by the caller's dictionary. */
 export const operatorsFor = (
   type: FilterType,
   label: (operator: string) => string,
   allow: (operator: string) => boolean = () => true
 ): FilterOperatorDef[] =>
-  OPERATORS_BY_TYPE[type]
-    .filter(allow)
-    .map((value) => ({ value, label: label(value) }));
+  OPERATORS_BY_TYPE[type].filter(allow).map((value) => ({
+    value,
+    label: label(value),
+    ...(NO_VALUE[type]?.includes(value) ? { noValue: true } : {}),
+  }));
 
 /**
  * The menu's content: used and hidden fields removed, narrowed by what was

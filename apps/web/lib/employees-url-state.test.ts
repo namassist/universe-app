@@ -417,3 +417,53 @@ describe("position and SIMPER category filters", () => {
     expect(parse("position=empty").filters).toEqual({});
   });
 });
+
+describe("set filters in the URL", () => {
+  const roundTrip = (raw: string) => {
+    const state = parse(`simperCode=${raw}`);
+    return { state, qs: serializeRegisterState(state) };
+  };
+
+  test("each operator survives a round trip", () => {
+    for (const raw of ["any.a,b", "all.a,b,c", "none.a", "empty"]) {
+      const { state, qs } = roundTrip(raw);
+      expect(state.filters.simperCode).toBeDefined();
+      expect(qs).toBe(`simperCode=${raw.replace(/,/g, "%2C")}`);
+      expect(parse(qs)).toEqual(state);
+    }
+  });
+
+  test("the values keep their meaning", () => {
+    expect(parse("simperCode=all.a,b").filters.simperCode).toEqual({
+      type: "set",
+      operator: "all",
+      values: ["a", "b"],
+    });
+    expect(parse("simperCode=empty").filters.simperCode).toEqual({
+      type: "set",
+      operator: "empty",
+      values: [],
+    });
+  });
+
+  test("duplicates collapse and malformed values are dropped", () => {
+    expect(parse("simperCode=any.a,a,b").filters.simperCode).toMatchObject({
+      values: ["a", "b"],
+    });
+    for (const bad of ["any.", "any", "some.a", "empty.a", ""])
+      expect(parse(`simperCode=${bad}`).filters).toEqual({});
+  });
+
+  test("reaches the list query under the API's name, back to page 1", () => {
+    const s = withFilter(
+      { ...DEFAULT_STATE, page: 4 },
+      "simperCode",
+      parse("simperCode=none.x,y").filters.simperCode!
+    );
+    expect(s.page).toBe(1);
+    expect(toFilters(s).simperCode).toBe("none.x,y");
+    expect(
+      toFilters(withoutFilter(s, "simperCode")).simperCode
+    ).toBeUndefined();
+  });
+});

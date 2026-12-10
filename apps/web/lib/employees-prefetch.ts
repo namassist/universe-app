@@ -29,6 +29,7 @@ export async function prefetchEmployeesRegister(
     // The Jabatan and Kategori SIMPER filters' options.
     queryClient.prefetchQuery(masterQueryOptions("jabatan", true, client)),
     queryClient.prefetchQuery(masterQueryOptions("simper", true, client)),
+    queryClient.prefetchQuery(masterQueryOptions("kode-simper", true, client)),
     client.v1.auth.session
       .get()
       .then(({ data }) =>

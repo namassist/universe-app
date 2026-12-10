@@ -50,6 +50,7 @@ export const REGISTER_COLUMNS: readonly {
     label: "cmSimper",
     filters: [
       { key: "simperCategory", type: "choice", label: "fltSimperCat" },
+      { key: "simperCode", type: "set", label: "fltSimperCode" },
       { key: "simperExp", type: "date", label: "fltSimperExp" },
     ],
   },
@@ -81,6 +82,14 @@ const CHOICE_EMPTY_LABELS: Record<string, keyof Dict> = {
   notempty: "fltOpNotEmpty",
 };
 
+/** A set's operators read differently: `empty` there is "tanpa kode". */
+const SET_OPERATOR_LABELS: Record<string, keyof Dict> = {
+  any: "fltOpAny",
+  all: "fltOpAll",
+  none: "fltOpNone",
+  empty: "fltOpNoCode",
+};
+
 /** What the register offers a choice field, by field. */
 export type RegisterFilterContext = {
   /** A department-scoped caller never sees the Departemen field. */
@@ -94,6 +103,8 @@ export type RegisterFilterContext = {
   positions: readonly FilterOption[];
   /** The SIMPER categories' catalogue. */
   simperCategories: readonly FilterOption[];
+  /** Active SIMPER codes. */
+  simperCodes?: readonly FilterOption[];
 };
 
 /** Fields whose column is never empty offer no `empty` operators. */
@@ -120,6 +131,7 @@ export function registerFilterFields(
     department: [...ctx.departments],
     position: [...ctx.positions],
     simperCategory: [...ctx.simperCategories],
+    simperCode: [...(ctx.simperCodes ?? [])],
     status: [
       { value: "aktif", label: t.stAktif },
       { value: "standby", label: t.stStandby },
@@ -137,18 +149,25 @@ export function registerFilterFields(
         // keeps its `empty` preset.
         operators: operatorsFor(
           f.type,
-          f.type === "choice"
-            ? (op) => {
-                const key = CHOICE_EMPTY_LABELS[op];
-                return key ? t[key] : label(op);
-              }
-            : label,
+          (op) => {
+            if (f.type === "set") {
+              const key = SET_OPERATOR_LABELS[op];
+              if (key) return t[key];
+            }
+            if (f.type === "choice") {
+              const key = CHOICE_EMPTY_LABELS[op];
+              if (key) return t[key];
+            }
+            return label(op);
+          },
           f.type === "choice"
             ? (op) =>
                 !(op in CHOICE_EMPTY_LABELS) || NULLABLE_CHOICES.has(f.key)
             : undefined
         ),
-        ...(f.type === "choice" ? { options: options[f.key] ?? [] } : {}),
+        ...(f.type === "choice" || f.type === "set"
+          ? { options: options[f.key] ?? [] }
+          : {}),
         ...(f.key === "department" && ctx.scoped ? { hidden: true } : {}),
       };
       if (f.type !== "date") return field;

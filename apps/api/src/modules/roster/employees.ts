@@ -30,6 +30,7 @@ import {
   count,
   desc,
   eq,
+  exists,
   ilike,
   gte,
   inArray,
@@ -38,8 +39,10 @@ import {
   lt,
   lte,
   not,
+  notExists,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
@@ -789,6 +792,34 @@ function choiceWhere(
 }
 
 /**
+ * A SIMPER code set filter as existence checks on the person's codes, so the
+ * list never multiplies rows and the count stays the count of people. `all`
+ * counts the distinct listed codes held (the key is unique per person and
+ * code). An id that is not a uuid makes the whole filter malformed: dropping
+ * only that id would change what `all` means.
+ */
+function simperCodeWhere(filter: Filter | undefined) {
+  if (filter?.type !== "set") return undefined;
+  const skills = schema.employeeSkills;
+  const mine = (...extra: (SQL | undefined)[]) =>
+    db
+      .select({ one: sql`1` })
+      .from(skills)
+      .where(and(eq(skills.employeeId, emp.id), ...extra));
+  if (filter.operator === "empty") return notExists(mine());
+  if (!filter.values.every((v) => UUID.test(v))) return undefined;
+  const listed = inArray(skills.simperCodeId, filter.values);
+  switch (filter.operator) {
+    case "any":
+      return exists(mine(listed));
+    case "none":
+      return notExists(mine(listed));
+    case "all":
+      return sql`(select count(*) from ${skills} where ${skills.employeeId} = ${emp.id} and ${listed}) = ${filter.values.length}`;
+  }
+}
+
+/**
  * What narrows the register: the search, the filters, and nothing about paging.
  * The list and the export both take exactly this, so a filter added here
  * reaches both (ADR-0013).
@@ -800,6 +831,8 @@ const registerQuery = {
   name: t.Optional(t.String()),
   nik: t.Optional(t.String()),
   simperExp: t.Optional(t.String()),
+  // A set over SIMPER code ids: `any|all|none.<id>,<id>` or `empty`.
+  simperCode: t.Optional(t.String()),
   department: t.Optional(t.String()),
   position: t.Optional(t.String()),
   simperCategory: t.Optional(t.String()),
@@ -822,6 +855,7 @@ async function registerWhere(
     name === "name" ||
     name === "nik" ||
     name === "simperExp" ||
+    name === "simperCode" ||
     name === "department" ||
     name === "position" ||
     name === "simperCategory" ||
@@ -838,6 +872,7 @@ async function registerWhere(
     textWhere(emp.name, listFilters.name),
     textWhere(emp.nik, listFilters.nik),
     dateWhere(emp.simperExp, listFilters.simperExp),
+    simperCodeWhere(listFilters.simperCode),
     choiceWhere(emp.departmentId, listFilters.department, (v) => UUID.test(v)),
     choiceWhere(emp.positionId, listFilters.position, (v) => UUID.test(v)),
     choiceWhere(
