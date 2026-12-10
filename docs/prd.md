@@ -2284,6 +2284,13 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   the same query key). Any filter change returns to page 1.
 - **Empty state:** its action reads **Hapus semua filter** and clears the
   search and every filter, keeping the page size.
+- **Export follows the search and filters:** `GET /v1/employees/export` takes
+  the same `q`, `departmentId`, `status` and filter parameters as the list and
+  writes every matching row in the caller's scope across all pages, ordered by
+  NIK, with the import's columns unchanged. It builds its where clause with the
+  same function as the list (`registerWhere`), so a filter added to the list is
+  exported with no further work. The Export button sends the screen's search and
+  filters, never the page. With nothing applied it writes the whole scope.
 
 ### The register reads most recently edited first (owner, 2026-12-02)
 
