@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Filter } from "@universe/contracts";
+import type { DateOperator, Filter } from "@universe/contracts";
 
 import { registerFilterFields } from "./employees-filters";
 import {
@@ -19,12 +19,12 @@ describe("menuSections", () => {
   test("lists the columns' fields in column order", () => {
     const [col] = menuSections(fields, {});
     expect(col!.section).toBe("column");
-    expect(col!.fields.map((f) => f.key)).toEqual(["name", "nik"]);
+    expect(col!.fields.map((f) => f.key)).toEqual(["name", "nik", "simperExp"]);
   });
 
   test("a used field leaves the menu", () => {
     const [col] = menuSections(fields, { name: text("contains", "budi") });
-    expect(col!.fields.map((f) => f.key)).toEqual(["nik"]);
+    expect(col!.fields.map((f) => f.key)).toEqual(["nik", "simperExp"]);
   });
 
   test("Lainnya is hidden while it holds nothing", () => {
@@ -48,6 +48,7 @@ describe("menuSections", () => {
     const used = {
       name: text("eq", "a"),
       nik: text("eq", "b"),
+      simperExp: { type: "date", operator: "expired", value: "" } as Filter,
     };
     expect(menuSections(fields, used)).toEqual([]);
   });
@@ -56,6 +57,7 @@ describe("menuSections", () => {
     const hidden = fields.map((f) => ({ ...f, hidden: f.key === "nik" }));
     expect(menuSections(hidden, {})[0]!.fields.map((f) => f.key)).toEqual([
       "name",
+      "simperExp",
     ]);
   });
 
@@ -97,5 +99,47 @@ describe("operators", () => {
       { value: "notcontains", label: "tidak berisi" },
       { value: "eq", label: "sama dengan" },
     ]);
+  });
+});
+
+describe("pillText for SIMPER expiry", () => {
+  const field = fields.find((f) => f.key === "simperExp")!;
+  const date = (operator: DateOperator, value = "") =>
+    ({ type: "date", operator, value }) as Filter;
+
+  test("a preset reads after a colon", () => {
+    expect(pillText(field, date("expired"))).toBe(
+      "Masa berlaku SIMPER: Sudah kedaluwarsa"
+    );
+    expect(pillText(field, date("within.7"))).toBe(
+      "Masa berlaku SIMPER: Habis dalam 7 hari"
+    );
+    expect(pillText(field, date("empty"))).toBe("Masa berlaku SIMPER: Kosong");
+  });
+
+  test("a day and a range read in Indonesian", () => {
+    expect(pillText(field, date("on", "2027-01-15"))).toBe(
+      "Masa berlaku SIMPER pada 15 Jan 2027"
+    );
+    expect(pillText(field, date("between", "2027-01-01,2027-03-31"))).toBe(
+      "Masa berlaku SIMPER di antara 1 Jan – 31 Mar 2027"
+    );
+  });
+
+  test("a range across years names both years", () => {
+    expect(pillText(field, date("between", "2026-12-20,2027-01-10"))).toBe(
+      "Masa berlaku SIMPER di antara 20 Des 2026 – 10 Jan 2027"
+    );
+  });
+
+  test("it carries its presets and no maximum date", () => {
+    expect(field.date!.presets.map((p) => p.value)).toEqual([
+      "expired",
+      "within.7",
+      "within.30",
+      "within.60",
+      "empty",
+    ]);
+    expect(field.date!.max).toBeUndefined();
   });
 });

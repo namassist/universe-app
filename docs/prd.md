@@ -2285,6 +2285,21 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   case-insensitive, `%`, `_` and `\` match themselves, and they are where
   clauses shared by the page and the count, under the caller's scope. A
   malformed or unknown parameter is ignored.
+- **SIMPER expiry (Masa berlaku SIMPER):** `GET /v1/employees` also takes
+  `simperExp`, a nullable date field: `on.<date>`, `between.<from>,<to>`
+  (inclusive; a reversed pair is normalised) and the value-less presets
+  `expired`, `within.7`, `within.30`, `within.60` and `empty`. Presets stay
+  presets in the URL and are resolved by the API against "today", the site's
+  calendar date. `expired` is expiry before today; `within.N` is today through
+  today + N, so an expired SIMPER is excluded and one expiring today is still
+  valid. `within.60` is Expiring SIMPER (the shared `EXPIRING_SIMPER_DAYS`).
+  It is picked on a two-month calendar (Monday first, localised names) with
+  the presets in a column on its left: one click then Terapkan is a single
+  day, a second click makes a range (a reversed one is normalised), and the
+  hint under the calendar says what the next click does. The field sets no
+  maximum date. The pill reads "Masa berlaku SIMPER: Sudah kedaluwarsa",
+  "Masa berlaku SIMPER pada 15 Jan 2027" or "Masa berlaku SIMPER di antara
+  1 Jan – 31 Mar 2027".
 - **URL:** the filters live in the URL under the API's parameter names, with
   the ADR-0012 rules (`replaceState`, defaults omitted, the prefetch building
   the same query key). Any filter change returns to page 1.

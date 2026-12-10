@@ -27,7 +27,7 @@ import {
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
-import { registerFilterFields } from "@/lib/employees-filters";
+import { localToday, registerFilterFields } from "@/lib/employees-filters";
 import {
   clampPage,
   isPastEnd,
@@ -299,7 +299,10 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   }
 
   // The filter menu is derived from the column definitions, in column order.
-  const filterFields = React.useMemo(() => registerFilterFields(t), [t]);
+  const filterFields = React.useMemo(
+    () => registerFilterFields(t, localToday()),
+    [t]
+  );
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];
     return f
@@ -394,7 +397,12 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
             const field = filterFields.find((f) => f.key === key);
             const next =
               field &&
-              parseFilter(field.type, `${draft.operator}.${draft.value}`);
+              parseFilter(
+                field.type,
+                draft.value
+                  ? `${draft.operator}.${draft.value}`
+                  : draft.operator
+              );
             if (next) update(withFilter(state, key, next));
           }}
           onRemove={(key) => update(withoutFilter(state, key))}

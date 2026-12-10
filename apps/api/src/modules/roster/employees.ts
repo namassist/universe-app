@@ -31,7 +31,11 @@ import {
   desc,
   eq,
   ilike,
+  gte,
   inArray,
+  isNull,
+  lt,
+  lte,
   not,
   or,
   sql,
@@ -41,6 +45,7 @@ import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
   EMPLOYEE_FILTER_SPEC,
+  presetDays,
   parseFilters,
   type EffectivePermissions,
   type Filter,
@@ -73,6 +78,7 @@ import {
 } from "../../libs/storage";
 import { literalExact, literalPattern } from "../../libs/like";
 import { holds } from "../master/service";
+import { localDate } from "../muster/service";
 import {
   employeeEmail,
   employeeTarget,
@@ -720,6 +726,40 @@ function textWhere(column: PgColumn, filter: Filter | undefined) {
   }
 }
 
+/** `date` `n` days on, as an ISO calendar date (UTC math: no DST drift). */
+function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A date filter as a where clause on a nullable `column`. "Today" is the
+ * site's calendar date (`localDate`), the same clock the rest of the API uses.
+ * An expired date is out of `within.N`; a date of today is still valid.
+ */
+function dateWhere(column: PgColumn, filter: Filter | undefined) {
+  if (!filter || filter.type !== "date") return undefined;
+  const today = localDate(new Date());
+  switch (filter.operator) {
+    case "on":
+      return eq(column, filter.value);
+    case "between": {
+      const [from, to] = filter.value.split(",") as [string, string];
+      return and(gte(column, from), lte(column, to));
+    }
+    case "expired":
+      return lt(column, today);
+    case "empty":
+      return isNull(column);
+    default:
+      return and(
+        gte(column, today),
+        lte(column, addDays(today, presetDays(filter.operator)))
+      );
+  }
+}
+
 /**
  * What narrows the register: the search, the filters, and nothing about paging.
  * The list and the export both take exactly this, so a filter added here
@@ -732,6 +772,7 @@ const registerQuery = {
   // `operator.value` text filters, see `@universe/contracts` filters.
   name: t.Optional(t.String()),
   nik: t.Optional(t.String()),
+  simperExp: t.Optional(t.String()),
 };
 const RegisterQuerySchema = t.Object(registerQuery);
 
@@ -747,7 +788,9 @@ async function registerWhere(
   const needle = query.q?.trim();
   const pattern = needle ? literalPattern(needle) : "";
   const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
-    name === "name" || name === "nik" ? query[name] : undefined
+    name === "name" || name === "nik" || name === "simperExp"
+      ? query[name]
+      : undefined
   );
   const filters = [
     // Scope is a where clause, not a filter over rows already fetched
@@ -761,6 +804,7 @@ async function registerWhere(
     // The list filters (ADR-0013). A malformed one is dropped, not refused.
     textWhere(emp.name, listFilters.name),
     textWhere(emp.nik, listFilters.nik),
+    dateWhere(emp.simperExp, listFilters.simperExp),
     // Reaches the joined catalogue names as well as the person's own
     // columns, because that is what the operator sees in the table they are
     // searching — and none of it is indexed client-side (design D12).

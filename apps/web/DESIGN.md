@@ -485,7 +485,17 @@ paging (ADR-0012), one list per change.
   column). Set: punya salah satu dari, punya semua dari, tidak punya, tanpa
   kode. Date: one day or a range, plus presets stored as presets (sudah
   kedaluwarsa, habis dalam N hari, kosong) so a saved link stays relative to
-  today. Only the text type is built so far.
+  today. The text and date types are built so far.
+- **Date editor.** A date field has no operator select: the editor is the
+  calendar (`components/ui/calendar`), two months side by side with
+  previous/next, the week starting Monday, and a column of presets supplied by
+  the field on its left. A preset is chosen, not applied, until Terapkan. One
+  day clicked is a pending start that Terapkan applies as a single day; a
+  second click completes a range (a reversed pair is normalised); a click after
+  a complete range starts over. The hint line under the grid follows that
+  state, days outside the field's optional min/max are disabled, and the
+  grid is a keyboard grid (arrows, Home/End, PageUp/PageDown, Enter or Space).
+  The month grid and click logic are `calendar-model.ts`, tested on their own.
 - **Fields are data.** A screen declares a field's key, label, type, operators
   and section; its column definitions own the filters, and the menu is derived
   from them. Different fields combine with AND, and a field is used once.

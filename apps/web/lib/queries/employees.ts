@@ -12,6 +12,8 @@ export type EmployeeFilters = {
   /** Text filters in the grammar's `operator.value` form, by field. */
   name?: string;
   nik?: string;
+  /** A date filter in the grammar's form: `expired`, `on.2027-01-15`… */
+  simperExp?: string;
   page?: number;
   pageSize?: number;
 };
@@ -47,6 +49,7 @@ export const employeesQueryOptions = (
             ...(filters.status ? { status: filters.status } : {}),
             ...(filters.name ? { name: filters.name } : {}),
             ...(filters.nik ? { nik: filters.nik } : {}),
+            ...(filters.simperExp ? { simperExp: filters.simperExp } : {}),
             ...(filters.page ? { page: filters.page } : {}),
             ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
           },

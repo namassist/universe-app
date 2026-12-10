@@ -6,6 +6,14 @@ import { Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { Button } from "./button";
+import { Calendar, type CalendarLabels, type CalendarPreset } from "./calendar";
+import {
+  activePreset,
+  NO_SELECTION,
+  selectionOf,
+  selectionToDraft,
+  type Selection,
+} from "./calendar-model";
 import { DropMenu, DropMenuHeading, DropMenuWrap } from "./drop-menu";
 import { Input } from "./input";
 import { Select } from "./select";
@@ -26,11 +34,29 @@ export type FilterOperator = { value: string; label: string };
 export type FilterField = {
   key: string;
   label: string;
-  type: "text";
+  type: "text" | "date";
   /** "column" fields list first; "other" ones follow under their own heading. */
   section: "column" | "other";
   operators: readonly FilterOperator[];
+  /** A date field's calendar: its presets (value-less operators) and copy. */
+  date?: {
+    presets: readonly CalendarPreset[];
+    labels: CalendarLabels;
+    min?: string;
+    max?: string;
+    today?: string;
+  };
 };
+
+/** Whether a draft says enough to apply. A date preset needs no value. */
+function isComplete(field: FilterField, d: FilterDraft): boolean {
+  if (field.type === "date")
+    return (
+      field.date?.presets.some((p) => p.value === d.operator) ||
+      (d.operator !== "" && d.value !== "")
+    );
+  return d.value.trim() !== "";
+}
 
 /** What an editor hands back. */
 export type FilterDraft = { operator: string; value: string };
@@ -80,6 +106,47 @@ function walkMenu(e: React.KeyboardEvent<HTMLElement>) {
   }
 }
 
+/* The calendar as a value editor. It keeps the click state (a pending start has
+   no value of its own) and reports the draft: a day or range as `on` and
+   `between`, a preset as its own operator, nothing picked as an empty one. */
+function DateValueEditor({
+  field,
+  draft,
+  onDraft,
+}: {
+  field: FilterField;
+  draft: FilterDraft;
+  onDraft: (draft: FilterDraft) => void;
+}) {
+  const date = field.date;
+  const [selection, setSelection] = React.useState<Selection>(() =>
+    selectionOf(draft.operator, draft.value)
+  );
+  if (!date) return null;
+  return (
+    <Calendar
+      selection={selection}
+      onSelectionChange={(next) => {
+        setSelection(next);
+        onDraft(selectionToDraft(next) ?? { operator: "", value: "" });
+      }}
+      presets={date.presets}
+      activePreset={activePreset(
+        draft.operator,
+        date.presets.map((p) => p.value)
+      )}
+      onPreset={(value) => {
+        setSelection(NO_SELECTION);
+        onDraft({ operator: value, value: "" });
+      }}
+      min={date.min}
+      max={date.max}
+      today={date.today}
+      labels={date.labels}
+    />
+  );
+}
+
 function FilterValueEditor({
   field,
   value,
@@ -94,6 +161,8 @@ function FilterValueEditor({
   label: string;
 }) {
   switch (field.type) {
+    case "date":
+      return null; // `FilterEditor` renders `DateValueEditor` itself.
     case "text":
       return (
         <Input
@@ -129,11 +198,12 @@ function FilterEditor({
   onRemove?: () => void;
   onClose: () => void;
 }) {
+  const isDate = field.type === "date";
   const [operator, setOperator] = React.useState(
-    initial?.operator ?? field.operators[0]?.value ?? ""
+    initial?.operator ?? (isDate ? "" : (field.operators[0]?.value ?? ""))
   );
   const [value, setValue] = React.useState(initial?.value ?? "");
-  const empty = value.trim() === "";
+  const empty = !isComplete(field, { operator, value });
   const submit = () => {
     if (!empty) onApply({ operator, value: value.trim() });
   };
@@ -142,7 +212,11 @@ function FilterEditor({
       open
       role="dialog"
       aria-label={field.label}
-      className={cn(panelClass, "flex flex-col gap-3")}
+      className={cn(
+        panelClass,
+        isDate && "w-auto max-w-[calc(100vw-2rem)]",
+        "flex flex-col gap-3"
+      )}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
@@ -151,24 +225,37 @@ function FilterEditor({
       }}
     >
       <DropMenuHeading className="p-0">{field.label}</DropMenuHeading>
-      <Select
-        aria-label={labels.operator}
-        value={operator}
-        onChange={(e) => setOperator(e.target.value)}
-      >
-        {field.operators.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </Select>
-      <FilterValueEditor
-        field={field}
-        value={value}
-        onChange={setValue}
-        onSubmit={submit}
-        label={labels.value}
-      />
+      {isDate ? (
+        <DateValueEditor
+          field={field}
+          draft={{ operator, value }}
+          onDraft={(d) => {
+            setOperator(d.operator);
+            setValue(d.value);
+          }}
+        />
+      ) : (
+        <>
+          <Select
+            aria-label={labels.operator}
+            value={operator}
+            onChange={(e) => setOperator(e.target.value)}
+          >
+            {field.operators.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+          <FilterValueEditor
+            field={field}
+            value={value}
+            onChange={setValue}
+            onSubmit={submit}
+            label={labels.value}
+          />
+        </>
+      )}
       <div className="flex items-center justify-end gap-2">
         {onRemove ? (
           <Button variant="ghost" size="sm" onClick={onRemove}>

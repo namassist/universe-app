@@ -1,0 +1,139 @@
+/*
+ * The calendar's logic, kept apart from its markup so it can be tested: the
+ * Monday-first month grid and the click-state machine that turns clicks into
+ * a single day or a range. Dates are ISO calendar dates (`YYYY-MM-DD`), never
+ * `Date` objects, so no timezone can shift a day. No wording lives here.
+ */
+
+/** A month; `month` is 0-11. */
+export type Month = { year: number; month: number };
+
+export type Cell = {
+  /** The day as an ISO date. */
+  iso: string;
+  day: number;
+  /** False for the leading and trailing days of neighbouring months. */
+  inMonth: boolean;
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export const toIso = (year: number, month: number, day: number): string => {
+  // Date.UTC normalises month and day overflow (month 12 is January next year).
+  const d = new Date(Date.UTC(year, month, day));
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+};
+
+export const monthOf = (iso: string): Month => ({
+  year: Number(iso.slice(0, 4)),
+  month: Number(iso.slice(5, 7)) - 1,
+});
+
+/** The month `n` months from `m`, across year boundaries. */
+export function shiftMonth(m: Month, n: number): Month {
+  const at = m.year * 12 + m.month + n;
+  return { year: Math.floor(at / 12), month: ((at % 12) + 12) % 12 };
+}
+
+/** Six Monday-first weeks, so the calendar never changes height. */
+export function monthGrid(m: Month): Cell[][] {
+  const firstDow = new Date(Date.UTC(m.year, m.month, 1)).getUTCDay();
+  const lead = (firstDow + 6) % 7; // Monday = 0
+  return Array.from({ length: 6 }, (_, week) =>
+    Array.from({ length: 7 }, (_, dow) => {
+      const iso = toIso(m.year, m.month, 1 - lead + week * 7 + dow);
+      const inMonth = monthOf(iso).month === m.month;
+      return { iso, day: Number(iso.slice(8, 10)), inMonth };
+    })
+  );
+}
+
+/** Days outside an optional min/max cannot be picked. */
+export const isDisabled = (iso: string, min?: string, max?: string): boolean =>
+  (min !== undefined && iso < min) || (max !== undefined && iso > max);
+
+/** `start` alone is a pending start; both make a range, always ordered. */
+export type Selection = { start: string | null; end: string | null };
+
+export const NO_SELECTION: Selection = { start: null, end: null };
+
+/**
+ * The next selection after a click. The first click is a pending start; the
+ * second completes a range (a reversed pair is normalised; the same day twice
+ * is a one-day range); a click after a completed range starts over. A disabled
+ * day changes nothing.
+ */
+export function clickDay(
+  sel: Selection,
+  iso: string,
+  min?: string,
+  max?: string
+): Selection {
+  if (isDisabled(iso, min, max)) return sel;
+  if (sel.start === null || sel.end !== null) return { start: iso, end: null };
+  return sel.start <= iso
+    ? { start: sel.start, end: iso }
+    : { start: iso, end: sel.start };
+}
+
+/** What the hint line says to do next. */
+export type Step = "start" | "end" | "apply";
+
+export function stepOf(sel: Selection): Step {
+  if (sel.start === null) return "start";
+  return sel.end === null ? "end" : "apply";
+}
+
+/**
+ * What Terapkan applies: a pending start is one day, a range of one day is one
+ * day too. Null while nothing is picked.
+ */
+export function selectionToDraft(
+  sel: Selection
+): { operator: "on" | "between"; value: string } | null {
+  if (sel.start === null) return null;
+  if (sel.end === null || sel.end === sel.start)
+    return { operator: "on", value: sel.start };
+  return { operator: "between", value: `${sel.start},${sel.end}` };
+}
+
+/** The selection an applied `on` or `between` value stands for. */
+export function selectionOf(operator: string, value: string): Selection {
+  if (operator === "on" && value) return { start: value, end: value };
+  if (operator === "between") {
+    const [start, end] = value.split(",");
+    if (start && end) return { start, end };
+  }
+  return NO_SELECTION;
+}
+
+/** The preset a value highlights: its operator when the caller offers it. */
+export const activePreset = (
+  operator: string,
+  presets: readonly string[]
+): string | null => (presets.includes(operator) ? operator : null);
+
+export type DayMark = {
+  start: boolean;
+  end: boolean;
+  /** Strictly between the ends of a range. */
+  inside: boolean;
+};
+
+export function dayMark(sel: Selection, iso: string): DayMark {
+  const { start, end } = sel;
+  return {
+    start: iso === start,
+    end: end !== null && iso === end,
+    inside: start !== null && end !== null && iso > start && iso < end,
+  };
+}
+
+/** `iso` one day on, for arrow-key movement. */
+export function addDays(iso: string, n: number): string {
+  return toIso(
+    Number(iso.slice(0, 4)),
+    Number(iso.slice(5, 7)) - 1,
+    Number(iso.slice(8, 10)) + n
+  );
+}

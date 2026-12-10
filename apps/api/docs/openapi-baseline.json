@@ -6931,6 +6931,14 @@
           },
           {
             "in": "query",
+            "name": "simperExp",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {
@@ -8165,6 +8173,14 @@
           {
             "in": "query",
             "name": "nik",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "simperExp",
             "required": false,
             "schema": {
               "type": "string"
