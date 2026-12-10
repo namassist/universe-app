@@ -45,7 +45,8 @@ These override the skills' generic defaults.
    build, then in a real browser: `bun run verify:session <file>` (in
    `apps/api`) signs in the account set in `apps/api/.env` and writes a
    Playwright `storageState` for headless Brave, with `playwright-core`
-   installed outside the repo. Do not add a test framework without asking.
+   installed outside the repo; prefix `VERIFY_THEME=light` or `dark` to
+   check a theme. Do not add a test framework without asking.
    There is no E2E suite and no enforced coverage percentage.
 5. **Review.** `/code-review` on the diff. Anything touching auth, RBAC,
    sessions, uploads or request validation also gets a dedicated security
