@@ -9,6 +9,7 @@ import type { PlanBoard } from "@/lib/queries/fleet-allocation";
 import { rosterCodeLabel } from "@/lib/roster-data";
 import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
+import { CheckboxList } from "@/components/ui/checkbox-list";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -28,7 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import { CheckFilter } from "./check-filter";
+import { checkboxListCopy } from "./checkbox-list-copy";
 import { inAllocation, worksShift, type ShiftChoice } from "./data";
 
 /** One operator, as a row states them. */
@@ -368,7 +369,8 @@ export function CrewTable({
           <option value="all">{t.faCrewVacantAll}</option>
           <option value="vacant">{t.faCrewVacantOnly}</option>
         </Select>
-        <CheckFilter
+        <CheckboxList
+          {...checkboxListCopy(t)}
           className="min-w-[150px] flex-1"
           label={t.faSkillFilter}
           options={skills.map((code) => ({ value: code, label: code }))}

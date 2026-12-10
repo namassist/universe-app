@@ -3,7 +3,6 @@
 import * as React from "react";
 import { ChevronDown } from "lucide-react";
 
-import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,12 +27,16 @@ import { Checkbox } from "@/components/ui/checkbox";
  */
 const SEARCH_FROM = 8;
 
-export function CheckFilter({
+function CheckboxList({
   label,
   options,
   value,
   onChange,
   className,
+  searchLabel,
+  clearLabel,
+  noMatchLabel,
+  closeLabel,
 }: {
   label: string;
   /** Only what the data actually holds — offering more would be lying. */
@@ -42,8 +45,12 @@ export function CheckFilter({
   onChange: (next: string[]) => void;
   /** Sizing from the toolbar that owns the row. */
   className?: string;
+  /** Copy comes from the caller: this component knows no dictionary. */
+  searchLabel: string;
+  clearLabel: string;
+  noMatchLabel: string;
+  closeLabel: string;
 }) {
-  const { t } = useI18n();
   const [open, setOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
 
@@ -96,7 +103,7 @@ export function CheckFilter({
           {/* Click-away, so it closes the way every other popover here does. */}
           <button
             type="button"
-            aria-label={t.btnClose}
+            aria-label={closeLabel}
             className="fixed inset-0 z-70 cursor-default"
             onClick={close}
           />
@@ -118,8 +125,8 @@ export function CheckFilter({
                 /* Focused on open, because opening this menu at all is the
                    start of looking for something. */
                 autoFocus
-                placeholder={t.faSkillSearch}
-                aria-label={t.faSkillSearch}
+                placeholder={searchLabel}
+                aria-label={searchLabel}
                 value={q}
                 onChange={(event) => setQ(event.target.value)}
                 onKeyDown={(event) => {
@@ -134,7 +141,7 @@ export function CheckFilter({
                 onClick={() => onChange([])}
                 className="mb-1 w-full cursor-pointer rounded-lg px-2 py-1 text-left text-xs text-(--text-tertiary) hover:text-(--text-primary)"
               >
-                {t.faSkillClear}
+                {clearLabel}
               </button>
             ) : null}
             <div className="min-h-0 flex-1 overflow-y-auto">
@@ -157,7 +164,7 @@ export function CheckFilter({
                   force are not visible to contradict it. */}
               {!shown.length ? (
                 <p className="px-2 py-3 text-center text-xs text-(--text-tertiary)">
-                  {t.faSkillNoMatch}
+                  {noMatchLabel}
                 </p>
               ) : null}
             </div>
@@ -167,3 +174,5 @@ export function CheckFilter({
     </div>
   );
 }
+
+export { CheckboxList };

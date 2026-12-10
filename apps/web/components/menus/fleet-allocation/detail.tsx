@@ -32,6 +32,7 @@ import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CheckboxList } from "@/components/ui/checkbox-list";
 import {
   Dialog,
   DialogActions,
@@ -64,7 +65,7 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
-import { CheckFilter } from "./check-filter";
+import { checkboxListCopy } from "./checkbox-list-copy";
 
 /** "PIT SERVICE AND DEVELOPMENT" → "PSD", so a badge stays a badge. */
 function deptAbbrev(name: string): string {
@@ -1133,9 +1134,10 @@ function AuditTable({ date, shift }: { date: string; shift: ShiftKind }) {
           </Select>
         ) : null}
         {/* All three are sets, and each renders nothing when this board has
-            no values for it — `CheckFilter` returns null on empty options, so
+            no values for it — `CheckboxList` returns null on empty options, so
             the guard the two dropdowns needed is gone. */}
-        <CheckFilter
+        <CheckboxList
+          {...checkboxListCopy(t)}
           className="min-w-[150px] flex-1"
           label={t.faAuditFtw}
           options={ftwOptions}
@@ -1145,7 +1147,8 @@ function AuditTable({ date, shift }: { date: string; shift: ShiftKind }) {
             setPage(1);
           }}
         />
-        <CheckFilter
+        <CheckboxList
+          {...checkboxListCopy(t)}
           className="min-w-[150px] flex-1"
           label={t.faAuditFinger}
           options={fingerOptions}
@@ -1155,7 +1158,8 @@ function AuditTable({ date, shift }: { date: string; shift: ShiftKind }) {
             setPage(1);
           }}
         />
-        <CheckFilter
+        <CheckboxList
+          {...checkboxListCopy(t)}
           className="min-w-[150px] flex-1"
           label={t.faSkillFilter}
           options={skillOptions}
@@ -1168,7 +1172,8 @@ function AuditTable({ date, shift }: { date: string; shift: ShiftKind }) {
         {/* Last of the filters, under the last of the columns: the row reads
             left to right towards what became of the person, and the control
             for it sits where that answer does. */}
-        <CheckFilter
+        <CheckboxList
+          {...checkboxListCopy(t)}
           className="min-w-[150px] flex-1"
           label={t.faAuditDecision}
           options={decisionOptions}

@@ -19,7 +19,7 @@ import {
   Upload,
 } from "lucide-react";
 
-import type { EmployeeStatus } from "@universe/contracts";
+import { EXPIRING_SIMPER_DAYS, type EmployeeStatus } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
@@ -84,16 +84,13 @@ import { useToast } from "@/components/ui/toast";
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
 
-/** How close to expiry a permit has to be before the badge says so. */
-const EXPIRING_DAYS = 60;
-
 function simperVariant(exp: string): BadgeVariant {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const d = new Date(`${exp}T00:00:00`);
   if (d.getTime() < today.getTime()) return "danger";
   const days = (d.getTime() - today.getTime()) / 86400000;
-  return days <= EXPIRING_DAYS ? "warning" : "info";
+  return days <= EXPIRING_SIMPER_DAYS ? "warning" : "info";
 }
 
 /**
