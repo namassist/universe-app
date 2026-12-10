@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import type { DateOperator } from "@universe/contracts";
+
 import {
   clampPage,
   DEFAULT_STATE,
@@ -258,5 +260,56 @@ describe("text filters", () => {
       filters: { nik: name("eq", "1") },
     };
     expect(resetView(s)).toEqual({ ...DEFAULT_STATE, pageSize: 5 });
+  });
+});
+
+describe("SIMPER expiry date filter", () => {
+  const date = (operator: DateOperator, value = "") =>
+    ({ type: "date", operator, value }) as const;
+
+  test("a day and a range round-trip", () => {
+    for (const raw of ["on.2027-01-15", "between.2027-01-01,2027-03-31"]) {
+      const s = parse(`simperExp=${raw}`);
+      expect(serializeRegisterState(s)).toBe(
+        `simperExp=${encodeURIComponent(raw)}`
+      );
+      expect(parse(serializeRegisterState(s))).toEqual(s);
+    }
+    expect(parse("simperExp=on.2027-01-15").filters.simperExp).toEqual(
+      date("on", "2027-01-15")
+    );
+  });
+
+  test("a reversed range is read ordered", () => {
+    expect(
+      parse("simperExp=between.2027-03-31,2027-01-01").filters.simperExp
+    ).toEqual(date("between", "2027-01-01,2027-03-31"));
+  });
+
+  test("presets stay presets in the URL, never dates", () => {
+    for (const preset of [
+      "expired",
+      "within.7",
+      "within.30",
+      "within.60",
+      "empty",
+    ]) {
+      const s = parse(`simperExp=${preset}`);
+      expect(s.filters.simperExp).toEqual(date(preset as DateOperator));
+      expect(serializeRegisterState(s)).toBe(`simperExp=${preset}`);
+      expect(toFilters(s).simperExp).toBe(preset);
+    }
+  });
+
+  test("a malformed one is dropped", () => {
+    for (const bad of [
+      "soon",
+      "on.2027-02-30",
+      "on.",
+      "between.2027-01-01",
+      "within.9",
+      "expired.1",
+    ])
+      expect(parse(`simperExp=${bad}`).filters).toEqual({});
   });
 });

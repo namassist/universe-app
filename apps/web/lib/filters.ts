@@ -1,9 +1,12 @@
 import {
+  DATE_PRESETS,
   OPERATORS_BY_TYPE,
   type Filter,
   type Filters,
   type FilterType,
 } from "@universe/contracts";
+
+import type { CalendarLabels } from "@/components/ui/calendar";
 
 /*
  * The data-agnostic half of the list filter pattern (ADR-0013): what a screen
@@ -28,6 +31,16 @@ export type FilterFieldDef = {
   operators: FilterOperatorDef[];
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
+  /** A date field's calendar: the value-less presets offered, and its copy. */
+  date?: {
+    presets: readonly { value: string; label: string }[];
+    labels: CalendarLabels;
+    min?: string;
+    max?: string;
+    today?: string;
+  };
+  /** Short month names, January first, for a date pill. */
+  months?: readonly string[];
 };
 
 export type MenuSection = { section: FilterSection; fields: FilterFieldDef[] };
@@ -70,12 +83,45 @@ export function joinValues(values: readonly string[], max = 3): string {
   return values.length > max ? `${shown} +${values.length - max}` : shown;
 }
 
-const valuesOf = (filter: Filter): string[] => [filter.value];
+/** "15 Jan 2027"; `months` are the short names, January first. */
+function dayText(iso: string, months: readonly string[], year = true): string {
+  const month = months[Number(iso.slice(5, 7)) - 1] ?? iso.slice(5, 7);
+  const text = `${Number(iso.slice(8, 10))} ${month}`;
+  return year ? `${text} ${iso.slice(0, 4)}` : text;
+}
 
-/** An applied filter as a pill reads: "Nama berisi budi". */
+/**
+ * A date filter's value: "15 Jan 2027", or "1 Jan – 31 Mar 2027" for a range
+ * (the year is written once when both ends share it).
+ */
+export function dateValueText(
+  filter: { operator: string; value: string },
+  months: readonly string[]
+): string {
+  const [from = "", to = ""] = filter.value.split(",");
+  if (filter.operator !== "between" || !to) return dayText(from, months);
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  return `${dayText(from, months, !sameYear)} – ${dayText(to, months)}`;
+}
+
+const valuesOf = (field: FilterFieldDef, filter: Filter): string[] =>
+  filter.type === "date"
+    ? [dateValueText(filter, field.months ?? [])]
+    : [filter.value];
+
+const isPreset = (operator: string) =>
+  (DATE_PRESETS as readonly string[]).includes(operator);
+
+/**
+ * An applied filter as a pill reads: "Nama berisi budi", "Masa berlaku SIMPER
+ * pada 15 Jan 2027", and for a value-less preset "Masa berlaku SIMPER: Sudah
+ * kedaluwarsa".
+ */
 export function pillText(field: FilterFieldDef, filter: Filter): string {
   const operator =
     field.operators.find((o) => o.value === filter.operator)?.label ??
     filter.operator;
-  return `${field.label} ${operator} ${joinValues(valuesOf(filter))}`;
+  if (filter.type === "date" && isPreset(filter.operator))
+    return `${field.label}: ${operator}`;
+  return `${field.label} ${operator} ${joinValues(valuesOf(field, filter))}`;
 }

@@ -1,4 +1,8 @@
-import type { EmployeeFilterField, FilterType } from "@universe/contracts";
+import {
+  DATE_PRESETS,
+  type EmployeeFilterField,
+  type FilterType,
+} from "@universe/contracts";
 
 import { operatorsFor, type FilterFieldDef } from "@/lib/filters";
 import type { Dict } from "@/lib/i18n/id";
@@ -31,7 +35,11 @@ export const REGISTER_COLUMNS: readonly {
   },
   { id: "department", label: "thDept", filters: [] },
   { id: "position", label: "thPos", filters: [] },
-  { id: "simper", label: "cmSimper", filters: [] },
+  {
+    id: "simper",
+    label: "cmSimper",
+    filters: [{ key: "simperExp", type: "date", label: "fltSimperExp" }],
+  },
   { id: "status", label: "thStatus", filters: [] },
 ];
 
@@ -39,20 +47,65 @@ const OPERATOR_LABELS: Record<string, keyof Dict> = {
   contains: "fltOpContains",
   notcontains: "fltOpNotContains",
   eq: "fltOpEq",
+  on: "fltOpOn",
+  between: "fltOpBetween",
+  expired: "fltPrExpired",
+  "within.7": "fltPrWithin7",
+  "within.30": "fltPrWithin30",
+  "within.60": "fltPrWithin60",
+  empty: "fltPrEmpty",
 };
 
 /** The register's filter fields in column order, labelled in `t`'s language. */
-export function registerFilterFields(t: Dict): FilterFieldDef[] {
+export function registerFilterFields(
+  t: Dict,
+  /** The browser's calendar date, ISO; marks today on the calendar. */
+  today?: string
+): FilterFieldDef[] {
+  const label = (op: string) => {
+    const key = OPERATOR_LABELS[op];
+    return key ? t[key] : op;
+  };
+  const months = t.calMonthsShort.split(",");
   return REGISTER_COLUMNS.flatMap((column) =>
-    column.filters.map((f): FilterFieldDef => ({
-      key: f.key,
-      label: t[f.label],
-      type: f.type,
-      section: "column",
-      operators: operatorsFor(f.type, (op) => {
-        const key = OPERATOR_LABELS[op];
-        return key ? t[key] : op;
-      }),
-    }))
+    column.filters.map((f): FilterFieldDef => {
+      const field: FilterFieldDef = {
+        key: f.key,
+        label: t[f.label],
+        type: f.type,
+        section: "column",
+        operators: operatorsFor(f.type, label),
+      };
+      if (f.type !== "date") return field;
+      // SIMPER expiry looks ahead as well as back, so it sets no maximum.
+      return {
+        ...field,
+        months,
+        date: {
+          presets: DATE_PRESETS.map((value) => ({
+            value,
+            label: label(value),
+          })),
+          today,
+          labels: {
+            months: t.calMonths.split(","),
+            days: t.calDays.split(","),
+            prev: t.calPrev,
+            next: t.calNext,
+            hint: {
+              start: t.calHintStart,
+              end: t.calHintEnd,
+              apply: t.calHintApply,
+            },
+          },
+        },
+      };
+    })
   );
+}
+
+/** The browser's calendar date as ISO, the day the calendar marks as today. */
+export function localToday(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
