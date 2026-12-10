@@ -1,0 +1,470 @@
+"use client";
+
+import * as React from "react";
+import { Plus, X } from "lucide-react";
+
+import { cn } from "@/lib/utils";
+
+import { Button } from "./button";
+import { DropMenu, DropMenuHeading, DropMenuWrap } from "./drop-menu";
+import { Input } from "./input";
+import { Select } from "./select";
+
+/*
+ * The list filter pattern (ADR-0013): a search slot and "+ Tambah filter" on
+ * the left, a slot for actions over the rows at the right, and beneath them a
+ * pill row that exists only while a filter is applied. It holds no data and no
+ * wording: a screen hands over field definitions, the applied filters (with
+ * their pill sentence already written) and its labels, and gets changes back.
+ *
+ * Value editors are chosen by `field.type`. Only "text" exists so far; a new
+ * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`.
+ */
+
+export type FilterOperator = { value: string; label: string };
+
+export type FilterField = {
+  key: string;
+  label: string;
+  type: "text";
+  /** "column" fields list first; "other" ones follow under their own heading. */
+  section: "column" | "other";
+  operators: readonly FilterOperator[];
+};
+
+/** What an editor hands back. */
+export type FilterDraft = { operator: string; value: string };
+
+/** An applied filter, with the sentence its pill shows. */
+export type FilterItem = FilterDraft & { key: string; text: string };
+
+export type FilterBarLabels = {
+  add: string;
+  searchFields: string;
+  other: string;
+  noField: string;
+  clearAll: string;
+  apply: string;
+  remove: string;
+  operator: string;
+  value: string;
+  activeFilters: string;
+  /** Aria label for a pill's ×, from the field's label. */
+  removeOne: (field: string) => string;
+  /** Aria label for a pill's body, from the field's label. */
+  editOne: (field: string) => string;
+};
+
+type Editing = { key: string; isNew: boolean } | null;
+
+const panelClass = "right-auto left-0 w-72";
+
+function focusTrigger(root: HTMLElement | null, key: string) {
+  // After the editor unmounts, so the focus is not lost to the page.
+  requestAnimationFrame(() =>
+    root?.querySelector<HTMLElement>(`[data-filter-trigger="${key}"]`)?.focus()
+  );
+}
+
+/** Arrow keys walk the focus through the menu's items and its search box. */
+function walkMenu(e: React.KeyboardEvent<HTMLElement>) {
+  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+  const items = Array.from(
+    e.currentTarget.querySelectorAll<HTMLElement>("input, [role=menuitem]")
+  );
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const next = items[at + (e.key === "ArrowDown" ? 1 : -1)];
+  if (next) {
+    e.preventDefault();
+    next.focus();
+  }
+}
+
+function FilterValueEditor({
+  field,
+  value,
+  onChange,
+  onSubmit,
+  label,
+}: {
+  field: FilterField;
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  label: string;
+}) {
+  switch (field.type) {
+    case "text":
+      return (
+        <Input
+          autoFocus
+          aria-label={label}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onSubmit();
+            }
+          }}
+        />
+      );
+  }
+}
+
+/* The editor: an operator, a value by field type, Terapkan and (for an applied
+   filter) Hapus. It never applies on its own: closing it discards the draft. */
+function FilterEditor({
+  field,
+  initial,
+  labels,
+  onApply,
+  onRemove,
+  onClose,
+}: {
+  field: FilterField;
+  initial?: FilterDraft;
+  labels: FilterBarLabels;
+  onApply: (draft: FilterDraft) => void;
+  onRemove?: () => void;
+  onClose: () => void;
+}) {
+  const [operator, setOperator] = React.useState(
+    initial?.operator ?? field.operators[0]?.value ?? ""
+  );
+  const [value, setValue] = React.useState(initial?.value ?? "");
+  const empty = value.trim() === "";
+  const submit = () => {
+    if (!empty) onApply({ operator, value: value.trim() });
+  };
+  return (
+    <DropMenu
+      open
+      role="dialog"
+      aria-label={field.label}
+      className={cn(panelClass, "flex flex-col gap-3")}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <DropMenuHeading className="p-0">{field.label}</DropMenuHeading>
+      <Select
+        aria-label={labels.operator}
+        value={operator}
+        onChange={(e) => setOperator(e.target.value)}
+      >
+        {field.operators.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </Select>
+      <FilterValueEditor
+        field={field}
+        value={value}
+        onChange={setValue}
+        onSubmit={submit}
+        label={labels.value}
+      />
+      <div className="flex items-center justify-end gap-2">
+        {onRemove ? (
+          <Button variant="ghost" size="sm" onClick={onRemove}>
+            {labels.remove}
+          </Button>
+        ) : null}
+        <Button size="sm" disabled={empty} onClick={submit}>
+          {labels.apply}
+        </Button>
+      </div>
+    </DropMenu>
+  );
+}
+
+/* The field menu: a search box over the fields, in sections. */
+function FilterFieldMenu({
+  sections,
+  labels,
+  query,
+  onQuery,
+  onPick,
+  onClose,
+}: {
+  sections: readonly { section: "column" | "other"; fields: FilterField[] }[];
+  labels: FilterBarLabels;
+  query: string;
+  onQuery: (query: string) => void;
+  onPick: (key: string) => void;
+  onClose: () => void;
+}) {
+  return (
+    <DropMenu
+      open
+      className="right-auto left-0 max-h-96 w-64 overflow-y-auto"
+      onKeyDown={(e) => {
+        walkMenu(e);
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <Input
+        autoFocus
+        type="search"
+        aria-label={labels.searchFields}
+        placeholder={labels.searchFields}
+        value={query}
+        onChange={(e) => onQuery(e.target.value)}
+        onKeyDown={(e) => {
+          const first = sections[0]?.fields[0];
+          if (e.key === "Enter" && first) {
+            e.preventDefault();
+            onPick(first.key);
+          }
+        }}
+        className="mb-1 [&::-webkit-search-cancel-button]:hidden"
+      />
+      {sections.length === 0 ? (
+        <p className="px-3 py-2 text-[13px] text-(--text-tertiary)">
+          {labels.noField}
+        </p>
+      ) : null}
+      {sections.map((s) => (
+        <div key={s.section} role="group">
+          {s.section === "other" ? (
+            <DropMenuHeading>{labels.other}</DropMenuHeading>
+          ) : null}
+          {s.fields.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              role="menuitem"
+              onClick={() => onPick(f.key)}
+              className="flex h-9.5 w-full cursor-pointer items-center rounded-lg px-3 text-left text-[13px] font-medium tracking-(--tracking-brand) text-(--text-secondary) hover:bg-(--fill-hover) hover:text-(--text-primary) focus-visible:bg-(--fill-hover) focus-visible:text-(--text-primary) focus-visible:outline-none"
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      ))}
+    </DropMenu>
+  );
+}
+
+function FilterPill({
+  item,
+  field,
+  labels,
+  onEdit,
+  onRemove,
+}: {
+  item: FilterItem;
+  field: FilterField;
+  labels: FilterBarLabels;
+  onEdit: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <span
+      data-slot="filter-pill"
+      className="inline-flex h-8 max-w-full items-center rounded-full border border-(--badge-info-border) bg-(--badge-info-fill) text-[13px] font-medium text-(--text-primary)"
+    >
+      <button
+        type="button"
+        data-filter-trigger={item.key}
+        aria-label={labels.editOne(field.label)}
+        title={item.text}
+        onClick={onEdit}
+        className="min-w-0 cursor-pointer truncate rounded-l-full py-1 pr-1 pl-3 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        {item.text}
+      </button>
+      <button
+        type="button"
+        aria-label={labels.removeOne(field.label)}
+        onClick={onRemove}
+        className="grid size-7 flex-none cursor-pointer place-items-center rounded-full text-(--text-secondary) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-3.5"
+      >
+        <X />
+      </button>
+    </span>
+  );
+}
+
+function FilterBar({
+  fields,
+  menu,
+  items,
+  labels,
+  onApply,
+  onRemove,
+  onClear,
+  search,
+  extras,
+  actions,
+  className,
+}: {
+  /** Every field the screen declares, keyed lookups for pills and editors. */
+  fields: readonly FilterField[];
+  /** What the add-filter menu offers now (used fields already removed). */
+  menu: (query: string) => {
+    section: "column" | "other";
+    fields: FilterField[];
+  }[];
+  items: readonly FilterItem[];
+  labels: FilterBarLabels;
+  onApply: (key: string, draft: FilterDraft) => void;
+  onRemove: (key: string) => void;
+  onClear: () => void;
+  /** The search box: first control of the row. */
+  search?: React.ReactNode;
+  /** Controls not yet migrated into the filter menu, beside + Tambah filter. */
+  extras?: React.ReactNode;
+  /** Actions over the rows on screen (export), at the right. */
+  actions?: React.ReactNode;
+  className?: string;
+}) {
+  const rootRef = React.useRef<HTMLDivElement>(null);
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
+  const [editing, setEditing] = React.useState<Editing>(null);
+  const fieldOf = (key: string) => fields.find((f) => f.key === key);
+
+  const closeEditor = (key: string, refocus: boolean) => {
+    setEditing((cur) => (cur?.key === key ? null : cur));
+    if (refocus) focusTrigger(rootRef.current, key);
+  };
+
+  const newField = editing?.isNew ? fieldOf(editing.key) : undefined;
+
+  return (
+    <div
+      ref={rootRef}
+      data-slot="filter-bar"
+      className={cn("mb-5 flex flex-col gap-3", className)}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        {search}
+        <DropMenuWrap
+          open={menuOpen || !!newField}
+          onClose={() => {
+            setMenuOpen(false);
+            setEditing((cur) => (cur?.isNew ? null : cur));
+          }}
+        >
+          <Button
+            variant="secondary"
+            data-filter-trigger="add"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            onClick={() => {
+              setEditing((cur) => (cur?.isNew ? null : cur));
+              setQuery("");
+              setMenuOpen((o) => !o);
+            }}
+          >
+            <Plus />
+            {labels.add}
+          </Button>
+          {menuOpen ? (
+            <FilterFieldMenu
+              sections={menu(query)}
+              labels={labels}
+              query={query}
+              onQuery={setQuery}
+              onPick={(key) => {
+                setMenuOpen(false);
+                setEditing({ key, isNew: true });
+              }}
+              onClose={() => {
+                setMenuOpen(false);
+                focusTrigger(rootRef.current, "add");
+              }}
+            />
+          ) : null}
+          {newField ? (
+            <FilterEditor
+              field={newField}
+              labels={labels}
+              onApply={(draft) => {
+                onApply(newField.key, draft);
+                closeEditor(newField.key, true);
+              }}
+              onClose={() => {
+                setEditing(null);
+                focusTrigger(rootRef.current, "add");
+              }}
+            />
+          ) : null}
+        </DropMenuWrap>
+        {extras}
+        {actions ? (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {actions}
+          </div>
+        ) : null}
+      </div>
+
+      {items.length ? (
+        <div
+          role="group"
+          aria-label={labels.activeFilters}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {items.map((item) => {
+            const field = fieldOf(item.key);
+            if (!field) return null;
+            const open = editing?.key === item.key && !editing.isNew;
+            return (
+              <DropMenuWrap
+                key={item.key}
+                open={open}
+                className="max-w-full"
+                onClose={() => closeEditor(item.key, false)}
+              >
+                <FilterPill
+                  item={item}
+                  field={field}
+                  labels={labels}
+                  onEdit={() =>
+                    setEditing(open ? null : { key: item.key, isNew: false })
+                  }
+                  onRemove={() => {
+                    onRemove(item.key);
+                    closeEditor(item.key, false);
+                    focusTrigger(rootRef.current, "add");
+                  }}
+                />
+                {open ? (
+                  <FilterEditor
+                    field={field}
+                    initial={item}
+                    labels={labels}
+                    onApply={(draft) => {
+                      onApply(item.key, draft);
+                      closeEditor(item.key, true);
+                    }}
+                    onRemove={() => {
+                      onRemove(item.key);
+                      closeEditor(item.key, false);
+                      focusTrigger(rootRef.current, "add");
+                    }}
+                    onClose={() => closeEditor(item.key, true)}
+                  />
+                ) : null}
+              </DropMenuWrap>
+            );
+          })}
+          <Button variant="ghost" size="sm" onClick={onClear}>
+            {labels.clearAll}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export { FilterBar, FilterEditor, FilterFieldMenu, FilterPill };

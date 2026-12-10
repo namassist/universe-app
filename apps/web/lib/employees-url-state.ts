@@ -8,6 +8,8 @@ import {
   type Filters,
 } from "@universe/contracts";
 
+import type { EmployeeFilters } from "@/lib/queries/employees";
+
 /** The page sizes the register offers. The API accepts 1-100; the UI does not. */
 export const PAGE_SIZES = [5, 10, 25] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
@@ -110,7 +112,8 @@ export const withoutFilter = (
   s: RegisterState,
   field: string
 ): RegisterState => {
-  const { [field]: _gone, ...rest } = s.filters;
+  const rest = { ...s.filters };
+  delete rest[field];
   return { ...s, filters: rest, page: 1 };
 };
 /** Hapus semua: the pills go; the search, the selects and the page size stay. */
@@ -150,7 +153,7 @@ export function clampPage(s: RegisterState, total: number): RegisterState {
 }
 
 /** The list query's filters. Both sides build their key from this. */
-export function toFilters(s: RegisterState) {
+export function toFilters(s: RegisterState): EmployeeFilters {
   return {
     ...(s.q ? { q: s.q } : {}),
     ...(s.departmentId ? { departmentId: s.departmentId } : {}),
