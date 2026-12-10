@@ -47,7 +47,7 @@ import {
   type PageSize,
   type RegisterState,
 } from "@/lib/employees-url-state";
-import { menuSections, pillText } from "@/lib/filters";
+import { draftRaw, draftValue, menuSections, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
 import {
@@ -294,7 +294,17 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   }
 
   // The filter menu is derived from the column definitions, in column order.
-  const filterFields = React.useMemo(() => registerFilterFields(t), [t]);
+  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
+  const filterFields = React.useMemo(
+    () =>
+      registerFilterFields(t, {
+        simperCode: (simperCodes.data ?? []).map((c) => ({
+          value: c.id,
+          label: c.name,
+        })),
+      }),
+    [t, simperCodes.data]
+  );
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];
     return f
@@ -302,7 +312,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           {
             key: field.key,
             operator: f.operator,
-            value: f.value,
+            value: draftValue(f),
             text: pillText(field, f),
           },
         ]
@@ -318,6 +328,9 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     remove: t.fltRemove,
     operator: t.fltOperator,
     value: t.fltValue,
+    optionSearch: t.fltOptSearch,
+    optionNoMatch: t.fltOptNoMatch,
+    optionClear: t.fltOptClear,
     activeFilters: t.fltActive,
     removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
     editOne: (field: string) => fmt(t.fltEditOne, { field }),
@@ -387,9 +400,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           labels={filterLabels}
           onApply={(key, draft) => {
             const field = filterFields.find((f) => f.key === key);
-            const next =
-              field &&
-              parseFilter(field.type, `${draft.operator}.${draft.value}`);
+            const next = field && parseFilter(field.type, draftRaw(draft));
             if (next) update(withFilter(state, key, next));
           }}
           onRemove={(key) => update(withoutFilter(state, key))}

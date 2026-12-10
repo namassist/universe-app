@@ -6,6 +6,7 @@ import { Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { Button } from "./button";
+import { Checkbox } from "./checkbox";
 import { DropMenu, DropMenuHeading, DropMenuWrap } from "./drop-menu";
 import { Input } from "./input";
 import { Select } from "./select";
@@ -17,16 +18,24 @@ import { Select } from "./select";
  * wording: a screen hands over field definitions, the applied filters (with
  * their pill sentence already written) and its labels, and gets changes back.
  *
- * Value editors are chosen by `field.type`. Only "text" exists so far; a new
- * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`.
+ * Value editors are chosen by `field.type`: "text" (one box) and "set" (a
+ * searchable checkbox list). A new type adds a case to `FilterValueEditor`. A
+ * draft's value is always a string; a set writes its ids comma-joined.
  */
 
-export type FilterOperator = { value: string; label: string };
+export type FilterOperator = {
+  value: string;
+  label: string;
+  /** No value to pick (a set's "empty"): the editor hides it. */
+  noValue?: boolean;
+};
 
 export type FilterField = {
   key: string;
   label: string;
-  type: "text";
+  type: "text" | "set";
+  /** The values a set field offers. */
+  options?: readonly { value: string; label: string }[];
   /** "column" fields list first; "other" ones follow under their own heading. */
   section: "column" | "other";
   operators: readonly FilterOperator[];
@@ -48,6 +57,9 @@ export type FilterBarLabels = {
   remove: string;
   operator: string;
   value: string;
+  optionSearch: string;
+  optionNoMatch: string;
+  optionClear: string;
   activeFilters: string;
   /** Aria label for a pill's ×, from the field's label. */
   removeOne: (field: string) => string;
@@ -80,25 +92,107 @@ function walkMenu(e: React.KeyboardEvent<HTMLElement>) {
   }
 }
 
+/* A set's value: a search box over the options and one checkbox per option.
+   Ticks are kept while the search narrows the list. */
+function SetValueEditor({
+  options,
+  value,
+  onChange,
+  labels,
+}: {
+  options: readonly { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+  labels: FilterBarLabels;
+}) {
+  const [q, setQ] = React.useState("");
+  const ticked = value ? value.split(",") : [];
+  const needle = q.trim().toLowerCase();
+  const shown = needle
+    ? options.filter((o) => o.label.toLowerCase().includes(needle))
+    : options;
+  const toggle = (v: string) =>
+    onChange(
+      (ticked.includes(v)
+        ? ticked.filter((x) => x !== v)
+        : [...ticked, v]
+      ).join(",")
+    );
+  return (
+    <div className="flex flex-col gap-1">
+      <Input
+        autoFocus
+        type="search"
+        aria-label={labels.optionSearch}
+        placeholder={labels.optionSearch}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        className="[&::-webkit-search-cancel-button]:hidden"
+      />
+      {ticked.length ? (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          className="w-full cursor-pointer rounded-lg px-2 py-1 text-left text-xs text-(--text-tertiary) hover:text-(--text-primary)"
+        >
+          {labels.optionClear} ({ticked.length})
+        </button>
+      ) : null}
+      <div
+        role="group"
+        aria-label={labels.value}
+        className="max-h-56 overflow-y-auto"
+      >
+        {shown.map((o) => (
+          <label
+            key={o.value}
+            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-(--fill-hover)"
+          >
+            <Checkbox
+              checked={ticked.includes(o.value)}
+              onChange={() => toggle(o.value)}
+            />
+            <span className="min-w-0 flex-1 truncate text-sm">{o.label}</span>
+          </label>
+        ))}
+        {!shown.length ? (
+          <p className="px-2 py-3 text-center text-xs text-(--text-tertiary)">
+            {labels.optionNoMatch}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 function FilterValueEditor({
   field,
   value,
   onChange,
   onSubmit,
-  label,
+  labels,
 }: {
   field: FilterField;
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
-  label: string;
+  labels: FilterBarLabels;
 }) {
   switch (field.type) {
+    case "set":
+      return (
+        <SetValueEditor
+          options={field.options ?? []}
+          value={value}
+          onChange={onChange}
+          labels={labels}
+        />
+      );
     case "text":
       return (
         <Input
           autoFocus
-          aria-label={label}
+          aria-label={labels.value}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
@@ -133,9 +227,10 @@ function FilterEditor({
     initial?.operator ?? field.operators[0]?.value ?? ""
   );
   const [value, setValue] = React.useState(initial?.value ?? "");
-  const empty = value.trim() === "";
+  const noValue = field.operators.find((o) => o.value === operator)?.noValue;
+  const empty = !noValue && value.trim() === "";
   const submit = () => {
-    if (!empty) onApply({ operator, value: value.trim() });
+    if (!empty) onApply({ operator, value: noValue ? "" : value.trim() });
   };
   return (
     <DropMenu
@@ -162,13 +257,15 @@ function FilterEditor({
           </option>
         ))}
       </Select>
-      <FilterValueEditor
-        field={field}
-        value={value}
-        onChange={setValue}
-        onSubmit={submit}
-        label={labels.value}
-      />
+      {noValue ? null : (
+        <FilterValueEditor
+          field={field}
+          value={value}
+          onChange={setValue}
+          onSubmit={submit}
+          labels={labels}
+        />
+      )}
       <div className="flex items-center justify-end gap-2">
         {onRemove ? (
           <Button variant="ghost" size="sm" onClick={onRemove}>

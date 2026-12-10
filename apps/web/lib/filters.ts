@@ -16,7 +16,15 @@ import {
 
 export type FilterSection = "column" | "other";
 
-export type FilterOperatorDef = { value: string; label: string };
+export type FilterOperatorDef = {
+  value: string;
+  label: string;
+  /** Takes no value ("tanpa kode"): Terapkan needs nothing ticked. */
+  noValue?: boolean;
+};
+
+/** A choosable value of a set field, by id, with the name the screen shows. */
+export type FilterOptionDef = { value: string; label: string };
 
 export type FilterFieldDef = {
   /** The query parameter, the same in the URL and the API. */
@@ -26,6 +34,8 @@ export type FilterFieldDef = {
   /** A table column's field, or one the table does not show (Lainnya). */
   section: FilterSection;
   operators: FilterOperatorDef[];
+  /** The values a set field offers; pills read ids back through it. */
+  options?: FilterOptionDef[];
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
 };
@@ -37,7 +47,19 @@ export const operatorsFor = (
   type: FilterType,
   label: (operator: string) => string
 ): FilterOperatorDef[] =>
-  OPERATORS_BY_TYPE[type].map((value) => ({ value, label: label(value) }));
+  OPERATORS_BY_TYPE[type].map((value) => ({
+    value,
+    label: label(value),
+    ...(value === "empty" ? { noValue: true } : {}),
+  }));
+
+/** An editor's draft as the grammar's parameter value: `any.a,b` or `empty`. */
+export const draftRaw = (draft: { operator: string; value: string }): string =>
+  draft.value ? `${draft.operator}.${draft.value}` : draft.operator;
+
+/** An applied filter as an editor's draft value (a set's ids, comma-joined). */
+export const draftValue = (filter: Filter): string =>
+  filter.type === "set" ? filter.values.join(",") : filter.value;
 
 /**
  * The menu's content: used and hidden fields removed, narrowed by what was
@@ -70,12 +92,20 @@ export function joinValues(values: readonly string[], max = 3): string {
   return values.length > max ? `${shown} +${values.length - max}` : shown;
 }
 
-const valuesOf = (filter: Filter): string[] => [filter.value];
+function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
+  if (filter.type === "text") return [filter.value];
+  const name = new Map(field.options?.map((o) => [o.value, o.label]));
+  // An id the catalogue no longer lists still reads as something.
+  return filter.values.map((v) => name.get(v) ?? v);
+}
 
 /** An applied filter as a pill reads: "Nama berisi budi". */
 export function pillText(field: FilterFieldDef, filter: Filter): string {
   const operator =
     field.operators.find((o) => o.value === filter.operator)?.label ??
     filter.operator;
-  return `${field.label} ${operator} ${joinValues(valuesOf(filter))}`;
+  const values = joinValues(valuesOf(field, filter));
+  return values
+    ? `${field.label} ${operator} ${values}`
+    : `${field.label} ${operator}`;
 }
