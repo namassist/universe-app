@@ -19,19 +19,27 @@ import {
   Upload,
 } from "lucide-react";
 
-import { EXPIRING_SIMPER_DAYS, type EmployeeStatus } from "@universe/contracts";
+import {
+  EXPIRING_SIMPER_DAYS,
+  parseFilter,
+  type EmployeeStatus,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
+import { registerFilterFields } from "@/lib/employees-filters";
 import {
   clampPage,
-  DEFAULT_STATE,
   isPastEnd,
   PAGE_SIZES,
   parseRegisterState,
+  resetView,
   serializeRegisterState,
   toFilters,
   withDepartment,
+  withFilter,
+  withoutFilter,
+  withoutFilters,
   withPage,
   withPageSize,
   withSearch,
@@ -39,7 +47,9 @@ import {
   type PageSize,
   type RegisterState,
 } from "@/lib/employees-url-state";
+import { menuSections, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
 import {
   employeesQueryOptions,
   photoUrl,
@@ -57,16 +67,9 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
@@ -245,11 +248,41 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     }
   }
 
-  function resetFilters() {
+  function resetAll() {
     lastQ.current = "";
     setQInput("");
-    update({ ...DEFAULT_STATE, pageSize });
+    update(resetView(state));
   }
+
+  // The filter menu is derived from the column definitions, in column order.
+  const filterFields = React.useMemo(() => registerFilterFields(t), [t]);
+  const filterItems = filterFields.flatMap((field): FilterItem[] => {
+    const f = state.filters[field.key];
+    return f
+      ? [
+          {
+            key: field.key,
+            operator: f.operator,
+            value: f.value,
+            text: pillText(field, f),
+          },
+        ]
+      : [];
+  });
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+  };
 
   function statusBadge(row: EmployeeListRow) {
     const map: Record<EmployeeStatus, { v: BadgeVariant; l: string }> = {
@@ -278,7 +311,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.navEmployees} sub={t.empSub}>
         {canW ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {/* A page of its own, as the import is: the queue and the two
                 photos side by side need the room. The badge is the count of
                 photos waiting. */}
@@ -290,6 +323,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               {t.photoReviewBtn}
               {waiting > 0 ? <Badge variant="warning">{waiting}</Badge> : null}
             </Button>
+            {/* A page of its own, as every other import is: the flow carries
+                two tables and should not push this list off the screen. */}
+            <Button
+              variant="secondary"
+              onClick={() => router.push(`${base}/import`)}
+            >
+              <Upload />
+              {t.udbImport}
+            </Button>
             <Button onClick={() => router.push(`${base}/new`)}>
               <Plus />
               {t.empAdd}
@@ -299,11 +341,23 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.empListTitle}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(query) => menuSections(filterFields, state.filters, query)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            const next =
+              field &&
+              parseFilter(field.type, `${draft.operator}.${draft.value}`);
+            if (next) update(withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(withoutFilter(state, key))}
+          onClear={() => update(withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-[280px]"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.searchEmp}
               aria-label={t.searchEmp}
               value={qInput}
@@ -315,49 +369,46 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               }}
               clearLabel={t.clearSearch}
             />
-            <Select
-              wrapperClassName="w-[190px]"
-              aria-label={t.allDepts}
-              value={state.departmentId}
-              onChange={(e) => update(withDepartment(state, e.target.value))}
-            >
-              <option value="">{t.allDepts}</option>
-              {(departments.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              wrapperClassName="w-[160px]"
-              aria-label={t.thStatus}
-              value={state.status}
-              onChange={(e) =>
-                update(withStatus(state, e.target.value as EmployeeStatus | ""))
-              }
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="aktif">{t.stAktif}</option>
-              <option value="standby">{t.stStandby}</option>
-              <option value="nonaktif">{t.stNonaktif}</option>
-            </Select>
+          }
+          extras={
+            <>
+              <Select
+                wrapperClassName="w-[190px]"
+                aria-label={t.allDepts}
+                value={state.departmentId}
+                onChange={(e) => update(withDepartment(state, e.target.value))}
+              >
+                <option value="">{t.allDepts}</option>
+                {(departments.data ?? []).map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                wrapperClassName="w-[160px]"
+                aria-label={t.thStatus}
+                value={state.status}
+                onChange={(e) =>
+                  update(
+                    withStatus(state, e.target.value as EmployeeStatus | "")
+                  )
+                }
+              >
+                <option value="">{t.allStatus}</option>
+                <option value="aktif">{t.stAktif}</option>
+                <option value="standby">{t.stStandby}</option>
+                <option value="nonaktif">{t.stNonaktif}</option>
+              </Select>
+            </>
+          }
+          actions={
             <Button variant="secondary" onClick={exportSheet}>
               <Download />
               {t.export}
             </Button>
-            {/* A page of its own, as every other import is: the flow carries
-                two tables and should not push this list off the screen. */}
-            {canW ? (
-              <Button
-                variant="secondary"
-                onClick={() => router.push(`${base}/import`)}
-              >
-                <Upload />
-                {t.udbImport}
-              </Button>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+          }
+        />
 
         {employeesQ.isPending || pastEnd ? (
           <TableSkeleton rows={8} />
@@ -458,11 +509,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
             title={t.noResTitle}
             body={t.empEmptyB}
           >
-            <Button
-              variant="secondary"
-              className="mx-auto"
-              onClick={resetFilters}
-            >
+            <Button variant="secondary" className="mx-auto" onClick={resetAll}>
               {t.empResetF}
             </Button>
           </StateBox>

@@ -5,9 +5,13 @@ import {
   DEFAULT_STATE,
   isPastEnd,
   parseRegisterState,
+  resetView,
   serializeRegisterState,
   toFilters,
   withDepartment,
+  withFilter,
+  withoutFilter,
+  withoutFilters,
   withPage,
   withPageSize,
   withSearch,
@@ -23,6 +27,7 @@ describe("parseRegisterState", () => {
       q: "",
       departmentId: "",
       status: "",
+      filters: {},
       page: 1,
       pageSize: 10,
     });
@@ -35,6 +40,7 @@ describe("parseRegisterState", () => {
       q: "budi",
       departmentId: "d1",
       status: "standby",
+      filters: {},
       page: 3,
       pageSize: 25,
     });
@@ -104,6 +110,14 @@ describe("serializeRegisterState", () => {
       q: "ahmad 100%",
       departmentId: "dept-1",
       status: "nonaktif" as const,
+      filters: {
+        name: {
+          type: "text" as const,
+          operator: "contains" as const,
+          value: "bu.di & 50%",
+        },
+        nik: { type: "text" as const, operator: "eq" as const, value: "ZZ1" },
+      },
       page: 4,
       pageSize: 25 as const,
     };
@@ -170,5 +184,79 @@ describe("toFilters", () => {
     expect(
       toFilters({ ...DEFAULT_STATE, q: "x", status: "aktif", page: 2 })
     ).toEqual({ q: "x", status: "aktif", page: 2, pageSize: 10 });
+  });
+});
+
+describe("text filters", () => {
+  const name = (operator: "contains" | "notcontains" | "eq", value: string) =>
+    ({ type: "text", operator, value }) as const;
+
+  test("are read from their parameters and written back", () => {
+    const s = parse("name=contains.budi&nik=eq.123");
+    expect(s.filters).toEqual({
+      name: name("contains", "budi"),
+      nik: name("eq", "123"),
+    });
+    expect(serializeRegisterState(s)).toBe("name=contains.budi&nik=eq.123");
+  });
+
+  test("a bare URL carries none, so nothing is written for them", () => {
+    expect(parse("").filters).toEqual({});
+    expect(serializeRegisterState({ ...DEFAULT_STATE, filters: {} })).toBe("");
+  });
+
+  test("a malformed one is dropped alone", () => {
+    expect(parse("name=budi&nik=eq.9").filters).toEqual({
+      nik: name("eq", "9"),
+    });
+    expect(parse("name=starts.x&nik=contains.").filters).toEqual({});
+    expect(parse("department=in.x").filters).toEqual({});
+  });
+
+  test("reach the query as the API's own parameters", () => {
+    expect(
+      toFilters({
+        ...DEFAULT_STATE,
+        filters: { name: name("notcontains", "a") },
+      })
+    ).toEqual({ name: "notcontains.a", page: 1, pageSize: 10 });
+  });
+
+  test("adding, editing and removing go back to page 1", () => {
+    const base = { ...DEFAULT_STATE, page: 4 };
+    const added = withFilter(base, "name", name("contains", "a"));
+    expect(added.page).toBe(1);
+    const edited = withFilter({ ...added, page: 3 }, "name", name("eq", "b"));
+    expect(edited.page).toBe(1);
+    expect(edited.filters).toEqual({ name: name("eq", "b") });
+    const removed = withoutFilter({ ...edited, page: 2 }, "name");
+    expect(removed.page).toBe(1);
+    expect(removed.filters).toEqual({});
+  });
+
+  test("Hapus semua keeps the page size and the search, and resets the page", () => {
+    const s = {
+      ...DEFAULT_STATE,
+      q: "x",
+      pageSize: 25 as const,
+      page: 3,
+      filters: { name: name("contains", "a") },
+    };
+    expect(withoutFilters(s)).toEqual({
+      ...DEFAULT_STATE,
+      q: "x",
+      pageSize: 25,
+    });
+  });
+
+  test("the empty state's reset clears the search and the filters, keeping the page size", () => {
+    const s = {
+      ...DEFAULT_STATE,
+      q: "x",
+      departmentId: "d",
+      pageSize: 5 as const,
+      filters: { nik: name("eq", "1") },
+    };
+    expect(resetView(s)).toEqual({ ...DEFAULT_STATE, pageSize: 5 });
   });
 });

@@ -32,14 +32,18 @@ import {
   eq,
   ilike,
   inArray,
+  not,
   or,
   sql,
 } from "drizzle-orm";
-import type { PgSelect } from "drizzle-orm/pg-core";
+import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
+  EMPLOYEE_FILTER_SPEC,
+  parseFilters,
   type EffectivePermissions,
+  type Filter,
   type PendingMaster,
   type SessionPrincipal,
 } from "@universe/contracts";
@@ -67,7 +71,7 @@ import {
   photoPath,
   writePhoto,
 } from "../../libs/storage";
-import { literalPattern } from "../../libs/like";
+import { literalExact, literalPattern } from "../../libs/like";
 import { holds } from "../master/service";
 import {
   employeeEmail,
@@ -703,6 +707,19 @@ const dateOrNull = (value: string | null | undefined) =>
     ? null
     : value.trim();
 
+/** A text filter as a where clause on `column`, case-insensitive and literal. */
+function textWhere(column: PgColumn, filter: Filter | undefined) {
+  if (!filter) return undefined;
+  switch (filter.operator) {
+    case "contains":
+      return ilike(column, literalPattern(filter.value));
+    case "notcontains":
+      return not(ilike(column, literalPattern(filter.value)));
+    case "eq":
+      return ilike(column, literalExact(filter.value));
+  }
+}
+
 export const employeesRoutes = new Elysia({
   prefix: "/employees",
   tags: ["employees"],
@@ -714,6 +731,9 @@ export const employeesRoutes = new Elysia({
     async ({ query, principal }) => {
       const needle = query.q?.trim();
       const pattern = needle ? literalPattern(needle) : "";
+      const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
+        name === "name" || name === "nik" ? query[name] : undefined
+      );
       const filters = [
         // Scope is a where clause, not a filter over rows already fetched
         // (design D9). A `dept` caller resolves through its own employee
@@ -723,6 +743,9 @@ export const employeesRoutes = new Elysia({
           ? undefined
           : eq(emp.departmentId, query.departmentId),
         query.status === undefined ? undefined : eq(emp.status, query.status),
+        // The list filters (ADR-0013). A malformed one is dropped, not refused.
+        textWhere(emp.name, listFilters.name),
+        textWhere(emp.nik, listFilters.nik),
         // Reaches the joined catalogue names as well as the person's own
         // columns, because that is what the operator sees in the table they are
         // searching — and none of it is indexed client-side (design D12).
@@ -773,6 +796,9 @@ export const employeesRoutes = new Elysia({
         q: t.Optional(t.String()),
         departmentId: t.Optional(t.String()),
         status: OptionalEmployeeStatusSchema,
+        // `operator.value` text filters, see `@universe/contracts` filters.
+        name: t.Optional(t.String()),
+        nik: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
