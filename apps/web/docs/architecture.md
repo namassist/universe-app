@@ -11,7 +11,7 @@ React Query. Vendored shadcn-style design system (see `design.md`).
 | Pages         | `components/menus/*`        | One component per menu/sub-page; owns local state, fetches through `lib/queries`.                    |
 | Shell         | `components/layout/*`       | Sidebar, topbar, role shell — visibility from `RoleProvider` permissions.                            |
 | Auth pages    | `components/auth/*`         | Login and change-password forms.                                                                     |
-| Design system | `components/ui/*`           | 24 vendored compound components. Backend/data-agnostic.                                              |
+| Design system | `components/ui/*`           | Vendored compound components. Backend/data-agnostic.                                                 |
 | Contexts      | `components/providers/*`    | Theme, role/permissions, React Query, i18n, toast. No data stores.                                   |
 | Data & rules  | `lib/*`                     | `api.ts`, `queries/*`, `access.ts` (re-export from contracts), `nav.ts`, `i18n/`, `query-client.ts`. |
 
