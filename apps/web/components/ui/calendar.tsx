@@ -3,6 +3,7 @@
 import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import type { CalendarLabels } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
 import {
@@ -30,16 +31,7 @@ import {
  * picks. The months follow the focus.
  */
 
-export type CalendarLabels = {
-  /** January first, twelve entries. */
-  months: readonly string[];
-  /** Monday first, seven short names. */
-  days: readonly string[];
-  prev: string;
-  next: string;
-  /** What the next click does, by click state. */
-  hint: { start: string; end: string; apply: string };
-};
+export type { CalendarLabels };
 
 export type CalendarPreset = { value: string; label: string };
 
