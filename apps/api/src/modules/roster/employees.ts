@@ -765,7 +765,17 @@ export const employeesRoutes = new Elysia({
           db.select({ total: count() }).from(emp).$dynamic()
         ).where(where),
       ]);
-      return { rows, total: totals?.total ?? 0, page, pageSize };
+      // One query for the page's code names, never one per row.
+      const codes = await skillsOf(rows.map((r) => r.id));
+      return {
+        rows: rows.map((r) => ({
+          ...r,
+          simperCodes: (codes.get(r.id) ?? []).map((c) => c.name),
+        })),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "employees", mode: "view" },

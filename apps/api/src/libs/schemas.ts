@@ -1191,7 +1191,7 @@ export const EmployeeSchema = t.Object({
  * Slimmer than `EmployeeSchema` on purpose: the list ships a page of these on
  * every move, so it carries what the table renders (the SIMPER number and
  * expiry are the badge's tooltip) and none of the personal, medical or
- * accommodation fields, nor the skills. The detail read keeps the full shape.
+ * accommodation fields. Of the skills it carries the code names only. The detail read keeps the full shape.
  */
 export const EmployeeListRowSchema = t.Object({
   id: t.String(),
@@ -1202,6 +1202,8 @@ export const EmployeeListRowSchema = t.Object({
   simperTypeName: t.Nullable(t.String()),
   simperNo: t.String(),
   simperExp: t.Nullable(t.String()),
+  /** The person's SIMPER code names, alphabetical; empty when they hold none. */
+  simperCodes: t.Array(t.String()),
   status: EmployeeStatusSchema,
   /** `standby` set by today's induction hold rather than by an admin. */
   inductionHold: t.Boolean(),

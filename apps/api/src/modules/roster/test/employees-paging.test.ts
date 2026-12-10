@@ -246,6 +246,7 @@ describe("the list row is slim", () => {
         "nik",
         "photoFileName",
         "positionName",
+        "simperCodes",
         "simperExp",
         "simperNo",
         "simperTypeName",
