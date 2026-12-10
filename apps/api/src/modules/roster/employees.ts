@@ -34,6 +34,7 @@ import {
   ilike,
   gte,
   inArray,
+  isNotNull,
   isNull,
   lt,
   lte,
@@ -48,6 +49,7 @@ import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
   EMPLOYEE_FILTER_SPEC,
+  isEmployeeStatus,
   presetDays,
   parseFilters,
   type EffectivePermissions,
@@ -718,7 +720,7 @@ const dateOrNull = (value: string | null | undefined) =>
 
 /** A text filter as a where clause on `column`, case-insensitive and literal. */
 function textWhere(column: PgColumn, filter: Filter | undefined) {
-  if (!filter) return undefined;
+  if (filter?.type !== "text") return undefined;
   switch (filter.operator) {
     case "contains":
       return ilike(column, literalPattern(filter.value));
@@ -726,36 +728,6 @@ function textWhere(column: PgColumn, filter: Filter | undefined) {
       return not(ilike(column, literalPattern(filter.value)));
     case "eq":
       return ilike(column, literalExact(filter.value));
-  }
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * A SIMPER code set filter as existence checks on the person's codes, so the
- * list never multiplies rows and the count stays the count of people. `all`
- * counts the distinct listed codes held (the key is unique per person and
- * code). An id that is not a uuid makes the whole filter malformed: dropping
- * only that id would change what `all` means.
- */
-function simperCodeWhere(filter: Filter | undefined) {
-  if (!filter || filter.type !== "set") return undefined;
-  const skills = schema.employeeSkills;
-  const mine = (...extra: (SQL | undefined)[]) =>
-    db
-      .select({ one: sql`1` })
-      .from(skills)
-      .where(and(eq(skills.employeeId, emp.id), ...extra));
-  if (filter.operator === "empty") return notExists(mine());
-  if (!filter.values.every((v) => UUID.test(v))) return undefined;
-  const listed = inArray(skills.simperCodeId, filter.values);
-  switch (filter.operator) {
-    case "any":
-      return exists(mine(listed));
-    case "none":
-      return notExists(mine(listed));
-    case "all":
-      return sql`(select count(*) from ${skills} where ${skills.employeeId} = ${emp.id} and ${listed}) = ${filter.values.length}`;
   }
 }
 
@@ -793,6 +765,57 @@ function dateWhere(column: PgColumn, filter: Filter | undefined) {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A choice filter as a where clause on `column`. Values `valid` refuses are
+ * dropped, and a filter left with none is ignored like any malformed one, so
+ * a stale or mistyped id never reaches the database (a uuid column errors on
+ * text that is not a uuid).
+ */
+function choiceWhere(
+  column: PgColumn,
+  filter: Filter | undefined,
+  valid: (value: string) => boolean
+) {
+  if (filter?.type !== "choice") return undefined;
+  if (filter.operator === "empty") return isNull(column);
+  if (filter.operator === "notempty") return isNotNull(column);
+  const values = filter.values.filter(valid);
+  if (!values.length) return undefined;
+  return filter.operator === "in"
+    ? inArray(column, values)
+    : not(inArray(column, values));
+}
+
+/**
+ * A SIMPER code set filter as existence checks on the person's codes, so the
+ * list never multiplies rows and the count stays the count of people. `all`
+ * counts the distinct listed codes held (the key is unique per person and
+ * code). An id that is not a uuid makes the whole filter malformed: dropping
+ * only that id would change what `all` means.
+ */
+function simperCodeWhere(filter: Filter | undefined) {
+  if (filter?.type !== "set") return undefined;
+  const skills = schema.employeeSkills;
+  const mine = (...extra: (SQL | undefined)[]) =>
+    db
+      .select({ one: sql`1` })
+      .from(skills)
+      .where(and(eq(skills.employeeId, emp.id), ...extra));
+  if (filter.operator === "empty") return notExists(mine());
+  if (!filter.values.every((v) => UUID.test(v))) return undefined;
+  const listed = inArray(skills.simperCodeId, filter.values);
+  switch (filter.operator) {
+    case "any":
+      return exists(mine(listed));
+    case "none":
+      return notExists(mine(listed));
+    case "all":
+      return sql`(select count(*) from ${skills} where ${skills.employeeId} = ${emp.id} and ${listed}) = ${filter.values.length}`;
+  }
+}
+
 /**
  * What narrows the register: the search, the filters, and nothing about paging.
  * The list and the export both take exactly this, so a filter added here
@@ -800,14 +823,15 @@ function dateWhere(column: PgColumn, filter: Filter | undefined) {
  */
 const registerQuery = {
   q: t.Optional(t.String()),
-  departmentId: t.Optional(t.String()),
-  status: OptionalEmployeeStatusSchema,
-  // `operator.value` text filters, see `@universe/contracts` filters.
+  // `operator.value` filters, see `@universe/contracts` filters. The old
+  // `departmentId` and `status=<value>` parameters no longer filter.
   name: t.Optional(t.String()),
   nik: t.Optional(t.String()),
   simperExp: t.Optional(t.String()),
   // A set over SIMPER code ids: `any|all|none.<id>,<id>` or `empty`.
   simperCode: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  status: t.Optional(t.String()),
 };
 const RegisterQuerySchema = t.Object(registerQuery);
 
@@ -826,7 +850,9 @@ async function registerWhere(
     name === "name" ||
     name === "nik" ||
     name === "simperExp" ||
-    name === "simperCode"
+    name === "simperCode" ||
+    name === "department" ||
+    name === "status"
       ? query[name]
       : undefined
   );
@@ -835,15 +861,13 @@ async function registerWhere(
     // (design D9). A `dept` caller resolves through its own employee
     // record; one whose NIK matches nobody still sees nothing.
     await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
-    query.departmentId === undefined || query.departmentId === ""
-      ? undefined
-      : eq(emp.departmentId, query.departmentId),
-    query.status === undefined ? undefined : eq(emp.status, query.status),
     // The list filters (ADR-0013). A malformed one is dropped, not refused.
     textWhere(emp.name, listFilters.name),
     textWhere(emp.nik, listFilters.nik),
     dateWhere(emp.simperExp, listFilters.simperExp),
     simperCodeWhere(listFilters.simperCode),
+    choiceWhere(emp.departmentId, listFilters.department, (v) => UUID.test(v)),
+    choiceWhere(emp.status, listFilters.status, isEmployeeStatus),
     // Reaches the joined catalogue names as well as the person's own
     // columns, because that is what the operator sees in the table they are
     // searching — and none of it is indexed client-side (design D12).

@@ -26,8 +26,7 @@ export type FilterOperatorDef = {
   noValue?: boolean;
 };
 
-/** A choosable value of a set field, by id, with the name the screen shows. */
-export type FilterOptionDef = { value: string; label: string };
+export type FilterOption = { value: string; label: string };
 
 export type FilterFieldDef = {
   /** The query parameter, the same in the URL and the API. */
@@ -37,8 +36,8 @@ export type FilterFieldDef = {
   /** A table column's field, or one the table does not show (Lainnya). */
   section: FilterSection;
   operators: FilterOperatorDef[];
-  /** The values a set field offers; pills read ids back through it. */
-  options?: FilterOptionDef[];
+  /** A choice or set field's closed list; the pill shows their labels. */
+  options?: FilterOption[];
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
   /** A date field's calendar: the value-less presets offered, and its copy. */
@@ -58,21 +57,14 @@ export type MenuSection = { section: FilterSection; fields: FilterFieldDef[] };
 /** The operators a field type allows, labelled by the caller's dictionary. */
 export const operatorsFor = (
   type: FilterType,
-  label: (operator: string) => string
+  label: (operator: string) => string,
+  allow: (operator: string) => boolean = () => true
 ): FilterOperatorDef[] =>
-  OPERATORS_BY_TYPE[type].map((value) => ({
+  OPERATORS_BY_TYPE[type].filter(allow).map((value) => ({
     value,
     label: label(value),
     ...(type === "set" && value === "empty" ? { noValue: true } : {}),
   }));
-
-/** An editor's draft as the grammar's parameter value: `any.a,b` or `empty`. */
-export const draftRaw = (draft: { operator: string; value: string }): string =>
-  draft.value ? `${draft.operator}.${draft.value}` : draft.operator;
-
-/** An applied filter as an editor's draft value (a set's ids, comma-joined). */
-export const draftValue = (filter: Filter): string =>
-  filter.type === "set" ? filter.values.join(",") : filter.value;
 
 /**
  * The menu's content: used and hidden fields removed, narrowed by what was
@@ -127,12 +119,12 @@ export function dateValueText(
 }
 
 function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
+  if (filter.type === "text") return [filter.value];
   if (filter.type === "date")
     return [dateValueText(filter, field.months ?? [])];
-  if (filter.type === "text") return [filter.value];
-  const name = new Map(field.options?.map((o) => [o.value, o.label]));
-  // An id the catalogue no longer lists still reads as something.
-  return filter.values.map((v) => name.get(v) ?? v);
+  const label = (v: string) =>
+    field.options?.find((o) => o.value === v)?.label ?? v;
+  return filter.values.map(label);
 }
 
 const isPreset = (operator: string) =>
@@ -149,8 +141,5 @@ export function pillText(field: FilterFieldDef, filter: Filter): string {
     filter.operator;
   if (filter.type === "date" && isPreset(filter.operator))
     return `${field.label}: ${operator}`;
-  const values = joinValues(valuesOf(field, filter));
-  return values
-    ? `${field.label} ${operator} ${values}`
-    : `${field.label} ${operator}`;
+  return `${field.label} ${operator} ${joinValues(valuesOf(field, filter))}`.trimEnd();
 }

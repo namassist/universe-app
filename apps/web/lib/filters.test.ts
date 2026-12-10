@@ -12,9 +12,21 @@ import {
 import { en as enDict } from "./i18n/en";
 import { id } from "./i18n/id";
 
-const fields = registerFilterFields(id);
+const departments = [
+  { value: "d1", label: "Produksi" },
+  { value: "d2", label: "Hauling" },
+  { value: "d3", label: "Workshop" },
+  { value: "d4", label: "Plant" },
+  { value: "d5", label: "Safety" },
+];
+const fields = registerFilterFields(id, undefined, {
+  scoped: false,
+  departments,
+});
 const text = (operator: "contains" | "notcontains" | "eq", value: string) =>
   ({ type: "text", operator, value }) satisfies Filter;
+const choice = (operator: "in" | "notin", values: string[]) =>
+  ({ type: "choice", operator, values }) satisfies Filter;
 
 describe("menuSections", () => {
   test("lists the columns' fields in column order", () => {
@@ -23,8 +35,25 @@ describe("menuSections", () => {
     expect(col!.fields.map((f) => f.key)).toEqual([
       "name",
       "nik",
+      "department",
       "simperCode",
       "simperExp",
+      "status",
+    ]);
+  });
+
+  test("a department-scoped caller is not offered Departemen", () => {
+    const scoped = registerFilterFields(id, undefined, {
+      scoped: true,
+      departments,
+    });
+    const [col] = menuSections(scoped, {});
+    expect(col!.fields.map((f) => f.key)).toEqual([
+      "name",
+      "nik",
+      "simperCode",
+      "simperExp",
+      "status",
     ]);
   });
 
@@ -32,8 +61,10 @@ describe("menuSections", () => {
     const [col] = menuSections(fields, { name: text("contains", "budi") });
     expect(col!.fields.map((f) => f.key)).toEqual([
       "nik",
+      "department",
       "simperCode",
       "simperExp",
+      "status",
     ]);
   });
 
@@ -60,6 +91,8 @@ describe("menuSections", () => {
       nik: text("eq", "b"),
       simperCode: { type: "set", operator: "empty", values: [] } as Filter,
       simperExp: { type: "date", operator: "expired", value: "" } as Filter,
+      department: choice("in", ["d1"]),
+      status: choice("in", ["aktif"]),
     };
     expect(menuSections(fields, used)).toEqual([]);
   });
@@ -68,8 +101,10 @@ describe("menuSections", () => {
     const hidden = fields.map((f) => ({ ...f, hidden: f.key === "nik" }));
     expect(menuSections(hidden, {})[0]!.fields.map((f) => f.key)).toEqual([
       "name",
+      "department",
       "simperCode",
       "simperExp",
+      "status",
     ]);
   });
 
@@ -94,6 +129,30 @@ describe("pillText (Indonesian)", () => {
       "NIK sama dengan 12345"
     );
   });
+
+  test("a choice shows its option labels", () => {
+    expect(pillText(field("status"), choice("in", ["aktif", "standby"]))).toBe(
+      "Status salah satu dari Aktif, Standby"
+    );
+    expect(pillText(field("status"), choice("notin", ["nonaktif"]))).toBe(
+      "Status bukan salah satu dari Nonaktif"
+    );
+  });
+
+  test("several values show the first three, then +N", () => {
+    expect(
+      pillText(
+        field("department"),
+        choice("in", ["d1", "d2", "d3", "d4", "d5"])
+      )
+    ).toBe("Departemen salah satu dari Produksi, Hauling, Workshop +2");
+  });
+
+  test("an id the options no longer hold reads as itself", () => {
+    expect(pillText(field("department"), choice("in", ["gone"]))).toBe(
+      "Departemen salah satu dari gone"
+    );
+  });
 });
 
 describe("joinValues", () => {
@@ -111,6 +170,11 @@ describe("operators", () => {
       { value: "notcontains", label: "tidak berisi" },
       { value: "eq", label: "sama dengan" },
     ]);
+  });
+
+  test("a choice field offers in and notin only (it is not nullable)", () => {
+    const status = fields.find((f) => f.key === "status")!;
+    expect(status.operators.map((o) => o.value)).toEqual(["in", "notin"]);
   });
 });
 
@@ -164,7 +228,9 @@ describe("set field (Kode SIMPER)", () => {
     { value: "c4", label: "GR 140" },
   ];
   const code = registerFilterFields(id, undefined, {
-    simperCode: options,
+    scoped: false,
+    departments,
+    simperCodes: options,
   }).find((f) => f.key === "simperCode")!;
   const set = (operator: "any" | "all" | "none" | "empty", values: string[]) =>
     ({ type: "set", operator, values }) satisfies Filter;
@@ -178,6 +244,7 @@ describe("set field (Kode SIMPER)", () => {
     ]);
     expect(code.operators.find((o) => o.value === "empty")!.noValue).toBe(true);
     expect(code.label).toBe("Kode SIMPER");
+    expect(code.options).toEqual(options);
   });
 
   test("pills read code names for each operator", () => {

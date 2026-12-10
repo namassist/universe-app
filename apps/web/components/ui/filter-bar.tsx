@@ -14,7 +14,7 @@ import {
   selectionToDraft,
   type Selection,
 } from "./calendar-model";
-import { Checkbox } from "./checkbox";
+import { CheckboxList } from "./checkbox-list";
 import { DropMenu, DropMenuHeading, DropMenuWrap } from "./drop-menu";
 import { Input } from "./input";
 import { Select } from "./select";
@@ -26,9 +26,8 @@ import { Select } from "./select";
  * wording: a screen hands over field definitions, the applied filters (with
  * their pill sentence already written) and its labels, and gets changes back.
  *
- * Value editors are chosen by `field.type`: "text" (one box), "date" (a
- * calendar) and "set" (a searchable checkbox list). A new type adds a case to
- * `FilterValueEditor`. A set writes its ids into the draft comma-joined.
+ * Value editors are chosen by `field.type`. Only "text" exists so far; a new
+ * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`.
  */
 
 export type FilterOperator = {
@@ -41,9 +40,7 @@ export type FilterOperator = {
 export type FilterField = {
   key: string;
   label: string;
-  type: "text" | "date" | "set";
-  /** The values a set field offers. */
-  options?: readonly { value: string; label: string }[];
+  type: "text" | "choice" | "date" | "set";
   /** "column" fields list first; "other" ones follow under their own heading. */
   section: "column" | "other";
   operators: readonly FilterOperator[];
@@ -55,6 +52,8 @@ export type FilterField = {
     max?: string;
     today?: string;
   };
+  /** A choice or set field's closed list. */
+  options?: readonly { value: string; label: string }[];
 };
 
 /** Whether a draft says enough to apply. A date preset needs no value. */
@@ -68,7 +67,7 @@ function isComplete(field: FilterField, d: FilterDraft): boolean {
   return d.value.trim() !== "";
 }
 
-/** What an editor hands back. */
+/** What an editor hands back; a choice's value is its ids, comma-joined. */
 export type FilterDraft = { operator: string; value: string };
 
 /** An applied filter, with the sentence its pill shows. */
@@ -84,14 +83,18 @@ export type FilterBarLabels = {
   remove: string;
   operator: string;
   value: string;
-  optionSearch: string;
-  optionNoMatch: string;
-  optionClear: string;
   activeFilters: string;
   /** Aria label for a pill's ×, from the field's label. */
   removeOne: (field: string) => string;
   /** Aria label for a pill's body, from the field's label. */
   editOne: (field: string) => string;
+  /** Copy for a choice field's checkbox list. */
+  choice: {
+    searchLabel: string;
+    clearLabel: string;
+    noMatchLabel: string;
+    closeLabel: string;
+  };
 };
 
 type Editing = { key: string; isNew: boolean } | null;
@@ -160,109 +163,41 @@ function DateValueEditor({
   );
 }
 
-/* A set's value: a search box over the options and one checkbox per option.
-   Ticks are kept while the search narrows the list. */
-function SetValueEditor({
-  options,
-  value,
-  onChange,
-  labels,
-}: {
-  options: readonly { value: string; label: string }[];
-  value: string;
-  onChange: (value: string) => void;
-  labels: FilterBarLabels;
-}) {
-  const [q, setQ] = React.useState("");
-  const ticked = value ? value.split(",") : [];
-  const needle = q.trim().toLowerCase();
-  const shown = needle
-    ? options.filter((o) => o.label.toLowerCase().includes(needle))
-    : options;
-  const toggle = (v: string) =>
-    onChange(
-      (ticked.includes(v)
-        ? ticked.filter((x) => x !== v)
-        : [...ticked, v]
-      ).join(",")
-    );
-  return (
-    <div className="flex flex-col gap-1">
-      <Input
-        autoFocus
-        type="search"
-        aria-label={labels.optionSearch}
-        placeholder={labels.optionSearch}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        className="[&::-webkit-search-cancel-button]:hidden"
-      />
-      {ticked.length ? (
-        <button
-          type="button"
-          onClick={() => onChange("")}
-          className="w-full cursor-pointer rounded-lg px-2 py-1 text-left text-xs text-(--text-tertiary) hover:text-(--text-primary)"
-        >
-          {labels.optionClear} ({ticked.length})
-        </button>
-      ) : null}
-      <div
-        role="group"
-        aria-label={labels.value}
-        className="max-h-56 overflow-y-auto"
-      >
-        {shown.map((o) => (
-          <label
-            key={o.value}
-            className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-(--fill-hover)"
-          >
-            <Checkbox
-              checked={ticked.includes(o.value)}
-              onChange={() => toggle(o.value)}
-            />
-            <span className="min-w-0 flex-1 truncate text-sm">{o.label}</span>
-          </label>
-        ))}
-        {!shown.length ? (
-          <p className="px-2 py-3 text-center text-xs text-(--text-tertiary)">
-            {labels.optionNoMatch}
-          </p>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
 function FilterValueEditor({
   field,
   value,
   onChange,
   onSubmit,
-  labels,
+  label,
+  choiceCopy,
 }: {
   field: FilterField;
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
-  labels: FilterBarLabels;
+  label: string;
+  choiceCopy: FilterBarLabels["choice"];
 }) {
   switch (field.type) {
-    case "set":
-      return (
-        <SetValueEditor
-          options={field.options ?? []}
-          value={value}
-          onChange={onChange}
-          labels={labels}
-        />
-      );
     case "date":
       return null; // `FilterEditor` renders `DateValueEditor` itself.
+    case "choice":
+    case "set":
+      return (
+        <CheckboxList
+          inline
+          label={label}
+          options={[...(field.options ?? [])]}
+          value={value ? value.split(",") : []}
+          onChange={(next) => onChange(next.join(","))}
+          {...choiceCopy}
+        />
+      );
     case "text":
       return (
         <Input
           autoFocus
-          aria-label={labels.value}
+          aria-label={label}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
@@ -301,11 +236,7 @@ function FilterEditor({
   const noValue = field.operators.find((o) => o.value === operator)?.noValue;
   const empty = !isComplete(field, { operator, value });
   const submit = () => {
-    if (!empty)
-      onApply({
-        operator,
-        value: noValue ? "" : value.trim(),
-      });
+    if (!empty) onApply({ operator, value: noValue ? "" : value.trim() });
   };
   return (
     <DropMenu
@@ -353,7 +284,8 @@ function FilterEditor({
               value={value}
               onChange={setValue}
               onSubmit={submit}
-              labels={labels}
+              label={labels.value}
+              choiceCopy={labels.choice}
             />
           )}
         </>

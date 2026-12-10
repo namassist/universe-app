@@ -11,6 +11,8 @@ export const EMPLOYEE_FILTER_SPEC = {
   simperCode: { type: "set" },
   /** Nullable: `empty` finds a person with no expiry recorded. */
   simperExp: { type: "date" },
+  department: { type: "choice" },
+  status: { type: "choice" },
 } as const satisfies FilterSpec;
 
 export type EmployeeFilterField = keyof typeof EMPLOYEE_FILTER_SPEC;

@@ -207,9 +207,6 @@ export const id = {
   fltOpAll: "punya semua dari",
   fltOpNone: "tidak punya",
   fltOpNoCode: "tanpa kode",
-  fltOptSearch: "Cari kode…",
-  fltOptNoMatch: "Tidak ada kode yang cocok",
-  fltOptClear: "Hapus pilihan",
   calMonths:
     "Januari,Februari,Maret,April,Mei,Juni,Juli,Agustus,September,Oktober,November,Desember",
   calMonthsShort: "Jan,Feb,Mar,Apr,Mei,Jun,Jul,Agu,Sep,Okt,Nov,Des",
@@ -219,6 +216,8 @@ export const id = {
   calHintStart: "Pilih tanggal mulai",
   calHintEnd: "Pilih tanggal akhir, atau Terapkan untuk satu hari",
   calHintApply: "Klik tanggal lain untuk memulai ulang, atau Terapkan",
+  fltOpIn: "salah satu dari",
+  fltOpNotIn: "bukan salah satu dari",
   empSumB: "karyawan",
   photoReviewBtn: "Verifikasi Foto",
   photoReviewTitle: "Verifikasi foto karyawan",
