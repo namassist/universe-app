@@ -2270,7 +2270,7 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
 - **Toolbar:** the panel has no list title of its own. Its first row holds the
   search box, **+ Tambah filter** and, at the right, Export. Import moved to
   the page title, beside Verifikasi foto and Tambah karyawan. The department
-  and status selects stay until their own filter ticket replaces them.
+  and status selects are gone: both are choice filters below.
 - **Pills:** an applied filter shows as a pill beneath, with **Hapus semua** at
   the end of the row; the row is absent while nothing is applied. The menu lists
   one field per column in column order, then **Lainnya** (hidden while empty).
@@ -2279,6 +2279,17 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   case-insensitive, `%`, `_` and `\` match themselves, and they are where
   clauses shared by the page and the count, under the caller's scope. A
   malformed or unknown parameter is ignored.
+- **Choice filters (Departemen, Status):** `department` (department ids) and
+  `status` (`aktif`, `standby`, `nonaktif`), each `in.<a,b>` or `notin.<a,b>`.
+  `empty` and `notempty` exist in the grammar for nullable fields only, and
+  neither field is nullable, so both are ignored here. Values that are not a
+  department id or a status are dropped, and a filter left with none is
+  ignored. The old `departmentId` and `status=<value>` parameters no longer
+  filter and are not translated, so a stale link opens unfiltered. A
+  department-scoped caller does not get the Departemen field, and the API scope
+  still applies under any filter (`notin` on their own department shows
+  nothing). The editor is the checkbox list; the active departments are
+  prefetched with the first page.
 - **URL:** the filters live in the URL under the API's parameter names, with
   the ADR-0012 rules (`replaceState`, defaults omitted, the prefetch building
   the same query key). Any filter change returns to page 1.

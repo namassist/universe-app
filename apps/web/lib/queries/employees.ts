@@ -1,17 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { EmployeeStatus } from "@universe/contracts";
-
 import { api, API_URL, unwrap, type ApiClient } from "@/lib/api";
 
 export type EmployeeFilters = {
   q?: string;
-  /** A department id. */
-  departmentId?: string;
-  status?: EmployeeStatus;
-  /** Text filters in the grammar's `operator.value` form, by field. */
+  /** Filters in the grammar's `operator.value` form, by field. */
   name?: string;
   nik?: string;
+  department?: string;
+  status?: string;
   page?: number;
   pageSize?: number;
 };
@@ -41,12 +38,10 @@ export const employeesQueryOptions = (
         client.v1.employees.get({
           query: {
             ...(filters.q ? { q: filters.q } : {}),
-            ...(filters.departmentId
-              ? { departmentId: filters.departmentId }
-              : {}),
-            ...(filters.status ? { status: filters.status } : {}),
             ...(filters.name ? { name: filters.name } : {}),
             ...(filters.nik ? { nik: filters.nik } : {}),
+            ...(filters.department ? { department: filters.department } : {}),
+            ...(filters.status ? { status: filters.status } : {}),
             ...(filters.page ? { page: filters.page } : {}),
             ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
           },

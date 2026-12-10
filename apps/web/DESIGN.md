@@ -485,7 +485,9 @@ paging (ADR-0012), one list per change.
   column). Set: punya salah satu dari, punya semua dari, tidak punya, tanpa
   kode. Date: one day or a range, plus presets stored as presets (sudah
   kedaluwarsa, habis dalam N hari, kosong) so a saved link stays relative to
-  today. Only the text type is built so far.
+  today. The text and choice types are built so far. A choice editor is the
+  inline `CheckboxList` (searchable past eight options), and its pill reads
+  "Departemen salah satu dari Produksi, Hauling, Workshop +2".
 - **Fields are data.** A screen declares a field's key, label, type, operators
   and section; its column definitions own the filters, and the menu is derived
   from them. Different fields combine with AND, and a field is used once.

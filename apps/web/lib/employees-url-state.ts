@@ -1,9 +1,7 @@
 import {
   EMPLOYEE_FILTER_SPEC,
-  isEmployeeStatus,
   parseFilters,
   serializeFilters,
-  type EmployeeStatus,
   type Filter,
   type Filters,
 } from "@universe/contracts";
@@ -16,9 +14,6 @@ export type PageSize = (typeof PAGE_SIZES)[number];
 
 export type RegisterState = {
   q: string;
-  /** A department id, or "" for all. */
-  departmentId: string;
-  status: EmployeeStatus | "";
   /** The ADR-0013 field filters, by field; the grammar is the contracts'. */
   filters: Filters;
   page: number;
@@ -27,8 +22,6 @@ export type RegisterState = {
 
 export const DEFAULT_STATE: RegisterState = {
   q: "",
-  departmentId: "",
-  status: "",
   filters: {},
   page: 1,
   pageSize: 10,
@@ -54,12 +47,9 @@ const positiveInt = (raw: string | undefined): number | null =>
  * keeps their query keys equal.
  */
 export function parseRegisterState(input: SearchParamsInput): RegisterState {
-  const status = first(input, "status") ?? "";
   const pageSize = positiveInt(first(input, "pageSize"));
   return {
     q: (first(input, "q") ?? "").trim(),
-    departmentId: (first(input, "departmentId") ?? "").trim(),
-    status: isEmployeeStatus(status) ? status : "",
     filters: parseFilters(EMPLOYEE_FILTER_SPEC, (name) => first(input, name)),
     page: positiveInt(first(input, "page")) ?? DEFAULT_STATE.page,
     pageSize: PAGE_SIZES.find((n) => n === pageSize) ?? DEFAULT_STATE.pageSize,
@@ -70,8 +60,6 @@ export function parseRegisterState(input: SearchParamsInput): RegisterState {
 export function serializeRegisterState(state: RegisterState): string {
   const p = new URLSearchParams();
   if (state.q) p.set("q", state.q);
-  if (state.departmentId) p.set("departmentId", state.departmentId);
-  if (state.status) p.set("status", state.status);
   for (const [name, value] of serializeFilters(
     EMPLOYEE_FILTER_SPEC,
     state.filters
@@ -89,14 +77,6 @@ export const withSearch = (s: RegisterState, q: string): RegisterState => ({
   q: q.trim(),
   page: 1,
 });
-export const withDepartment = (
-  s: RegisterState,
-  departmentId: string
-): RegisterState => ({ ...s, departmentId, page: 1 });
-export const withStatus = (
-  s: RegisterState,
-  status: RegisterState["status"]
-): RegisterState => ({ ...s, status, page: 1 });
 /** Applies (adds or replaces) one field's filter. */
 export const withFilter = (
   s: RegisterState,
@@ -116,7 +96,7 @@ export const withoutFilter = (
   delete rest[field];
   return { ...s, filters: rest, page: 1 };
 };
-/** Hapus semua: the pills go; the search, the selects and the page size stay. */
+/** Hapus semua: the pills go; the search and the page size stay. */
 export const withoutFilters = (s: RegisterState): RegisterState => ({
   ...s,
   filters: {},
@@ -156,8 +136,6 @@ export function clampPage(s: RegisterState, total: number): RegisterState {
 export function toFilters(s: RegisterState): EmployeeFilters {
   return {
     ...(s.q ? { q: s.q } : {}),
-    ...(s.departmentId ? { departmentId: s.departmentId } : {}),
-    ...(s.status ? { status: s.status } : {}),
     ...Object.fromEntries(serializeFilters(EMPLOYEE_FILTER_SPEC, s.filters)),
     page: s.page,
     pageSize: s.pageSize,

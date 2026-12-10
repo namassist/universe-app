@@ -196,6 +196,8 @@ export const en: Dict = {
   fltOpContains: "contains",
   fltOpNotContains: "does not contain",
   fltOpEq: "equals",
+  fltOpIn: "is any of",
+  fltOpNotIn: "is none of",
   empSumB: "employees",
   photoReviewBtn: "Verify Photos",
   photoReviewTitle: "Verify employee photos",

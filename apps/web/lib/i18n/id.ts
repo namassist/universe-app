@@ -194,6 +194,8 @@ export const id = {
   fltOpContains: "berisi",
   fltOpNotContains: "tidak berisi",
   fltOpEq: "sama dengan",
+  fltOpIn: "salah satu dari",
+  fltOpNotIn: "bukan salah satu dari",
   empSumB: "karyawan",
   photoReviewBtn: "Verifikasi Foto",
   photoReviewTitle: "Verifikasi foto karyawan",
