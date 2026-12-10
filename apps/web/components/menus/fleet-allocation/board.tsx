@@ -23,6 +23,7 @@ import { AsyncSelect } from "@/components/ui/async-select";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CheckboxList } from "@/components/ui/checkbox-list";
 import {
   Dialog,
   DialogActions,
@@ -46,7 +47,7 @@ import { useToast } from "@/components/ui/toast";
 
 import { FTW_CAT_BADGE, ftwCatOf } from "../fit-to-work-shared";
 import { inDialogView, simperBadges, type DialogView } from "./alloc-dialog";
-import { CheckFilter } from "./check-filter";
+import { checkboxListCopy } from "./checkbox-list-copy";
 import { CrewTable, RosterBadge } from "./crew-table";
 import {
   ACTUAL_UNITS,
@@ -1299,7 +1300,8 @@ export function AllocBoard({
                   ))}
                 </Select>
               ) : null}
-              <CheckFilter
+              <CheckboxList
+                {...checkboxListCopy(t)}
                 label={t.faSkillFilter}
                 options={spareSkills.map((code) => ({
                   value: code,

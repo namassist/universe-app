@@ -1,14 +1,21 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { EmployeeStatus } from "@universe/contracts";
-
 import { api, API_URL, unwrap, type ApiClient } from "@/lib/api";
+import { employeesRequestQuery } from "@/lib/employees-request";
 
 export type EmployeeFilters = {
   q?: string;
-  /** A department id. */
-  departmentId?: string;
-  status?: EmployeeStatus;
+  /** Filters in the grammar's `operator.value` form, by field. */
+  name?: string;
+  nik?: string;
+  /** A date filter in the grammar's form: `expired`, `on.2027-01-15`… */
+  simperExp?: string;
+  department?: string;
+  position?: string;
+  simperCategory?: string;
+  /** A set filter, `any|all|none.<id>,<id>` or `empty`. */
+  simperCode?: string;
+  status?: string;
   page?: number;
   pageSize?: number;
 };
@@ -36,15 +43,7 @@ export const employeesQueryOptions = (
     queryFn: ({ signal }) =>
       unwrap(
         client.v1.employees.get({
-          query: {
-            ...(filters.q ? { q: filters.q } : {}),
-            ...(filters.departmentId
-              ? { departmentId: filters.departmentId }
-              : {}),
-            ...(filters.status ? { status: filters.status } : {}),
-            ...(filters.page ? { page: filters.page } : {}),
-            ...(filters.pageSize ? { pageSize: filters.pageSize } : {}),
-          },
+          query: employeesRequestQuery(filters),
           fetch: { signal },
         })
       ),

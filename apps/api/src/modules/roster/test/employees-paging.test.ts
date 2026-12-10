@@ -211,13 +211,13 @@ describe("pages follow the register's order without overlap", () => {
 
 describe("the total follows the filters and the scope", () => {
   test("search, department and status each narrow it", async () => {
-    expect((await list(mine(`&departmentId=${deptB}`))).total).toBe(3);
-    expect((await list(mine("&status=nonaktif"))).total).toBe(1);
+    expect((await list(mine(`&department=in.${deptB}`))).total).toBe(3);
+    expect((await list(mine("&status=in.nonaktif"))).total).toBe(1);
     expect((await list(`q=${encodeURIComponent(`${tag} Pos B`)}`)).total).toBe(
       3
     );
     expect(
-      (await list(mine(`&departmentId=${deptA}&status=aktif`))).total
+      (await list(mine(`&department=in.${deptA}&status=in.aktif`))).total
     ).toBe(6);
   });
 
@@ -225,7 +225,7 @@ describe("the total follows the filters and the scope", () => {
     const res = await list(mine("&pageSize=100"), deptAdmin);
     expect(res.total).toBe(7);
     expect(res.rows).toHaveLength(7);
-    const other = await list(mine(`&departmentId=${deptB}`), deptAdmin);
+    const other = await list(mine(`&department=in.${deptB}`), deptAdmin);
     expect(other).toMatchObject({ total: 0, rows: [] });
   });
 
@@ -246,6 +246,7 @@ describe("the list row is slim", () => {
         "nik",
         "photoFileName",
         "positionName",
+        "simperCodes",
         "simperExp",
         "simperNo",
         "simperTypeName",

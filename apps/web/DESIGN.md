@@ -454,6 +454,68 @@ wash, a cyan border at 50% and a 10px cyan glow, with semibold primary text.
 Inactive items are secondary text with a hover fill. Per-role looks come from
 tokens, never from forks of the shell.
 
+### Filters
+
+One pattern for every list screen (ADR-0013). It is `components/ui/filter-bar`,
+fed by field definitions, and a list adopts it when it migrates to server
+paging (ADR-0012), one list per change.
+
+- **Placement.** The panel opens with one row: the search box first, then
+  **+ Tambah filter**, then (until they migrate into the menu) any select that
+  is not yet a filter field. Actions over the rows on screen, such as Export,
+  sit at the right end of that row. Actions that create or change data (add,
+  import) live in the page title, never among the filters. There is no list
+  title inside the panel, because the page title already names it.
+- **Pill row.** Beneath the search row, shown only while a filter is applied.
+  One pill per filter, drawn in parts so it can be scanned: the field in
+  semibold, the operator dim and small ("salah satu dari"), and the values as
+  small chips, the first two and then a "+N" chip. A single long value is
+  truncated, and the full sentence, every value, is the tooltip and the
+  accessible name. An operator that excludes (bukan salah satu dari, tidak
+  berisi, tidak punya) is drawn in the warning colour, because it reads as the
+  opposite of the plain one and is the easiest to misread. Colour carries no
+  other meaning: pills are not coloured per field. A click opens the editor,
+  its x removes the filter, and **Hapus semua** ends the row.
+- **Field menu.** Searchable, in two sections: the columns that own a filter,
+  in column order, then **Lainnya** for fields the table does not show (hidden
+  while empty). A column earns a filter only if it can do what the search box
+  cannot: pick from a closed list, pick several values, exclude, pick a date or
+  range, or find the empty. Identity columns (name, NIK, a unit's code) are
+  free text the search already matches, so they own no filter. A text field
+  belongs only to a column the search does not reach. A field already in use is removed from the menu. Picking a field
+  opens its editor at once.
+- **Editor.** An operator select, a value editor chosen by the field's type,
+  **Terapkan** (disabled while the value is empty) and, for an applied filter,
+  **Hapus**. Nothing applies until Terapkan; Escape and a click outside close
+  the editor and discard the draft. Everything works from the keyboard: the
+  arrow keys walk the menu, Enter picks and applies, and Escape returns the
+  focus to the control that opened the editor.
+- **Operators by type.** Text: berisi, tidak berisi, sama dengan. Choice: salah
+  satu dari, bukan salah satu dari (plus kosong and tidak kosong on a nullable
+  column). Set: punya salah satu dari, punya semua dari, tidak punya, tanpa
+  kode. Date: one day or a range, plus presets stored as presets (sudah
+  kedaluwarsa, habis dalam N hari, kosong) so a saved link stays relative to
+  today. The text, choice and date types are built so far. A choice editor is the
+  inline `CheckboxList` (searchable past eight options), and its pill reads
+  "Departemen salah satu dari Produksi, Hauling, Workshop +2". A
+  nullable choice (Kategori SIMPER) also offers **kosong** and **tidak kosong**,
+  which hide the value list and apply without a value. A choice's options can
+  depend on another filter: Jabatan narrows to the chosen departments while
+  Departemen is "salah satu dari", and drops picks that no longer belong.
+- **Date editor.** A date field has no operator select: the editor is the
+  calendar (`components/ui/calendar`), two months side by side with
+  previous/next, the week starting Monday, and a column of presets supplied by
+  the field on its left. A preset is chosen, not applied, until Terapkan. One
+  day clicked is a pending start that Terapkan applies as a single day; a
+  second click completes a range (a reversed pair is normalised); a click after
+  a complete range starts over. The hint line under the grid follows that
+  state, days outside the field's optional min/max are disabled, and the
+  grid is a keyboard grid (arrows, Home/End, PageUp/PageDown, Enter or Space).
+  The month grid and click logic are `calendar-model.ts`, tested on their own.
+- **Fields are data.** A screen declares a field's key, label, type, operators
+  and section; its column definitions own the filters, and the menu is derived
+  from them. Different fields combine with AND, and a field is used once.
+
 ### Display walls (signature)
 
 These are dark-only kiosk pages on `--gradient-kiosk`. A fleet wall's unit

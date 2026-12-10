@@ -30,16 +30,30 @@ import {
   count,
   desc,
   eq,
+  exists,
   ilike,
+  gte,
   inArray,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  not,
+  notExists,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
-import type { PgSelect } from "drizzle-orm/pg-core";
+import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
+  EMPLOYEE_FILTER_SPEC,
+  isEmployeeStatus,
+  presetDays,
+  parseFilters,
   type EffectivePermissions,
+  type Filter,
   type PendingMaster,
   type SessionPrincipal,
 } from "@universe/contracts";
@@ -67,8 +81,9 @@ import {
   photoPath,
   writePhoto,
 } from "../../libs/storage";
-import { literalPattern } from "../../libs/like";
+import { literalExact, literalPattern } from "../../libs/like";
 import { holds } from "../master/service";
+import { localDate } from "../muster/service";
 import {
   employeeEmail,
   employeeTarget,
@@ -703,6 +718,187 @@ const dateOrNull = (value: string | null | undefined) =>
     ? null
     : value.trim();
 
+/** A text filter as a where clause on `column`, case-insensitive and literal. */
+function textWhere(column: PgColumn, filter: Filter | undefined) {
+  if (filter?.type !== "text") return undefined;
+  switch (filter.operator) {
+    case "contains":
+      return ilike(column, literalPattern(filter.value));
+    case "notcontains":
+      return not(ilike(column, literalPattern(filter.value)));
+    case "eq":
+      return ilike(column, literalExact(filter.value));
+  }
+}
+
+/** `date` `n` days on, as an ISO calendar date (UTC math: no DST drift). */
+function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A date filter as a where clause on a nullable `column`. "Today" is the
+ * site's calendar date (`localDate`), the same clock the rest of the API uses.
+ * An expired date is out of `within.N`; a date of today is still valid.
+ */
+function dateWhere(column: PgColumn, filter: Filter | undefined) {
+  if (!filter || filter.type !== "date") return undefined;
+  const today = localDate(new Date());
+  switch (filter.operator) {
+    case "on":
+      return eq(column, filter.value);
+    case "between": {
+      const [from, to] = filter.value.split(",") as [string, string];
+      return and(gte(column, from), lte(column, to));
+    }
+    case "expired":
+      return lt(column, today);
+    case "empty":
+      return isNull(column);
+    default:
+      return and(
+        gte(column, today),
+        lte(column, addDays(today, presetDays(filter.operator)))
+      );
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A choice filter as a where clause on `column`. Values `valid` refuses are
+ * dropped, and a filter left with none is ignored like any malformed one, so
+ * a stale or mistyped id never reaches the database (a uuid column errors on
+ * text that is not a uuid).
+ */
+function choiceWhere(
+  column: PgColumn,
+  filter: Filter | undefined,
+  valid: (value: string) => boolean,
+  /** A nullable column: `notin` keeps the rows that hold nothing. */
+  nullable = false
+) {
+  if (filter?.type !== "choice") return undefined;
+  if (filter.operator === "empty") return isNull(column);
+  if (filter.operator === "notempty") return isNotNull(column);
+  const values = filter.values.filter(valid);
+  if (!values.length) return undefined;
+  if (filter.operator === "in") return inArray(column, values);
+  return nullable
+    ? or(isNull(column), not(inArray(column, values)))
+    : not(inArray(column, values));
+}
+
+/**
+ * A SIMPER code set filter as existence checks on the person's codes, so the
+ * list never multiplies rows and the count stays the count of people. `all`
+ * counts the distinct listed codes held (the key is unique per person and
+ * code). An id that is not a uuid makes the whole filter malformed: dropping
+ * only that id would change what `all` means.
+ */
+function simperCodeWhere(filter: Filter | undefined) {
+  if (filter?.type !== "set") return undefined;
+  const skills = schema.employeeSkills;
+  const mine = (...extra: (SQL | undefined)[]) =>
+    db
+      .select({ one: sql`1` })
+      .from(skills)
+      .where(and(eq(skills.employeeId, emp.id), ...extra));
+  if (filter.operator === "empty") return notExists(mine());
+  if (!filter.values.every((v) => UUID.test(v))) return undefined;
+  const listed = inArray(skills.simperCodeId, filter.values);
+  switch (filter.operator) {
+    case "any":
+      return exists(mine(listed));
+    case "none":
+      return notExists(mine(listed));
+    case "all":
+      return sql`(select count(*) from ${skills} where ${skills.employeeId} = ${emp.id} and ${listed}) = ${filter.values.length}`;
+  }
+}
+
+/**
+ * What narrows the register: the search, the filters, and nothing about paging.
+ * The list and the export both take exactly this, so a filter added here
+ * reaches both (ADR-0013).
+ */
+const registerQuery = {
+  q: t.Optional(t.String()),
+  // `operator.value` filters, see `@universe/contracts` filters. The old
+  // `departmentId` and `status=<value>` parameters no longer filter.
+  name: t.Optional(t.String()),
+  nik: t.Optional(t.String()),
+  simperExp: t.Optional(t.String()),
+  // A set over SIMPER code ids: `any|all|none.<id>,<id>` or `empty`.
+  simperCode: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  position: t.Optional(t.String()),
+  simperCategory: t.Optional(t.String()),
+  status: t.Optional(t.String()),
+};
+const RegisterQuerySchema = t.Object(registerQuery);
+
+/**
+ * The register's where clause, scope included: the one place the list, its
+ * count and the export decide which rows a caller's search and filters mean.
+ * The query it runs against must join `registerSource`'s tables.
+ */
+async function registerWhere(
+  principal: SessionPrincipal,
+  query: typeof RegisterQuerySchema.static
+) {
+  const needle = query.q?.trim();
+  const pattern = needle ? literalPattern(needle) : "";
+  const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
+    name === "name" ||
+    name === "nik" ||
+    name === "simperExp" ||
+    name === "simperCode" ||
+    name === "department" ||
+    name === "position" ||
+    name === "simperCategory" ||
+    name === "status"
+      ? query[name]
+      : undefined
+  );
+  const filters = [
+    // Scope is a where clause, not a filter over rows already fetched
+    // (design D9). A `dept` caller resolves through its own employee
+    // record; one whose NIK matches nobody still sees nothing.
+    await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
+    // The list filters (ADR-0013). A malformed one is dropped, not refused.
+    textWhere(emp.name, listFilters.name),
+    textWhere(emp.nik, listFilters.nik),
+    dateWhere(emp.simperExp, listFilters.simperExp),
+    simperCodeWhere(listFilters.simperCode),
+    choiceWhere(emp.departmentId, listFilters.department, (v) => UUID.test(v)),
+    choiceWhere(emp.positionId, listFilters.position, (v) => UUID.test(v)),
+    choiceWhere(
+      emp.simperTypeId,
+      listFilters.simperCategory,
+      (v) => UUID.test(v),
+      true
+    ),
+    choiceWhere(emp.status, listFilters.status, isEmployeeStatus),
+    // Reaches the joined catalogue names as well as the person's own
+    // columns, because that is what the operator sees in the table they are
+    // searching — and none of it is indexed client-side (design D12).
+    needle
+      ? or(
+          ilike(emp.nik, pattern),
+          ilike(emp.name, pattern),
+          ilike(emp.email, pattern),
+          ilike(cmp.name, pattern),
+          ilike(pos.name, pattern),
+          ilike(dpt.name, pattern)
+        )
+      : undefined,
+  ].filter((f) => f !== undefined);
+  return and(...filters);
+}
+
 export const employeesRoutes = new Elysia({
   prefix: "/employees",
   tags: ["employees"],
@@ -712,35 +908,9 @@ export const employeesRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
-      const pattern = needle ? literalPattern(needle) : "";
-      const filters = [
-        // Scope is a where clause, not a filter over rows already fetched
-        // (design D9). A `dept` caller resolves through its own employee
-        // record; one whose NIK matches nobody still sees nothing.
-        await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
-        query.departmentId === undefined || query.departmentId === ""
-          ? undefined
-          : eq(emp.departmentId, query.departmentId),
-        query.status === undefined ? undefined : eq(emp.status, query.status),
-        // Reaches the joined catalogue names as well as the person's own
-        // columns, because that is what the operator sees in the table they are
-        // searching — and none of it is indexed client-side (design D12).
-        needle
-          ? or(
-              ilike(emp.nik, pattern),
-              ilike(emp.name, pattern),
-              ilike(emp.email, pattern),
-              ilike(cmp.name, pattern),
-              ilike(pos.name, pattern),
-              ilike(dpt.name, pattern)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
-
       const page = query.page ?? 1;
       const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
-      const where = and(...filters);
+      const where = await registerWhere(principal, query);
 
       // The page and its count share one source (`registerSource`), so the
       // total can never describe a different set than the rows. The count runs
@@ -765,14 +935,22 @@ export const employeesRoutes = new Elysia({
           db.select({ total: count() }).from(emp).$dynamic()
         ).where(where),
       ]);
-      return { rows, total: totals?.total ?? 0, page, pageSize };
+      // One query for the page's code names, never one per row.
+      const codes = await skillsOf(rows.map((r) => r.id));
+      return {
+        rows: rows.map((r) => ({
+          ...r,
+          simperCodes: (codes.get(r.id) ?? []).map((c) => c.name),
+        })),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "employees", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
-        status: OptionalEmployeeStatusSchema,
+        ...registerQuery,
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
@@ -792,11 +970,10 @@ export const employeesRoutes = new Elysia({
 
   .get(
     "/export",
-    async ({ principal, set }) => {
+    async ({ query, principal, set }) => {
+      // The list's where clause, so the sheet is the list without its paging.
       const rows = await employeeQuery()
-        .where(
-          await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik })
-        )
+        .where(await registerWhere(principal, query))
         .orderBy(asc(emp.nik));
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -808,10 +985,12 @@ export const employeesRoutes = new Elysia({
     },
     {
       auth: { menu: "employees", mode: "view" },
+      query: RegisterQuerySchema,
       // Described by hand: the body is a binary workbook, and a TypeBox
       // `response` schema would try to validate it as an object.
       detail: {
-        summary: "Export employees as a spreadsheet",
+        summary:
+          "Export the employees the register shows for this search and these filters, as a spreadsheet",
         responses: {
           200: {
             description:

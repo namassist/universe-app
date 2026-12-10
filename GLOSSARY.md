@@ -38,6 +38,18 @@ _Avoid_: Reserve, backup
 An operator's permit. Its codes are the skill key: a unit with a SIMPER code only takes an operator holding it, unexpired.
 _Avoid_: License
 
+**SIMPER category**:
+Whether a SIMPER lets its holder operate at all: `F` (full) or `P` (probation).
+_Avoid_: SIMPER type, SIMPER class
+
+**SIMPER code**:
+Which units a SIMPER covers (`EXC 2600`, `OHT 777`). One person holds several; a unit carries one.
+_Avoid_: Skill code, license class
+
+**Expiring SIMPER**:
+A SIMPER still valid but within 60 days of its expiry.
+_Avoid_: Almost expired, near expiry
+
 **SIMPER class**:
 A spare's best Prioritas Alokasi rank among the units whose SIMPER code they hold, per unit type. It orders spares within a tier.
 

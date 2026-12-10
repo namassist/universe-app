@@ -2233,10 +2233,16 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   department, status and scope. A department-scoped admin never sees a count
   that includes other departments.
 - **Slim row:** each row carries only what the table shows: id, NIK, name,
-  department and position name, SIMPER type name, number and expiry, status,
-  the induction-hold flag and the photo file name. No skills, and no blood
+  department and position name, SIMPER type name, number and expiry, the
+  person's SIMPER code names (alphabetical, one query for the whole page, an
+  empty list when they hold none), status, the induction-hold flag and the
+  photo file name. Nothing else of the skills, and no blood
   type, medical, phone, emergency, mess, block or room. The detail read
   (`GET /v1/employees/:nik`) keeps the full record.
+- **SIMPER cell:** the category badge (F or P) coloured by the Expiring SIMPER
+  threshold, then up to three code chips and a "+N" chip whose tooltip lists
+  every code. Codes show even without a category; a dash only when there is
+  neither.
 - **Screen:** Karyawan drives the footer range, total and pager from the
   response. Search, department, status and page-size changes return to page 1;
   the previous page stays on screen while the next loads; the next page is
@@ -2264,6 +2270,103 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
 - **Measured, no index** (2026-12-08, production copy, 2,759 people): the page
   query takes 1-3 ms and the count under 3 ms for the unfiltered page, a
   search and the largest department, so no index was added.
+
+### The register filters with field pills (ADR-0013, owner 2026-12-10)
+
+- **Toolbar:** the panel has no list title of its own. Its first row holds the
+  search box, **+ Tambah filter** and, at the right, Export. Import moved to
+  the page title, beside Verifikasi foto and Tambah karyawan. The department
+  and status selects are gone: both are choice filters below.
+- **Pills:** an applied filter shows as a pill beneath, with **Hapus semua** at
+  the end of the row; the row is absent while nothing is applied. The menu lists
+  the columns that own a filter, in column order, then **Lainnya** (hidden
+  while empty). Nama and NIK own none (owner, 2026-12-10): the search box
+  already matches them, and a text filter on them does nothing the search does
+  not; they are found through the search.
+- **Text filters:** `GET /v1/employees` still takes `name` and `nik`, each
+  `operator.value` with `contains`, `notcontains` or `eq`, though the register's
+  menu does not offer them (a list whose search does not reach a text column
+  uses the type). They are
+  case-insensitive, `%`, `_` and `\` match themselves, and they are where
+  clauses shared by the page and the count, under the caller's scope. A
+  malformed or unknown parameter is ignored.
+- **SIMPER expiry (Masa berlaku SIMPER):** `GET /v1/employees` also takes
+  `simperExp`, a nullable date field: `on.<date>`, `between.<from>,<to>`
+  (inclusive; a reversed pair is normalised) and the value-less presets
+  `expired`, `within.7`, `within.30`, `within.60` and `empty`. Presets stay
+  presets in the URL and are resolved by the API against "today", the site's
+  calendar date. `expired` is expiry before today; `within.N` is today through
+  today + N, so an expired SIMPER is excluded and one expiring today is still
+  valid. `within.60` is Expiring SIMPER (the shared `EXPIRING_SIMPER_DAYS`).
+  It is picked on a two-month calendar (Monday first, localised names) with
+  the presets in a column on its left: one click then Terapkan is a single
+  day, a second click makes a range (a reversed one is normalised), and the
+  hint under the calendar says what the next click does. The field sets no
+  maximum date. The pill reads "Masa berlaku SIMPER: Sudah kedaluwarsa",
+  "Masa berlaku SIMPER pada 15 Jan 2027" or "Masa berlaku SIMPER di antara
+  1 Jan – 31 Mar 2027".
+- **Choice filters (Departemen, Status):** `department` (department ids) and
+  `status` (`aktif`, `standby`, `nonaktif`), each `in.<a,b>` or `notin.<a,b>`.
+  `empty` and `notempty` exist in the grammar for nullable fields only, and
+  neither field is nullable, so both are ignored here. Values that are not a
+  department id or a status are dropped, and a filter left with none is
+  ignored. The old `departmentId` and `status=<value>` parameters no longer
+  filter and are not translated, so a stale link opens unfiltered. A
+  department-scoped caller does not get the Departemen field, and the API scope
+  still applies under any filter (`notin` on their own department shows
+  nothing). The editor is the checkbox list; the active departments are
+  prefetched with the first page.
+- **A field whose options cannot be loaded is not offered** (owner,
+  2026-12-10). A caller with employees view but no master view gets 403 for the
+  department, position, SIMPER category and SIMPER code catalogues; those
+  fields leave the Tambah filter menu rather than open an editor on an empty
+  list. SIMPER expiry and status stay.
+- **Jabatan and Kategori SIMPER:** `position` (position ids) and
+  `simperCategory` (SIMPER category ids), the same `in` and `notin`. A person
+  always has a position, so `position` ignores `empty`; `simperCategory` is
+  nullable, so it also takes `empty` (no category recorded) and `notempty`, and
+  its `notin` keeps people with no category. Both are where clauses in
+  `registerWhere`, so the list, the count and the export share them. The menu
+  follows the column order: Jabatan after Departemen, Kategori SIMPER under the
+  SIMPER column ahead of the expiry field. While Departemen is `in`, the Jabatan
+  options narrow to the chosen departments; under `notin` they do not. Changing
+  the Departemen filter drops picked positions that no longer belong and
+  removes the Jabatan pill if none remain (`lib/employees-positions.ts`). A
+  department-scoped caller is offered only their own department's positions,
+  and none until their own record has loaded. The active positions (each with
+  its department) and the SIMPER categories are prefetched with the first page.
+- **URL:** the filters live in the URL under the API's parameter names, with
+  the ADR-0012 rules (`replaceState`, defaults omitted, the prefetch building
+  the same query key). Any filter change returns to page 1.
+- **Empty state:** its action reads **Hapus semua filter** and clears the
+  search and every filter, keeping the page size.
+- **Kode SIMPER filter:** `GET /v1/employees` also takes `simperCode`, a set
+  over SIMPER code ids: `any.<ids>`, `all.<ids>`, `none.<ids>` (ids
+  comma-separated) or `empty` (holds no code). It runs as existence checks
+  against the person's codes, never a join, so a person never repeats and the
+  total counts people. `all` requires every listed code, a repeated id counts
+  once. A value that is not a list of uuids is malformed and ignored as a
+  whole, so `all` never silently widens. The editor is a searchable checkbox
+  list of the active SIMPER code catalogue, prefetched with the first page; the
+  field sits under the SIMPER column. Operators read _punya salah satu dari_,
+  _punya semua dari_, _tidak punya_ and _tanpa kode_.
+- **Measured, no index** (2026-12-10, production copy, 2,759 people, 5,062
+  person-code links, 53 codes; handler end to end through `app.handle` with
+  auth, page and count in parallel, median of 6): unfiltered page 8.5 ms;
+  `any` with the commonest code (486 people) 8.0 ms, with three codes 6.6 ms;
+  `none` with three codes 8.5 ms; `empty` 7.9 ms; `all` with two codes 18.4 ms
+  and with three 17.7 ms; `any` plus a name filter on page 5 7.0 ms. `all` is
+  the slowest, as it counts per person; its count alone runs in 3 ms in
+  `EXPLAIN ANALYZE` (an index-only scan on the existing primary key per person),
+  and `empty` in 0.7 ms (one anti join). The existing primary key and the index
+  on `simper_code_id` cover every lookup, so no index was added.
+- **Export follows the search and filters:** `GET /v1/employees/export` takes
+  the same `q`, `departmentId`, `status` and filter parameters as the list and
+  writes every matching row in the caller's scope across all pages, ordered by
+  NIK, with the import's columns unchanged. It builds its where clause with the
+  same function as the list (`registerWhere`), so a filter added to the list is
+  exported with no further work. The Export button sends the screen's search and
+  filters, never the page. With nothing applied it writes the whole scope.
 
 ### The register reads most recently edited first (owner, 2026-12-02)
 

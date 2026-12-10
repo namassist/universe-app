@@ -19,34 +19,52 @@ import {
   Upload,
 } from "lucide-react";
 
-import type { EmployeeStatus } from "@universe/contracts";
+import {
+  draftRaw,
+  EXPIRING_SIMPER_DAYS,
+  filterValueText,
+  parseFilter,
+  type EmployeeStatus,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
+import { localToday, registerFilterFields } from "@/lib/employees-filters";
+import {
+  positionOptions,
+  reconcilePositions,
+  type PositionOption,
+} from "@/lib/employees-positions";
 import {
   clampPage,
-  DEFAULT_STATE,
   isPastEnd,
   PAGE_SIZES,
   parseRegisterState,
+  resetView,
   serializeRegisterState,
+  toExportQuery,
   toFilters,
-  withDepartment,
+  withFilter,
+  withoutFilter,
+  withoutFilters,
   withPage,
   withPageSize,
   withSearch,
-  withStatus,
   type PageSize,
   type RegisterState,
 } from "@/lib/employees-url-state";
+import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
 import {
+  employeeQueryOptions,
   employeesQueryOptions,
   photoUrl,
   type EmployeeListRow,
 } from "@/lib/queries/employees";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterQueryOptions, recordParentId } from "@/lib/queries/master";
 import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
+import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -57,18 +75,10 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -84,16 +94,52 @@ import { useToast } from "@/components/ui/toast";
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
 
-/** How close to expiry a permit has to be before the badge says so. */
-const EXPIRING_DAYS = 60;
-
 function simperVariant(exp: string): BadgeVariant {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const d = new Date(`${exp}T00:00:00`);
   if (d.getTime() < today.getTime()) return "danger";
   const days = (d.getTime() - today.getTime()) / 86400000;
-  return days <= EXPIRING_DAYS ? "warning" : "info";
+  return days <= EXPIRING_SIMPER_DAYS ? "warning" : "info";
+}
+
+/** How many code chips the SIMPER cell shows before folding into "+N". */
+const SIMPER_CODES_SHOWN = 3;
+
+/**
+ * Category badge (coloured by expiry), up to three code chips, then a "+N"
+ * chip whose tooltip lists every code. Codes show without a category; a dash
+ * only when there is neither.
+ */
+function SimperCell({ row: r }: { row: EmployeeListRow }) {
+  const codes = r.simperCodes;
+  if (!r.simperTypeName && !codes.length)
+    return <span className="text-(--text-tertiary)">—</span>;
+  const rest = codes.length - SIMPER_CODES_SHOWN;
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {r.simperTypeName ? (
+        <Badge
+          variant={r.simperExp ? simperVariant(r.simperExp) : "info"}
+          title={[r.simperNo, r.simperExp && `s/d ${r.simperExp}`]
+            .filter(Boolean)
+            .join(" · ")}
+        >
+          {r.simperTypeName}
+        </Badge>
+      ) : null}
+      {codes.slice(0, SIMPER_CODES_SHOWN).map((code) => (
+        <Badge key={code} className="px-1.5 py-0 font-medium">
+          {code}
+        </Badge>
+      ))}
+      {rest > 0 ? (
+        <Badge className="px-1.5 py-0 font-medium" title={codes.join(", ")}>
+          +{rest}
+        </Badge>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -115,6 +161,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const router = useRouter();
   const base = `/employees`;
   const canW = mode === "manage";
+  const { scope } = useRole();
 
   // The URL is the one source of truth for what the register shows. It is read
   // through the same parser the server prefetch uses, so both build the same
@@ -206,6 +253,31 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   // Active rows only: a retired department is not something anyone filters for,
   // and the employees still in it keep showing its name in their own column.
   const departments = useQuery(masterQueryOptions("departemen", true));
+  // Active positions, each knowing its department, and the SIMPER categories.
+  // Both come with the first page (lib/employees-prefetch.ts).
+  const positionsQ = useQuery(masterQueryOptions("jabatan", true));
+  const categoriesQ = useQuery(masterQueryOptions("simper", true));
+  const positions = React.useMemo<PositionOption[]>(
+    () =>
+      (positionsQ.data ?? []).map((p) => ({
+        id: p.id,
+        name: p.name,
+        departmentId: recordParentId(p),
+      })),
+    [positionsQ.data]
+  );
+  // A scoped caller's department comes from their own employee record; the
+  // Jabatan options wait for it rather than offer other departments' positions.
+  const { principal } = useRole();
+  const ownNik = principal.kind === "user" ? principal.nik : null;
+  const own = useQuery({
+    ...employeeQueryOptions(ownNik ?? ""),
+    enabled: scope !== "all" && scope !== null && !!ownNik,
+  });
+  const scopeDepartmentId =
+    scope === "all" || scope === null
+      ? undefined
+      : (own.data?.departmentId ?? null);
 
   // Only an admin who can act on photos asks for the queue; the count is the
   // badge on the button that opens it.
@@ -231,7 +303,11 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     try {
       // fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
       // mangles the workbook past recovery (lib/api.ts).
-      const blob = await fetchBlob("/v1/employees/export");
+      // What is on screen: the search and filters, never the page.
+      const qs = toExportQuery(state);
+      const blob = await fetchBlob(
+        qs ? `/v1/employees/export?${qs}` : "/v1/employees/export"
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -248,11 +324,98 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     }
   }
 
-  function resetFilters() {
+  function resetAll() {
     lastQ.current = "";
     setQInput("");
-    update({ ...DEFAULT_STATE, pageSize });
+    update(resetView(state));
   }
+
+  // The filter menu is derived from the column definitions, in column order.
+  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
+  const filterFields = React.useMemo(
+    () =>
+      registerFilterFields(t, localToday(), {
+        scoped: scope !== "all",
+        unavailable: [
+          ...(departments.isError ? ["department"] : []),
+          ...(positionsQ.isError ? ["position"] : []),
+          ...(categoriesQ.isError ? ["simperCategory"] : []),
+          ...(simperCodes.isError ? ["simperCode"] : []),
+        ],
+        simperCodes: (simperCodes.data ?? []).map((c) => ({
+          value: c.id,
+          label: c.name,
+        })),
+        departments: (departments.data ?? []).map((d) => ({
+          value: d.id,
+          label: d.name,
+        })),
+        positions: positionOptions(
+          positions,
+          state.filters,
+          scopeDepartmentId
+        ).map((p) => ({ value: p.id, label: p.name })),
+        simperCategories: (categoriesQ.data ?? []).map((c) => ({
+          value: c.id,
+          label: c.name,
+        })),
+      }),
+    [
+      t,
+      scope,
+      departments.data,
+      positions,
+      state.filters,
+      scopeDepartmentId,
+      categoriesQ.data,
+      simperCodes.data,
+      departments.isError,
+      positionsQ.isError,
+      categoriesQ.isError,
+      simperCodes.isError,
+    ]
+  );
+  // A change to the Departemen filter can leave picked positions that no
+  // longer belong to it; they go, and with them the Jabatan pill if empty.
+  const narrow = (next: RegisterState): RegisterState => ({
+    ...next,
+    filters: reconcilePositions(next.filters, positions),
+  });
+  const filterItems = filterFields.flatMap((field): FilterItem[] => {
+    const f = state.filters[field.key];
+    return f
+      ? [
+          {
+            key: field.key,
+            operator: f.operator,
+            value: filterValueText(f),
+            // The whole sentence, every value: the pill itself shows two.
+            text: pillText(field, f, Infinity),
+            parts: pillParts(field, f),
+          },
+        ]
+      : [];
+  });
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
 
   function statusBadge(row: EmployeeListRow) {
     const map: Record<EmployeeStatus, { v: BadgeVariant; l: string }> = {
@@ -281,7 +444,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.navEmployees} sub={t.empSub}>
         {canW ? (
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {/* A page of its own, as the import is: the queue and the two
                 photos side by side need the room. The badge is the count of
                 photos waiting. */}
@@ -293,6 +456,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               {t.photoReviewBtn}
               {waiting > 0 ? <Badge variant="warning">{waiting}</Badge> : null}
             </Button>
+            {/* A page of its own, as every other import is: the flow carries
+                two tables and should not push this list off the screen. */}
+            <Button
+              variant="secondary"
+              onClick={() => router.push(`${base}/import`)}
+            >
+              <Upload />
+              {t.udbImport}
+            </Button>
             <Button onClick={() => router.push(`${base}/new`)}>
               <Plus />
               {t.empAdd}
@@ -302,11 +474,23 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.empListTitle}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(query) => menuSections(filterFields, state.filters, query)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            const next =
+              field &&
+              parseFilter(field.type, draftRaw(draft.operator, draft.value));
+            if (next) update(narrow(withFilter(state, key, next)));
+          }}
+          onRemove={(key) => update(narrow(withoutFilter(state, key)))}
+          onClear={() => update(withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-[280px]"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.searchEmp}
               aria-label={t.searchEmp}
               value={qInput}
@@ -318,49 +502,14 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               }}
               clearLabel={t.clearSearch}
             />
-            <Select
-              wrapperClassName="w-[190px]"
-              aria-label={t.allDepts}
-              value={state.departmentId}
-              onChange={(e) => update(withDepartment(state, e.target.value))}
-            >
-              <option value="">{t.allDepts}</option>
-              {(departments.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              wrapperClassName="w-[160px]"
-              aria-label={t.thStatus}
-              value={state.status}
-              onChange={(e) =>
-                update(withStatus(state, e.target.value as EmployeeStatus | ""))
-              }
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="aktif">{t.stAktif}</option>
-              <option value="standby">{t.stStandby}</option>
-              <option value="nonaktif">{t.stNonaktif}</option>
-            </Select>
+          }
+          actions={
             <Button variant="secondary" onClick={exportSheet}>
               <Download />
               {t.export}
             </Button>
-            {/* A page of its own, as every other import is: the flow carries
-                two tables and should not push this list off the screen. */}
-            {canW ? (
-              <Button
-                variant="secondary"
-                onClick={() => router.push(`${base}/import`)}
-              >
-                <Upload />
-                {t.udbImport}
-              </Button>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+          }
+        />
 
         {employeesQ.isPending || pastEnd ? (
           <TableSkeleton rows={8} />
@@ -408,20 +557,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                   </TableCell>
                   <TableCell>{r.positionName}</TableCell>
                   <TableCell>
-                    {r.simperTypeName ? (
-                      <Badge
-                        variant={
-                          r.simperExp ? simperVariant(r.simperExp) : "info"
-                        }
-                        title={[r.simperNo, r.simperExp && `s/d ${r.simperExp}`]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      >
-                        {r.simperTypeName}
-                      </Badge>
-                    ) : (
-                      <span className="text-(--text-tertiary)">—</span>
-                    )}
+                    <SimperCell row={r} />
                   </TableCell>
                   <TableCell>{statusBadge(r)}</TableCell>
                   <TableCell>
@@ -461,11 +597,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
             title={t.noResTitle}
             body={t.empEmptyB}
           >
-            <Button
-              variant="secondary"
-              className="mx-auto"
-              onClick={resetFilters}
-            >
+            <Button variant="secondary" className="mx-auto" onClick={resetAll}>
               {t.empResetF}
             </Button>
           </StateBox>
