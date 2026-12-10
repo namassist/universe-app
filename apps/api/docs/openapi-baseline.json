@@ -6931,6 +6931,14 @@
           },
           {
             "in": "query",
+            "name": "simperCode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "page",
             "required": false,
             "schema": {

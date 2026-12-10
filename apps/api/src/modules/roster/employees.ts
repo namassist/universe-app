@@ -30,11 +30,14 @@ import {
   count,
   desc,
   eq,
+  exists,
   ilike,
   inArray,
   not,
+  notExists,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import type { PgColumn, PgSelect } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
@@ -709,7 +712,7 @@ const dateOrNull = (value: string | null | undefined) =>
 
 /** A text filter as a where clause on `column`, case-insensitive and literal. */
 function textWhere(column: PgColumn, filter: Filter | undefined) {
-  if (!filter) return undefined;
+  if (!filter || filter.type !== "text") return undefined;
   switch (filter.operator) {
     case "contains":
       return ilike(column, literalPattern(filter.value));
@@ -717,6 +720,36 @@ function textWhere(column: PgColumn, filter: Filter | undefined) {
       return not(ilike(column, literalPattern(filter.value)));
     case "eq":
       return ilike(column, literalExact(filter.value));
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A SIMPER code set filter as existence checks on the person's codes, so the
+ * list never multiplies rows and the count stays the count of people. `all`
+ * counts the distinct listed codes held (the key is unique per person and
+ * code). An id that is not a uuid makes the whole filter malformed: dropping
+ * only that id would change what `all` means.
+ */
+function simperCodeWhere(filter: Filter | undefined) {
+  if (!filter || filter.type !== "set") return undefined;
+  const skills = schema.employeeSkills;
+  const mine = (...extra: (SQL | undefined)[]) =>
+    db
+      .select({ one: sql`1` })
+      .from(skills)
+      .where(and(eq(skills.employeeId, emp.id), ...extra));
+  if (filter.operator === "empty") return notExists(mine());
+  if (!filter.values.every((v) => UUID.test(v))) return undefined;
+  const listed = inArray(skills.simperCodeId, filter.values);
+  switch (filter.operator) {
+    case "any":
+      return exists(mine(listed));
+    case "none":
+      return notExists(mine(listed));
+    case "all":
+      return sql`(select count(*) from ${skills} where ${skills.employeeId} = ${emp.id} and ${listed}) = ${filter.values.length}`;
   }
 }
 
@@ -732,7 +765,9 @@ export const employeesRoutes = new Elysia({
       const needle = query.q?.trim();
       const pattern = needle ? literalPattern(needle) : "";
       const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
-        name === "name" || name === "nik" ? query[name] : undefined
+        name === "name" || name === "nik" || name === "simperCode"
+          ? query[name]
+          : undefined
       );
       const filters = [
         // Scope is a where clause, not a filter over rows already fetched
@@ -746,6 +781,7 @@ export const employeesRoutes = new Elysia({
         // The list filters (ADR-0013). A malformed one is dropped, not refused.
         textWhere(emp.name, listFilters.name),
         textWhere(emp.nik, listFilters.nik),
+        simperCodeWhere(listFilters.simperCode),
         // Reaches the joined catalogue names as well as the person's own
         // columns, because that is what the operator sees in the table they are
         // searching — and none of it is indexed client-side (design D12).
@@ -809,6 +845,8 @@ export const employeesRoutes = new Elysia({
         // `operator.value` text filters, see `@universe/contracts` filters.
         name: t.Optional(t.String()),
         nik: t.Optional(t.String()),
+        // A set over SIMPER code ids: `any|all|none.<id>,<id>` or `empty`.
+        simperCode: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),

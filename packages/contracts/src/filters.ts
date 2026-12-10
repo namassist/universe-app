@@ -24,13 +24,26 @@ export type TextFilter = {
   value: string;
 };
 
-/** An applied filter. Later field types (choice, set, date) join this union. */
-export type Filter = TextFilter;
+/**
+ * Holds any, all or none of the listed ids, or (`empty`) holds nothing. `values`
+ * is never empty for the first three and always empty for `empty`.
+ */
+export const SET_OPERATORS = ["any", "all", "none", "empty"] as const;
+export type SetOperator = (typeof SET_OPERATORS)[number];
+export type SetFilter = {
+  type: "set";
+  operator: SetOperator;
+  values: string[];
+};
+
+/** An applied filter. Later field types (choice, date) join this union. */
+export type Filter = TextFilter | SetFilter;
 export type FilterType = Filter["type"];
 
 /** The operators a field type offers, in the order a menu lists them. */
 export const OPERATORS_BY_TYPE = {
   text: TEXT_OPERATORS,
+  set: SET_OPERATORS,
 } as const satisfies Record<FilterType, readonly string[]>;
 
 /** What a screen declares: its filterable fields, by parameter name. */
@@ -48,6 +61,9 @@ type Codec<F extends Filter> = {
 const isTextOperator = (s: string): s is TextOperator =>
   (TEXT_OPERATORS as readonly string[]).includes(s);
 
+const isSetOperator = (s: string): s is SetOperator =>
+  (SET_OPERATORS as readonly string[]).includes(s);
+
 /** Splits `operator.rest`; null without a dot or with an empty operator. */
 function splitOperator(raw: string): [string, string] | null {
   const dot = raw.indexOf(".");
@@ -63,6 +79,26 @@ const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
       return value ? { type: "text", operator: parts[0], value } : null;
     },
     format: (f) => `${f.operator}.${f.value}`,
+  },
+  set: {
+    parse: (raw) => {
+      if (raw === "empty")
+        return { type: "set", operator: "empty", values: [] };
+      const parts = splitOperator(raw);
+      if (!parts || !isSetOperator(parts[0]) || parts[0] === "empty")
+        return null;
+      const values = [
+        ...new Set(
+          parts[1]
+            .split(",")
+            .map((v) => v.trim())
+            .filter(Boolean)
+        ),
+      ];
+      return values.length ? { type: "set", operator: parts[0], values } : null;
+    },
+    format: (f) =>
+      f.operator === "empty" ? "empty" : `${f.operator}.${f.values.join(",")}`,
   },
 };
 
