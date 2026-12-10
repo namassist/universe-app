@@ -15,7 +15,6 @@ import type { Dict } from "@/lib/i18n/id";
  * The register's columns, in the order the table shows them. A column declares
  * the filter fields it owns, and the add-filter menu is derived from this list,
  * so a column added here with a filter appears in the menu in its place.
- * (Jabatan and SIMPER gain theirs in later tickets under #88.)
  */
 export const REGISTER_COLUMNS: readonly {
   id: string;
@@ -41,11 +40,18 @@ export const REGISTER_COLUMNS: readonly {
     label: "thDept",
     filters: [{ key: "department", type: "choice", label: "thDept" }],
   },
-  { id: "position", label: "thPos", filters: [] },
+  {
+    id: "position",
+    label: "thPos",
+    filters: [{ key: "position", type: "choice", label: "fltPosition" }],
+  },
   {
     id: "simper",
     label: "cmSimper",
-    filters: [{ key: "simperExp", type: "date", label: "fltSimperExp" }],
+    filters: [
+      { key: "simperCategory", type: "choice", label: "fltSimperCat" },
+      { key: "simperExp", type: "date", label: "fltSimperExp" },
+    ],
   },
   {
     id: "status",
@@ -69,22 +75,41 @@ const OPERATOR_LABELS: Record<string, keyof Dict> = {
   notin: "fltOpNotIn",
 };
 
+/** A choice's value-less operators read as words, not as the date presets. */
+const CHOICE_EMPTY_LABELS: Record<string, keyof Dict> = {
+  empty: "fltOpEmpty",
+  notempty: "fltOpNotEmpty",
+};
+
 /** What the register offers a choice field, by field. */
 export type RegisterFilterContext = {
   /** A department-scoped caller never sees the Departemen field. */
   scoped: boolean;
   /** Active departments. */
   departments: readonly FilterOption[];
+  /**
+   * The Jabatan options, already narrowed to the Departemen filter and the
+   * caller's scope (`positionOptions`).
+   */
+  positions: readonly FilterOption[];
+  /** The SIMPER categories' catalogue. */
+  simperCategories: readonly FilterOption[];
 };
 
-const NO_VALUE_OPERATORS = new Set(["empty", "notempty"]);
+/** Fields whose column is never empty offer no `empty` operators. */
+const NULLABLE_CHOICES = new Set(["simperCategory"]);
 
 /** The register's filter fields in column order, labelled in `t`'s language. */
 export function registerFilterFields(
   t: Dict,
   /** The browser's calendar date, ISO; marks today on the calendar. */
   today?: string,
-  ctx: RegisterFilterContext = { scoped: false, departments: [] }
+  ctx: RegisterFilterContext = {
+    scoped: false,
+    departments: [],
+    positions: [],
+    simperCategories: [],
+  }
 ): FilterFieldDef[] {
   const label = (op: string) => {
     const key = OPERATOR_LABELS[op];
@@ -93,6 +118,8 @@ export function registerFilterFields(
   const months = t.calMonthsShort.split(",");
   const options: Record<string, FilterOption[]> = {
     department: [...ctx.departments],
+    position: [...ctx.positions],
+    simperCategory: [...ctx.simperCategories],
     status: [
       { value: "aktif", label: t.stAktif },
       { value: "standby", label: t.stStandby },
@@ -106,12 +133,20 @@ export function registerFilterFields(
         label: t[f.label],
         type: f.type,
         section: "column",
-        // Neither register choice field is nullable, so no empty operators;
-        // a date field keeps its `empty` preset.
+        // Only a nullable choice offers `empty` and `notempty`; a date field
+        // keeps its `empty` preset.
         operators: operatorsFor(
           f.type,
-          label,
-          f.type === "choice" ? (op) => !NO_VALUE_OPERATORS.has(op) : undefined
+          f.type === "choice"
+            ? (op) => {
+                const key = CHOICE_EMPTY_LABELS[op];
+                return key ? t[key] : label(op);
+              }
+            : label,
+          f.type === "choice"
+            ? (op) =>
+                !(op in CHOICE_EMPTY_LABELS) || NULLABLE_CHOICES.has(f.key)
+            : undefined
         ),
         ...(f.type === "choice" ? { options: options[f.key] ?? [] } : {}),
         ...(f.key === "department" && ctx.scoped ? { hidden: true } : {}),

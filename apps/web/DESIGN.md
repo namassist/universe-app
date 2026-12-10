@@ -487,7 +487,11 @@ paging (ADR-0012), one list per change.
   kedaluwarsa, habis dalam N hari, kosong) so a saved link stays relative to
   today. The text, choice and date types are built so far. A choice editor is the
   inline `CheckboxList` (searchable past eight options), and its pill reads
-  "Departemen salah satu dari Produksi, Hauling, Workshop +2".
+  "Departemen salah satu dari Produksi, Hauling, Workshop +2". A
+  nullable choice (Kategori SIMPER) also offers **kosong** and **tidak kosong**,
+  which hide the value list and apply without a value. A choice's options can
+  depend on another filter: Jabatan narrows to the chosen departments while
+  Departemen is "salah satu dari", and drops picks that no longer belong.
 - **Date editor.** A date field has no operator select: the editor is the
   calendar (`components/ui/calendar`), two months side by side with
   previous/next, the week starting Monday, and a column of presets supplied by

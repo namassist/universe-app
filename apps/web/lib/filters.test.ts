@@ -18,9 +18,19 @@ const departments = [
   { value: "d4", label: "Plant" },
   { value: "d5", label: "Safety" },
 ];
+const positions = [
+  { value: "p1", label: "Operator" },
+  { value: "p2", label: "Mekanik" },
+];
+const simperCategories = [
+  { value: "c1", label: "F" },
+  { value: "c2", label: "P" },
+];
 const fields = registerFilterFields(id, undefined, {
   scoped: false,
   departments,
+  positions,
+  simperCategories,
 });
 const text = (operator: "contains" | "notcontains" | "eq", value: string) =>
   ({ type: "text", operator, value }) satisfies Filter;
@@ -35,8 +45,23 @@ describe("menuSections", () => {
       "name",
       "nik",
       "department",
+      "position",
+      "simperCategory",
       "simperExp",
       "status",
+    ]);
+  });
+
+  test("Jabatan sits after Departemen and Kategori SIMPER under SIMPER", () => {
+    const [col] = menuSections(fields, {});
+    expect(col!.fields.map((f) => f.label)).toEqual([
+      "Nama",
+      "NIK",
+      "Departemen",
+      "Jabatan",
+      "Kategori SIMPER",
+      "Masa berlaku SIMPER",
+      "Status",
     ]);
   });
 
@@ -44,11 +69,15 @@ describe("menuSections", () => {
     const scoped = registerFilterFields(id, undefined, {
       scoped: true,
       departments,
+      positions,
+      simperCategories,
     });
     const [col] = menuSections(scoped, {});
     expect(col!.fields.map((f) => f.key)).toEqual([
       "name",
       "nik",
+      "position",
+      "simperCategory",
       "simperExp",
       "status",
     ]);
@@ -59,6 +88,8 @@ describe("menuSections", () => {
     expect(col!.fields.map((f) => f.key)).toEqual([
       "nik",
       "department",
+      "position",
+      "simperCategory",
       "simperExp",
       "status",
     ]);
@@ -87,6 +118,8 @@ describe("menuSections", () => {
       nik: text("eq", "b"),
       simperExp: { type: "date", operator: "expired", value: "" } as Filter,
       department: choice("in", ["d1"]),
+      position: choice("in", ["p1"]),
+      simperCategory: choice("in", ["c1"]),
       status: choice("in", ["aktif"]),
     };
     expect(menuSections(fields, used)).toEqual([]);
@@ -97,6 +130,8 @@ describe("menuSections", () => {
     expect(menuSections(hidden, {})[0]!.fields.map((f) => f.key)).toEqual([
       "name",
       "department",
+      "position",
+      "simperCategory",
       "simperExp",
       "status",
     ]);
@@ -169,6 +204,21 @@ describe("operators", () => {
   test("a choice field offers in and notin only (it is not nullable)", () => {
     const status = fields.find((f) => f.key === "status")!;
     expect(status.operators.map((o) => o.value)).toEqual(["in", "notin"]);
+    const position = fields.find((f) => f.key === "position")!;
+    expect(position.operators.map((o) => o.value)).toEqual(["in", "notin"]);
+  });
+
+  test("Kategori SIMPER is nullable, so it adds empty and notempty", () => {
+    const cat = fields.find((f) => f.key === "simperCategory")!;
+    expect(cat.operators).toEqual([
+      { value: "in", label: "salah satu dari" },
+      { value: "notin", label: "bukan salah satu dari" },
+      { value: "empty", label: "kosong" },
+      { value: "notempty", label: "tidak kosong" },
+    ]);
+    expect(
+      pillText(cat, { type: "choice", operator: "empty", values: [] })
+    ).toBe("Kategori SIMPER kosong");
   });
 });
 

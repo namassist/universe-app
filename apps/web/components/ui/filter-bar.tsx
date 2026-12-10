@@ -51,6 +51,10 @@ export type FilterField = {
   options?: readonly { value: string; label: string }[];
 };
 
+/** A choice's `empty` and `notempty` carry no value. */
+const noValue = (field: FilterField, operator: string) =>
+  field.type === "choice" && (operator === "empty" || operator === "notempty");
+
 /** Whether a draft says enough to apply. A date preset needs no value. */
 function isComplete(field: FilterField, d: FilterDraft): boolean {
   if (field.type === "date")
@@ -58,7 +62,7 @@ function isComplete(field: FilterField, d: FilterDraft): boolean {
       field.date?.presets.some((p) => p.value === d.operator) ||
       (d.operator !== "" && d.value !== "")
     );
-  return d.value.trim() !== "";
+  return noValue(field, d.operator) || d.value.trim() !== "";
 }
 
 /** What an editor hands back; a choice's value is its ids, comma-joined. */
@@ -228,7 +232,11 @@ function FilterEditor({
   const [value, setValue] = React.useState(initial?.value ?? "");
   const empty = !isComplete(field, { operator, value });
   const submit = () => {
-    if (!empty) onApply({ operator, value: value.trim() });
+    if (!empty)
+      onApply({
+        operator,
+        value: noValue(field, operator) ? "" : value.trim(),
+      });
   };
   return (
     <DropMenu
@@ -270,14 +278,16 @@ function FilterEditor({
               </option>
             ))}
           </Select>
-          <FilterValueEditor
-            field={field}
-            value={value}
-            onChange={setValue}
-            onSubmit={submit}
-            label={labels.value}
-            choiceCopy={labels.choice}
-          />
+          {noValue(field, operator) ? null : (
+            <FilterValueEditor
+              field={field}
+              value={value}
+              onChange={setValue}
+              onSubmit={submit}
+              label={labels.value}
+              choiceCopy={labels.choice}
+            />
+          )}
         </>
       )}
       <div className="flex items-center justify-end gap-2">
