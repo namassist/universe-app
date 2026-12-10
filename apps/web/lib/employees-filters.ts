@@ -107,6 +107,12 @@ export type RegisterFilterContext = {
   simperCategories: readonly FilterOption[];
   /** Active SIMPER codes. */
   simperCodes?: readonly FilterOption[];
+  /**
+   * Choice and set fields whose options could not be loaded, such as a caller
+   * without master view rights (403). They are left out of the menu: an editor
+   * on an empty list is a dead end with nothing to say why.
+   */
+  unavailable?: readonly string[];
 };
 
 /** Fields whose column is never empty offer no `empty` operators. */
@@ -170,7 +176,10 @@ export function registerFilterFields(
         ...(f.type === "choice" || f.type === "set"
           ? { options: options[f.key] ?? [] }
           : {}),
-        ...(f.key === "department" && ctx.scoped ? { hidden: true } : {}),
+        ...((f.key === "department" && ctx.scoped) ||
+        ctx.unavailable?.includes(f.key)
+          ? { hidden: true }
+          : {}),
       };
       if (f.type !== "date") return field;
       // SIMPER expiry looks ahead as well as back, so it sets no maximum.

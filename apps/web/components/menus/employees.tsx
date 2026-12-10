@@ -336,6 +336,12 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     () =>
       registerFilterFields(t, localToday(), {
         scoped: scope !== "all",
+        unavailable: [
+          ...(departments.isError ? ["department"] : []),
+          ...(positionsQ.isError ? ["position"] : []),
+          ...(categoriesQ.isError ? ["simperCategory"] : []),
+          ...(simperCodes.isError ? ["simperCode"] : []),
+        ],
         simperCodes: (simperCodes.data ?? []).map((c) => ({
           value: c.id,
           label: c.name,
@@ -363,6 +369,10 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
       scopeDepartmentId,
       categoriesQ.data,
       simperCodes.data,
+      departments.isError,
+      positionsQ.isError,
+      categoriesQ.isError,
+      simperCodes.isError,
     ]
   );
   // A change to the Departemen filter can leave picked positions that no

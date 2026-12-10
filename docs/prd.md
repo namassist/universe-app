@@ -2311,6 +2311,11 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   still applies under any filter (`notin` on their own department shows
   nothing). The editor is the checkbox list; the active departments are
   prefetched with the first page.
+- **A field whose options cannot be loaded is not offered** (owner,
+  2026-12-10). A caller with employees view but no master view gets 403 for the
+  department, position, SIMPER category and SIMPER code catalogues; those
+  fields leave the Tambah filter menu rather than open an editor on an empty
+  list. Name, NIK, SIMPER expiry and status stay.
 - **Jabatan and Kategori SIMPER:** `position` (position ids) and
   `simperCategory` (SIMPER category ids), the same `in` and `notin`. A person
   always has a position, so `position` ignores `empty`; `simperCategory` is

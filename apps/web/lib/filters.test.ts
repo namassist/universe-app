@@ -87,6 +87,25 @@ describe("menuSections", () => {
     ]);
   });
 
+  test("a field whose options could not be loaded is not offered", () => {
+    // A caller without master view rights gets 403 for the catalogues: the
+    // editor would open on an empty list and a disabled Terapkan.
+    const noMaster = registerFilterFields(id, undefined, {
+      scoped: false,
+      departments: [],
+      positions: [],
+      simperCategories: [],
+      unavailable: ["department", "position", "simperCategory", "simperCode"],
+    });
+    const [col] = menuSections(noMaster, {});
+    expect(col!.fields.map((f) => f.key)).toEqual([
+      "name",
+      "nik",
+      "simperExp",
+      "status",
+    ]);
+  });
+
   test("a used field leaves the menu", () => {
     const [col] = menuSections(fields, { name: text("contains", "budi") });
     expect(col!.fields.map((f) => f.key)).toEqual([
