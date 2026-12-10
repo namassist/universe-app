@@ -12,6 +12,14 @@ const pkg = JSON.parse(
 
 const nextConfig: NextConfig = {
   /**
+   * `bun run build:check` builds into `.next-check` so a check build leaves
+   * `.next` alone, where a running `next dev` keeps its own output
+   * (`.next/dev`); it only repoints the gitignored `next-env.d.ts`. Every
+   * other build, Docker's included, uses `.next`.
+   */
+  distDir: process.env.NEXT_DIST_DIR ?? ".next",
+
+  /**
    * Emits `.next/standalone` — a self-contained server with only the modules
    * the app actually reaches. The Docker image copies that instead of the
    * whole workspace `node_modules`, which in a monorepo means the difference

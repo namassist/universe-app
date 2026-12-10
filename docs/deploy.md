@@ -624,5 +624,6 @@ returns A records), not in this repository.
 - **`SEED_FRESH=1` empties the workforce.** It refuses to run with
   `NODE_ENV=production`, which `.env.example` sets. Leave it set.
 - **`next build` and the dev server do not mix.** Irrelevant on the server, but
-  on a developer's machine never run a build while `bun run dev` is running —
-  it corrupts `apps/web/.next` and every route starts returning 500.
+  on a developer's machine a plain `bun run build` while `bun run dev` is
+  running corrupts `apps/web/.next` and every route starts returning 500. Use
+  `bun run build:check`: it builds into `apps/web/.next-check`.

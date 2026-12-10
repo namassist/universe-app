@@ -4,6 +4,7 @@ bun.lock
 
 # Build output
 .next
+.next-check
 out
 build
 dist

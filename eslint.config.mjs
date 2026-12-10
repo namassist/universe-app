@@ -116,6 +116,7 @@ export default defineConfig([
     "**/node_modules/**",
     "**/dist/**",
     "**/.next/**",
+    "**/.next-check/**",
     "**/.turbo/**",
     "**/next-env.d.ts",
     // Drizzle-generated SQL + snapshot metadata — never hand-edited.
