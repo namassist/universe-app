@@ -148,8 +148,9 @@ export function toFilters(s: RegisterState): EmployeeFilters {
  * the register reaches the export with no further work.
  */
 export function toExportQuery(s: RegisterState): string {
-  const { page: _page, pageSize: _pageSize, ...rest } = toFilters(s);
   return new URLSearchParams(
-    Object.entries(rest).map(([k, v]) => [k, String(v)])
+    Object.entries(toFilters(s))
+      .filter(([k]) => k !== "page" && k !== "pageSize")
+      .map(([k, v]) => [k, String(v)])
   ).toString();
 }

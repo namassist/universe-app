@@ -61,8 +61,8 @@ export function reconcilePositions(
     return !!p && chosen.has(p.departmentId);
   });
   if (kept.length === picked.values.length) return filters;
-  const { position: _drop, ...rest } = filters;
-  return kept.length
-    ? { ...rest, position: { ...picked, values: kept } }
-    : rest;
+  const next = { ...filters };
+  if (kept.length) next.position = { ...picked, values: kept };
+  else delete next.position;
+  return next;
 }
