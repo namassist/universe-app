@@ -1,0 +1,271 @@
+/**
+ * The employee list's `name` and `nik` text filters (ADR-0013): each operator,
+ * AND across fields, literal wildcards, a total that equals the filtered set,
+ * the caller's scope under a filter, and malformed parameters ignored.
+ *
+ *   bun --env-file=.env test src/modules/roster/test/employees-filters.test.ts
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { Elysia } from "elysia";
+import { inArray } from "drizzle-orm";
+
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { employeesRoutes } from "../employees";
+
+const app = new Elysia().use(employeesRoutes);
+
+const uid = () => crypto.randomUUID().slice(0, 6).toUpperCase();
+const run = uid();
+const tag = `ZZ Filter ${run}`;
+
+const made = {
+  users: [] as string[],
+  roles: [] as string[],
+  employees: [] as string[],
+  positions: [] as string[],
+  departments: [] as string[],
+  companies: [] as string[],
+};
+let adminCookie = "";
+let deptCookie = "";
+let companyId = "";
+let deptA = "";
+let deptB = "";
+let posA = "";
+let posB = "";
+
+type Row = { nik: string; name: string };
+type Page = { rows: Row[]; total: number };
+
+/** The fixtures' own niks come back, sorted, for one query string. */
+async function ask(query: string, cookie = adminCookie): Promise<Page> {
+  const res = await app.handle(
+    new Request(`http://localhost/employees?${query}`, {
+      headers: { cookie },
+    })
+  );
+  expect(res.status).toBe(200);
+  return (await res.json()) as Page;
+}
+
+/** Filter by name within this run's fixtures only, so the real data never shows. */
+const names = async (query: string, cookie = adminCookie) =>
+  (
+    await ask(
+      `pageSize=100&${query.includes("nik=") ? "" : `nik=contains.${run}&`}${query}`,
+      cookie
+    )
+  ).rows
+    .map((r) => r.name.replace(`${tag} `, ""))
+    .sort();
+
+async function makeEmployee(
+  label: string,
+  name: string,
+  dept = deptA,
+  pos = posA
+) {
+  const nik = `ZZF${run}${label}`;
+  const [row] = await db
+    .insert(schema.employees)
+    .values({
+      nik,
+      name: `${tag} ${name}`,
+      companyId,
+      departmentId: dept,
+      positionId: pos,
+    })
+    .returning({ id: schema.employees.id });
+  made.employees.push(row!.id);
+  return nik;
+}
+
+async function makeAccount(scope: "all" | "dept", nik: string | null) {
+  const [role] = await db
+    .insert(schema.roles)
+    .values({ slug: `zz-filter-${uid()}`, name: tag, scope })
+    .returning({ id: schema.roles.id });
+  made.roles.push(role!.id);
+  await db
+    .insert(schema.rolePermissions)
+    .values({ roleId: role!.id, menuSlug: "employees", mode: "view" });
+  const [user] = await db
+    .insert(schema.users)
+    .values({
+      nik,
+      email: nik ? null : `zz-${uid()}@uji.local`,
+      name: tag,
+      passwordHash: "x",
+      roleId: role!.id,
+      mustChangePassword: false,
+    })
+    .returning({ id: schema.users.id });
+  made.users.push(user!.id);
+  const session = await createSession("user", user!.id, "cookie");
+  return `${SESSION_COOKIE}=${session.id}`;
+}
+
+beforeAll(async () => {
+  if (redis.status === "end") await redis.connect();
+  const [company] = await db
+    .insert(schema.companies)
+    .values({ name: tag, code: `ZZ${run}` })
+    .returning({ id: schema.companies.id });
+  companyId = company!.id;
+  made.companies.push(companyId);
+  const depts = await db
+    .insert(schema.departments)
+    .values([
+      { name: `${tag} A`, companyId },
+      { name: `${tag} B`, companyId },
+    ])
+    .returning({ id: schema.departments.id });
+  deptA = depts[0]!.id;
+  deptB = depts[1]!.id;
+  made.departments.push(deptA, deptB);
+  const poss = await db
+    .insert(schema.positions)
+    .values([
+      { name: `${tag} A`, departmentId: deptA },
+      { name: `${tag} B`, departmentId: deptB },
+    ])
+    .returning({ id: schema.positions.id });
+  posA = poss[0]!.id;
+  posB = poss[1]!.id;
+  made.positions.push(posA, posB);
+
+  await makeEmployee("01", "Budi Santoso");
+  await makeEmployee("02", "BUDIMAN Hakim");
+  await makeEmployee("03", "Siti Aminah");
+  await makeEmployee("04", "Rate 50% off");
+  await makeEmployee("05", "Rate 50 off");
+  await makeEmployee("06", "Under_score");
+  await makeEmployee("07", "UnderXscore");
+  await makeEmployee("08", "Budi Outsider", deptB, posB);
+  const clerk = await makeEmployee("09", "Clerk");
+
+  adminCookie = await makeAccount("all", null);
+  deptCookie = await makeAccount("dept", clerk);
+});
+
+afterAll(async () => {
+  if (made.employees.length)
+    await db
+      .delete(schema.employees)
+      .where(inArray(schema.employees.id, made.employees));
+  if (made.users.length)
+    await db.delete(schema.users).where(inArray(schema.users.id, made.users));
+  if (made.roles.length)
+    await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
+  if (made.positions.length)
+    await db
+      .delete(schema.positions)
+      .where(inArray(schema.positions.id, made.positions));
+  if (made.departments.length)
+    await db
+      .delete(schema.departments)
+      .where(inArray(schema.departments.id, made.departments));
+  if (made.companies.length)
+    await db
+      .delete(schema.companies)
+      .where(inArray(schema.companies.id, made.companies));
+});
+
+describe("name filter", () => {
+  test("contains is case-insensitive", async () => {
+    expect(await names("name=contains.budi")).toEqual([
+      "BUDIMAN Hakim",
+      "Budi Outsider",
+      "Budi Santoso",
+    ]);
+  });
+
+  test("notcontains excludes", async () => {
+    const got = await names("name=notcontains.budi");
+    expect(got).not.toContain("Budi Santoso");
+    expect(got).not.toContain("BUDIMAN Hakim");
+    expect(got).toContain("Siti Aminah");
+  });
+
+  test("eq matches the whole name, ignoring case", async () => {
+    expect(
+      await names(`name=eq.${encodeURIComponent(`${tag} siti aminah`)}`)
+    ).toEqual(["Siti Aminah"]);
+    expect(await names("name=eq.siti")).toEqual([]);
+  });
+
+  test("percent and underscore match themselves", async () => {
+    expect(await names(`name=contains.${encodeURIComponent("50%")}`)).toEqual([
+      "Rate 50% off",
+    ]);
+    expect(await names("name=contains.a_e")).toEqual([]);
+    expect(await names("name=contains.under_")).toEqual(["Under_score"]);
+    expect(await names("name=eq.under_score")).toEqual([]);
+  });
+});
+
+describe("nik filter", () => {
+  test("eq, contains and notcontains", async () => {
+    expect(
+      (await ask(`nik=eq.zzf${run.toLowerCase()}03`)).rows.map((r) => r.nik)
+    ).toEqual([`ZZF${run}03`]);
+    expect((await ask(`nik=contains.${run}`)).total).toBe(9);
+    const rest = await ask(`nik=notcontains.${run}&q=${run}`);
+    expect(rest.rows.filter((r) => r.nik.includes(run))).toEqual([]);
+  });
+});
+
+describe("filters combine", () => {
+  test("name and nik are ANDed", async () => {
+    expect(await names(`name=contains.budi&nik=eq.ZZF${run}01`)).toEqual([
+      "Budi Santoso",
+    ]);
+    expect(await names(`name=contains.siti&nik=eq.ZZF${run}01`)).toEqual([]);
+  });
+
+  test("the total is the filtered set, not the page", async () => {
+    const page = await ask(`nik=contains.${run}&name=contains.budi&pageSize=1`);
+    expect(page.rows).toHaveLength(1);
+    expect(page.total).toBe(3);
+  });
+});
+
+describe("scope under a filter", () => {
+  test("a department caller never sees another department", async () => {
+    const page = await ask(
+      `name=contains.budi&nik=contains.${run}`,
+      deptCookie
+    );
+    expect(page.rows.map((r) => r.name.replace(`${tag} `, "")).sort()).toEqual([
+      "BUDIMAN Hakim",
+      "Budi Santoso",
+    ]);
+    expect(page.total).toBe(2);
+  });
+});
+
+describe("malformed parameters", () => {
+  test("are ignored one by one", async () => {
+    const base = `nik=contains.${run}`;
+    const all = (await ask(base)).total;
+    for (const bad of [
+      "name=contains.",
+      "name=budi",
+      "name=starts.budi",
+      "name=.budi",
+      "name=",
+    ])
+      expect((await ask(`${base}&${bad}`)).total).toBe(all);
+    // A good one beside a bad one still applies.
+    expect((await ask(`name=zzz&nik=contains.${run}03`)).total).toBe(1);
+  });
+
+  test("an undeclared field does not filter", async () => {
+    const base = `nik=contains.${run}`;
+    const all = (await ask(base)).total;
+    expect((await ask(`${base}&position=in.x&email=eq.y`)).total).toBe(all);
+  });
+});
