@@ -10,6 +10,8 @@ export type EmployeeFilters = {
   /** A date filter in the grammar's form: `expired`, `on.2027-01-15`… */
   simperExp?: string;
   department?: string;
+  position?: string;
+  simperCategory?: string;
   status?: string;
   page?: number;
   pageSize?: number;
