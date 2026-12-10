@@ -393,6 +393,31 @@ describe("choice filters", () => {
   });
 });
 
+describe("position and SIMPER category filters", () => {
+  test("round-trip through the URL and the query", () => {
+    const s = parse("position=in.p1,p2&simperCategory=notin.c1");
+    expect(serializeRegisterState(s)).toBe(
+      "position=in.p1%2Cp2&simperCategory=notin.c1"
+    );
+    expect(parse(serializeRegisterState(s))).toEqual(s);
+    expect(toFilters(s).position).toBe("in.p1,p2");
+  });
+
+  test("a category may be empty or notempty, a position may not", () => {
+    expect(parse("simperCategory=empty").filters.simperCategory).toEqual({
+      type: "choice",
+      operator: "empty",
+      values: [],
+    });
+    expect(parse("simperCategory=notempty").filters.simperCategory).toEqual({
+      type: "choice",
+      operator: "notempty",
+      values: [],
+    });
+    expect(parse("position=empty").filters).toEqual({});
+  });
+});
+
 describe("set filters in the URL", () => {
   const roundTrip = (raw: string) => {
     const state = parse(`simperCode=${raw}`);

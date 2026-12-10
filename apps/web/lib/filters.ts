@@ -54,6 +54,12 @@ export type FilterFieldDef = {
 
 export type MenuSection = { section: FilterSection; fields: FilterFieldDef[] };
 
+/** Operators that carry no value, by field type. */
+const NO_VALUE: Partial<Record<FilterType, readonly string[]>> = {
+  set: ["empty"],
+  choice: ["empty", "notempty"],
+};
+
 /** The operators a field type allows, labelled by the caller's dictionary. */
 export const operatorsFor = (
   type: FilterType,
@@ -63,7 +69,7 @@ export const operatorsFor = (
   OPERATORS_BY_TYPE[type].filter(allow).map((value) => ({
     value,
     label: label(value),
-    ...(type === "set" && value === "empty" ? { noValue: true } : {}),
+    ...(NO_VALUE[type]?.includes(value) ? { noValue: true } : {}),
   }));
 
 /**

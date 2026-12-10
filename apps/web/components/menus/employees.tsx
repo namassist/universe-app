@@ -31,6 +31,11 @@ import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { localToday, registerFilterFields } from "@/lib/employees-filters";
 import {
+  positionOptions,
+  reconcilePositions,
+  type PositionOption,
+} from "@/lib/employees-positions";
+import {
   clampPage,
   isPastEnd,
   PAGE_SIZES,
@@ -52,11 +57,12 @@ import { menuSections, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
 import {
+  employeeQueryOptions,
   employeesQueryOptions,
   photoUrl,
   type EmployeeListRow,
 } from "@/lib/queries/employees";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterQueryOptions, recordParentId } from "@/lib/queries/master";
 import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
 import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
@@ -247,6 +253,31 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   // Active rows only: a retired department is not something anyone filters for,
   // and the employees still in it keep showing its name in their own column.
   const departments = useQuery(masterQueryOptions("departemen", true));
+  // Active positions, each knowing its department, and the SIMPER categories.
+  // Both come with the first page (lib/employees-prefetch.ts).
+  const positionsQ = useQuery(masterQueryOptions("jabatan", true));
+  const categoriesQ = useQuery(masterQueryOptions("simper", true));
+  const positions = React.useMemo<PositionOption[]>(
+    () =>
+      (positionsQ.data ?? []).map((p) => ({
+        id: p.id,
+        name: p.name,
+        departmentId: recordParentId(p),
+      })),
+    [positionsQ.data]
+  );
+  // A scoped caller's department comes from their own employee record; the
+  // Jabatan options wait for it rather than offer other departments' positions.
+  const { principal } = useRole();
+  const ownNik = principal.kind === "user" ? principal.nik : null;
+  const own = useQuery({
+    ...employeeQueryOptions(ownNik ?? ""),
+    enabled: scope !== "all" && scope !== null && !!ownNik,
+  });
+  const scopeDepartmentId =
+    scope === "all" || scope === null
+      ? undefined
+      : (own.data?.departmentId ?? null);
 
   // Only an admin who can act on photos asks for the queue; the count is the
   // badge on the button that opens it.
@@ -313,9 +344,33 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           value: d.id,
           label: d.name,
         })),
+        positions: positionOptions(
+          positions,
+          state.filters,
+          scopeDepartmentId
+        ).map((p) => ({ value: p.id, label: p.name })),
+        simperCategories: (categoriesQ.data ?? []).map((c) => ({
+          value: c.id,
+          label: c.name,
+        })),
       }),
-    [t, scope, departments.data, simperCodes.data]
+    [
+      t,
+      scope,
+      departments.data,
+      positions,
+      state.filters,
+      scopeDepartmentId,
+      categoriesQ.data,
+      simperCodes.data,
+    ]
   );
+  // A change to the Departemen filter can leave picked positions that no
+  // longer belong to it; they go, and with them the Jabatan pill if empty.
+  const narrow = (next: RegisterState): RegisterState => ({
+    ...next,
+    filters: reconcilePositions(next.filters, positions),
+  });
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];
     return f
@@ -417,9 +472,9 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
             const next =
               field &&
               parseFilter(field.type, draftRaw(draft.operator, draft.value));
-            if (next) update(withFilter(state, key, next));
+            if (next) update(narrow(withFilter(state, key, next)));
           }}
-          onRemove={(key) => update(withoutFilter(state, key))}
+          onRemove={(key) => update(narrow(withoutFilter(state, key)))}
           onClear={() => update(withoutFilters(state))}
           search={
             <SearchInput

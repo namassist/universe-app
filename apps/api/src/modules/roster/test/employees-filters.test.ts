@@ -28,7 +28,10 @@ const made = {
   positions: [] as string[],
   departments: [] as string[],
   companies: [] as string[],
+  simperTypes: [] as string[],
 };
+let typeF = "";
+let typeP = "";
 let adminCookie = "";
 let deptCookie = "";
 let companyId = "";
@@ -137,6 +140,14 @@ beforeAll(async () => {
   posB = poss[1]!.id;
   made.positions.push(posA, posB);
 
+  const types = await db
+    .insert(schema.simperTypes)
+    .values([{ name: `${tag} F` }, { name: `${tag} P` }])
+    .returning({ id: schema.simperTypes.id });
+  typeF = types[0]!.id;
+  typeP = types[1]!.id;
+  made.simperTypes.push(typeF, typeP);
+
   await makeEmployee("01", "Budi Santoso");
   await makeEmployee("02", "BUDIMAN Hakim");
   await makeEmployee("03", "Siti Aminah");
@@ -155,6 +166,17 @@ beforeAll(async () => {
       .set({ status })
       .where(eq(schema.employees.nik, `ZZF${run}${label}`));
 
+  // 01 and 02 hold F, 03 holds P, the rest hold none.
+  for (const [label, simperTypeId] of [
+    ["01", typeF],
+    ["02", typeF],
+    ["03", typeP],
+  ] as const)
+    await db
+      .update(schema.employees)
+      .set({ simperTypeId })
+      .where(eq(schema.employees.nik, `ZZF${run}${label}`));
+
   adminCookie = await makeAccount("all", null);
   deptCookie = await makeAccount("dept", clerk);
 });
@@ -168,6 +190,10 @@ afterAll(async () => {
     await db.delete(schema.users).where(inArray(schema.users.id, made.users));
   if (made.roles.length)
     await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
+  if (made.simperTypes.length)
+    await db
+      .delete(schema.simperTypes)
+      .where(inArray(schema.simperTypes.id, made.simperTypes));
   if (made.positions.length)
     await db
       .delete(schema.positions)
@@ -371,5 +397,105 @@ describe("malformed choice values", () => {
     ])
       expect((await ask(`${base}&${bad}`)).total).toBe(all);
     expect((await ask(`${base}&status=in.bogus,standby`)).total).toBe(1);
+  });
+});
+
+describe("position filter", () => {
+  test("in keeps the listed positions", async () => {
+    expect(await names(`position=in.${posB}`)).toEqual(["Budi Outsider"]);
+    expect((await names(`position=in.${posA},${posB}`)).length).toBe(9);
+  });
+
+  test("notin drops them", async () => {
+    expect(await names(`position=notin.${posA}`)).toEqual(["Budi Outsider"]);
+    expect((await names(`position=notin.${posA},${posB}`)).length).toBe(0);
+  });
+
+  test("ANDs with department and name, and the total is the filtered set", async () => {
+    expect(await names(`position=in.${posA}&department=in.${deptB}`)).toEqual(
+      []
+    );
+    expect(await names(`position=in.${posA}&name=contains.budi`)).toEqual([
+      "BUDIMAN Hakim",
+      "Budi Santoso",
+    ]);
+    const page = await ask(
+      `position=in.${posA}&nik=contains.${run}&pageSize=2`
+    );
+    expect(page.rows).toHaveLength(2);
+    expect(page.total).toBe(8);
+  });
+
+  test("a department caller still sees only their department", async () => {
+    const page = await ask(
+      `position=in.${posB}&nik=contains.${run}`,
+      deptCookie
+    );
+    expect(page.total).toBe(0);
+    const own = await ask(
+      `position=notin.${posB}&nik=contains.${run}`,
+      deptCookie
+    );
+    expect(own.total).toBe(8);
+  });
+
+  test("empty and notempty are ignored: a position is never empty", async () => {
+    const all = (await ask(`nik=contains.${run}`)).total;
+    expect((await ask(`nik=contains.${run}&position=empty`)).total).toBe(all);
+    expect(
+      (await ask(`nik=contains.${run}&position=in.not-a-uuid`)).total
+    ).toBe(all);
+  });
+});
+
+describe("simperCategory filter", () => {
+  test("in and notin", async () => {
+    expect(await names(`simperCategory=in.${typeF}`)).toEqual([
+      "BUDIMAN Hakim",
+      "Budi Santoso",
+    ]);
+    expect(await names(`simperCategory=in.${typeF},${typeP}`)).toHaveLength(3);
+    // notin keeps people with no category, as `not in` over a nullable column
+    // would silently drop them otherwise.
+    expect(await names(`simperCategory=notin.${typeF}`)).toHaveLength(7);
+  });
+
+  test("empty finds people with no category, notempty the rest", async () => {
+    expect(await names("simperCategory=empty")).toHaveLength(6);
+    expect(await names("simperCategory=notempty")).toEqual([
+      "BUDIMAN Hakim",
+      "Budi Santoso",
+      "Siti Aminah",
+    ]);
+  });
+
+  test("ANDs with the other fields, and the total is the filtered set", async () => {
+    expect(
+      await names(`simperCategory=in.${typeF}&name=contains.budiman`)
+    ).toEqual(["BUDIMAN Hakim"]);
+    const page = await ask(
+      `simperCategory=empty&nik=contains.${run}&pageSize=2`
+    );
+    expect(page.rows).toHaveLength(2);
+    expect(page.total).toBe(6);
+  });
+
+  test("scope holds under empty", async () => {
+    const page = await ask(
+      `simperCategory=empty&nik=contains.${run}`,
+      deptCookie
+    );
+    // Eight fixtures sit in the caller's department, three of them with one.
+    expect(page.total).toBe(5);
+  });
+
+  test("malformed values are ignored", async () => {
+    const all = (await ask(`nik=contains.${run}`)).total;
+    for (const bad of [
+      "simperCategory=in.x",
+      "simperCategory=in.",
+      "simperCategory=any.x",
+    ])
+      expect((await ask(`nik=contains.${run}&${bad}`)).total).toBe(all);
   });
 });

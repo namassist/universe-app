@@ -2311,6 +2311,20 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   still applies under any filter (`notin` on their own department shows
   nothing). The editor is the checkbox list; the active departments are
   prefetched with the first page.
+- **Jabatan and Kategori SIMPER:** `position` (position ids) and
+  `simperCategory` (SIMPER category ids), the same `in` and `notin`. A person
+  always has a position, so `position` ignores `empty`; `simperCategory` is
+  nullable, so it also takes `empty` (no category recorded) and `notempty`, and
+  its `notin` keeps people with no category. Both are where clauses in
+  `registerWhere`, so the list, the count and the export share them. The menu
+  follows the column order: Jabatan after Departemen, Kategori SIMPER under the
+  SIMPER column ahead of the expiry field. While Departemen is `in`, the Jabatan
+  options narrow to the chosen departments; under `notin` they do not. Changing
+  the Departemen filter drops picked positions that no longer belong and
+  removes the Jabatan pill if none remain (`lib/employees-positions.ts`). A
+  department-scoped caller is offered only their own department's positions,
+  and none until their own record has loaded. The active positions (each with
+  its department) and the SIMPER categories are prefetched with the first page.
 - **URL:** the filters live in the URL under the API's parameter names, with
   the ADR-0012 rules (`replaceState`, defaults omitted, the prefetch building
   the same query key). Any filter change returns to page 1.

@@ -8,7 +8,7 @@ import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
 
 /**
  * Fills `queryClient` with what the register paints on first load: its page,
- * the active departments and, for a session that may act on photos, the waiting
+ * the active departments, positions and SIMPER categories and, for a session that may act on photos, the waiting
  * queue. Server only (it forwards the request's cookies).
  *
  * The queries are the screen's own query options, called with the server's
@@ -26,6 +26,9 @@ export async function prefetchEmployeesRegister(
   await Promise.all([
     queryClient.prefetchQuery(employeesQueryOptions(toFilters(state), client)),
     queryClient.prefetchQuery(masterQueryOptions("departemen", true, client)),
+    // The Jabatan and Kategori SIMPER filters' options.
+    queryClient.prefetchQuery(masterQueryOptions("jabatan", true, client)),
+    queryClient.prefetchQuery(masterQueryOptions("simper", true, client)),
     queryClient.prefetchQuery(masterQueryOptions("kode-simper", true, client)),
     client.v1.auth.session
       .get()
