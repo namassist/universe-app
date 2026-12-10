@@ -746,6 +746,68 @@ function choiceWhere(
     : not(inArray(column, values));
 }
 
+/**
+ * What narrows the register: the search, the filters, and nothing about paging.
+ * The list and the export both take exactly this, so a filter added here
+ * reaches both (ADR-0013).
+ */
+const registerQuery = {
+  q: t.Optional(t.String()),
+  // `operator.value` filters, see `@universe/contracts` filters. The old
+  // `departmentId` and `status=<value>` parameters no longer filter.
+  name: t.Optional(t.String()),
+  nik: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  status: t.Optional(t.String()),
+};
+const RegisterQuerySchema = t.Object(registerQuery);
+
+/**
+ * The register's where clause, scope included: the one place the list, its
+ * count and the export decide which rows a caller's search and filters mean.
+ * The query it runs against must join `registerSource`'s tables.
+ */
+async function registerWhere(
+  principal: SessionPrincipal,
+  query: typeof RegisterQuerySchema.static
+) {
+  const needle = query.q?.trim();
+  const pattern = needle ? literalPattern(needle) : "";
+  const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
+    name === "name" ||
+    name === "nik" ||
+    name === "department" ||
+    name === "status"
+      ? query[name]
+      : undefined
+  );
+  const filters = [
+    // Scope is a where clause, not a filter over rows already fetched
+    // (design D9). A `dept` caller resolves through its own employee
+    // record; one whose NIK matches nobody still sees nothing.
+    await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
+    // The list filters (ADR-0013). A malformed one is dropped, not refused.
+    textWhere(emp.name, listFilters.name),
+    textWhere(emp.nik, listFilters.nik),
+    choiceWhere(emp.departmentId, listFilters.department, (v) => UUID.test(v)),
+    choiceWhere(emp.status, listFilters.status, isEmployeeStatus),
+    // Reaches the joined catalogue names as well as the person's own
+    // columns, because that is what the operator sees in the table they are
+    // searching — and none of it is indexed client-side (design D12).
+    needle
+      ? or(
+          ilike(emp.nik, pattern),
+          ilike(emp.name, pattern),
+          ilike(emp.email, pattern),
+          ilike(cmp.name, pattern),
+          ilike(pos.name, pattern),
+          ilike(dpt.name, pattern)
+        )
+      : undefined,
+  ].filter((f) => f !== undefined);
+  return and(...filters);
+}
+
 export const employeesRoutes = new Elysia({
   prefix: "/employees",
   tags: ["employees"],
@@ -755,46 +817,9 @@ export const employeesRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
-      const pattern = needle ? literalPattern(needle) : "";
-      const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
-        name === "name" ||
-        name === "nik" ||
-        name === "department" ||
-        name === "status"
-          ? query[name]
-          : undefined
-      );
-      const filters = [
-        // Scope is a where clause, not a filter over rows already fetched
-        // (design D9). A `dept` caller resolves through its own employee
-        // record; one whose NIK matches nobody still sees nothing.
-        await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
-        // The list filters (ADR-0013). A malformed one is dropped, not refused.
-        textWhere(emp.name, listFilters.name),
-        textWhere(emp.nik, listFilters.nik),
-        choiceWhere(emp.departmentId, listFilters.department, (v) =>
-          UUID.test(v)
-        ),
-        choiceWhere(emp.status, listFilters.status, isEmployeeStatus),
-        // Reaches the joined catalogue names as well as the person's own
-        // columns, because that is what the operator sees in the table they are
-        // searching — and none of it is indexed client-side (design D12).
-        needle
-          ? or(
-              ilike(emp.nik, pattern),
-              ilike(emp.name, pattern),
-              ilike(emp.email, pattern),
-              ilike(cmp.name, pattern),
-              ilike(pos.name, pattern),
-              ilike(dpt.name, pattern)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
-
       const page = query.page ?? 1;
       const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
-      const where = and(...filters);
+      const where = await registerWhere(principal, query);
 
       // The page and its count share one source (`registerSource`), so the
       // total can never describe a different set than the rows. The count runs
@@ -819,18 +844,22 @@ export const employeesRoutes = new Elysia({
           db.select({ total: count() }).from(emp).$dynamic()
         ).where(where),
       ]);
-      return { rows, total: totals?.total ?? 0, page, pageSize };
+      // One query for the page's code names, never one per row.
+      const codes = await skillsOf(rows.map((r) => r.id));
+      return {
+        rows: rows.map((r) => ({
+          ...r,
+          simperCodes: (codes.get(r.id) ?? []).map((c) => c.name),
+        })),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "employees", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
-        // `operator.value` filters, see `@universe/contracts` filters. The
-        // old `departmentId` and `status=<value>` parameters no longer filter.
-        name: t.Optional(t.String()),
-        nik: t.Optional(t.String()),
-        department: t.Optional(t.String()),
-        status: t.Optional(t.String()),
+        ...registerQuery,
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
@@ -850,11 +879,10 @@ export const employeesRoutes = new Elysia({
 
   .get(
     "/export",
-    async ({ principal, set }) => {
+    async ({ query, principal, set }) => {
+      // The list's where clause, so the sheet is the list without its paging.
       const rows = await employeeQuery()
-        .where(
-          await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik })
-        )
+        .where(await registerWhere(principal, query))
         .orderBy(asc(emp.nik));
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -866,10 +894,12 @@ export const employeesRoutes = new Elysia({
     },
     {
       auth: { menu: "employees", mode: "view" },
+      query: RegisterQuerySchema,
       // Described by hand: the body is a binary workbook, and a TypeBox
       // `response` schema would try to validate it as an object.
       detail: {
-        summary: "Export employees as a spreadsheet",
+        summary:
+          "Export the employees the register shows for this search and these filters, as a spreadsheet",
         responses: {
           200: {
             description:

@@ -141,3 +141,15 @@ export function toFilters(s: RegisterState): EmployeeFilters {
     pageSize: s.pageSize,
   };
 }
+
+/**
+ * The export's query string: the list's query without its paging, because the
+ * sheet holds every matching row. Built from `toFilters` so a filter added to
+ * the register reaches the export with no further work.
+ */
+export function toExportQuery(s: RegisterState): string {
+  const { page: _page, pageSize: _pageSize, ...rest } = toFilters(s);
+  return new URLSearchParams(
+    Object.entries(rest).map(([k, v]) => [k, String(v)])
+  ).toString();
+}
