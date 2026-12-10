@@ -270,3 +270,6 @@ export function parseUnitKind(value: string): UnitKind | null {
     ) ?? null
   );
 }
+
+/** Days before expiry at which a SIMPER counts as Expiring SIMPER (see GLOSSARY). */
+export const EXPIRING_SIMPER_DAYS = 60;
