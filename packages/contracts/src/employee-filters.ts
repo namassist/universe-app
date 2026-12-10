@@ -9,6 +9,8 @@ export const EMPLOYEE_FILTER_SPEC = {
   nik: { type: "text" },
   /** A set over SIMPER code ids. */
   simperCode: { type: "set" },
+  /** Nullable: `empty` finds a person with no expiry recorded. */
+  simperExp: { type: "date" },
 } as const satisfies FilterSpec;
 
 export type EmployeeFilterField = keyof typeof EMPLOYEE_FILTER_SPEC;

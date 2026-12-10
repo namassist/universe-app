@@ -27,7 +27,7 @@ import {
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
-import { registerFilterFields } from "@/lib/employees-filters";
+import { localToday, registerFilterFields } from "@/lib/employees-filters";
 import {
   clampPage,
   isPastEnd,
@@ -35,6 +35,7 @@ import {
   parseRegisterState,
   resetView,
   serializeRegisterState,
+  toExportQuery,
   toFilters,
   withDepartment,
   withFilter,
@@ -47,7 +48,7 @@ import {
   type PageSize,
   type RegisterState,
 } from "@/lib/employees-url-state";
-import { draftRaw, draftValue, menuSections, pillText } from "@/lib/filters";
+import { draftValue, menuSections, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
 import {
@@ -270,7 +271,11 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     try {
       // fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
       // mangles the workbook past recovery (lib/api.ts).
-      const blob = await fetchBlob("/v1/employees/export");
+      // What is on screen: the search and filters, never the page.
+      const qs = toExportQuery(state);
+      const blob = await fetchBlob(
+        qs ? `/v1/employees/export?${qs}` : "/v1/employees/export"
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -297,7 +302,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
   const filterFields = React.useMemo(
     () =>
-      registerFilterFields(t, {
+      registerFilterFields(t, localToday(), {
         simperCode: (simperCodes.data ?? []).map((c) => ({
           value: c.id,
           label: c.name,
@@ -400,7 +405,14 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
           labels={filterLabels}
           onApply={(key, draft) => {
             const field = filterFields.find((f) => f.key === key);
-            const next = field && parseFilter(field.type, draftRaw(draft));
+            const next =
+              field &&
+              parseFilter(
+                field.type,
+                draft.value
+                  ? `${draft.operator}.${draft.value}`
+                  : draft.operator
+              );
             if (next) update(withFilter(state, key, next));
           }}
           onRemove={(key) => update(withoutFilter(state, key))}

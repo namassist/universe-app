@@ -107,7 +107,9 @@ nowhere.
   `lib/filters.ts`, and a screen's columns declare their fields
   (`lib/employees-filters.ts`). The components are `components/ui/filter-bar.tsx`
   (`FilterBar`, `FilterFieldMenu`, `FilterEditor`, `FilterPill`), which take
-  definitions and applied filters and hold no data.
+  definitions and applied filters and hold no data. The date type's editor is
+  `components/ui/calendar.tsx`, with its month grid and click state in the pure
+  `components/ui/calendar-model.ts` beside it.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never

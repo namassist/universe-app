@@ -32,7 +32,11 @@ import {
   eq,
   exists,
   ilike,
+  gte,
   inArray,
+  isNull,
+  lt,
+  lte,
   not,
   notExists,
   or,
@@ -44,6 +48,7 @@ import { Elysia, t } from "elysia";
 import {
   EMPLOYEE_EMAIL_DOMAIN,
   EMPLOYEE_FILTER_SPEC,
+  presetDays,
   parseFilters,
   type EffectivePermissions,
   type Filter,
@@ -76,6 +81,7 @@ import {
 } from "../../libs/storage";
 import { literalExact, literalPattern } from "../../libs/like";
 import { holds } from "../master/service";
+import { localDate } from "../muster/service";
 import {
   employeeEmail,
   employeeTarget,
@@ -712,7 +718,7 @@ const dateOrNull = (value: string | null | undefined) =>
 
 /** A text filter as a where clause on `column`, case-insensitive and literal. */
 function textWhere(column: PgColumn, filter: Filter | undefined) {
-  if (!filter || filter.type !== "text") return undefined;
+  if (!filter) return undefined;
   switch (filter.operator) {
     case "contains":
       return ilike(column, literalPattern(filter.value));
@@ -753,6 +759,108 @@ function simperCodeWhere(filter: Filter | undefined) {
   }
 }
 
+/** `date` `n` days on, as an ISO calendar date (UTC math: no DST drift). */
+function addDays(date: string, n: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A date filter as a where clause on a nullable `column`. "Today" is the
+ * site's calendar date (`localDate`), the same clock the rest of the API uses.
+ * An expired date is out of `within.N`; a date of today is still valid.
+ */
+function dateWhere(column: PgColumn, filter: Filter | undefined) {
+  if (!filter || filter.type !== "date") return undefined;
+  const today = localDate(new Date());
+  switch (filter.operator) {
+    case "on":
+      return eq(column, filter.value);
+    case "between": {
+      const [from, to] = filter.value.split(",") as [string, string];
+      return and(gte(column, from), lte(column, to));
+    }
+    case "expired":
+      return lt(column, today);
+    case "empty":
+      return isNull(column);
+    default:
+      return and(
+        gte(column, today),
+        lte(column, addDays(today, presetDays(filter.operator)))
+      );
+  }
+}
+
+/**
+ * What narrows the register: the search, the filters, and nothing about paging.
+ * The list and the export both take exactly this, so a filter added here
+ * reaches both (ADR-0013).
+ */
+const registerQuery = {
+  q: t.Optional(t.String()),
+  departmentId: t.Optional(t.String()),
+  status: OptionalEmployeeStatusSchema,
+  // `operator.value` text filters, see `@universe/contracts` filters.
+  name: t.Optional(t.String()),
+  nik: t.Optional(t.String()),
+  simperExp: t.Optional(t.String()),
+  // A set over SIMPER code ids: `any|all|none.<id>,<id>` or `empty`.
+  simperCode: t.Optional(t.String()),
+};
+const RegisterQuerySchema = t.Object(registerQuery);
+
+/**
+ * The register's where clause, scope included: the one place the list, its
+ * count and the export decide which rows a caller's search and filters mean.
+ * The query it runs against must join `registerSource`'s tables.
+ */
+async function registerWhere(
+  principal: SessionPrincipal,
+  query: typeof RegisterQuerySchema.static
+) {
+  const needle = query.q?.trim();
+  const pattern = needle ? literalPattern(needle) : "";
+  const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
+    name === "name" ||
+    name === "nik" ||
+    name === "simperExp" ||
+    name === "simperCode"
+      ? query[name]
+      : undefined
+  );
+  const filters = [
+    // Scope is a where clause, not a filter over rows already fetched
+    // (design D9). A `dept` caller resolves through its own employee
+    // record; one whose NIK matches nobody still sees nothing.
+    await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
+    query.departmentId === undefined || query.departmentId === ""
+      ? undefined
+      : eq(emp.departmentId, query.departmentId),
+    query.status === undefined ? undefined : eq(emp.status, query.status),
+    // The list filters (ADR-0013). A malformed one is dropped, not refused.
+    textWhere(emp.name, listFilters.name),
+    textWhere(emp.nik, listFilters.nik),
+    dateWhere(emp.simperExp, listFilters.simperExp),
+    simperCodeWhere(listFilters.simperCode),
+    // Reaches the joined catalogue names as well as the person's own
+    // columns, because that is what the operator sees in the table they are
+    // searching — and none of it is indexed client-side (design D12).
+    needle
+      ? or(
+          ilike(emp.nik, pattern),
+          ilike(emp.name, pattern),
+          ilike(emp.email, pattern),
+          ilike(cmp.name, pattern),
+          ilike(pos.name, pattern),
+          ilike(dpt.name, pattern)
+        )
+      : undefined,
+  ].filter((f) => f !== undefined);
+  return and(...filters);
+}
+
 export const employeesRoutes = new Elysia({
   prefix: "/employees",
   tags: ["employees"],
@@ -762,44 +870,9 @@ export const employeesRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
-      const pattern = needle ? literalPattern(needle) : "";
-      const listFilters = parseFilters(EMPLOYEE_FILTER_SPEC, (name) =>
-        name === "name" || name === "nik" || name === "simperCode"
-          ? query[name]
-          : undefined
-      );
-      const filters = [
-        // Scope is a where clause, not a filter over rows already fetched
-        // (design D9). A `dept` caller resolves through its own employee
-        // record; one whose NIK matches nobody still sees nothing.
-        await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
-        query.departmentId === undefined || query.departmentId === ""
-          ? undefined
-          : eq(emp.departmentId, query.departmentId),
-        query.status === undefined ? undefined : eq(emp.status, query.status),
-        // The list filters (ADR-0013). A malformed one is dropped, not refused.
-        textWhere(emp.name, listFilters.name),
-        textWhere(emp.nik, listFilters.nik),
-        simperCodeWhere(listFilters.simperCode),
-        // Reaches the joined catalogue names as well as the person's own
-        // columns, because that is what the operator sees in the table they are
-        // searching — and none of it is indexed client-side (design D12).
-        needle
-          ? or(
-              ilike(emp.nik, pattern),
-              ilike(emp.name, pattern),
-              ilike(emp.email, pattern),
-              ilike(cmp.name, pattern),
-              ilike(pos.name, pattern),
-              ilike(dpt.name, pattern)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
-
       const page = query.page ?? 1;
       const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
-      const where = and(...filters);
+      const where = await registerWhere(principal, query);
 
       // The page and its count share one source (`registerSource`), so the
       // total can never describe a different set than the rows. The count runs
@@ -839,14 +912,7 @@ export const employeesRoutes = new Elysia({
     {
       auth: { menu: "employees", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
-        status: OptionalEmployeeStatusSchema,
-        // `operator.value` text filters, see `@universe/contracts` filters.
-        name: t.Optional(t.String()),
-        nik: t.Optional(t.String()),
-        // A set over SIMPER code ids: `any|all|none.<id>,<id>` or `empty`.
-        simperCode: t.Optional(t.String()),
+        ...registerQuery,
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
@@ -866,11 +932,10 @@ export const employeesRoutes = new Elysia({
 
   .get(
     "/export",
-    async ({ principal, set }) => {
+    async ({ query, principal, set }) => {
+      // The list's where clause, so the sheet is the list without its paging.
       const rows = await employeeQuery()
-        .where(
-          await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik })
-        )
+        .where(await registerWhere(principal, query))
         .orderBy(asc(emp.nik));
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -882,10 +947,12 @@ export const employeesRoutes = new Elysia({
     },
     {
       auth: { menu: "employees", mode: "view" },
+      query: RegisterQuerySchema,
       // Described by hand: the body is a binary workbook, and a TypeBox
       // `response` schema would try to validate it as an object.
       detail: {
-        summary: "Export employees as a spreadsheet",
+        summary:
+          "Export the employees the register shows for this search and these filters, as a spreadsheet",
         responses: {
           200: {
             description:

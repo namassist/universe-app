@@ -24,6 +24,28 @@ export type TextFilter = {
   value: string;
 };
 
+/** Value-less presets: relative to today, so a saved link stays relative. */
+export const DATE_PRESETS = [
+  "expired",
+  "within.7",
+  "within.30",
+  "within.60",
+  "empty",
+] as const;
+export const DATE_OPERATORS = ["on", "between", ...DATE_PRESETS] as const;
+export type DatePreset = (typeof DATE_PRESETS)[number];
+export type DateOperator = (typeof DATE_OPERATORS)[number];
+
+/**
+ * `on` holds one ISO date; `between` holds `from,to` (inclusive, ordered);
+ * a preset holds no value. Presets are never resolved to dates.
+ */
+export type DateFilter = {
+  type: "date";
+  operator: DateOperator;
+  value: string;
+};
+
 /**
  * Holds any, all or none of the listed ids, or (`empty`) holds nothing. `values`
  * is never empty for the first three and always empty for `empty`.
@@ -36,13 +58,14 @@ export type SetFilter = {
   values: string[];
 };
 
-/** An applied filter. Later field types (choice, date) join this union. */
-export type Filter = TextFilter | SetFilter;
+/** An applied filter. Later field types (choice) join this union. */
+export type Filter = TextFilter | DateFilter | SetFilter;
 export type FilterType = Filter["type"];
 
 /** The operators a field type offers, in the order a menu lists them. */
 export const OPERATORS_BY_TYPE = {
   text: TEXT_OPERATORS,
+  date: DATE_OPERATORS,
   set: SET_OPERATORS,
 } as const satisfies Record<FilterType, readonly string[]>;
 
@@ -61,14 +84,28 @@ type Codec<F extends Filter> = {
 const isTextOperator = (s: string): s is TextOperator =>
   (TEXT_OPERATORS as readonly string[]).includes(s);
 
-const isSetOperator = (s: string): s is SetOperator =>
-  (SET_OPERATORS as readonly string[]).includes(s);
-
 /** Splits `operator.rest`; null without a dot or with an empty operator. */
 function splitOperator(raw: string): [string, string] | null {
   const dot = raw.indexOf(".");
   return dot > 0 ? [raw.slice(0, dot), raw.slice(dot + 1)] : null;
 }
+
+const isSetOperator = (s: string): s is SetOperator =>
+  (SET_OPERATORS as readonly string[]).includes(s);
+
+const isDatePreset = (s: string): s is DatePreset =>
+  (DATE_PRESETS as readonly string[]).includes(s);
+
+/** A real calendar date in `YYYY-MM-DD` form (no 30 Feb). */
+export function isIsoDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const at = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === s;
+}
+
+/** The preset's day count: `within.30` is 30. */
+export const presetDays = (preset: DatePreset): number =>
+  Number(preset.slice("within.".length));
 
 const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
   text: {
@@ -79,6 +116,27 @@ const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
       return value ? { type: "text", operator: parts[0], value } : null;
     },
     format: (f) => `${f.operator}.${f.value}`,
+  },
+  date: {
+    parse: (raw) => {
+      if (isDatePreset(raw)) return { type: "date", operator: raw, value: "" };
+      const parts = splitOperator(raw);
+      if (!parts) return null;
+      if (parts[0] === "on")
+        return isIsoDate(parts[1])
+          ? { type: "date", operator: "on", value: parts[1] }
+          : null;
+      if (parts[0] === "between") {
+        const [from, to, ...rest] = parts[1].split(",");
+        if (rest.length || !from || !to || !isIsoDate(from) || !isIsoDate(to))
+          return null;
+        const [a, b] = from <= to ? [from, to] : [to, from];
+        return { type: "date", operator: "between", value: `${a},${b}` };
+      }
+      return null;
+    },
+    format: (f) =>
+      isDatePreset(f.operator) ? f.operator : `${f.operator}.${f.value}`,
   },
   set: {
     parse: (raw) => {

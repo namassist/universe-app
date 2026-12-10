@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Filter } from "@universe/contracts";
+import type { DateOperator, Filter } from "@universe/contracts";
 
 import { registerFilterFields } from "./employees-filters";
 import {
@@ -24,12 +24,17 @@ describe("menuSections", () => {
       "name",
       "nik",
       "simperCode",
+      "simperExp",
     ]);
   });
 
   test("a used field leaves the menu", () => {
     const [col] = menuSections(fields, { name: text("contains", "budi") });
-    expect(col!.fields.map((f) => f.key)).toEqual(["nik", "simperCode"]);
+    expect(col!.fields.map((f) => f.key)).toEqual([
+      "nik",
+      "simperCode",
+      "simperExp",
+    ]);
   });
 
   test("Lainnya is hidden while it holds nothing", () => {
@@ -54,6 +59,7 @@ describe("menuSections", () => {
       name: text("eq", "a"),
       nik: text("eq", "b"),
       simperCode: { type: "set", operator: "empty", values: [] } as Filter,
+      simperExp: { type: "date", operator: "expired", value: "" } as Filter,
     };
     expect(menuSections(fields, used)).toEqual([]);
   });
@@ -63,6 +69,7 @@ describe("menuSections", () => {
     expect(menuSections(hidden, {})[0]!.fields.map((f) => f.key)).toEqual([
       "name",
       "simperCode",
+      "simperExp",
     ]);
   });
 
@@ -107,6 +114,48 @@ describe("operators", () => {
   });
 });
 
+describe("pillText for SIMPER expiry", () => {
+  const field = fields.find((f) => f.key === "simperExp")!;
+  const date = (operator: DateOperator, value = "") =>
+    ({ type: "date", operator, value }) as Filter;
+
+  test("a preset reads after a colon", () => {
+    expect(pillText(field, date("expired"))).toBe(
+      "Masa berlaku SIMPER: Sudah kedaluwarsa"
+    );
+    expect(pillText(field, date("within.7"))).toBe(
+      "Masa berlaku SIMPER: Habis dalam 7 hari"
+    );
+    expect(pillText(field, date("empty"))).toBe("Masa berlaku SIMPER: Kosong");
+  });
+
+  test("a day and a range read in Indonesian", () => {
+    expect(pillText(field, date("on", "2027-01-15"))).toBe(
+      "Masa berlaku SIMPER pada 15 Jan 2027"
+    );
+    expect(pillText(field, date("between", "2027-01-01,2027-03-31"))).toBe(
+      "Masa berlaku SIMPER di antara 1 Jan – 31 Mar 2027"
+    );
+  });
+
+  test("a range across years names both years", () => {
+    expect(pillText(field, date("between", "2026-12-20,2027-01-10"))).toBe(
+      "Masa berlaku SIMPER di antara 20 Des 2026 – 10 Jan 2027"
+    );
+  });
+
+  test("it carries its presets and no maximum date", () => {
+    expect(field.date!.presets.map((p) => p.value)).toEqual([
+      "expired",
+      "within.7",
+      "within.30",
+      "within.60",
+      "empty",
+    ]);
+    expect(field.date!.max).toBeUndefined();
+  });
+});
+
 describe("set field (Kode SIMPER)", () => {
   const options = [
     { value: "c1", label: "EXC 2600" },
@@ -114,9 +163,9 @@ describe("set field (Kode SIMPER)", () => {
     { value: "c3", label: "DT 100" },
     { value: "c4", label: "GR 140" },
   ];
-  const code = registerFilterFields(id, { simperCode: options }).find(
-    (f) => f.key === "simperCode"
-  )!;
+  const code = registerFilterFields(id, undefined, {
+    simperCode: options,
+  }).find((f) => f.key === "simperCode")!;
   const set = (operator: "any" | "all" | "none" | "empty", values: string[]) =>
     ({ type: "set", operator, values }) satisfies Filter;
 
@@ -156,15 +205,13 @@ describe("set field (Kode SIMPER)", () => {
     );
   });
 
-  test("English operators", () => {
-    const en = registerFilterFields(enDict).find(
-      (f) => f.key === "simperCode"
-    )!;
-    expect(en.operators.map((o) => o.label)).toEqual([
-      "has any of",
-      "has all of",
-      "has none of",
-      "no code",
-    ]);
+  test("English operators, and the date field keeps its own empty", () => {
+    const en = registerFilterFields(enDict);
+    expect(
+      en.find((f) => f.key === "simperCode")!.operators.map((o) => o.label)
+    ).toEqual(["has any of", "has all of", "has none of", "no code"]);
+    expect(en.find((f) => f.key === "simperExp")!.operators.at(-1)!.label).toBe(
+      "Empty"
+    );
   });
 });
