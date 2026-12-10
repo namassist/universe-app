@@ -123,7 +123,7 @@ function Calendar({
       {presets.length ? (
         <div
           role="group"
-          className="flex w-40 flex-none flex-col gap-1 border-r border-(--divider) pr-3"
+          className="flex w-44 flex-none flex-col gap-1 border-r border-(--divider) pr-3"
         >
           {presets.map((p) => (
             <button
@@ -132,7 +132,7 @@ function Calendar({
               aria-pressed={activePreset === p.value}
               onClick={() => onPreset?.(p.value)}
               className={cn(
-                "h-9 cursor-pointer rounded-lg px-3 text-left text-[13px] font-medium text-(--text-secondary) hover:bg-(--fill-hover) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-primary",
+                "h-9 cursor-pointer rounded-lg px-3 text-left text-[13px] font-medium whitespace-nowrap text-(--text-secondary) hover:bg-(--fill-hover) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-primary",
                 activePreset === p.value &&
                   "border border-(--badge-info-border) bg-(--badge-info-fill) text-(--text-primary)"
               )}
