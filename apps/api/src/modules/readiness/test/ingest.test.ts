@@ -571,6 +571,7 @@ describe("runIngestWindow", () => {
         calls += 1;
         return [ftwRow()];
       },
+      ftwRulesFetch: async () => SAVERA_RULES,
     });
 
     expect(calls).toBe(1);
@@ -593,6 +594,7 @@ describe("runIngestWindow", () => {
         if (calls === 1) throw new Error("source hiccup");
         return [ftwRow()];
       },
+      ftwRulesFetch: async () => SAVERA_RULES,
     });
 
     expect(result.passes).toBeGreaterThanOrEqual(2);
