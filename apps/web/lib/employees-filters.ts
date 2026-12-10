@@ -1,6 +1,8 @@
 import {
   DATE_PRESETS,
+  EMPLOYEE_FILTER_SPEC,
   type EmployeeFilterField,
+  type FilterSpec,
   type FilterType,
 } from "@universe/contracts";
 
@@ -108,7 +110,8 @@ export type RegisterFilterContext = {
 };
 
 /** Fields whose column is never empty offer no `empty` operators. */
-const NULLABLE_CHOICES = new Set(["simperCategory"]);
+const isNullable = (key: EmployeeFilterField): boolean =>
+  (EMPLOYEE_FILTER_SPEC[key] as FilterSpec[string]).nullable === true;
 
 /** The register's filter fields in column order, labelled in `t`'s language. */
 export function registerFilterFields(
@@ -161,8 +164,7 @@ export function registerFilterFields(
             return label(op);
           },
           f.type === "choice"
-            ? (op) =>
-                !(op in CHOICE_EMPTY_LABELS) || NULLABLE_CHOICES.has(f.key)
+            ? (op) => !(op in CHOICE_EMPTY_LABELS) || isNullable(f.key)
             : undefined
         ),
         ...(f.type === "choice" || f.type === "set"
