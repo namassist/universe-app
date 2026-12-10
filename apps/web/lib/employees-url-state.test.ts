@@ -9,6 +9,7 @@ import {
   parseRegisterState,
   resetView,
   serializeRegisterState,
+  toExportQuery,
   toFilters,
   withDepartment,
   withFilter,
@@ -186,6 +187,24 @@ describe("toFilters", () => {
     expect(
       toFilters({ ...DEFAULT_STATE, q: "x", status: "aktif", page: 2 })
     ).toEqual({ q: "x", status: "aktif", page: 2, pageSize: 10 });
+  });
+});
+
+describe("toExportQuery", () => {
+  test("the default view exports with no parameters", () => {
+    expect(toExportQuery(DEFAULT_STATE)).toBe("");
+  });
+
+  test("carries the search and filters but never the page", () => {
+    const state = parse(
+      "q=budi&status=aktif&name=contains.x&page=3&pageSize=50"
+    );
+    const params = new URLSearchParams(toExportQuery(state));
+    expect(params.get("q")).toBe("budi");
+    expect(params.get("status")).toBe("aktif");
+    expect(params.get("name")).toBe("contains.x");
+    expect(params.has("page")).toBe(false);
+    expect(params.has("pageSize")).toBe(false);
   });
 });
 

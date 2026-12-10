@@ -2233,10 +2233,16 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   department, status and scope. A department-scoped admin never sees a count
   that includes other departments.
 - **Slim row:** each row carries only what the table shows: id, NIK, name,
-  department and position name, SIMPER type name, number and expiry, status,
-  the induction-hold flag and the photo file name. No skills, and no blood
+  department and position name, SIMPER type name, number and expiry, the
+  person's SIMPER code names (alphabetical, one query for the whole page, an
+  empty list when they hold none), status, the induction-hold flag and the
+  photo file name. Nothing else of the skills, and no blood
   type, medical, phone, emergency, mess, block or room. The detail read
   (`GET /v1/employees/:nik`) keeps the full record.
+- **SIMPER cell:** the category badge (F or P) coloured by the Expiring SIMPER
+  threshold, then up to three code chips and a "+N" chip whose tooltip lists
+  every code. Codes show even without a category; a dash only when there is
+  neither.
 - **Screen:** Karyawan drives the footer range, total and pager from the
   response. Search, department, status and page-size changes return to page 1;
   the previous page stays on screen while the next loads; the next page is
@@ -2299,6 +2305,13 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   the same query key). Any filter change returns to page 1.
 - **Empty state:** its action reads **Hapus semua filter** and clears the
   search and every filter, keeping the page size.
+- **Export follows the search and filters:** `GET /v1/employees/export` takes
+  the same `q`, `departmentId`, `status` and filter parameters as the list and
+  writes every matching row in the caller's scope across all pages, ordered by
+  NIK, with the import's columns unchanged. It builds its where clause with the
+  same function as the list (`registerWhere`), so a filter added to the list is
+  exported with no further work. The Export button sends the screen's search and
+  filters, never the page. With nothing applied it writes the whole scope.
 
 ### The register reads most recently edited first (owner, 2026-12-02)
 
