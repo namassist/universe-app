@@ -33,11 +33,17 @@ function CheckboxList({
   value,
   onChange,
   className,
+  inline,
   searchLabel,
   clearLabel,
   noMatchLabel,
   closeLabel,
 }: {
+  /**
+   * The options laid out where the component sits, with no button or popover:
+   * for a panel that already floats (a filter editor).
+   */
+  inline?: boolean;
   label: string;
   /** Only what the data actually holds — offering more would be lying. */
   options: { value: string; label: string }[];
@@ -87,26 +93,30 @@ function CheckboxList({
 
   return (
     <div className={cn("relative", className)}>
-      <Button
-        type="button"
-        variant="secondary"
-        className="h-10 w-full justify-between"
-        aria-expanded={open}
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        {label}
-        {value.length ? <Badge variant="info">{value.length}</Badge> : null}
-        <ChevronDown className="size-4" />
-      </Button>
-      {open ? (
+      {inline ? null : (
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-10 w-full justify-between"
+          aria-expanded={open}
+          onClick={() => (open ? close() : setOpen(true))}
+        >
+          {label}
+          {value.length ? <Badge variant="info">{value.length}</Badge> : null}
+          <ChevronDown className="size-4" />
+        </Button>
+      )}
+      {open || inline ? (
         <>
           {/* Click-away, so it closes the way every other popover here does. */}
-          <button
-            type="button"
-            aria-label={closeLabel}
-            className="fixed inset-0 z-70 cursor-default"
-            onClick={close}
-          />
+          {inline ? null : (
+            <button
+              type="button"
+              aria-label={closeLabel}
+              className="fixed inset-0 z-70 cursor-default"
+              onClick={close}
+            />
+          )}
           {/* The same surface every other floating panel here uses — see
               `DropMenu`. It was `bg-(--fill-raised)`, a token this design
               system does not define, so the panel painted no background at
@@ -118,7 +128,14 @@ function CheckboxList({
               the two controls somebody reaches for *while* scrolling, and
               inside the scroller they leave the screen exactly when they are
               wanted. Only the options move. */}
-          <div className="absolute right-0 z-80 mt-1 flex max-h-72 w-56 flex-col rounded-icon border border-(--glass-2-border) bg-(--overlay-fill) p-1.5 shadow-(--shadow-modal)">
+          <div
+            className={cn(
+              "flex flex-col",
+              inline
+                ? "max-h-60"
+                : "absolute right-0 z-80 mt-1 max-h-72 w-56 rounded-icon border border-(--glass-2-border) bg-(--overlay-fill) p-1.5 shadow-(--shadow-modal)"
+            )}
+          >
             {searchable ? (
               <input
                 type="text"

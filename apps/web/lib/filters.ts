@@ -18,6 +18,8 @@ export type FilterSection = "column" | "other";
 
 export type FilterOperatorDef = { value: string; label: string };
 
+export type FilterOption = { value: string; label: string };
+
 export type FilterFieldDef = {
   /** The query parameter, the same in the URL and the API. */
   key: string;
@@ -26,6 +28,8 @@ export type FilterFieldDef = {
   /** A table column's field, or one the table does not show (Lainnya). */
   section: FilterSection;
   operators: FilterOperatorDef[];
+  /** A choice field's closed list; the pill shows their labels. */
+  options?: FilterOption[];
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
 };
@@ -35,9 +39,12 @@ export type MenuSection = { section: FilterSection; fields: FilterFieldDef[] };
 /** The operators a field type allows, labelled by the caller's dictionary. */
 export const operatorsFor = (
   type: FilterType,
-  label: (operator: string) => string
+  label: (operator: string) => string,
+  allow: (operator: string) => boolean = () => true
 ): FilterOperatorDef[] =>
-  OPERATORS_BY_TYPE[type].map((value) => ({ value, label: label(value) }));
+  OPERATORS_BY_TYPE[type]
+    .filter(allow)
+    .map((value) => ({ value, label: label(value) }));
 
 /**
  * The menu's content: used and hidden fields removed, narrowed by what was
@@ -70,12 +77,17 @@ export function joinValues(values: readonly string[], max = 3): string {
   return values.length > max ? `${shown} +${values.length - max}` : shown;
 }
 
-const valuesOf = (filter: Filter): string[] => [filter.value];
+function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
+  if (filter.type === "text") return [filter.value];
+  const label = (v: string) =>
+    field.options?.find((o) => o.value === v)?.label ?? v;
+  return filter.values.map(label);
+}
 
 /** An applied filter as a pill reads: "Nama berisi budi". */
 export function pillText(field: FilterFieldDef, filter: Filter): string {
   const operator =
     field.operators.find((o) => o.value === filter.operator)?.label ??
     filter.operator;
-  return `${field.label} ${operator} ${joinValues(valuesOf(filter))}`;
+  return `${field.label} ${operator} ${joinValues(valuesOf(field, filter))}`.trimEnd();
 }

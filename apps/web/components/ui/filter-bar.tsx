@@ -6,6 +6,7 @@ import { Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 import { Button } from "./button";
+import { CheckboxList } from "./checkbox-list";
 import { DropMenu, DropMenuHeading, DropMenuWrap } from "./drop-menu";
 import { Input } from "./input";
 import { Select } from "./select";
@@ -26,13 +27,15 @@ export type FilterOperator = { value: string; label: string };
 export type FilterField = {
   key: string;
   label: string;
-  type: "text";
+  type: "text" | "choice";
   /** "column" fields list first; "other" ones follow under their own heading. */
   section: "column" | "other";
   operators: readonly FilterOperator[];
+  /** A choice field's closed list. */
+  options?: readonly { value: string; label: string }[];
 };
 
-/** What an editor hands back. */
+/** What an editor hands back; a choice's value is its ids, comma-joined. */
 export type FilterDraft = { operator: string; value: string };
 
 /** An applied filter, with the sentence its pill shows. */
@@ -53,6 +56,13 @@ export type FilterBarLabels = {
   removeOne: (field: string) => string;
   /** Aria label for a pill's body, from the field's label. */
   editOne: (field: string) => string;
+  /** Copy for a choice field's checkbox list. */
+  choice: {
+    searchLabel: string;
+    clearLabel: string;
+    noMatchLabel: string;
+    closeLabel: string;
+  };
 };
 
 type Editing = { key: string; isNew: boolean } | null;
@@ -86,14 +96,27 @@ function FilterValueEditor({
   onChange,
   onSubmit,
   label,
+  choiceCopy,
 }: {
   field: FilterField;
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
   label: string;
+  choiceCopy: FilterBarLabels["choice"];
 }) {
   switch (field.type) {
+    case "choice":
+      return (
+        <CheckboxList
+          inline
+          label={label}
+          options={[...(field.options ?? [])]}
+          value={value ? value.split(",") : []}
+          onChange={(next) => onChange(next.join(","))}
+          {...choiceCopy}
+        />
+      );
     case "text":
       return (
         <Input
@@ -168,6 +191,7 @@ function FilterEditor({
         onChange={setValue}
         onSubmit={submit}
         label={labels.value}
+        choiceCopy={labels.choice}
       />
       <div className="flex items-center justify-end gap-2">
         {onRemove ? (
