@@ -146,16 +146,67 @@ function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
 const isPreset = (operator: string) =>
   (DATE_PRESETS as readonly string[]).includes(operator);
 
+/** Operators that read as the opposite of the plain one; a pill marks them. */
+const NEGATIVE = ["notin", "notcontains", "none"] as const;
+
+/** A pill's parts, so it can show the field, the operator and the values apart. */
+export type PillParts = {
+  field: string;
+  /** Empty for a date preset, where the preset is the whole value. */
+  operator: string;
+  /** The first values; the rest are only counted in `more`. */
+  values: string[];
+  more: number;
+  negative: boolean;
+};
+
+/**
+ * What a pill is made of. `pillText` is the same filter as one sentence, kept
+ * for the tooltip and for screen readers; this is what the eye scans: a bold
+ * field, a dim operator, the values as chips, and an operator that excludes
+ * (bukan salah satu dari, tidak berisi, tidak punya) told apart by colour.
+ */
+export function pillParts(
+  field: FilterFieldDef,
+  filter: Filter,
+  max = 2
+): PillParts {
+  const operator =
+    field.operators.find((o) => o.value === filter.operator)?.label ??
+    filter.operator;
+  const negative = (NEGATIVE as readonly string[]).includes(filter.operator);
+  if (filter.type === "date" && isPreset(filter.operator))
+    return {
+      field: field.label,
+      operator: "",
+      values: [operator],
+      more: 0,
+      negative,
+    };
+  const all = valuesOf(field, filter).filter((v) => v !== "");
+  return {
+    field: field.label,
+    operator,
+    values: all.slice(0, max),
+    more: Math.max(0, all.length - max),
+    negative,
+  };
+}
+
 /**
  * An applied filter as a pill reads: "Nama berisi budi", "Masa berlaku SIMPER
  * pada 15 Jan 2027", and for a value-less preset "Masa berlaku SIMPER: Sudah
  * kedaluwarsa".
  */
-export function pillText(field: FilterFieldDef, filter: Filter): string {
+export function pillText(
+  field: FilterFieldDef,
+  filter: Filter,
+  max = 3
+): string {
   const operator =
     field.operators.find((o) => o.value === filter.operator)?.label ??
     filter.operator;
   if (filter.type === "date" && isPreset(filter.operator))
     return `${field.label}: ${operator}`;
-  return `${field.label} ${operator} ${joinValues(valuesOf(field, filter))}`.trimEnd();
+  return `${field.label} ${operator} ${joinValues(valuesOf(field, filter), max)}`.trimEnd();
 }

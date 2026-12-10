@@ -467,9 +467,15 @@ paging (ADR-0012), one list per change.
   import) live in the page title, never among the filters. There is no list
   title inside the panel, because the page title already names it.
 - **Pill row.** Beneath the search row, shown only while a filter is applied.
-  One pill per filter, read as a sentence ("Departemen salah satu dari Produksi"), a click on it
-  opens its editor, its x removes it, and **Hapus semua** ends the row. A long
-  value list shows its first three values, then "+N".
+  One pill per filter, drawn in parts so it can be scanned: the field in
+  semibold, the operator dim and small ("salah satu dari"), and the values as
+  small chips, the first two and then a "+N" chip. A single long value is
+  truncated, and the full sentence, every value, is the tooltip and the
+  accessible name. An operator that excludes (bukan salah satu dari, tidak
+  berisi, tidak punya) is drawn in the warning colour, because it reads as the
+  opposite of the plain one and is the easiest to misread. Colour carries no
+  other meaning: pills are not coloured per field. A click opens the editor,
+  its x removes the filter, and **Hapus semua** ends the row.
 - **Field menu.** Searchable, in two sections: the columns that own a filter,
   in column order, then **Lainnya** for fields the table does not show (hidden
   while empty). A column earns a filter only if it can do what the search box

@@ -7,6 +7,7 @@ import {
   joinValues,
   menuSections,
   operatorsFor,
+  pillParts,
   pillText,
   type FilterFieldDef,
 } from "./filters";
@@ -368,5 +369,95 @@ describe("set field (Kode SIMPER)", () => {
     expect(en.find((f) => f.key === "simperExp")!.operators.at(-1)!.label).toBe(
       "Empty"
     );
+  });
+});
+
+describe("pillText with every value", () => {
+  test("the tooltip sentence lists all of them", () => {
+    const department = fields.find((f) => f.key === "department")!;
+    expect(
+      pillText(
+        department,
+        choice("in", ["d1", "d2", "d3", "d4", "d5"]),
+        Infinity
+      )
+    ).toBe(
+      "Departemen salah satu dari Produksi, Hauling, Workshop, Plant, Safety"
+    );
+  });
+});
+
+describe("pillParts", () => {
+  const field = (key: string) => fields.find((f) => f.key === key)!;
+
+  test("splits a choice into field, operator and its first two values", () => {
+    expect(
+      pillParts(field("department"), choice("in", ["d1", "d2", "d3", "d4"]))
+    ).toEqual({
+      field: "Departemen",
+      operator: "salah satu dari",
+      values: ["Produksi", "Hauling"],
+      more: 2,
+      negative: false,
+    });
+  });
+
+  test("a short list shows every value and no remainder", () => {
+    const parts = pillParts(field("department"), choice("in", ["d1"]));
+    expect(parts.values).toEqual(["Produksi"]);
+    expect(parts.more).toBe(0);
+  });
+
+  test("a negative operator is marked, because it reads as the opposite", () => {
+    expect(pillParts(field("status"), choice("notin", ["nonaktif"]))).toEqual({
+      field: "Status",
+      operator: "bukan salah satu dari",
+      values: ["Nonaktif"],
+      more: 0,
+      negative: true,
+    });
+    expect(
+      pillParts(field("simperCode"), {
+        type: "set",
+        operator: "none",
+        values: [],
+      } as Filter).negative
+    ).toBe(true);
+    expect(pillParts(field("department"), choice("in", ["d1"])).negative).toBe(
+      false
+    );
+  });
+
+  test("a value-less operator carries no values", () => {
+    const parts = pillParts(field("simperCategory"), {
+      type: "choice",
+      operator: "empty",
+      values: [],
+    } as Filter);
+    expect(parts).toMatchObject({ operator: "kosong", values: [], more: 0 });
+  });
+
+  test("a date preset reads as the field and its preset", () => {
+    const parts = pillParts(field("simperExp"), {
+      type: "date",
+      operator: "expired",
+      value: "",
+    } as Filter);
+    expect(parts).toMatchObject({
+      field: "Masa berlaku SIMPER",
+      operator: "",
+      values: ["Sudah kedaluwarsa"],
+      more: 0,
+    });
+  });
+
+  test("a day or a range is one value", () => {
+    const parts = pillParts(field("simperExp"), {
+      type: "date",
+      operator: "on",
+      value: "2027-01-15",
+    } as Filter);
+    expect(parts.operator).toBe("pada");
+    expect(parts.values).toHaveLength(1);
   });
 });

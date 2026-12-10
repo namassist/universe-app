@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
 
-import type { FilterFieldDef } from "@/lib/filters";
+import type { FilterFieldDef, PillParts } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
 import { Button } from "./button";
@@ -45,8 +45,15 @@ function isComplete(field: FilterFieldDef, d: FilterDraft): boolean {
 /** What an editor hands back; a choice's value is its ids, comma-joined. */
 export type FilterDraft = { operator: string; value: string };
 
-/** An applied filter, with the sentence its pill shows. */
-export type FilterItem = FilterDraft & { key: string; text: string };
+/**
+ * An applied filter. `text` is its whole sentence (tooltip, screen readers);
+ * `parts` is what the pill draws.
+ */
+export type FilterItem = FilterDraft & {
+  key: string;
+  text: string;
+  parts: PillParts;
+};
 
 export type FilterBarLabels = {
   add: string;
@@ -377,9 +384,34 @@ function FilterPill({
         aria-label={labels.editOne(field.label)}
         title={item.text}
         onClick={onEdit}
-        className="min-w-0 cursor-pointer truncate rounded-l-full py-1 pr-1 pl-3 hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+        className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-l-full py-1 pr-1 pl-3 hover:bg-(--fill-hover) focus-visible:outline-2 focus-visible:outline-primary"
       >
-        {item.text}
+        <span className="flex-none font-semibold">{item.parts.field}</span>
+        {item.parts.operator ? (
+          <span
+            className={cn(
+              "flex-none text-xs font-normal",
+              item.parts.negative
+                ? "text-(--badge-warning-text)"
+                : "text-(--text-tertiary)"
+            )}
+          >
+            {item.parts.operator}
+          </span>
+        ) : null}
+        {item.parts.values.map((v) => (
+          <span
+            key={v}
+            className="max-w-[200px] min-w-0 truncate rounded-md bg-(--fill-subtle) px-1.5 text-xs"
+          >
+            {v}
+          </span>
+        ))}
+        {item.parts.more > 0 ? (
+          <span className="flex-none rounded-md bg-(--fill-subtle) px-1.5 text-xs text-(--text-secondary)">
+            +{item.parts.more}
+          </span>
+        ) : null}
       </button>
       <button
         type="button"

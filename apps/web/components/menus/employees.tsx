@@ -53,7 +53,7 @@ import {
   type PageSize,
   type RegisterState,
 } from "@/lib/employees-url-state";
-import { menuSections, pillText } from "@/lib/filters";
+import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
 import {
@@ -389,7 +389,9 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
             key: field.key,
             operator: f.operator,
             value: filterValueText(f),
-            text: pillText(field, f),
+            // The whole sentence, every value: the pill itself shows two.
+            text: pillText(field, f, Infinity),
+            parts: pillParts(field, f),
           },
         ]
       : [];
