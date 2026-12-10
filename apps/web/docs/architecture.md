@@ -99,6 +99,15 @@ nowhere.
   carries its own `__NA` marker), not
   `router.replace`, which would re-run the server prefetch on every change; the
   search is debounced 250 ms before it reaches the URL.
+- List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
+  field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
+  with each endpoint's declared fields beside it (`employee-filters.ts`); the
+  browser's URL state, the server prefetch and the API all read through it. The
+  data-agnostic helpers (field definitions, the menu's sections, pill text) are
+  `lib/filters.ts`, and a screen's columns declare their fields
+  (`lib/employees-filters.ts`). The components are `components/ui/filter-bar.tsx`
+  (`FilterBar`, `FilterFieldMenu`, `FilterEditor`, `FilterPill`), which take
+  definitions and applied filters and hold no data.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never

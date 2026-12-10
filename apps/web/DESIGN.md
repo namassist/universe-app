@@ -454,6 +454,42 @@ wash, a cyan border at 50% and a 10px cyan glow, with semibold primary text.
 Inactive items are secondary text with a hover fill. Per-role looks come from
 tokens, never from forks of the shell.
 
+### Filters
+
+One pattern for every list screen (ADR-0013). It is `components/ui/filter-bar`,
+fed by field definitions, and a list adopts it when it migrates to server
+paging (ADR-0012), one list per change.
+
+- **Placement.** The panel opens with one row: the search box first, then
+  **+ Tambah filter**, then (until they migrate into the menu) any select that
+  is not yet a filter field. Actions over the rows on screen, such as Export,
+  sit at the right end of that row. Actions that create or change data (add,
+  import) live in the page title, never among the filters. There is no list
+  title inside the panel, because the page title already names it.
+- **Pill row.** Beneath the search row, shown only while a filter is applied.
+  One pill per filter, read as a sentence ("Nama berisi budi"), a click on it
+  opens its editor, its x removes it, and **Hapus semua** ends the row. A long
+  value list shows its first three values, then "+N".
+- **Field menu.** Searchable, in two sections: the table's columns in column
+  order, then **Lainnya** for fields the table does not show (hidden while
+  empty). A field already in use is removed from the menu. Picking a field
+  opens its editor at once.
+- **Editor.** An operator select, a value editor chosen by the field's type,
+  **Terapkan** (disabled while the value is empty) and, for an applied filter,
+  **Hapus**. Nothing applies until Terapkan; Escape and a click outside close
+  the editor and discard the draft. Everything works from the keyboard: the
+  arrow keys walk the menu, Enter picks and applies, and Escape returns the
+  focus to the control that opened the editor.
+- **Operators by type.** Text: berisi, tidak berisi, sama dengan. Choice: salah
+  satu dari, bukan salah satu dari (plus kosong and tidak kosong on a nullable
+  column). Set: punya salah satu dari, punya semua dari, tidak punya, tanpa
+  kode. Date: one day or a range, plus presets stored as presets (sudah
+  kedaluwarsa, habis dalam N hari, kosong) so a saved link stays relative to
+  today. Only the text type is built so far.
+- **Fields are data.** A screen declares a field's key, label, type, operators
+  and section; its column definitions own the filters, and the menu is derived
+  from them. Different fields combine with AND, and a field is used once.
+
 ### Display walls (signature)
 
 These are dark-only kiosk pages on `--gradient-kiosk`. A fleet wall's unit
