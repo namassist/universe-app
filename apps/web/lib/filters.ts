@@ -6,8 +6,6 @@ import {
   type FilterType,
 } from "@universe/contracts";
 
-import type { CalendarLabels } from "@/components/ui/calendar";
-
 /*
  * The data-agnostic half of the list filter pattern (ADR-0013): what a screen
  * declares about a field, which fields the add-filter menu offers, and how an
@@ -16,6 +14,18 @@ import type { CalendarLabels } from "@/components/ui/calendar";
  * render what is declared here. A new field type adds a case to `valuesOf` and
  * a value editor, and nothing else in this file changes.
  */
+
+/** The calendar's copy; `components/ui/calendar` takes it as its labels. */
+export type CalendarLabels = {
+  /** January first, twelve entries. */
+  months: readonly string[];
+  /** Monday first, seven short names. */
+  days: readonly string[];
+  prev: string;
+  next: string;
+  /** What the next click does, by click state. */
+  hint: { start: string; end: string; apply: string };
+};
 
 export type FilterSection = "column" | "other";
 

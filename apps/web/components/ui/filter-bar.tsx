@@ -3,10 +3,11 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
 
+import type { FilterFieldDef } from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
 import { Button } from "./button";
-import { Calendar, type CalendarLabels, type CalendarPreset } from "./calendar";
+import { Calendar } from "./calendar";
 import {
   activePreset,
   NO_SELECTION,
@@ -26,38 +27,12 @@ import { Select } from "./select";
  * wording: a screen hands over field definitions, the applied filters (with
  * their pill sentence already written) and its labels, and gets changes back.
  *
- * Value editors are chosen by `field.type`. Only "text" exists so far; a new
+ * Value editors are chosen by `field.type`. Text, choice, set and date exist; a new
  * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`.
  */
 
-export type FilterOperator = {
-  value: string;
-  label: string;
-  /** No value to pick (a set's "empty"): the editor hides it. */
-  noValue?: boolean;
-};
-
-export type FilterField = {
-  key: string;
-  label: string;
-  type: "text" | "choice" | "date" | "set";
-  /** "column" fields list first; "other" ones follow under their own heading. */
-  section: "column" | "other";
-  operators: readonly FilterOperator[];
-  /** A date field's calendar: its presets (value-less operators) and copy. */
-  date?: {
-    presets: readonly CalendarPreset[];
-    labels: CalendarLabels;
-    min?: string;
-    max?: string;
-    today?: string;
-  };
-  /** A choice or set field's closed list. */
-  options?: readonly { value: string; label: string }[];
-};
-
 /** Whether a draft says enough to apply. A date preset needs no value. */
-function isComplete(field: FilterField, d: FilterDraft): boolean {
+function isComplete(field: FilterFieldDef, d: FilterDraft): boolean {
   if (field.type === "date")
     return (
       field.date?.presets.some((p) => p.value === d.operator) ||
@@ -130,7 +105,7 @@ function DateValueEditor({
   draft,
   onDraft,
 }: {
-  field: FilterField;
+  field: FilterFieldDef;
   draft: FilterDraft;
   onDraft: (draft: FilterDraft) => void;
 }) {
@@ -171,7 +146,7 @@ function FilterValueEditor({
   label,
   choiceCopy,
 }: {
-  field: FilterField;
+  field: FilterFieldDef;
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
@@ -221,7 +196,7 @@ function FilterEditor({
   onRemove,
   onClose,
 }: {
-  field: FilterField;
+  field: FilterFieldDef;
   initial?: FilterDraft;
   labels: FilterBarLabels;
   onApply: (draft: FilterDraft) => void;
@@ -313,7 +288,10 @@ function FilterFieldMenu({
   onPick,
   onClose,
 }: {
-  sections: readonly { section: "column" | "other"; fields: FilterField[] }[];
+  sections: readonly {
+    section: "column" | "other";
+    fields: FilterFieldDef[];
+  }[];
   labels: FilterBarLabels;
   query: string;
   onQuery: (query: string) => void;
@@ -383,7 +361,7 @@ function FilterPill({
   onRemove,
 }: {
   item: FilterItem;
-  field: FilterField;
+  field: FilterFieldDef;
   labels: FilterBarLabels;
   onEdit: () => void;
   onRemove: () => void;
@@ -429,11 +407,11 @@ function FilterBar({
   className,
 }: {
   /** Every field the screen declares, keyed lookups for pills and editors. */
-  fields: readonly FilterField[];
+  fields: readonly FilterFieldDef[];
   /** What the add-filter menu offers now (used fields already removed). */
   menu: (query: string) => {
     section: "column" | "other";
-    fields: FilterField[];
+    fields: FilterFieldDef[];
   }[];
   items: readonly FilterItem[];
   labels: FilterBarLabels;
