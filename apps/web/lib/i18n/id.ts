@@ -202,6 +202,11 @@ export const id = {
   fltPrWithin30: "Habis dalam 30 hari",
   fltPrWithin60: "Habis dalam 60 hari",
   fltPrEmpty: "Kosong",
+  fltSimperCode: "Kode SIMPER",
+  fltOpAny: "punya salah satu dari",
+  fltOpAll: "punya semua dari",
+  fltOpNone: "tidak punya",
+  fltOpNoCode: "tanpa kode",
   calMonths:
     "Januari,Februari,Maret,April,Mei,Juni,Juli,Agustus,September,Oktober,November,Desember",
   calMonthsShort: "Jan,Feb,Mar,Apr,Mei,Jun,Jul,Agu,Sep,Okt,Nov,Des",

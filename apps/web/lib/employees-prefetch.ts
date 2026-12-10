@@ -26,6 +26,7 @@ export async function prefetchEmployeesRegister(
   await Promise.all([
     queryClient.prefetchQuery(employeesQueryOptions(toFilters(state), client)),
     queryClient.prefetchQuery(masterQueryOptions("departemen", true, client)),
+    queryClient.prefetchQuery(masterQueryOptions("kode-simper", true, client)),
     client.v1.auth.session
       .get()
       .then(({ data }) =>

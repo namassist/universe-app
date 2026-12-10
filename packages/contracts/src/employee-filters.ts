@@ -7,6 +7,8 @@ import type { FilterSpec } from "./filters";
 export const EMPLOYEE_FILTER_SPEC = {
   name: { type: "text" },
   nik: { type: "text" },
+  /** A set over SIMPER code ids. */
+  simperCode: { type: "set" },
   /** Nullable: `empty` finds a person with no expiry recorded. */
   simperExp: { type: "date" },
   department: { type: "choice" },

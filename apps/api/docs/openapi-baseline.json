@@ -6918,6 +6918,14 @@
           },
           {
             "in": "query",
+            "name": "simperCode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "department",
             "required": false,
             "schema": {
@@ -8155,6 +8163,14 @@
           {
             "in": "query",
             "name": "simperExp",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "simperCode",
             "required": false,
             "schema": {
               "type": "string"

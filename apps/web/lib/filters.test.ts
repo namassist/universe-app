@@ -9,6 +9,7 @@ import {
   pillText,
   type FilterFieldDef,
 } from "./filters";
+import { en as enDict } from "./i18n/en";
 import { id } from "./i18n/id";
 
 const departments = [
@@ -35,6 +36,7 @@ describe("menuSections", () => {
       "name",
       "nik",
       "department",
+      "simperCode",
       "simperExp",
       "status",
     ]);
@@ -49,6 +51,7 @@ describe("menuSections", () => {
     expect(col!.fields.map((f) => f.key)).toEqual([
       "name",
       "nik",
+      "simperCode",
       "simperExp",
       "status",
     ]);
@@ -59,6 +62,7 @@ describe("menuSections", () => {
     expect(col!.fields.map((f) => f.key)).toEqual([
       "nik",
       "department",
+      "simperCode",
       "simperExp",
       "status",
     ]);
@@ -85,6 +89,7 @@ describe("menuSections", () => {
     const used = {
       name: text("eq", "a"),
       nik: text("eq", "b"),
+      simperCode: { type: "set", operator: "empty", values: [] } as Filter,
       simperExp: { type: "date", operator: "expired", value: "" } as Filter,
       department: choice("in", ["d1"]),
       status: choice("in", ["aktif"]),
@@ -97,6 +102,7 @@ describe("menuSections", () => {
     expect(menuSections(hidden, {})[0]!.fields.map((f) => f.key)).toEqual([
       "name",
       "department",
+      "simperCode",
       "simperExp",
       "status",
     ]);
@@ -211,5 +217,68 @@ describe("pillText for SIMPER expiry", () => {
       "empty",
     ]);
     expect(field.date!.max).toBeUndefined();
+  });
+});
+
+describe("set field (Kode SIMPER)", () => {
+  const options = [
+    { value: "c1", label: "EXC 2600" },
+    { value: "c2", label: "OHT 777" },
+    { value: "c3", label: "DT 100" },
+    { value: "c4", label: "GR 140" },
+  ];
+  const code = registerFilterFields(id, undefined, {
+    scoped: false,
+    departments,
+    simperCodes: options,
+  }).find((f) => f.key === "simperCode")!;
+  const set = (operator: "any" | "all" | "none" | "empty", values: string[]) =>
+    ({ type: "set", operator, values }) satisfies Filter;
+
+  test("has the four operators, tanpa kode taking no value", () => {
+    expect(code.operators.map((o) => [o.value, o.label])).toEqual([
+      ["any", "punya salah satu dari"],
+      ["all", "punya semua dari"],
+      ["none", "tidak punya"],
+      ["empty", "tanpa kode"],
+    ]);
+    expect(code.operators.find((o) => o.value === "empty")!.noValue).toBe(true);
+    expect(code.label).toBe("Kode SIMPER");
+    expect(code.options).toEqual(options);
+  });
+
+  test("pills read code names for each operator", () => {
+    expect(pillText(code, set("any", ["c1", "c2"]))).toBe(
+      "Kode SIMPER punya salah satu dari EXC 2600, OHT 777"
+    );
+    expect(pillText(code, set("all", ["c1", "c2"]))).toBe(
+      "Kode SIMPER punya semua dari EXC 2600, OHT 777"
+    );
+    expect(pillText(code, set("none", ["c3"]))).toBe(
+      "Kode SIMPER tidak punya DT 100"
+    );
+    expect(pillText(code, set("empty", []))).toBe("Kode SIMPER tanpa kode");
+  });
+
+  test("a long pill shows three names and +N", () => {
+    expect(pillText(code, set("any", ["c1", "c2", "c3", "c4"]))).toBe(
+      "Kode SIMPER punya salah satu dari EXC 2600, OHT 777, DT 100 +1"
+    );
+  });
+
+  test("an id the catalogue lacks still reads", () => {
+    expect(pillText(code, set("any", ["gone"]))).toBe(
+      "Kode SIMPER punya salah satu dari gone"
+    );
+  });
+
+  test("English operators, and the date field keeps its own empty", () => {
+    const en = registerFilterFields(enDict);
+    expect(
+      en.find((f) => f.key === "simperCode")!.operators.map((o) => o.label)
+    ).toEqual(["has any of", "has all of", "has none of", "no code"]);
+    expect(en.find((f) => f.key === "simperExp")!.operators.at(-1)!.label).toBe(
+      "Empty"
+    );
   });
 });

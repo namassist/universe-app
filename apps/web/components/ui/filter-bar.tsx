@@ -30,12 +30,17 @@ import { Select } from "./select";
  * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`.
  */
 
-export type FilterOperator = { value: string; label: string };
+export type FilterOperator = {
+  value: string;
+  label: string;
+  /** No value to pick (a set's "empty"): the editor hides it. */
+  noValue?: boolean;
+};
 
 export type FilterField = {
   key: string;
   label: string;
-  type: "text" | "choice" | "date";
+  type: "text" | "choice" | "date" | "set";
   /** "column" fields list first; "other" ones follow under their own heading. */
   section: "column" | "other";
   operators: readonly FilterOperator[];
@@ -47,7 +52,7 @@ export type FilterField = {
     max?: string;
     today?: string;
   };
-  /** A choice field's closed list. */
+  /** A choice or set field's closed list. */
   options?: readonly { value: string; label: string }[];
 };
 
@@ -58,6 +63,7 @@ function isComplete(field: FilterField, d: FilterDraft): boolean {
       field.date?.presets.some((p) => p.value === d.operator) ||
       (d.operator !== "" && d.value !== "")
     );
+  if (field.operators.find((o) => o.value === d.operator)?.noValue) return true;
   return d.value.trim() !== "";
 }
 
@@ -176,6 +182,7 @@ function FilterValueEditor({
     case "date":
       return null; // `FilterEditor` renders `DateValueEditor` itself.
     case "choice":
+    case "set":
       return (
         <CheckboxList
           inline
@@ -226,9 +233,10 @@ function FilterEditor({
     initial?.operator ?? (isDate ? "" : (field.operators[0]?.value ?? ""))
   );
   const [value, setValue] = React.useState(initial?.value ?? "");
+  const noValue = field.operators.find((o) => o.value === operator)?.noValue;
   const empty = !isComplete(field, { operator, value });
   const submit = () => {
-    if (!empty) onApply({ operator, value: value.trim() });
+    if (!empty) onApply({ operator, value: noValue ? "" : value.trim() });
   };
   return (
     <DropMenu
@@ -270,14 +278,16 @@ function FilterEditor({
               </option>
             ))}
           </Select>
-          <FilterValueEditor
-            field={field}
-            value={value}
-            onChange={setValue}
-            onSubmit={submit}
-            label={labels.value}
-            choiceCopy={labels.choice}
-          />
+          {noValue ? null : (
+            <FilterValueEditor
+              field={field}
+              value={value}
+              onChange={setValue}
+              onSubmit={submit}
+              label={labels.value}
+              choiceCopy={labels.choice}
+            />
+          )}
         </>
       )}
       <div className="flex items-center justify-end gap-2">

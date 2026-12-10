@@ -2316,6 +2316,26 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   the same query key). Any filter change returns to page 1.
 - **Empty state:** its action reads **Hapus semua filter** and clears the
   search and every filter, keeping the page size.
+- **Kode SIMPER filter:** `GET /v1/employees` also takes `simperCode`, a set
+  over SIMPER code ids: `any.<ids>`, `all.<ids>`, `none.<ids>` (ids
+  comma-separated) or `empty` (holds no code). It runs as existence checks
+  against the person's codes, never a join, so a person never repeats and the
+  total counts people. `all` requires every listed code, a repeated id counts
+  once. A value that is not a list of uuids is malformed and ignored as a
+  whole, so `all` never silently widens. The editor is a searchable checkbox
+  list of the active SIMPER code catalogue, prefetched with the first page; the
+  field sits under the SIMPER column. Operators read _punya salah satu dari_,
+  _punya semua dari_, _tidak punya_ and _tanpa kode_.
+- **Measured, no index** (2026-12-10, production copy, 2,759 people, 5,062
+  person-code links, 53 codes; handler end to end through `app.handle` with
+  auth, page and count in parallel, median of 6): unfiltered page 8.5 ms;
+  `any` with the commonest code (486 people) 8.0 ms, with three codes 6.6 ms;
+  `none` with three codes 8.5 ms; `empty` 7.9 ms; `all` with two codes 18.4 ms
+  and with three 17.7 ms; `any` plus a name filter on page 5 7.0 ms. `all` is
+  the slowest, as it counts per person; its count alone runs in 3 ms in
+  `EXPLAIN ANALYZE` (an index-only scan on the existing primary key per person),
+  and `empty` in 0.7 ms (one anti join). The existing primary key and the index
+  on `simper_code_id` cover every lookup, so no index was added.
 - **Export follows the search and filters:** `GET /v1/employees/export` takes
   the same `q`, `departmentId`, `status` and filter parameters as the list and
   writes every matching row in the caller's scope across all pages, ordered by

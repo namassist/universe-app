@@ -45,7 +45,11 @@ export const REGISTER_COLUMNS: readonly {
   {
     id: "simper",
     label: "cmSimper",
-    filters: [{ key: "simperExp", type: "date", label: "fltSimperExp" }],
+    // Kategori SIMPER joins ahead of these in its own ticket.
+    filters: [
+      { key: "simperCode", type: "set", label: "fltSimperCode" },
+      { key: "simperExp", type: "date", label: "fltSimperExp" },
+    ],
   },
   {
     id: "status",
@@ -69,12 +73,22 @@ const OPERATOR_LABELS: Record<string, keyof Dict> = {
   notin: "fltOpNotIn",
 };
 
+/** A set's operators read differently: `empty` there is "tanpa kode". */
+const SET_OPERATOR_LABELS: Record<string, keyof Dict> = {
+  any: "fltOpAny",
+  all: "fltOpAll",
+  none: "fltOpNone",
+  empty: "fltOpNoCode",
+};
+
 /** What the register offers a choice field, by field. */
 export type RegisterFilterContext = {
   /** A department-scoped caller never sees the Departemen field. */
   scoped: boolean;
   /** Active departments. */
   departments: readonly FilterOption[];
+  /** Active SIMPER codes. */
+  simperCodes?: readonly FilterOption[];
 };
 
 const NO_VALUE_OPERATORS = new Set(["empty", "notempty"]);
@@ -93,6 +107,7 @@ export function registerFilterFields(
   const months = t.calMonthsShort.split(",");
   const options: Record<string, FilterOption[]> = {
     department: [...ctx.departments],
+    simperCode: [...(ctx.simperCodes ?? [])],
     status: [
       { value: "aktif", label: t.stAktif },
       { value: "standby", label: t.stStandby },
@@ -110,10 +125,15 @@ export function registerFilterFields(
         // a date field keeps its `empty` preset.
         operators: operatorsFor(
           f.type,
-          label,
+          (op) => {
+            const key = f.type === "set" ? SET_OPERATOR_LABELS[op] : undefined;
+            return key ? t[key] : label(op);
+          },
           f.type === "choice" ? (op) => !NO_VALUE_OPERATORS.has(op) : undefined
         ),
-        ...(f.type === "choice" ? { options: options[f.key] ?? [] } : {}),
+        ...(f.type === "choice" || f.type === "set"
+          ? { options: options[f.key] ?? [] }
+          : {}),
         ...(f.key === "department" && ctx.scoped ? { hidden: true } : {}),
       };
       if (f.type !== "date") return field;

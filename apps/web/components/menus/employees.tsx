@@ -300,16 +300,21 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   }
 
   // The filter menu is derived from the column definitions, in column order.
+  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
   const filterFields = React.useMemo(
     () =>
       registerFilterFields(t, localToday(), {
         scoped: scope !== "all",
+        simperCodes: (simperCodes.data ?? []).map((c) => ({
+          value: c.id,
+          label: c.name,
+        })),
         departments: (departments.data ?? []).map((d) => ({
           value: d.id,
           label: d.name,
         })),
       }),
-    [t, scope, departments.data]
+    [t, scope, departments.data, simperCodes.data]
   );
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];

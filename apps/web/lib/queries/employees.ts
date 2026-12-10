@@ -10,6 +10,8 @@ export type EmployeeFilters = {
   /** A date filter in the grammar's form: `expired`, `on.2027-01-15`… */
   simperExp?: string;
   department?: string;
+  /** A set filter, `any|all|none.<id>,<id>` or `empty`. */
+  simperCode?: string;
   status?: string;
   page?: number;
   pageSize?: number;
@@ -43,6 +45,7 @@ export const employeesQueryOptions = (
             ...(filters.name ? { name: filters.name } : {}),
             ...(filters.nik ? { nik: filters.nik } : {}),
             ...(filters.simperExp ? { simperExp: filters.simperExp } : {}),
+            ...(filters.simperCode ? { simperCode: filters.simperCode } : {}),
             ...(filters.department ? { department: filters.department } : {}),
             ...(filters.status ? { status: filters.status } : {}),
             ...(filters.page ? { page: filters.page } : {}),

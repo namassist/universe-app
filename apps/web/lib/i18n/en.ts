@@ -204,6 +204,11 @@ export const en: Dict = {
   fltPrWithin30: "Expires within 30 days",
   fltPrWithin60: "Expires within 60 days",
   fltPrEmpty: "Empty",
+  fltSimperCode: "SIMPER code",
+  fltOpAny: "has any of",
+  fltOpAll: "has all of",
+  fltOpNone: "has none of",
+  fltOpNoCode: "no code",
   calMonths:
     "January,February,March,April,May,June,July,August,September,October,November,December",
   calMonthsShort: "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec",
