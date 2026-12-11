@@ -951,6 +951,39 @@ export const MasterRecordSchema = t.Union([
 ]);
 
 /**
+ * The rows of a paged list carry the parent's name, so a screen needs no
+ * second catalogue to label them (ADR-0012): a department its company's name, a
+ * position its department's name and its company's code.
+ */
+const MasterDepartmentRowSchema = t.Object({
+  ...MasterDepartmentSchema.properties,
+  companyName: t.String(),
+});
+const MasterPositionRowSchema = t.Object({
+  ...MasterPositionSchema.properties,
+  departmentName: t.String(),
+  companyCode: t.String(),
+});
+
+export const MasterListRecordSchema = t.Union([
+  MasterUnitTypeSchema,
+  MasterCompanySchema,
+  MasterDepartmentRowSchema,
+  MasterPositionRowSchema,
+  MasterDescribedSchema,
+  MasterNameSchema,
+]);
+
+/** A page of a catalogue, in the register's dialect. */
+export const MasterPageSchema = t.Object({
+  rows: t.Array(MasterListRecordSchema),
+  /** Everything matching the search and filters, not this page. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
+});
+
+/**
  * One choice in a selection list (ADR-0012): what a picker needs and nothing
  * else. The parent's id is present for the two catalogues that hang off one.
  */

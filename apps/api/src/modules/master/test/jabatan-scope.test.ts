@@ -204,9 +204,15 @@ afterAll(async () => {
 
 describe("reads stay unscoped", () => {
   test("a dept caller lists every department's positions and catalogues", async () => {
-    const r = await send("GET", "/master/jabatan", deptAdmin.cookie);
+    const r = await send(
+      "GET",
+      `/master/jabatan?q=${encodeURIComponent(tag)}`,
+      deptAdmin.cookie
+    );
     expect(r.status).toBe(200);
-    const ids = ((await r.json()) as { id: string }[]).map((x) => x.id);
+    const ids = ((await r.json()) as { rows: { id: string }[] }).rows.map(
+      (x) => x.id
+    );
     expect(ids).toContain(positionA);
     expect(ids).toContain(positionB);
     expect(

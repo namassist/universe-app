@@ -25740,6 +25740,7 @@
     },
     "/v1/master/{kind}": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. `status` is `operator.value` (ADR-0013).",
         "operationId": "getV1MasterByKind",
         "parameters": [
           {
@@ -25765,10 +25766,58 @@
           },
           {
             "in": "query",
-            "name": "active",
+            "name": "q",
             "required": false,
             "schema": {
-              "type": "boolean"
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
@@ -25777,196 +25826,255 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "anyOf": [
-                      {
-                        "properties": {
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "unitKind": {
-                            "default": "rear-dump-truck",
-                            "enum": [
-                              "rear-dump-truck",
-                              "dump-truck",
-                              "excavator",
-                              "dozer",
-                              "grader",
-                              "manhaul",
-                              "water-truck",
-                              "other"
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "properties": {
+                              "active": {
+                                "type": "boolean"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "unitKind": {
+                                "default": "rear-dump-truck",
+                                "enum": [
+                                  "rear-dump-truck",
+                                  "dump-truck",
+                                  "excavator",
+                                  "dozer",
+                                  "grader",
+                                  "manhaul",
+                                  "water-truck",
+                                  "other"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "unitKind",
+                              "active",
+                              "createdAt"
                             ],
-                            "type": "string"
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "active": {
+                                "type": "boolean"
+                              },
+                              "code": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "code",
+                              "description",
+                              "active",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "active": {
+                                "type": "boolean"
+                              },
+                              "companyId": {
+                                "type": "string"
+                              },
+                              "companyName": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "companyId",
+                              "description",
+                              "active",
+                              "createdAt",
+                              "companyName"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "active": {
+                                "type": "boolean"
+                              },
+                              "companyCode": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "departmentId": {
+                                "type": "string"
+                              },
+                              "departmentName": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "fleetAllocation": {
+                                "type": "boolean"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "departmentId",
+                              "description",
+                              "fleetAllocation",
+                              "active",
+                              "createdAt",
+                              "departmentName",
+                              "companyCode"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "active": {
+                                "type": "boolean"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "description": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "description",
+                              "active",
+                              "createdAt"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "properties": {
+                              "active": {
+                                "type": "boolean"
+                              },
+                              "createdAt": {
+                                "type": "string"
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "active",
+                              "createdAt"
+                            ],
+                            "type": "object"
                           }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "unitKind",
-                          "active",
-                          "createdAt"
-                        ],
-                        "type": "object"
+                        ]
                       },
-                      {
-                        "properties": {
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "code": {
-                            "type": "string"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          }
+                      "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
                         },
-                        "required": [
-                          "id",
-                          "name",
-                          "code",
-                          "description",
-                          "active",
-                          "createdAt"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "companyId": {
-                            "type": "string"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "companyId",
-                          "description",
-                          "active",
-                          "createdAt"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "departmentId": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "fleetAllocation": {
-                            "type": "boolean"
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "departmentId",
-                          "description",
-                          "fleetAllocation",
-                          "active",
-                          "createdAt"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "description": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "description",
-                          "active",
-                          "createdAt"
-                        ],
-                        "type": "object"
-                      },
-                      {
-                        "properties": {
-                          "active": {
-                            "type": "boolean"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "active",
-                          "createdAt"
-                        ],
-                        "type": "object"
-                      }
-                    ]
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -26017,7 +26125,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "List a master catalogue",
+        "summary": "A page of a master catalogue",
         "tags": [
           "master"
         ]
@@ -26730,6 +26838,22 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -26751,7 +26875,7 @@
             "description": "Lacks view on this catalogue's menu"
           }
         },
-        "summary": "Export a catalogue as a spreadsheet",
+        "summary": "Export the catalogue entries the screen shows for this search and Status, as a spreadsheet",
         "tags": [
           "master"
         ]

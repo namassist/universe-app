@@ -36,8 +36,11 @@ const send = (method: string, path: string, body?: unknown) =>
 
 /** The ids of this test's own entries, in the order the list returns them. */
 async function order() {
-  const res = await send("GET", "/master/mess");
-  const rows = (await res.json()) as { id: string }[];
+  const res = await send(
+    "GET",
+    `/master/mess?q=${encodeURIComponent(tag)}&pageSize=100`
+  );
+  const { rows } = (await res.json()) as { rows: { id: string }[] };
   return rows.map((r) => r.id).filter((id) => madeMess.includes(id));
 }
 
@@ -109,10 +112,12 @@ describe("catalogue order", () => {
     const last = ids[1]!;
     // Inactive, so it sits last; the import reactivates it.
     await send("PATCH", `/master/mess/${last}`, { active: false });
-    const rows = (await (await send("GET", "/master/mess")).json()) as {
-      id: string;
-      name: string;
-    }[];
+    const { rows } = (await (
+      await send(
+        "GET",
+        `/master/mess?q=${encodeURIComponent(tag)}&pageSize=100`
+      )
+    ).json()) as { rows: { id: string; name: string }[] };
     const name = rows.find((r) => r.id === last)!.name;
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("mess");
