@@ -348,8 +348,13 @@ function UnitFields({
     // tree to pick up one record.
     await queryClient.invalidateQueries({ queryKey: ["units"] });
     await queryClient.invalidateQueries({ queryKey: unitKey(saved.code) });
+    // A renamed unit's old code no longer exists: refetching it while this form
+    // is still mounted would 404 (and retry), so only mark it stale.
     if (record && record.code !== saved.code)
-      await queryClient.invalidateQueries({ queryKey: unitKey(record.code) });
+      await queryClient.invalidateQueries({
+        queryKey: unitKey(record.code),
+        refetchType: "none",
+      });
 
     pushToast(
       "success",
