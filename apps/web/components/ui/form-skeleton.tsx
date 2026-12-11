@@ -5,9 +5,9 @@ import { FormGrid } from "@/components/ui/field";
 import { Panel } from "@/components/ui/panel";
 import { Skeleton } from "@/components/ui/skeleton";
 
-/* Placeholder form (add/edit) saat halaman datang: bentuknya sama dengan
-   Panel + SectionTitle + FormGrid + Field asli, dengan ukuran yang sama,
-   supaya halaman tidak melompat saat form sungguhan menggantikannya. */
+/* Placeholder add/edit form shown while the page arrives: the same shape and
+   measurements as the real Panel + SectionTitle + FormGrid + Field, so the page
+   does not jump when the real form replaces it. */
 
 type FieldSpec = {
   /** Spans both columns of the grid, like a free-text line. */
