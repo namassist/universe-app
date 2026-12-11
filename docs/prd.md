@@ -3961,10 +3961,29 @@ catalogue to label them.
 Kelas Unit, SIMPER and Kode SIMPER match their code; every other catalogue
 matches its name.
 
-**Filters** are the shared pill builder. Every catalogue declares Status (any
-of / none of Aktif and Nonaktif, `status=in.active`); the other fields come
-with their own change. **Export** downloads only the entries the search and
+**Filters** are the shared pill builder (ADR-0013); each field is declared per
+catalogue in contracts and read by the browser, the prefetch and the API
+through one parser. Fields combine with AND, each at most once; columns that
+earn a filter come first in column order, then Lainnya. Choice options come
+from the selection lists. **Export** downloads only the entries the search and
 filters match.
+
+| Catalogue                       | Search reaches | Filter fields, in menu order                                      |
+| ------------------------------- | -------------- | ----------------------------------------------------------------- |
+| Perusahaan                      | name, code     | Deskripsi, Status                                                 |
+| Departemen                      | name           | Perusahaan, Deskripsi, Status                                     |
+| Jabatan                         | name           | Departemen, Deskripsi, Alokasi Fleet, Status; Lainnya: Perusahaan |
+| Jenis Unit                      | name           | Jenis Alat, Status                                                |
+| Kelas Unit, SIMPER, Kode SIMPER | code           | Deskripsi, Status                                                 |
+| Merk Unit, Model Unit, Mess     | name           | Status                                                            |
+
+Status is any of / none of Aktif and Nonaktif (`status=in.active`). Deskripsi
+is text: contains / does not contain / equals. Perusahaan, Departemen and Jenis
+Alat are any of / none of (`company`, `department`, `unitKind`). Alokasi Fleet
+is Masuk / Tidak (`fleet=in.yes`). Jabatan's Perusahaan is reached through the
+position's department and sits under Lainnya because the table shows no
+company column; Jabatan's Departemen choices narrow to the Perusahaan filtered
+on.
 
 ### Bulk selection
 

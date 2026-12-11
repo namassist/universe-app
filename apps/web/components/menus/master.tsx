@@ -351,7 +351,15 @@ export function MasterMenu({
     );
   }, [queryClient, cat, list, state, page, pageCount, listQ.isPlaceholderData]);
 
-  const filterFields = React.useMemo(() => catalogueFilterFields(t), [t]);
+  const filterFields = React.useMemo(
+    () =>
+      catalogueFilterFields(t, cat, {
+        companies: cat === "jabatan" ? companiesQ.data : parentQ.data,
+        departments: cat === "jabatan" ? parentQ.data : undefined,
+        applied: state.filters,
+      }),
+    [t, cat, companiesQ.data, parentQ.data, state.filters]
+  );
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];
     return f

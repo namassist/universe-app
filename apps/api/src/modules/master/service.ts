@@ -13,6 +13,8 @@ import {
   eq,
   ilike,
   inArray,
+  not,
+  notInArray,
   or,
   sql,
   type SQL,
@@ -21,7 +23,10 @@ import { t } from "elysia";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
   CATALOGUE_FILTER_SPEC,
+  CATALOGUE_FILTER_SPECS,
   isCatalogueStatus,
+  isFleetFlag,
+  isUnitKind,
   parseFilters,
   type Filter,
   MASTER_IMPORT_PARENT_COLUMNS,
@@ -43,7 +48,7 @@ import {
   type CatalogueShape,
 } from "./import";
 import { MasterRecordSchema } from "../../libs/schemas";
-import { literalPattern } from "../../libs/like";
+import { literalExact, literalPattern } from "../../libs/like";
 import { departmentIdOfNik } from "../auth/service";
 export const MENU_OF_KIND: Record<MasterKind, MenuSlug> = {
   "jenis-unit": "jenis-unit",
@@ -637,25 +642,108 @@ function statusWhere(
   return keep.length ? eq(table.active, keep[0]!) : sql`false`;
 }
 
+/** Ids are uuids; anything else cannot match and must not reach the cast. */
+const isUuid = (value: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+/** A text filter as a where clause on `column`: case-insensitive, literal. */
+function textWhere(column: AnyPgColumn, filter: Filter | undefined) {
+  if (filter?.type !== "text") return undefined;
+  switch (filter.operator) {
+    case "contains":
+      return ilike(column, literalPattern(filter.value));
+    case "notcontains":
+      return not(ilike(column, literalPattern(filter.value)));
+    case "eq":
+      return ilike(column, literalExact(filter.value));
+  }
+}
+
 /**
- * What the screen's search and Status filter mean: the one where clause the
- * list, its count and the export share, so none of them can describe another
- * set. Perusahaan's search reaches its name and code; the others match their
- * name, which is the code for Kelas Unit, SIMPER and Kode SIMPER.
+ * A choice filter as any of / none of `column`. `allowed` drops values the
+ * field cannot hold; a filter left with none is ignored, as a malformed one.
+ */
+function choiceWhere(
+  column: AnyPgColumn | SQL,
+  filter: Filter | undefined,
+  allowed: (value: string) => boolean = () => true
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  const values = filter.values.filter(allowed);
+  if (!values.length) return undefined;
+  return filter.operator === "in"
+    ? inArray(column as AnyPgColumn, values)
+    : notInArray(column as AnyPgColumn, values);
+}
+
+/** Alokasi Fleet: yes / no over the flag, both listed meaning no narrowing. */
+function fleetWhere(
+  table: NamedCatalogue,
+  filter: Filter | undefined
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  const listed = filter.values.filter(isFleetFlag);
+  if (!listed.length) return undefined;
+  const wanted = new Set(listed.map((flag) => flag === "yes"));
+  const keep = [true, false].filter((flag) =>
+    filter.operator === "in" ? wanted.has(flag) : !wanted.has(flag)
+  );
+  if (keep.length === 2) return undefined;
+  const column = (table as unknown as { fleetAllocation: AnyPgColumn })
+    .fleetAllocation;
+  return keep.length ? eq(column, keep[0]!) : sql`false`;
+}
+
+/** What the filters of `GET /v1/master/:kind` read, by query parameter. */
+export type CatalogueQuery = {
+  q?: string;
+  status?: string;
+  description?: string;
+  company?: string;
+  department?: string;
+  fleet?: string;
+  unitKind?: string;
+};
+
+/**
+ * What the screen's search and filters mean: the one where clause the list,
+ * its count and the export share, so none of them can describe another set.
+ * Perusahaan's search reaches its name and code; the others match their name,
+ * which is the code for Kelas Unit, SIMPER and Kode SIMPER. Each field applies
+ * only to the catalogue that declares it (`CATALOGUE_FILTER_SPECS`).
  */
 export function catalogueWhere(
   kind: MasterKind,
-  query: { q?: string; status?: string }
+  query: CatalogueQuery
 ): SQL | undefined {
   const config = KIND_TABLES[kind];
   const table = config.table;
   const needle = query.q?.trim();
   const pattern = needle ? literalPattern(needle) : "";
-  const filters = parseFilters(CATALOGUE_FILTER_SPEC, (name) =>
-    name === "status" ? query.status : undefined
-  );
+  const spec = CATALOGUE_FILTER_SPECS[kind];
+  const read = (name: string) =>
+    name in spec
+      ? (query as Record<string, string | undefined>)[name]
+      : undefined;
+  const filters = parseFilters(CATALOGUE_FILTER_SPEC, read);
+  const column = (name: string) =>
+    (table as unknown as Record<string, AnyPgColumn>)[name]!;
   return and(
     statusWhere(table, filters.status),
+    textWhere(column("description"), filters.description),
+    // Departemen's company is its own column; Jabatan's is its department's.
+    kind === "departemen"
+      ? choiceWhere(column("companyId"), filters.company, isUuid)
+      : kind === "jabatan"
+        ? companyOfDepartment(column("departmentId"), filters.company)
+        : undefined,
+    kind === "jabatan"
+      ? choiceWhere(column("departmentId"), filters.department, isUuid)
+      : undefined,
+    kind === "jabatan" ? fleetWhere(table, filters.fleet) : undefined,
+    kind === "jenis-unit"
+      ? choiceWhere(column("kind"), filters.unitKind, isUnitKind)
+      : undefined,
     needle
       ? config.hasCode
         ? or(
@@ -667,10 +755,27 @@ export function catalogueWhere(
   );
 }
 
+/** A position's department is in (or out of) the listed companies. */
+function companyOfDepartment(
+  departmentId: AnyPgColumn,
+  filter: Filter | undefined
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  const values = filter.values.filter(isUuid);
+  if (!values.length) return undefined;
+  const inCompanies = db
+    .select({ id: schema.departments.id })
+    .from(schema.departments)
+    .where(inArray(schema.departments.companyId, values));
+  return filter.operator === "in"
+    ? inArray(departmentId, inCompanies)
+    : notInArray(departmentId, inCompanies);
+}
+
 /** A page of a catalogue, with the parents' names its table shows. */
 export async function cataloguePage(
   kind: MasterKind,
-  query: { q?: string; status?: string; page?: number; pageSize?: number }
+  query: CatalogueQuery & { page?: number; pageSize?: number }
 ) {
   const config = KIND_TABLES[kind];
   const page = query.page ?? 1;
