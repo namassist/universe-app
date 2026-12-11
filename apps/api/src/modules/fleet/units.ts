@@ -13,10 +13,35 @@
  * against, so it costs one query and buys a usable error.
  */
 
-import { and, asc, eq, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  not,
+  notInArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 
-import type { EffectivePermissions, PendingMaster } from "@universe/contracts";
+import {
+  UNIT_DEFAULT_PAGE_SIZE,
+  UNIT_FILTER_SPEC,
+  isUnitActivity,
+  isUnitFtw,
+  parseFilters,
+  type EffectivePermissions,
+  type Filter,
+  type PendingMaster,
+} from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import {
@@ -45,14 +70,14 @@ import {
   MasterImportPreviewSchema,
   MasterImportResultSchema,
   UnitBulkDeleteResultSchema,
+  UnitOptionSchema,
+  UnitPageSchema,
   UnitSchema,
 } from "../../libs/schemas";
+import { literalExact, literalPattern } from "../../libs/like";
 
 /** The type name a bus schedule requires of its unit (design D6). */
 const BUS_TYPE_NAME = "BUS";
-
-/** `departmentId=none` — the units no department owns. Exported for the client. */
-export const UNASSIGNED = "none";
 
 /* Aliased so six joins onto six different catalogues stay readable. */
 const cls = schema.unitClasses;
@@ -422,68 +447,192 @@ const DELETE_BLOCKED_UNKNOWN = {
 const deleteBlockedBy = (error: unknown) =>
   DELETE_BLOCKED[foreignKeyConstraint(error) ?? ""] ?? DELETE_BLOCKED_UNKNOWN;
 
+/* ----------------------------------------------------- search and filters */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A text filter as a where clause on `column`: case-insensitive, literal. */
+function textWhere(column: PgColumn, filter: Filter | undefined) {
+  if (filter?.type !== "text") return undefined;
+  switch (filter.operator) {
+    case "contains":
+      return ilike(column, literalPattern(filter.value));
+    case "notcontains":
+      return not(ilike(column, literalPattern(filter.value)));
+    case "eq":
+      return ilike(column, literalExact(filter.value));
+  }
+}
+
+/**
+ * A choice filter as any of / none of `column`. Values `valid` refuses are
+ * dropped and a filter left with none is ignored, like any malformed one, so a
+ * mistyped id never reaches a uuid cast. On a `nullable` column `empty` and
+ * `notempty` read the null, and `notin` keeps the rows that hold nothing.
+ */
+function choiceWhere(
+  column: PgColumn,
+  filter: Filter | undefined,
+  valid: (value: string) => boolean,
+  nullable = false
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  if (filter.operator === "empty") return isNull(column);
+  if (filter.operator === "notempty") return isNotNull(column);
+  const values = filter.values.filter(valid);
+  if (!values.length) return undefined;
+  if (filter.operator === "in") return inArray(column, values);
+  return nullable
+    ? or(isNull(column), notInArray(column, values))
+    : notInArray(column, values);
+}
+
+/**
+ * A two-valued choice over a boolean column. Listing both values means no
+ * narrowing; `notin` of one is the other.
+ */
+function flagWhere<V extends string>(
+  column: PgColumn,
+  filter: Filter | undefined,
+  valid: (value: string) => value is V,
+  isTrue: (value: V) => boolean
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  const listed = filter.values.filter(valid);
+  if (!listed.length) return undefined;
+  const wanted = new Set(listed.map(isTrue));
+  const keep = [true, false].filter((flag) =>
+    filter.operator === "in" ? wanted.has(flag) : !wanted.has(flag)
+  );
+  if (keep.length === 2) return undefined;
+  return keep.length ? eq(column, keep[0]!) : sql`false`;
+}
+
+/** What narrows the register: the search and the filters, never the paging. */
+const registerQuery = {
+  q: t.Optional(t.String()),
+  // `operator.value` filters (ADR-0013): see `UNIT_FILTER_SPEC`.
+  class: t.Optional(t.String()),
+  type: t.Optional(t.String()),
+  model: t.Optional(t.String()),
+  brand: t.Optional(t.String()),
+  simperCode: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  status: t.Optional(t.String()),
+  ftw: t.Optional(t.String()),
+  engineBrand: t.Optional(t.String()),
+  description: t.Optional(t.String()),
+};
+const RegisterQuerySchema = t.Object(registerQuery);
+
+/**
+ * The register's where clause: the one place the list, its count and the
+ * export decide which units a search and filters mean. The search reaches the
+ * unit code and the serial only; the rest are filters.
+ */
+function registerWhere(query: typeof RegisterQuerySchema.static) {
+  const needle = query.q?.trim();
+  const pattern = needle ? literalPattern(needle) : "";
+  const filters = parseFilters(
+    UNIT_FILTER_SPEC,
+    (name) => (query as Record<string, string | undefined>)[name]
+  );
+  const u = schema.units;
+  const isUuid = (v: string) => UUID.test(v);
+  return and(
+    choiceWhere(u.classId, filters.class, isUuid),
+    choiceWhere(u.typeId, filters.type, isUuid),
+    choiceWhere(u.modelId, filters.model, isUuid),
+    choiceWhere(u.brandId, filters.brand, isUuid),
+    choiceWhere(u.simperCodeId, filters.simperCode, isUuid, true),
+    choiceWhere(u.departmentId, filters.department, isUuid, true),
+    flagWhere(u.active, filters.status, isUnitActivity, (v) => v === "active"),
+    flagWhere(u.ftw, filters.ftw, isUnitFtw, (v) => v === "yes"),
+    textWhere(u.engineBrand, filters.engineBrand),
+    textWhere(u.description, filters.description),
+    needle ? or(ilike(u.code, pattern), ilike(u.serial, pattern)) : undefined
+  );
+}
+
 export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
   .use(requireAuth)
+
+  /* The selection list is declared before /:code so "options" is never parsed
+     as a unit code. */
+  .get(
+    "/options",
+    async () => {
+      return db
+        .select({
+          id: schema.units.id,
+          code: schema.units.code,
+          typeName: typ.name,
+          modelName: mdl.name,
+          brandName: brd.name,
+        })
+        .from(schema.units)
+        .innerJoin(typ, eq(typ.id, schema.units.typeId))
+        .innerJoin(mdl, eq(mdl.id, schema.units.modelId))
+        .innerJoin(brd, eq(brd.id, schema.units.brandId))
+        .where(eq(schema.units.active, true))
+        .orderBy(asc(schema.units.code));
+    },
+    {
+      auth: { menu: "database-unit", mode: "view" },
+      response: {
+        200: t.Array(UnitOptionSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Every active unit, slim, for the pickers (not paged)",
+      },
+    }
+  )
 
   .get(
     "/",
     async ({ query }) => {
-      const needle = query.q?.trim();
-      const filters = [
-        // `none` rather than a uuid asks for the units no department owns —
-        // company-wide assets, which are a category to filter for and not an
-        // absence. No uuid can collide with the literal.
-        query.departmentId === undefined || query.departmentId === ""
-          ? undefined
-          : query.departmentId === UNASSIGNED
-            ? isNull(schema.units.departmentId)
-            : eq(schema.units.departmentId, query.departmentId),
-        query.active === undefined
-          ? undefined
-          : eq(schema.units.active, query.active),
-        query.ftw === undefined ? undefined : eq(schema.units.ftw, query.ftw),
-        // Searches the joined names as well as the unit's own columns, because
-        // that is what the operator sees in the table they are searching.
-        needle
-          ? or(
-              ilike(schema.units.code, `%${needle}%`),
-              ilike(schema.units.serial, `%${needle}%`),
-              ilike(schema.units.description, `%${needle}%`),
-              ilike(schema.units.engineBrand, `%${needle}%`),
-              ilike(mdl.name, `%${needle}%`),
-              ilike(brd.name, `%${needle}%`),
-              ilike(cls.name, `%${needle}%`),
-              ilike(typ.name, `%${needle}%`),
-              ilike(spc.name, `%${needle}%`),
-              ilike(dpt.name, `%${needle}%`)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? UNIT_DEFAULT_PAGE_SIZE;
+      const where = registerWhere(query);
 
-      const rows = await unitQuery()
-        .where(filters.length ? and(...filters) : undefined)
-        .orderBy(asc(schema.units.code));
-      return rows.map(toUnit);
+      const [rows, [totals]] = await Promise.all([
+        unitQuery()
+          .where(where)
+          // Inactive last, then the latest registry change. `id` keeps equal
+          // rows in a stable order, so pages never overlap.
+          .orderBy(
+            sql`(not ${schema.units.active})`,
+            desc(schema.units.updatedAt),
+            desc(schema.units.createdAt),
+            asc(schema.units.code),
+            asc(schema.units.id)
+          )
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db.select({ total: count() }).from(schema.units).where(where),
+      ]);
+      return {
+        rows: rows.map(toUnit),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "database-unit", mode: "view" },
-      /**
-       * No `classId` or `brandId`: `q` already matches both catalogue names,
-       * so a dedicated parameter for each was a second way to ask the same
-       * question — and one no caller was left using once the search covered it.
-       */
       query: t.Object({
-        q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
-        active: t.Optional(t.Boolean()),
-        ftw: t.Optional(t.Boolean()),
+        ...registerQuery,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
       response: {
-        200: t.Array(UnitSchema),
+        200: UnitPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List units with their resolved catalogue names" },
+      detail: { summary: "A page of the unit register" },
     }
   )
 
@@ -492,8 +641,11 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
 
   .get(
     "/export",
-    async ({ set }) => {
-      const rows = await unitQuery().orderBy(asc(schema.units.code));
+    async ({ query, set }) => {
+      // The list's where clause, so the sheet is the list without its paging.
+      const rows = await unitQuery()
+        .where(registerWhere(query))
+        .orderBy(asc(schema.units.code));
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
       set.headers["content-disposition"] =
@@ -504,10 +656,12 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
     },
     {
       auth: { menu: "database-unit", mode: "view" },
+      query: RegisterQuerySchema,
       // Described by hand: the body is a binary workbook, and a TypeBox
       // `response` schema would try to validate it as an object.
       detail: {
-        summary: "Export the unit registry as a spreadsheet",
+        summary:
+          "Export the units the register shows for this search and these filters, as a spreadsheet",
         responses: {
           200: {
             description:
@@ -643,11 +797,13 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
             if (!row.changed) continue;
             await tx
               .update(schema.units)
-              .set(values)
+              .set({ ...values, updatedAt: new Date() })
               .where(eq(schema.units.id, row.current.id));
             updated++;
           } else {
-            await tx.insert(schema.units).values(values);
+            await tx
+              .insert(schema.units)
+              .values({ ...values, updatedAt: new Date() });
             created++;
           }
         }
@@ -715,6 +871,7 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
             active: body.active ?? true,
             standby: body.standby ?? false,
             breakdown: body.breakdown ?? false,
+            updatedAt: new Date(),
           })
           .returning({ id: schema.units.id });
         const [row] = await unitQuery()
@@ -775,6 +932,9 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
         const [updated] = await db
           .update(schema.units)
           .set({
+            // Set here, never by the database: Unit Status and Fleet Setting
+            // write this table too and must not reorder the register.
+            updatedAt: new Date(),
             ...(body.code !== undefined
               ? { code: body.code.trim().toUpperCase() }
               : {}),
