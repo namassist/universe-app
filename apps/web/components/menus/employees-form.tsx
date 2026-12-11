@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Briefcase,
@@ -21,7 +21,6 @@ import {
 import {
   BLOOD_TYPES,
   EMPLOYEE_EMAIL_DOMAIN,
-  isEmployeeEmail,
   MCU_RESULTS,
   type BloodType,
   type EmployeeStatus,
@@ -29,6 +28,13 @@ import {
 } from "@universe/contracts";
 
 import { api, errorMessage } from "@/lib/api";
+import {
+  apiFieldErrors,
+  firstInvalidField,
+  validateFields,
+  type FieldErrors,
+  type FieldKey,
+} from "@/lib/employees-form-rules";
 import { fmt, useI18n } from "@/lib/i18n";
 import {
   employeeQueryOptions,
@@ -136,6 +142,18 @@ type Fields = {
   status: EmployeeStatus;
 };
 
+const REQUIRED_TEXT: Record<
+  FieldKey,
+  (t: ReturnType<typeof useI18n>["t"]) => string
+> = {
+  nama: (t) => t.errNama,
+  nik: (t) => t.errNik,
+  email: (t) => fmt(t.efEmailErr, { domain: EMPLOYEE_EMAIL_DOMAIN }),
+  companyId: (t) => t.errCompany,
+  departmentId: (t) => t.errDept,
+  positionId: (t) => t.errPos,
+};
+
 const EMPTY: Fields = {
   nama: "",
   nik: "",
@@ -159,6 +177,26 @@ const EMPTY: Fields = {
   emergency: "",
   status: "aktif",
 };
+
+/** Which error a form field's change clears. */
+const ERROR_KEY_OF: Partial<Record<keyof Fields, FieldKey>> = {
+  nama: "nama",
+  nik: "nik",
+  email: "email",
+  positionId: "positionId",
+};
+
+/** The id of each markable field's control, to focus the first wrong one. */
+const CONTROL_ID: Record<FieldKey, string> = {
+  nama: "ef-nama",
+  nik: "ef-nik",
+  email: "ef-email",
+  companyId: "ef-comp",
+  departmentId: "ef-dept",
+  positionId: "ef-pos",
+};
+
+type SaveBody = Omit<Parameters<typeof api.v1.employees.post>[0], "nik">;
 
 /** `""` on the wire is `null` — "no mess", "no permit", "no date". */
 const orNull = (value: string) => (value.trim() ? value.trim() : null);
@@ -288,12 +326,7 @@ function EmployeeFields({
   /** Object URL of the cropped square, so the avatar shows what will be sent. */
   const [preview, setPreview] = React.useState<string | null>(null);
   const [dragging, setDragging] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
-  const [errors, setErrors] = React.useState<{
-    nama?: boolean;
-    nik?: boolean;
-    email?: boolean;
-  }>({});
+  const [errors, setErrors] = React.useState<FieldErrors>({});
   const [dirtyDlg, setDirtyDlg] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
 
@@ -306,9 +339,32 @@ function EmployeeFields({
     [preview]
   );
 
+  /** A field's error goes away when that field changes. */
+  function clearErrors(...keys: FieldKey[]) {
+    setErrors((prev) => {
+      if (!keys.some((k) => prev[k] !== undefined)) return prev;
+      const next = { ...prev };
+      for (const k of keys) delete next[k];
+      return next;
+    });
+  }
+
   function up<K extends keyof Fields>(key: K, value: Fields[K]) {
     setF((prev) => ({ ...prev, [key]: value }));
     setDirty(true);
+    const errorKey = ERROR_KEY_OF[key];
+    if (errorKey) clearErrors(errorKey);
+  }
+
+  /** The text shown under a field for its error, when it has one. */
+  function errorText(key: FieldKey): string | undefined {
+    const error = errors[key];
+    if (error === undefined) return undefined;
+    if (typeof error === "object") return error.message;
+    if (error === "taken") return t.efNikTaken;
+    if (error === "email")
+      return fmt(t.efEmailErr, { domain: EMPLOYEE_EMAIL_DOMAIN });
+    return REQUIRED_TEXT[key](t);
   }
 
   /* ------------------------------------------------- the organisation chain */
@@ -376,10 +432,12 @@ function EmployeeFields({
       positionId: "",
     }));
     setDirty(true);
+    clearErrors("companyId", "departmentId", "positionId");
   }
   function pickDepartment(departmentId: string) {
     setF((prev) => ({ ...prev, departmentId, positionId: "" }));
     setDirty(true);
+    clearErrors("departmentId", "positionId");
   }
 
   function toggleSkill(id: string) {
@@ -475,22 +533,48 @@ function EmployeeFields({
     return true;
   }
 
+  /**
+   * One request, and never a thrown one. A request that never reaches the API
+   * (offline, DNS, a dropped connection) rejects inside Eden; letting that
+   * escape would leave `isPending` to the mutation's own error path, so it is
+   * folded into the same `error` the API's refusals use. The button always
+   * re-enables and nothing typed is lost.
+   */
+  const save = useMutation({
+    // TanStack pauses a mutation while the browser reports offline, which
+    // would leave the button on "Menyimpan…" until the connection returns;
+    // the request is made regardless so its failure is reported at once.
+    networkMode: "always",
+    mutationFn: async (input: { body: SaveBody; nik: string | undefined }) => {
+      try {
+        return input.nik
+          ? await api.v1.employees({ nik: input.nik }).patch(input.body)
+          : await api.v1.employees.post({
+              ...input.body,
+              nik: f.nik.trim(),
+            });
+      } catch (thrown) {
+        return { data: null, error: thrown };
+      }
+    },
+  });
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (save.isPending) return;
     const email = f.email.trim();
-    const errs = {
-      nama: !f.nama.trim(),
-      nik: !f.nik.trim(),
-      // Optional, but only ever a company address; the API refuses the rest.
-      email: email !== "" && !isEmployeeEmail(email),
-    };
-    setErrors(errs);
-    if (errs.nama || errs.nik || errs.email) {
-      pushToast("error", t.toastFormErrT, t.toastFormErrD);
-      return;
-    }
-    if (!effCompanyId || !f.positionId || !effDepartmentId) {
-      pushToast("error", t.toastFormErrT, t.efRefRequired);
+    const found = validateFields(
+      { ...f, email },
+      {
+        isNew: !nik,
+        scoped,
+        effective: { companyId: effCompanyId, departmentId: effDepartmentId },
+      }
+    );
+    setErrors(found);
+    const first = firstInvalidField(found);
+    if (first) {
+      focusField(first);
       return;
     }
 
@@ -522,24 +606,26 @@ function EmployeeFields({
       skillIds,
     };
 
-    setSaving(true);
-    const result = nik
-      ? await api.v1.employees({ nik }).patch(body)
-      : await api.v1.employees.post({ ...body, nik: f.nik.trim() });
+    const result = await save.mutateAsync({ body, nik });
 
-    if (result.error) {
-      setSaving(false);
-      pushToast(
-        "error",
-        nik ? t.toastSaveT : t.toastAddT,
-        errorMessage(result.error, t.loginErr)
-      );
+    if (result.error || !result.data) {
+      const { fieldErrors, formError } = apiFieldErrors(result.error);
+      setErrors(fieldErrors);
+      const refused = firstInvalidField(fieldErrors);
+      if (refused) focusField(refused);
+      // A field's own message is on the field; only what belongs to no field
+      // is a toast.
+      if (formError)
+        pushToast(
+          "error",
+          nik ? t.toastSaveT : t.toastAddT,
+          formError.message ?? t.efNetworkErr
+        );
       return;
     }
 
     const savedNik = result.data.nik;
     await uploadPhoto(savedNik);
-    setSaving(false);
     setDirty(false);
 
     // The affected queries, not the route: a refresh would re-render the whole
@@ -554,6 +640,13 @@ function EmployeeFields({
       pushToast("success", t.toastAddT, `${name} — NIK ${savedNik}`);
       router.push(listHref);
     }
+  }
+
+  /** Focus the field and bring it into view. */
+  function focusField(key: FieldKey) {
+    const el = document.getElementById(CONTROL_ID[key]);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
   }
 
   /**
@@ -696,8 +789,8 @@ function EmployeeFields({
                   label={t.kFullName}
                   htmlFor="ef-nama"
                   required
-                  error={errors.nama}
-                  errorMessage={t.errNama}
+                  error={errors.nama !== undefined}
+                  errorMessage={errorText("nama")}
                 >
                   <Input
                     id="ef-nama"
@@ -710,8 +803,8 @@ function EmployeeFields({
                   htmlFor="ef-nik"
                   required
                   helper={t.helpNik}
-                  error={errors.nik}
-                  errorMessage={t.errNik}
+                  error={errors.nik !== undefined}
+                  errorMessage={errorText("nik")}
                 >
                   <Input
                     id="ef-nik"
@@ -725,10 +818,8 @@ function EmployeeFields({
                   label={t.cmEmail}
                   htmlFor="ef-email"
                   helper={fmt(t.efEmailHelp, { domain: EMPLOYEE_EMAIL_DOMAIN })}
-                  error={errors.email}
-                  errorMessage={fmt(t.efEmailErr, {
-                    domain: EMPLOYEE_EMAIL_DOMAIN,
-                  })}
+                  error={errors.email !== undefined}
+                  errorMessage={errorText("email")}
                 >
                   <Input
                     id="ef-email"
@@ -750,6 +841,8 @@ function EmployeeFields({
                   htmlFor="ef-comp"
                   required
                   helper={scoped ? t.efScopedPlacement : undefined}
+                  error={errors.companyId !== undefined}
+                  errorMessage={errorText("companyId")}
                 >
                   <Select
                     id="ef-comp"
@@ -776,6 +869,8 @@ function EmployeeFields({
                         ? undefined
                         : t.efPickCompanyFirst
                   }
+                  error={errors.departmentId !== undefined}
+                  errorMessage={errorText("departmentId")}
                 >
                   <Select
                     id="ef-dept"
@@ -799,6 +894,8 @@ function EmployeeFields({
                   htmlFor="ef-pos"
                   required
                   helper={effDepartmentId ? undefined : t.efPickDeptFirst}
+                  error={errors.positionId !== undefined}
+                  errorMessage={errorText("positionId")}
                 >
                   <Select
                     id="ef-pos"
@@ -1045,8 +1142,8 @@ function EmployeeFields({
             <Button type="button" variant="ghost" onClick={cancel}>
               {t.btnCancel}
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? t.efSaving : nik ? t.efSaveEdit : t.efSaveAdd}
+            <Button type="submit" disabled={save.isPending}>
+              {save.isPending ? t.efSaving : nik ? t.efSaveEdit : t.efSaveAdd}
             </Button>
           </div>
         </div>
