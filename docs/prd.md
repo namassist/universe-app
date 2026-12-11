@@ -3982,7 +3982,7 @@ filters match.
 Status is any of / none of Aktif and Nonaktif (`status=in.active`). Deskripsi
 is text: contains / does not contain / equals. Perusahaan, Departemen and Jenis
 Alat are any of / none of (`company`, `department`, `unitKind`). Alokasi Fleet
-is Masuk / Tidak (`fleet=in.yes`). Jabatan's Perusahaan is reached through the
+is Ya / Tidak (`fleet=in.yes`). Jabatan's Perusahaan is reached through the
 position's department and sits under Lainnya because the table shows no
 company column; Jabatan's Departemen choices narrow to the Perusahaan filtered
 on.

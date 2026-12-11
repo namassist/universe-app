@@ -511,7 +511,7 @@ export const id = {
   mdDesc: "Deskripsi",
   mdCode: "Kode",
   mdFleet: "Alokasi Fleet",
-  mdFleetYes: "Masuk",
+  mdFleetYes: "Ya",
   mdFleetNo: "Tidak",
   mdFleetHint: "Posisi ini masuk ke alokasi fleet",
   mdUnitKind: "Jenis Alat",
