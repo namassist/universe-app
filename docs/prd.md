@@ -2285,6 +2285,15 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   shows "NIK sudah terdaftar" on NIK, and the rest of the form is kept. What
   belongs to no field is a toast: an issue on a field the form does not render,
   403, 5xx and a request that never reached the API.
+- **The NIK is checked when its field loses focus (ADR-0014, owner
+  2026-12-11), add only.** If its trimmed value is non-empty and differs from
+  the last one checked, the form asks `GET /v1/employees/nik-availability?nik=`
+  and a taken answer puts "NIK sudah terdaftar" on the field, with no link to
+  the record. The route needs `employees: manage` (view-only 403, no session
+  401), trims the NIK, ignores the caller's department scope and answers only
+  `{ taken: boolean }`. Editing the NIK aborts a check in flight and clears the
+  error. The check never blocks Save and a failed check shows nothing: the
+  create's 409 stays the authority.
 - **The save never gets stuck:** the button is disabled and reads "Menyimpan…"
   only while the request runs. A network failure is caught, shows the toast,
   re-enables the button and keeps everything typed.

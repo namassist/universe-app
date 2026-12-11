@@ -329,6 +329,9 @@ function EmployeeFields({
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [dirtyDlg, setDirtyDlg] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  /** The NIK last sent to the availability check, and the check in flight. */
+  const checkedNik = React.useRef("");
+  const nikCheck = React.useRef<AbortController | null>(null);
 
   /* Object URLs are held by the document until revoked, so leaving the form
      mid-edit would otherwise keep every staged crop alive for the session. */
@@ -354,6 +357,34 @@ function EmployeeFields({
     setDirty(true);
     const errorKey = ERROR_KEY_OF[key];
     if (errorKey) clearErrors(errorKey);
+    if (key === "nik") {
+      nikCheck.current?.abort();
+      checkedNik.current = "";
+    }
+  }
+
+  /**
+   * Asks whether the NIK is taken in any department (ADR-0014) once its field
+   * loses focus. Advisory only: a failed or aborted check shows nothing, and
+   * the create's 409 stays the authority. Not a mutation, so it is never
+   * paused while the browser reports offline.
+   */
+  async function checkNik() {
+    const value = f.nik.trim();
+    if (nik || !value || value === checkedNik.current) return;
+    checkedNik.current = value;
+    const controller = new AbortController();
+    nikCheck.current = controller;
+    try {
+      const { data } = await api.v1.employees["nik-availability"].get({
+        query: { nik: value },
+        fetch: { signal: controller.signal },
+      });
+      if (!controller.signal.aborted && data?.taken)
+        setErrors((prev) => ({ ...prev, nik: "taken" }));
+    } catch {
+      // Nothing to show: the form still saves, and the save reports a duplicate.
+    }
   }
 
   /** The text shown under a field for its error, when it has one. */
@@ -812,6 +843,7 @@ function EmployeeFields({
                     value={f.nik}
                     disabled={!!nik}
                     onChange={(e) => up("nik", e.target.value)}
+                    onBlur={() => void checkNik()}
                   />
                 </Field>
                 <Field

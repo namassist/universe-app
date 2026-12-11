@@ -1007,6 +1007,45 @@ export const employeesRoutes = new Elysia({
     }
   )
 
+  /**
+   * Whether a NIK is already registered, in any department (ADR-0014).
+   *
+   * Deliberately not scoped: a NIK is unique across every company, and the
+   * create answers 409 for one held elsewhere anyway. Only the boolean leaves
+   * here. Declared before /:nik so "nik-availability" is never read as a NIK.
+   */
+  .get(
+    "/nik-availability",
+    async ({ query, status }) => {
+      const nik = query.nik.trim();
+      if (!nik)
+        return status(
+          422,
+          validationError({ field: "nik", message: "NIK tidak boleh kosong" })
+        );
+      const [row] = await db
+        .select({ id: emp.id })
+        .from(emp)
+        .where(eq(emp.nik, nik))
+        .limit(1);
+      return { taken: Boolean(row) };
+    },
+    {
+      auth: { menu: "employees", mode: "manage" },
+      query: t.Object({ nik: t.String({ maxLength: 64 }) }),
+      response: {
+        200: t.Object({ taken: t.Boolean() }),
+        401: ErrorSchema,
+        403: ErrorSchema,
+        422: ValidationIssuesSchema,
+      },
+      detail: {
+        summary:
+          "Whether a NIK is already registered in any department; answers only a boolean",
+      },
+    }
+  )
+
   /** The blank template, distinct from the export above. */
   .get(
     "/import/template",
