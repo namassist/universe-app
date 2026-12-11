@@ -3932,7 +3932,6 @@ own file (`master-dialog.tsx`); the screen only opens it.
   parent is disabled on edit. A `dept`-scoped Admin is offered only their own
   department on Jabatan, as before.
 - **No "Save and add another"**: catalogues are filled in bulk through import.
-  ||||||| 9539063
 
 ## Catalogues — list standards
 
