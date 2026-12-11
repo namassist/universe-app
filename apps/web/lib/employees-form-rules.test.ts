@@ -4,6 +4,7 @@ import {
   addEmployeeHref,
   apiFieldErrors,
   firstInvalidField,
+  pickerOptions,
   safeReturnTo,
   validateFields,
   type FormValues,
@@ -177,6 +178,38 @@ describe("firstInvalidField", () => {
 
   test("no errors, no field", () => {
     expect(firstInvalidField({})).toBeNull();
+  });
+});
+
+describe("pickerOptions", () => {
+  const active = [
+    { id: "a", name: "Alpha" },
+    { id: "b", name: "Beta" },
+  ];
+
+  test("offers the active entries as value/label pairs", () => {
+    expect(pickerOptions(active).options).toEqual([
+      { value: "a", label: "Alpha" },
+      { value: "b", label: "Beta" },
+    ]);
+  });
+
+  test("labels an active choice from the list", () => {
+    expect(
+      pickerOptions(active, "b", { id: "b", name: "Old" }).valueLabel
+    ).toBe("Beta");
+  });
+
+  test("a retired entry the record holds keeps its name but is not offered", () => {
+    const r = pickerOptions(active, "gone", { id: "gone", name: "Retired" });
+    expect(r.valueLabel).toBe("Retired");
+    expect(r.options.map((o) => o.value)).toEqual(["a", "b"]);
+  });
+
+  test("a held name is not applied to a different choice", () => {
+    expect(
+      pickerOptions(active, "z", { id: "gone", name: "Retired" }).valueLabel
+    ).toBeUndefined();
   });
 });
 

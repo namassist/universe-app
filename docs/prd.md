@@ -2310,6 +2310,23 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   post-save navigation. In-app navigation (sidebar, browser Back) is not
   intercepted.
 
+### The add and edit form finds Department, Position, SIMPER category and Mess by typing
+
+- **Searchable pickers:** Department, Position, SIMPER category and Mess use
+  the design system's searchable select in its local-options mode: typing
+  narrows the list by substring, and no request is made. Company is a handful
+  of entries and stays a native select. Keyboard selection works (arrows,
+  Enter, Escape).
+- **The chain rules are unchanged:** Departments are those of the chosen
+  Company and Positions those of the chosen Department; changing a parent
+  clears its children; a child is disabled with a hint until its parent is
+  chosen; a department-scoped caller's Company and Department stay read-only.
+- **Retired entries:** an entry the record already holds but that is no longer
+  active still shows as the control's label, and is not offered for new
+  choices.
+- **Field errors** (above) work on the pickers: a missing Position is marked on
+  the picker, focused on Save, and cleared when it changes.
+
 ### The register filters with field pills (ADR-0013, owner 2026-12-10)
 
 - **Toolbar:** the panel has no list title of its own. Its first row holds the
@@ -2406,6 +2423,19 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   same function as the list (`registerWhere`), so a filter added to the list is
   exported with no further work. The Export button sends the screen's search and
   filters, never the page. With nothing applied it writes the whole scope.
+
+### The add and edit employee pages open ready (owner, 2026-12-11)
+
+- The add and edit pages arrive with the six active catalogues (companies,
+  departments, positions, messes, SIMPER categories, SIMPER codes) already
+  loaded, plus the edited employee's record on edit and, for a
+  department-scoped session, the caller's own record, so Company and Department
+  are filled on first paint. No skeleton, no second wait for the dropdowns; an
+  unknown NIK on edit still shows the not-found state.
+- Selection lists (active-only catalogues) are reused for 10 minutes. A change
+  made in the master screen or master import in the same browser shows in the
+  form at once (those invalidate the lists); another admin's change appears
+  within 10 minutes or when the form is opened again.
 
 ### The register reads most recently edited first (owner, 2026-12-02)
 

@@ -99,6 +99,16 @@ nowhere.
   carries its own `__NA` marker), not
   `router.replace`, which would re-run the server prefetch on every change; the
   search is debounced 250 ms before it reaches the URL.
+- The add and edit employee pages open with their data loaded. Their routes
+  (`employees/new`, `employees/[nik]/edit`) are async server components;
+  `lib/employee-form-prefetch.ts` prefetches the six active catalogues, the
+  edited employee's record and, for a department-scoped session, the caller's
+  own record, through the form's own query options with `serverApi()` (so
+  `masterQueryOptions` and `employeeQueryOptions` take the client). A failed
+  prefetch is not rethrown: the form's query runs and the edit page keeps its
+  not-found state for an unknown NIK. No loading skeleton. Active-only catalogue
+  queries have a 10-minute `staleTime` (`CATALOGUE_STALE_TIME` in
+  `lib/queries/master.ts`); the all-rows variant keeps the global 30 s.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
   with each endpoint's declared fields beside it (`employee-filters.ts`); the

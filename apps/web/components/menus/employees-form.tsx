@@ -31,6 +31,7 @@ import { api, errorMessage } from "@/lib/api";
 import {
   apiFieldErrors,
   firstInvalidField,
+  pickerOptions,
   validateFields,
   type FieldErrors,
   type FieldKey,
@@ -52,6 +53,7 @@ import {
   type CropSource,
 } from "@/components/menus/employee-photo-crop";
 import { useRole } from "@/components/providers/role-context";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -901,19 +903,16 @@ function EmployeeFields({
                   error={errors.departmentId !== undefined}
                   errorMessage={errorText("departmentId")}
                 >
-                  <Select
+                  <AsyncSelect
                     id="ef-dept"
                     value={effDepartmentId}
+                    {...pickerOptions(departmentOptions, effDepartmentId, {
+                      id: record?.departmentId ?? "",
+                      name: record?.departmentName ?? "",
+                    })}
                     disabled={scoped || !effCompanyId}
-                    onChange={(e) => pickDepartment(e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {departmentOptions.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(o) => pickDepartment(o?.value ?? "")}
+                  />
                 </Field>
                 {/* Was a free `<Input>`, and its value is used to group and
                   filter — which is exactly what made two spellings of the same
@@ -926,19 +925,16 @@ function EmployeeFields({
                   error={errors.positionId !== undefined}
                   errorMessage={errorText("positionId")}
                 >
-                  <Select
+                  <AsyncSelect
                     id="ef-pos"
                     value={f.positionId}
+                    {...pickerOptions(positionOptions, f.positionId, {
+                      id: record?.positionId ?? "",
+                      name: record?.positionName ?? "",
+                    })}
                     disabled={!effDepartmentId}
-                    onChange={(e) => up("positionId", e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {positionOptions.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(o) => up("positionId", o?.value ?? "")}
+                  />
                 </Field>
                 <Field label={t.kJoin} htmlFor="ef-join">
                   <Input
@@ -976,21 +972,23 @@ function EmployeeFields({
             </SectionTitle>
             <FormGrid>
               <Field label={t.kSimperCat} htmlFor="ef-simkat">
-                <Select
+                <AsyncSelect
                   id="ef-simkat"
                   value={f.simperTypeId}
-                  onChange={(e) => up("simperTypeId", e.target.value)}
-                >
-                  <option value="">—</option>
-                  {/* Permit type — whether this person may operate at all. A
-                      different catalogue from the qualification codes below
-                      (design D4). */}
-                  {(simperTypes.data ?? []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} — {recordDescription(s)}
-                    </option>
-                  ))}
-                </Select>
+                  {...pickerOptions(
+                    (simperTypes.data ?? []).map((s) => ({
+                      id: s.id,
+                      name: `${s.name} — ${recordDescription(s)}`,
+                    })),
+                    f.simperTypeId,
+                    {
+                      id: record?.simperTypeId ?? "",
+                      name: record?.simperTypeName ?? "",
+                    }
+                  )}
+                  clearLabel="—"
+                  onChange={(o) => up("simperTypeId", o?.value ?? "")}
+                />
               </Field>
               <Field label={t.kSimperNo} htmlFor="ef-simno">
                 <Input
@@ -1108,18 +1106,17 @@ function EmployeeFields({
             </SectionTitle>
             <FormGrid>
               <Field label={t.cmMess} htmlFor="ef-mess">
-                <Select
+                <AsyncSelect
                   id="ef-mess"
                   value={f.messId}
-                  onChange={(e) => up("messId", e.target.value)}
-                >
-                  <option value="">{t.optNoMess}</option>
-                  {(messes.data ?? []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </Select>
+                  {...pickerOptions(messes.data ?? [], f.messId, {
+                    id: record?.messId ?? "",
+                    name: record?.messName ?? "",
+                  })}
+                  placeholder={t.optNoMess}
+                  clearLabel={t.optNoMess}
+                  onChange={(o) => up("messId", o?.value ?? "")}
+                />
               </Field>
               {/* Free text, deliberately (design D5): a block has no attributes
                   and participates in no matching, so validating it would cost a
