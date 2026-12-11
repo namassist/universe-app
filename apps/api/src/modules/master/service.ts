@@ -5,7 +5,7 @@
  * `import.ts`.
  */
 
-import { asc, eq, sql } from "drizzle-orm";
+import { asc, eq, inArray, sql } from "drizzle-orm";
 import { t } from "elysia";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
@@ -16,6 +16,7 @@ import {
   type EffectivePermissions,
   type MasterKind,
   type MenuSlug,
+  type SessionPrincipal,
   type UnitKind,
 } from "@universe/contracts";
 import { db, schema, type NamedCatalogue } from "../../db/index";
@@ -27,6 +28,7 @@ import {
   type CatalogueShape,
 } from "./import";
 import { MasterRecordSchema } from "../../libs/schemas";
+import { departmentIdOfNik } from "../auth/service";
 export const MENU_OF_KIND: Record<MasterKind, MenuSlug> = {
   "jenis-unit": "jenis-unit",
   "model-unit": "model-unit",
@@ -334,6 +336,50 @@ export async function parentExists(
     .where(eq(parent.table.id, id))
     .limit(1);
   return Boolean(row);
+}
+
+/**
+ * Department scope on the one catalogue that is a department's own: `jabatan`.
+ *
+ * Reads of every catalogue stay unscoped (names are not sensitive and the
+ * employee form needs them), but a `dept`-scoped caller holding `manage` on
+ * `jabatan` may only write positions of the department their NIK belongs to.
+ * Returns the refusal to send, or `null` when every department named is the
+ * caller's own (or the caller's scope is `all`, or the kind is not `jabatan`).
+ * A 403 rather than a 404 or a silent swap: the caller is told the write is
+ * not theirs to make.
+ */
+export async function positionScopeRefusal(
+  kind: MasterKind,
+  principal: SessionPrincipal,
+  departmentIds: (string | null | undefined)[]
+): Promise<{ code: string; message: string } | null> {
+  if (kind !== "jabatan") return null;
+  if (principal.kind !== "user")
+    return { code: "forbidden", message: "Akses ditolak" };
+  if (principal.scope === "all") return null;
+
+  const own = principal.nik ? await departmentIdOfNik(principal.nik) : null;
+  if (!own)
+    return {
+      code: "forbidden",
+      message: "Departemen akun ini tidak bisa ditentukan dari NIK-nya",
+    };
+  if (departmentIds.every((id) => id === own)) return null;
+  return {
+    code: "forbidden",
+    message: "Jabatan hanya bisa diubah untuk departemen sendiri",
+  };
+}
+
+/** The department each of these positions belongs to (absent ids omitted). */
+export async function positionDepartments(ids: string[]): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .select({ d: schema.positions.departmentId })
+    .from(schema.positions)
+    .where(inArray(schema.positions.id, ids));
+  return rows.map((r) => r.d);
 }
 
 /** `manage` satisfies `view`; `view` never satisfies `manage`. */

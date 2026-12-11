@@ -49,6 +49,8 @@ import {
   holds,
   catalogueRows,
   previewCatalogue,
+  positionDepartments,
+  positionScopeRefusal,
 } from "./service";
 
 const forbidden = (kind: MasterKind) => ({
@@ -105,9 +107,13 @@ export const masterRoutes = new Elysia({
 
   .post(
     "/:kind",
-    async ({ params, body, permissions, status }) => {
+    async ({ params, body, permissions, principal, status }) => {
       if (!holds(permissions, params.kind, "manage"))
         return status(403, forbidden(params.kind));
+      const refusal = await positionScopeRefusal(params.kind, principal, [
+        body.departmentId,
+      ]);
+      if (refusal) return status(403, refusal);
 
       const config = KIND_TABLES[params.kind];
       const name = body.name.trim();
@@ -278,11 +284,17 @@ export const masterRoutes = new Elysia({
 
   .post(
     "/:kind/import/preview",
-    async ({ params, body, permissions, status }) => {
+    async ({ params, body, permissions, principal, status }) => {
       if (!holds(permissions, params.kind, "manage"))
         return status(403, forbidden(params.kind));
       const result = await previewCatalogue(params.kind, body.file);
       if ("code" in result) return status(422, result);
+      const refusal = await positionScopeRefusal(
+        params.kind,
+        principal,
+        result.accepted.map((row) => row.parsed.parentId)
+      );
+      if (refusal) return status(403, refusal);
       return result.preview;
     },
     {
@@ -303,7 +315,7 @@ export const masterRoutes = new Elysia({
 
   .post(
     "/:kind/import",
-    async ({ params, body, permissions, status }) => {
+    async ({ params, body, permissions, principal, status }) => {
       if (!holds(permissions, params.kind, "manage"))
         return status(403, forbidden(params.kind));
 
@@ -311,6 +323,14 @@ export const masterRoutes = new Elysia({
       // preview the caller saw is advisory, this parse is what gets written.
       const result = await previewCatalogue(params.kind, body.file);
       if ("code" in result) return status(422, result);
+      // Every row the file would write, checked before the first one is: a
+      // `dept` caller's sheet naming another department refuses the whole file.
+      const refusal = await positionScopeRefusal(
+        params.kind,
+        principal,
+        result.accepted.map((row) => row.parsed.parentId)
+      );
+      if (refusal) return status(403, refusal);
       if (result.preview.errorCount > 0)
         return status(422, {
           code: "validation_failed",
@@ -400,7 +420,7 @@ export const masterRoutes = new Elysia({
    */
   .post(
     "/:kind/bulk-delete",
-    async ({ params, body, permissions, status }) => {
+    async ({ params, body, permissions, principal, status }) => {
       if (!holds(permissions, params.kind, "manage"))
         return status(403, forbidden(params.kind));
 
@@ -408,6 +428,16 @@ export const masterRoutes = new Elysia({
       // Distinct, so a client that sends the same id twice cannot inflate the
       // count it gets back.
       const ids = [...new Set(body.ids)];
+      // One foreign id refuses the whole selection, before anything is deleted.
+      const refusal =
+        params.kind === "jabatan"
+          ? await positionScopeRefusal(
+              params.kind,
+              principal,
+              await positionDepartments(ids)
+            )
+          : null;
+      if (refusal) return status(403, refusal);
 
       const existing = (await db
         .select({ id: config.table.id, name: config.table.name })
@@ -466,9 +496,18 @@ export const masterRoutes = new Elysia({
 
   .patch(
     "/:kind/:id",
-    async ({ params, body, permissions, status }) => {
+    async ({ params, body, permissions, principal, status }) => {
       if (!holds(permissions, params.kind, "manage"))
         return status(403, forbidden(params.kind));
+      const refusal =
+        params.kind === "jabatan"
+          ? await positionScopeRefusal(
+              params.kind,
+              principal,
+              await positionDepartments([params.id])
+            )
+          : null;
+      if (refusal) return status(403, refusal);
 
       const config = KIND_TABLES[params.kind];
       const name = body.name?.trim();
@@ -554,9 +593,18 @@ export const masterRoutes = new Elysia({
 
   .delete(
     "/:kind/:id",
-    async ({ params, permissions, status }) => {
+    async ({ params, permissions, principal, status }) => {
       if (!holds(permissions, params.kind, "manage"))
         return status(403, forbidden(params.kind));
+      const refusal =
+        params.kind === "jabatan"
+          ? await positionScopeRefusal(
+              params.kind,
+              principal,
+              await positionDepartments([params.id])
+            )
+          : null;
+      if (refusal) return status(403, refusal);
 
       const config = KIND_TABLES[params.kind];
       try {

@@ -2064,7 +2064,9 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   reports narrow by the operator's department, Equipment No Operator by the
   unit's, and a unit with no department appears only site-wide. The department
   list comes from `GET /v1/reports/departments`, scoped the same way, because
-  admin and manajer hold no grant on the master catalogue.
+  manajer holds no grant on the master catalogue. Admin has held `view` on five
+  catalogues since 2026-12-11 (see "Admin and the master catalogues"), but the
+  report screen keeps using its own scoped list.
 - **The workbook is the template rebuilt in code** (owner, 2026-09-24), not the
   template files filled in: title across row 1, Date/Shift in B3:C4, header on
   row 6 in white on `#4E73DF`, rows from 7, header frozen, NIK written as text.
@@ -3886,3 +3888,24 @@ lists, manage changes).
 
 - None open. The route that answers the version check, the login throttle's
   limits, and the split-DNS setup are settled in the plan.
+
+## Admin and the master catalogues
+
+Owner decision, 2026-12-11. The add/edit employee form reads six catalogues
+(`GET /v1/master/:kind?active=true`), so the Admin role (scope `dept`) holds:
+
+- `view` on `perusahaan`, `departemen`, `mess`, `simper` and `kode-simper`.
+- `manage` on `jabatan` (Position), **within the caller's own department**.
+
+On every write of `jabatan` (create, edit, delete, bulk delete, catalogue
+import and its preview) a `dept`-scoped caller may only name positions of the
+department their NIK belongs to; anything else is a 403, never a silent swap,
+and a bulk delete or import naming one foreign department is refused whole. A
+position cannot be moved between departments by anyone (already the rule).
+Callers with scope `all` are unchanged, and reads of every catalogue stay
+unscoped: catalogue names are not sensitive. A `dept` account whose NIK has no
+employee record cannot write positions at all. Existing installations gain the
+grants through `db:bootstrap` (the new-slug mechanism, `ON CONFLICT DO NOTHING`,
+so a grant an administrator already edited is kept). The `jabatan` screen
+offers a scoped caller only their own department and only their own rows to
+edit or delete.
