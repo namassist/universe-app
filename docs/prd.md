@@ -2368,6 +2368,19 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   exported with no further work. The Export button sends the screen's search and
   filters, never the page. With nothing applied it writes the whole scope.
 
+### The add and edit employee pages open ready (owner, 2026-12-11)
+
+- The add and edit pages arrive with the six active catalogues (companies,
+  departments, positions, messes, SIMPER categories, SIMPER codes) already
+  loaded, plus the edited employee's record on edit and, for a
+  department-scoped session, the caller's own record, so Company and Department
+  are filled on first paint. No skeleton, no second wait for the dropdowns; an
+  unknown NIK on edit still shows the not-found state.
+- Selection lists (active-only catalogues) are reused for 10 minutes. A change
+  made in the master screen or master import in the same browser shows in the
+  form at once (those invalidate the lists); another admin's change appears
+  within 10 minutes or when the form is opened again.
+
 ### The register reads most recently edited first (owner, 2026-12-02)
 
 - **Order:** inactive (`nonaktif`) last, then `updated_at` descending, then

@@ -51,10 +51,10 @@ export const employeesQueryOptions = (
 
 export const employeeKey = (nik: string) => ["employee", nik] as const;
 
-export const employeeQueryOptions = (nik: string) =>
+export const employeeQueryOptions = (nik: string, client: ApiClient = api) =>
   queryOptions({
     queryKey: employeeKey(nik),
-    queryFn: () => unwrap(api.v1.employees({ nik }).get()),
+    queryFn: () => unwrap(client.v1.employees({ nik }).get()),
   });
 
 /** The full record, as the detail and the form read it. */
