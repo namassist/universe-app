@@ -1,25 +1,48 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 
-import { UNIT_KIND_LABELS, type MasterKind } from "@universe/contracts";
+import {
+  CATALOGUE_PAGE_SIZES,
+  draftRaw,
+  filterValueText,
+  parseFilter,
+  UNIT_KIND_LABELS,
+  type MasterKind,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
+import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { menuLabel, useI18n } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
+import { catalogueFilterFields } from "@/lib/master-filters";
+import {
+  catalogueListState,
+  type CataloguePageSize,
+  type CatalogueState,
+} from "@/lib/master-url-state";
 import { employeeQueryOptions } from "@/lib/queries/employees";
 import {
+  masterListQueryOptions,
   masterOptionsQueryOptions,
-  masterQueryOptions,
-  optionParentId,
   recordCode,
+  recordCompanyCode,
+  recordCompanyName,
+  recordDepartmentName,
   recordDescription,
   recordFleetAllocation,
   recordParentId,
   recordUnitKind,
+  type CatalogueQuery,
   type MasterRecord,
 } from "@/lib/queries/master";
 import { MasterDialog } from "@/components/menus/master-dialog";
@@ -34,18 +57,10 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
+import { Pagination } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -55,7 +70,23 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
+
+import {
+  afterBulkDelete,
+  EMPTY_SELECTION,
+  headerState,
+  removeEntry,
+  selectedIds,
+  selectedNames,
+  toggleEntry,
+  togglePage,
+  type Selection,
+} from "./master-selection";
+
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
 
 /**
  * The ten lookup catalogues, through one component and one route (design D3).
@@ -155,6 +186,12 @@ function colsFor(kind: MasterKind, t: ReturnType<typeof useI18n>["t"]): Col[] {
 /** Matches `maxItems` on the bulk-delete route; see the mutation for why. */
 const BULK_CHUNK = 200;
 
+/** A row's owner as the table writes it: the names carried on the paged row. */
+const parentText = (cat: MasterKind, row: MasterRecord): string =>
+  cat === "jabatan"
+    ? `${recordCompanyCode(row)} / ${recordDepartmentName(row)}`
+    : recordCompanyName(row);
+
 const valueOf = (row: MasterRecord, key: Col["key"]): string =>
   key === "name"
     ? row.name
@@ -203,20 +240,17 @@ export function MasterMenu({
   const parent = PARENT_OF_KIND[cat];
 
   /**
-   * The owner catalogue, for the two kinds that have one.
-   *
-   * Active-only, matching every other selection list: a retired company is not
-   * somewhere to file a new department. `enabled` rather than a conditional
-   * hook — the kind is a prop and could change under the same mounted
-   * component.
+   * The owner catalogue, for the two kinds that have one, as the add dialog's
+   * picker reads it: its selection list, active entries only, so a retired
+   * company is not somewhere to file a new department.
    */
   const parentQ = useQuery({
     ...masterOptionsQueryOptions(parent?.kind ?? "perusahaan"),
     enabled: Boolean(parent),
   });
-  /** The company's short code is not in the slim selection list, so the label reads the list. */
+  /** A department's company, for the picker's label (the options carry the name). */
   const companiesQ = useQuery({
-    ...masterQueryOptions("perusahaan"),
+    ...masterOptionsQueryOptions("perusahaan"),
     enabled: cat === "jabatan",
   });
 
@@ -226,42 +260,144 @@ export function MasterMenu({
       if (!row) return "—";
       if (cat !== "jabatan") return row.name;
       const company = (companiesQ.data ?? []).find(
-        (c) => c.id === optionParentId(row)
+        (c) => c.id === (row.companyId ?? "")
       );
-      return company ? `${recordCode(company)} / ${row.name}` : row.name;
+      return company ? `${company.name} / ${row.name}` : row.name;
     },
     [parentQ.data, companiesQ.data, cat]
   );
 
-  // The management list, not the selection list: inactive records belong here
-  // and nowhere a value is being chosen.
-  const listQ = useQuery(masterQueryOptions(cat));
-  const entries = React.useMemo(() => listQ.data ?? [], [listQ.data]);
+  // The URL is the one source of truth for what the screen shows. It is read
+  // through the same parser the route's prefetch uses, so both build the same
+  // query key.
+  const list = catalogueListState(cat);
+  const searchParams = useSearchParams();
+  const state = React.useMemo(
+    () => list.parse(searchParams),
+    [list, searchParams]
+  );
+  const { page, pageSize } = state;
+  const query = list.toFilters(state) as CatalogueQuery;
 
-  const [q, setQ] = React.useState("");
-  const [stF, setStF] = React.useState("");
+  /* Written with the native `history.replaceState`, which Next syncs into
+     `useSearchParams` without a server round trip; `router.replace` would
+     re-run the route's prefetch on every change. `replace`, not `push`: Back
+     leaves the screen, and coming back lands on the URL that holds the view. */
+  const update = React.useCallback(
+    (next: CatalogueState) => {
+      const qs = list.serialize(next);
+      // `null`, not `window.history.state`: Next's patched `replaceState`
+      // skips the sync into `useSearchParams` for a state carrying its own
+      // marker.
+      window.history.replaceState(
+        null,
+        "",
+        qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+      );
+    },
+    [list]
+  );
+
+  // The search box keeps what is typed; only the debounced value reaches the
+  // URL. `lastQ` tells our own write apart from Back or a link changing `q`.
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update, list]);
+
+  // The management list: inactive entries belong here and nowhere a value is
+  // being chosen. The previous page stays on screen while the next loads.
+  const listQ = useQuery({
+    ...masterListQueryOptions(cat, query),
+    placeholderData: keepPreviousData,
+  });
+  const rows = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
+  const total = listQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  // A page past the end (a stale link, or a delete that emptied the last page)
+  // lands on the new last page; until it does, the skeleton stands in for the
+  // empty state.
+  const pastEnd =
+    !!listQ.data && !listQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update, list]);
+
+  // The next page is fetched ahead of the click that asks for it.
+  React.useEffect(() => {
+    if (listQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      masterListQueryOptions(
+        cat,
+        list.toFilters(list.withPage(state, page + 1)) as CatalogueQuery
+      )
+    );
+  }, [queryClient, cat, list, state, page, pageCount, listQ.isPlaceholderData]);
+
+  const filterFields = React.useMemo(() => catalogueFilterFields(t), [t]);
+  const filterItems = filterFields.flatMap((field): FilterItem[] => {
+    const f = state.filters[field.key];
+    return f
+      ? [
+          {
+            key: field.key,
+            operator: f.operator,
+            value: filterValueText(f),
+            text: pillText(field, f, Infinity),
+            parts: pillParts(field, f),
+          },
+        ]
+      : [];
+  });
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
 
   const [dlgOpen, setDlgOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<MasterRecord | null>(null);
-  /** Toolbar filter: which owner's rows to show. `""` is all of them. */
-  const [parentF, setParentF] = React.useState("");
   const [delTarget, setDelTarget] = React.useState<MasterRecord | null>(null);
 
   /**
-   * Selection is a set of ids, not of rows: the list is refetched after every
-   * write, and holding row objects would keep a tick attached to a stale copy
-   * of a record whose name has since changed underneath it.
+   * Selection accumulates across pages, held as id to display name so the
+   * confirmation counts and names entries whose rows are not on screen
+   * (`master-selection.ts`).
    */
-  const [sel, setSel] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [sel, setSel] = React.useState<Selection>(EMPTY_SELECTION);
   const [bulkOpen, setBulkOpen] = React.useState(false);
-
-  // Resolved against the whole list rather than the filtered one, so typing in
-  // the search box does not silently drop entries already ticked on another
-  // page. Ids that no longer exist fall out here without needing to be pruned.
-  const selectedRows = React.useMemo(
-    () => entries.filter((r) => sel.has(r.id)),
-    [entries, sel]
-  );
 
   /**
    * Invalidate rather than `router.refresh()`: the list is client state owned
@@ -286,12 +422,7 @@ export function MasterMenu({
       await invalidateAll();
       pushToast("success", t.mdDelToastT, row.name);
       setDelTarget(null);
-      setSel((prev) => {
-        if (!prev.has(row.id)) return prev;
-        const next = new Set(prev);
-        next.delete(row.id);
-        return next;
-      });
+      setSel((prev) => removeEntry(prev, row.id));
     },
     // A refused delete carries the referencing count, which is what tells the
     // operator to deactivate instead. The list is untouched either way.
@@ -321,10 +452,10 @@ export function MasterMenu({
     },
     onSuccess: (result) => {
       setBulkOpen(false);
-      // The refused entries stay ticked. They are still in the table, and
-      // leaving them selected is what shows *which* ones need dealing with,
-      // rather than making the operator re-find the names from a toast.
-      setSel(new Set(result.blocked.map((b) => b.id)));
+      // Only the refused entries stay ticked: leaving them selected shows
+      // *which* ones need dealing with, rather than making the operator
+      // re-find the names from a toast.
+      setSel((prev) => afterBulkDelete(prev, result.blocked));
 
       const shown = result.blocked.slice(0, 5).map((b) => b.name);
       const used = `${result.blocked.length} ${t.mdBulkUsed} ${shown.join(", ")}${
@@ -354,7 +485,11 @@ export function MasterMenu({
       // fetchBlob, not Eden: Treaty decodes an unrecognised body as text and
       // mangles every invalid UTF-8 byte, so the workbook downloads and then
       // refuses to open (lib/api.ts).
-      const blob = await fetchBlob(`/v1/master/${cat}/export`);
+      // What is on screen: the search and Status, never the page.
+      const qs = list.toExportQuery(state);
+      const blob = await fetchBlob(
+        qs ? `/v1/master/${cat}/export?${qs}` : `/v1/master/${cat}/export`
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -371,48 +506,17 @@ export function MasterMenu({
     }
   }
 
-  const rows = entries.filter((r) => {
-    if (stF === "1" && !r.active) return false;
-    if (stF === "0" && r.active) return false;
-    // A department belongs to one company and a position to one department, so
-    // "show me one owner's rows" is the question this list is most often opened
-    // with once there is more than one company on site.
-    if (parentF && recordParentId(r) !== parentF) return false;
-    const needle = q.trim().toLowerCase();
-    if (!needle) return true;
-    return cols.some((c) =>
-      // The owner column holds an id; searching it would match nothing a person
-      // could have typed, so it is searched by the name that is on screen.
-      (c.key === "parent" ? parentLabel(valueOf(r, c.key)) : valueOf(r, c.key))
-        .toLowerCase()
-        .includes(needle)
-    );
-  });
-  const pg = usePagination(rows);
+  const pageRows = rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    writable: Boolean(writable(r)),
+  }));
+  const header = headerState(sel, pageRows);
 
-  // The header checkbox governs the page, not the whole filtered set: ticking
-  // one box and silently arming a delete over rows on four other pages is the
-  // kind of help nobody asks for. Selections still accumulate across pages.
-  const pageIds = pg.rows.filter((r) => writable(r)).map((r) => r.id);
-  const allPageSel = pageIds.length > 0 && pageIds.every((id) => sel.has(id));
-  const somePageSel = pageIds.some((id) => sel.has(id));
-
-  function toggleRow(id: string) {
-    setSel((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-  }
-  function togglePage() {
-    setSel((prev) => {
-      const next = new Set(prev);
-      for (const id of pageIds) {
-        if (allPageSel) next.delete(id);
-        else next.add(id);
-      }
-      return next;
-    });
+  function resetAll() {
+    lastQ.current = "";
+    setQInput("");
+    update(list.resetView(state));
   }
 
   function openAdd() {
@@ -430,76 +534,75 @@ export function MasterMenu({
         {/* Presentation only — the API refuses every write without `manage` on
             this catalogue's own menu, regardless of what renders here. */}
         {canW ? (
-          <Button onClick={openAdd}>
-            <Plus />
-            {t.mdAdd}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* A page of its own, as the account import is: the flow carries
+                two tables and should not push this list off the screen. */}
+            <Button
+              variant="secondary"
+              onClick={() => router.push(`/${cat}/import`)}
+            >
+              <Upload />
+              {t.udbImport}
+            </Button>
+            <Button onClick={openAdd}>
+              <Plus />
+              {t.mdAdd}
+            </Button>
+          </div>
         ) : null}
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{catLabel}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            const next =
+              field &&
+              parseFilter(field.type, draftRaw(draft.operator, draft.value));
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-[240px]"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.mdSearchPh}
               aria-label={t.mdSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-            {parent ? (
-              <Select
-                wrapperClassName="w-[220px]"
-                value={parentF}
-                onChange={(e) => setParentF(e.target.value)}
-                aria-label={menuLabel(t, parent.kind)}
-              >
-                <option value="">{`${t.allPrefix} ${menuLabel(t, parent.kind)}`}</option>
-                {(parentQ.data ?? []).map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {parentLabel(o.id)}
-                  </option>
-                ))}
-              </Select>
-            ) : null}
-            <Select
-              wrapperClassName="w-[160px]"
-              value={stF}
-              onChange={(e) => setStF(e.target.value)}
-              aria-label={t.allStatus}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-            <Button variant="secondary" onClick={exportSheet}>
-              <Download />
-              {t.export}
-            </Button>
-            {/* A page of its own, as the account import is: the flow carries
-                two tables and should not push this list off the screen. */}
-            {canW ? (
-              <Button
-                variant="secondary"
-                onClick={() => router.push(`/${cat}/import`)}
-              >
-                <Upload />
-                {t.udbImport}
+          }
+          actions={
+            <>
+              <Button variant="secondary" onClick={exportSheet}>
+                <Download />
+                {t.export}
               </Button>
-            ) : null}
-            {/* Appended rather than prepended so the controls either side keep
-                their position when a selection appears and disappears. */}
-            {canW && selectedRows.length ? (
-              <Button variant="destructive" onClick={() => setBulkOpen(true)}>
-                <Trash2 />
-                {t.mdBulkDel} ({selectedRows.length})
-              </Button>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+              {/* Over the rows, so beside Export; it appears and disappears
+                  with the selection, at the end so nothing else moves. */}
+              {canW && sel.size ? (
+                <Button variant="destructive" onClick={() => setBulkOpen(true)}>
+                  <Trash2 />
+                  {t.mdBulkDel} ({sel.size})
+                </Button>
+              ) : null}
+            </>
+          }
+        />
 
-        {rows.length ? (
+        {listQ.isPending || pastEnd ? (
+          <TableSkeleton rows={8} />
+        ) : rows.length ? (
           <Table>
             <TableHeader>
               <tr>
@@ -509,10 +612,10 @@ export function MasterMenu({
                       ref={(el) => {
                         // Indeterminate is a DOM property, not an attribute —
                         // there is no way to express it in JSX.
-                        if (el) el.indeterminate = somePageSel && !allPageSel;
+                        if (el) el.indeterminate = header.some && !header.all;
                       }}
-                      checked={allPageSel}
-                      onChange={togglePage}
+                      checked={header.all}
+                      onChange={() => setSel(togglePage(sel, pageRows))}
                       aria-label={t.mdSelAll}
                     />
                   </TableHead>
@@ -525,14 +628,14 @@ export function MasterMenu({
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r) => (
+              {rows.map((r) => (
                 <TableRow key={r.id} selected={sel.has(r.id)}>
                   {canW ? (
                     <TableCell>
                       <Checkbox
                         disabled={!writable(r)}
                         checked={sel.has(r.id)}
-                        onChange={() => toggleRow(r.id)}
+                        onChange={() => setSel(toggleEntry(sel, r.id, r.name))}
                         aria-label={`${t.mdSelRow} — ${r.name}`}
                       />
                     </TableCell>
@@ -554,10 +657,10 @@ export function MasterMenu({
                         </Badge>
                       ) : (
                         <span className="text-(--text-secondary)">
-                          {/* The stored value is an id; the column shows the
-                              name, which is the only form anyone reads by. */}
+                          {/* The row carries the owner's name; the stored id
+                              is not something anyone reads by. */}
                           {c.key === "parent"
-                            ? parentLabel(valueOf(r, c.key))
+                            ? parentText(cat, r)
                             : valueOf(r, c.key)}
                         </span>
                       )}
@@ -596,23 +699,31 @@ export function MasterMenu({
         ) : (
           <StateBox
             icon={<Search className="text-(--color-primary-bright)" />}
-            title={listQ.isPending ? t.mdSub : t.noResTitle}
+            title={t.noResTitle}
             body={t.mdEmptyB}
-          />
+          >
+            <Button variant="secondary" className="mx-auto" onClick={resetAll}>
+              {t.empResetF}
+            </Button>
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.mdSumB} — {catLabel}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.mdSumB} —{" "}
+            {catLabel}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={CATALOGUE_PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(
+                list.withPageSize(state, Number(next) as CataloguePageSize)
+              )
+            }
           />
         </PanelFoot>
       </Panel>
@@ -662,7 +773,13 @@ export function MasterMenu({
         </DialogIcon>
         <DialogTitle id="mdb-t">{t.mdBulkDelT}</DialogTitle>
         <DialogBody>
-          <b>{selectedRows.length}</b> {t.mdSumB} — {t.mdBulkDelB}
+          <b>{sel.size}</b> {t.mdSumB} — {t.mdBulkDelB}
+          {/* Every selected entry, including those ticked on other pages. */}
+          <ul className="mt-3 max-h-48 list-disc overflow-y-auto pl-5 text-left">
+            {selectedNames(sel).map((name, i) => (
+              <li key={`${i}-${name}`}>{name}</li>
+            ))}
+          </ul>
         </DialogBody>
         <DialogActions>
           <Button variant="ghost" onClick={() => setBulkOpen(false)}>
@@ -670,8 +787,8 @@ export function MasterMenu({
           </Button>
           <Button
             variant="destructive"
-            disabled={bulkDel.isPending || !selectedRows.length}
-            onClick={() => bulkDel.mutate(selectedRows.map((r) => r.id))}
+            disabled={bulkDel.isPending || !sel.size}
+            onClick={() => bulkDel.mutate(selectedIds(sel))}
           >
             {t.mdBulkDel}
           </Button>

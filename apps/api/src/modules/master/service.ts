@@ -5,10 +5,25 @@
  * `import.ts`.
  */
 
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { t } from "elysia";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
+  CATALOGUE_FILTER_SPEC,
+  isCatalogueStatus,
+  parseFilters,
+  type Filter,
   MASTER_IMPORT_PARENT_COLUMNS,
   MASTER_KINDS,
   UNIT_KINDS,
@@ -28,6 +43,7 @@ import {
   type CatalogueShape,
 } from "./import";
 import { MasterRecordSchema } from "../../libs/schemas";
+import { literalPattern } from "../../libs/like";
 import { departmentIdOfNik } from "../auth/service";
 export const MENU_OF_KIND: Record<MasterKind, MenuSlug> = {
   "jenis-unit": "jenis-unit",
@@ -301,6 +317,11 @@ export type CatalogueRow = {
   kind?: UnitKind;
   companyId?: string;
   departmentId?: string;
+  /** The parent's name, on the paged list only (Departemen). */
+  companyName?: string;
+  /** The parent's name and its company's code, on the paged list only (Jabatan). */
+  departmentName?: string;
+  companyCode?: string;
 };
 
 export type MasterRecord = (typeof MasterRecordSchema)["static"];
@@ -322,6 +343,11 @@ export function toRecord(row: CatalogueRow): MasterRecord {
     ...(row.departmentId !== undefined
       ? { departmentId: row.departmentId }
       : {}),
+    ...(row.companyName !== undefined ? { companyName: row.companyName } : {}),
+    ...(row.departmentName !== undefined
+      ? { departmentName: row.departmentName }
+      : {}),
+    ...(row.companyCode !== undefined ? { companyCode: row.companyCode } : {}),
   } as MasterRecord;
 }
 
@@ -489,11 +515,14 @@ export async function catalogueParents(
 /** Every row of a catalogue, in the shape the import engine compares against. */
 export async function catalogueRows(
   kind: MasterKind,
-  config: KindConfig
+  config: KindConfig,
+  /** Narrows the set; the import compares against all of it, the export may not. */
+  where?: SQL
 ): Promise<CatalogueExisting[]> {
   const rows = (await db
     .select(projection(config))
     .from(config.table)
+    .where(where)
     .orderBy(asc(config.table.name))) as CatalogueRow[];
   const paths = await cataloguePaths(kind);
   return rows.map((r) => ({
@@ -586,4 +615,118 @@ export async function catalogueOptions(kind: MasterKind) {
     departmentId?: string;
   }[];
   return rows;
+}
+
+/* ------------------------------------------------------------ paged list */
+
+export const DEFAULT_CATALOGUE_PAGE_SIZE = 10;
+
+/** The Status filter as a where clause; a malformed one is dropped. */
+function statusWhere(
+  table: NamedCatalogue,
+  filter: Filter | undefined
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  const listed = filter.values.filter(isCatalogueStatus);
+  if (!listed.length) return undefined;
+  const wanted = new Set(listed.map((status) => status === "active"));
+  const keep = [true, false].filter((active) =>
+    filter.operator === "in" ? wanted.has(active) : !wanted.has(active)
+  );
+  if (keep.length === 2) return undefined;
+  return keep.length ? eq(table.active, keep[0]!) : sql`false`;
+}
+
+/**
+ * What the screen's search and Status filter mean: the one where clause the
+ * list, its count and the export share, so none of them can describe another
+ * set. Perusahaan's search reaches its name and code; the others match their
+ * name, which is the code for Kelas Unit, SIMPER and Kode SIMPER.
+ */
+export function catalogueWhere(
+  kind: MasterKind,
+  query: { q?: string; status?: string }
+): SQL | undefined {
+  const config = KIND_TABLES[kind];
+  const table = config.table;
+  const needle = query.q?.trim();
+  const pattern = needle ? literalPattern(needle) : "";
+  const filters = parseFilters(CATALOGUE_FILTER_SPEC, (name) =>
+    name === "status" ? query.status : undefined
+  );
+  return and(
+    statusWhere(table, filters.status),
+    needle
+      ? config.hasCode
+        ? or(
+            ilike(table.name, pattern),
+            ilike((table as unknown as { code: AnyPgColumn }).code, pattern)
+          )
+        : ilike(table.name, pattern)
+      : undefined
+  );
+}
+
+/** A page of a catalogue, with the parents' names its table shows. */
+export async function cataloguePage(
+  kind: MasterKind,
+  query: { q?: string; status?: string; page?: number; pageSize?: number }
+) {
+  const config = KIND_TABLES[kind];
+  const page = query.page ?? 1;
+  const pageSize = query.pageSize ?? DEFAULT_CATALOGUE_PAGE_SIZE;
+  const where = catalogueWhere(kind, query);
+  const table = config.table;
+
+  const columns = {
+    ...projection(config),
+    ...(kind === "departemen" ? { companyName: schema.companies.name } : {}),
+    ...(kind === "jabatan"
+      ? {
+          departmentName: schema.departments.name,
+          companyCode: schema.companies.code,
+        }
+      : {}),
+  };
+  const base = db.select(columns).from(table).$dynamic();
+  const joined =
+    kind === "departemen"
+      ? base.innerJoin(
+          schema.companies,
+          eq(schema.companies.id, schema.departments.companyId)
+        )
+      : kind === "jabatan"
+        ? base
+            .innerJoin(
+              schema.departments,
+              eq(schema.departments.id, schema.positions.departmentId)
+            )
+            .innerJoin(
+              schema.companies,
+              eq(schema.companies.id, schema.departments.companyId)
+            )
+        : base;
+
+  const [rows, [totals]] = await Promise.all([
+    joined
+      .where(where)
+      // Inactive last, then the latest change, the latest creation, name and
+      // id, so ties never reorder between reads and pages never overlap.
+      .orderBy(
+        desc(table.active),
+        desc(table.updatedAt),
+        desc(table.createdAt),
+        asc(table.name),
+        asc(table.id)
+      )
+      .limit(pageSize)
+      .offset((page - 1) * pageSize) as unknown as Promise<CatalogueRow[]>,
+    db.select({ total: count() }).from(table).where(where),
+  ]);
+  return {
+    rows: rows.map(toRecord),
+    total: totals?.total ?? 0,
+    page,
+    pageSize,
+  };
 }

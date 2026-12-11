@@ -24,8 +24,9 @@ import {
 } from "@/lib/master-form-rules";
 import {
   masterOptionsQueryOptions,
-  masterQueryOptions,
   recordCode,
+  recordCompanyName,
+  recordDepartmentName,
   recordDescription,
   recordFleetAllocation,
   recordParentId,
@@ -150,13 +151,6 @@ function EntryForm({
     ...masterOptionsQueryOptions(parent?.kind ?? "perusahaan"),
     enabled: Boolean(parent) && open,
   });
-  // The selection list holds active owners only; an edit may hold an inactive
-  // one, whose name is read from the full list so it still shows as itself.
-  const heldQ = useQuery({
-    ...masterQueryOptions(parent?.kind ?? "perusahaan"),
-    enabled: Boolean(parent) && open && Boolean(editing),
-  });
-
   const [f, setF] = React.useState<Values>(() => {
     if (editing) return valuesOf(editing);
     const choices = parentQ.data ?? [];
@@ -285,7 +279,13 @@ function EntryForm({
     .filter((o) => ownDeptId === null || o.id === ownDeptId)
     .map((o) => ({ id: o.id, name: parentLabel(o.id) }));
   const heldId = editing ? recordParentId(editing) : "";
-  const heldName = (heldQ.data ?? []).find((r) => r.id === heldId)?.name ?? "";
+  // The selection list holds active owners only; an edit may hold an inactive
+  // one, whose name the paged row carries, so it still shows as itself.
+  const heldName = editing
+    ? cat === "jabatan"
+      ? recordDepartmentName(editing)
+      : recordCompanyName(editing)
+    : "";
 
   return (
     <form onSubmit={submit} noValidate>

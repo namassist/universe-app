@@ -227,9 +227,12 @@ describe("the wire carries the owner", () => {
       ).json()
     );
 
-    const list = await send("GET", "/master/departemen");
+    const list = await send(
+      "GET",
+      `/master/departemen?q=${encodeURIComponent(tag)}&pageSize=100`
+    );
     expect(list.status).toBe(200);
-    const rows = (await list.json()) as Row[];
+    const rows = ((await list.json()) as { rows: Row[] }).rows;
     const row = rows.find((r) => r.id === dept.id);
     expect(row?.companyId).toBe(companyId);
   });
@@ -256,8 +259,11 @@ describe("the wire carries the owner", () => {
       ).json()
     );
 
-    const list = await send("GET", "/master/jabatan");
-    const rows = (await list.json()) as Row[];
+    const list = await send(
+      "GET",
+      `/master/jabatan?q=${encodeURIComponent(tag)}&pageSize=100`
+    );
+    const rows = ((await list.json()) as { rows: Row[] }).rows;
     const row = rows.find((r) => r.id === position.id);
     expect(row?.departmentId).toBe(dept.id);
     expect(row?.fleetAllocation).toBe(true);

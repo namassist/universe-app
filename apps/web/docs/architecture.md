@@ -104,6 +104,18 @@ nowhere.
   skips its `useSearchParams` sync for a state that carries its own `__NA`
   marker), not `router.replace`, which would re-run the server prefetch on every
   change; the search is debounced 250 ms before it reaches the URL.
+- The ten catalogue screens are server-paged the same way. `menus/master.tsx`
+  reads its state through `lib/master-url-state.ts` (`catalogueListState(kind)`,
+  the shared list state configured with `CATALOGUE_FILTER_SPECS` from
+  contracts), and its route (`menus/master-route.tsx`, one line per
+  `app/(app)/<kind>/page.tsx`) prefetches through `lib/master-prefetch.ts`: the
+  requested page and the selection list behind the parent picker.
+  `masterListQueryOptions(kind, query)` is the paged list (key
+  `["master", kind, "list", query]`); `masterOptionsQueryOptions` is the
+  selection list (ADR-0012), and a write invalidates `["master", kind]` and so
+  both. Rows carry the parent's names, so no screen reads a second catalogue to
+  label them. Bulk selection is the pure `menus/master-selection.ts` (id to
+  display name, accumulating across pages), with a `bun test` beside it.
 - The add and edit employee pages open with their data loaded. Their routes
   (`employees/new`, `employees/[nik]/edit`) are async server components;
   `lib/employee-form-prefetch.ts` prefetches the six active catalogues, the
@@ -113,7 +125,7 @@ nowhere.
   prefetch is not rethrown: the form's query runs and the edit page keeps its
   not-found state for an unknown NIK. No loading skeleton. Active-only catalogue
   queries have a 10-minute `staleTime` (`CATALOGUE_STALE_TIME` in
-  `lib/queries/master.ts`); the all-rows variant keeps the global 30 s.
+  `lib/queries/master.ts`); the paged list read keeps the global 30 s.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
   with each endpoint's declared fields beside it (`employee-filters.ts`); the

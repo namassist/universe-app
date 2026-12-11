@@ -17,7 +17,7 @@
  * union alone would let `manage` on `kelas-unit` create a department.
  */
 
-import { asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { type MasterKind } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
@@ -34,6 +34,7 @@ import {
   MasterImportResultSchema,
   MasterKindSchema,
   MasterOptionSchema,
+  MasterPageSchema,
   MasterRecordSchema,
 } from "../../libs/schemas";
 import {
@@ -49,6 +50,8 @@ import {
   parentExists,
   holds,
   catalogueRows,
+  catalogueWhere,
+  cataloguePage,
   catalogueOptions,
   previewCatalogue,
   positionDepartments,
@@ -59,6 +62,15 @@ const forbidden = (kind: MasterKind) => ({
   code: "forbidden",
   message: `Tidak punya akses ke master ${MENU_OF_KIND[kind]}`,
 });
+
+/**
+ * What narrows a catalogue list: the search and the Status filter, nothing
+ * about paging. The list and the export both take exactly this.
+ */
+const listQuery = {
+  q: t.Optional(t.String()),
+  status: t.Optional(t.String()),
+};
 
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
@@ -78,40 +90,26 @@ export const masterRoutes = new Elysia({
     async ({ params, query, permissions, status }) => {
       if (!holds(permissions, params.kind, "view"))
         return status(403, forbidden(params.kind));
-
-      const config = KIND_TABLES[params.kind];
-      const rows = (await db
-        .select(projection(config))
-        .from(config.table)
-        .where(
-          query.active === undefined
-            ? undefined
-            : eq(config.table.active, query.active)
-        )
-        // Inactive last, then the latest change, the latest creation, name and
-        // id, so ties never reorder between reads.
-        .orderBy(
-          desc(config.table.active),
-          desc(config.table.updatedAt),
-          desc(config.table.createdAt),
-          asc(config.table.name),
-          asc(config.table.id)
-        )) as CatalogueRow[];
-      return rows.map(toRecord);
+      return cataloguePage(params.kind, query);
     },
     {
       auth: { menu: MASTER_MENUS, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
-      // `active=true` is what a selection list asks for; the management screen
-      // omits it and sees inactive rows too (spec: an inactive record stays
-      // visible where it is managed, and disappears where it is chosen).
-      query: t.Object({ active: t.Optional(t.Boolean()) }),
+      query: t.Object({
+        ...listQuery,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
       response: {
-        200: t.Array(MasterRecordSchema),
+        200: MasterPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List a master catalogue" },
+      detail: {
+        summary: "A page of a master catalogue",
+        description:
+          "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. `status` is `operator.value` (ADR-0013).",
+      },
     }
   )
 
@@ -238,12 +236,17 @@ export const masterRoutes = new Elysia({
 
   .get(
     "/:kind/export",
-    async ({ params, permissions, set, status }) => {
+    async ({ params, query, permissions, set, status }) => {
       if (!holds(permissions, params.kind, "view"))
         return status(403, forbidden(params.kind));
 
       const config = KIND_TABLES[params.kind];
-      const rows = await catalogueRows(params.kind, config);
+      // The list's where clause, so the sheet is the list without its paging.
+      const rows = await catalogueRows(
+        params.kind,
+        config,
+        catalogueWhere(params.kind, query)
+      );
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
       set.headers["content-disposition"] =
@@ -255,10 +258,12 @@ export const masterRoutes = new Elysia({
     {
       auth: { menu: MASTER_MENUS, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
+      query: t.Object(listQuery),
       // Described by hand rather than with a `response` schema: the body is a
       // binary workbook, and TypeBox would try to validate it as an object.
       detail: {
-        summary: "Export a catalogue as a spreadsheet",
+        summary:
+          "Export the catalogue entries the screen shows for this search and Status, as a spreadsheet",
         responses: {
           200: {
             description:

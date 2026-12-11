@@ -4,7 +4,21 @@ import type { MasterKind, UnitKind } from "@universe/contracts";
 
 import { api, unwrap, type ApiClient } from "@/lib/api";
 
-export const masterKey = (kind: MasterKind) => ["master", kind, "all"] as const;
+/**
+ * The list query a catalogue screen asks for: search, Status filter and paging,
+ * in the API's own parameter names (ADR-0012). Built from the parsed URL state
+ * by `catalogueListState(kind).toFilters`, on the server and in the browser.
+ */
+export type CatalogueQuery = {
+  q?: string;
+  status?: string;
+  page: number;
+  pageSize: number;
+};
+
+/** The paged list's key. Under `["master", kind]`, so a write that invalidates the kind refreshes it. */
+export const masterListKey = (kind: MasterKind, query: CatalogueQuery) =>
+  ["master", kind, "list", query] as const;
 
 /** The selection list's key. Under `["master", kind]`, so a catalogue write that invalidates the kind refreshes both. */
 export const masterOptionsKey = (kind: MasterKind) =>
@@ -13,11 +27,23 @@ export const masterOptionsKey = (kind: MasterKind) =>
 /** How long a selection list is reused before a refetch. */
 export const CATALOGUE_STALE_TIME = 10 * 60_000;
 
-/** The catalogue as its management screen reads it: every entry, inactive included. */
-export const masterQueryOptions = (kind: MasterKind, client: ApiClient = api) =>
+/**
+ * One page of a catalogue as its management screen reads it: inactive entries
+ * included, bounded by the page, never the whole catalogue. The query's abort
+ * signal goes to the request, so a superseded search is abandoned.
+ *
+ * `client` is the browser's by default; the route passes the server's, so the
+ * prefetch and the screen share one key and one `queryFn`.
+ */
+export const masterListQueryOptions = (
+  kind: MasterKind,
+  query: CatalogueQuery,
+  client: ApiClient = api
+) =>
   queryOptions({
-    queryKey: masterKey(kind),
-    queryFn: () => unwrap(client.v1.master({ kind }).get({ query: {} })),
+    queryKey: masterListKey(kind, query),
+    queryFn: ({ signal }) =>
+      unwrap(client.v1.master({ kind }).get({ query, fetch: { signal } })),
   });
 
 /**
@@ -43,8 +69,8 @@ export type MasterOption = Awaited<
 >[number];
 
 export type MasterRecord = Awaited<
-  ReturnType<NonNullable<ReturnType<typeof masterQueryOptions>["queryFn"]>>
->[number];
+  ReturnType<NonNullable<ReturnType<typeof masterListQueryOptions>["queryFn"]>>
+>["rows"][number];
 
 /** The owner's id of a selection-list entry, for Departemen and Jabatan. */
 export const optionParentId = (option: MasterOption): string =>
@@ -79,3 +105,15 @@ export const recordParentId = (row: MasterRecord): string =>
     : "departmentId" in row
       ? row.departmentId
       : "";
+
+/** Departments only: the company's name, carried on the paged row. */
+export const recordCompanyName = (row: MasterRecord): string =>
+  "companyName" in row ? row.companyName : "";
+
+/** Positions only: the department's name, carried on the paged row. */
+export const recordDepartmentName = (row: MasterRecord): string =>
+  "departmentName" in row ? row.departmentName : "";
+
+/** Positions only: the code of the department's company. */
+export const recordCompanyCode = (row: MasterRecord): string =>
+  "companyCode" in row ? row.companyCode : "";
