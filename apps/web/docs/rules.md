@@ -43,6 +43,11 @@ The full list. The sharpest ones are repeated in `AGENTS.md`.
 10. **Queries/mutations live in `lib/queries/{domain}.ts`** with `unwrap`, so
     thrown Eden errors keep their status (`isStatus`, `errorCode`,
     `errorMessage`). Reuse the module's query keys for invalidation.
+    - A record keyed by an editable natural key (a unit's code, a machine's
+      name) can be renamed by its own edit. After that save, mark the old
+      key's query stale with `refetchType: "none"`: the form still observes
+      it, so a refetch asks for a key that no longer exists and 404s, with
+      retries. Invalidate the new key and the list as usual.
 11. **No new `lib/*-data.ts` sample modules.** New features fetch from the
     API.
 
@@ -94,6 +99,9 @@ The full list. The sharpest ones are repeated in `AGENTS.md`.
 
 ## Verification
 
-16. No test suite here: `bun run typecheck` + `bun run lint`, then the
-    running app. Never `next build` while the dev server runs (corrupts
-    `.next`).
+16. Pure logic gets a `bun test` beside it; UI is checked by
+    `bun run typecheck`, `bun run lint`, `bun run build:check`, then the
+    running app (`docs/workflow.md`, step 4). Never a plain `next build`
+    while the dev server runs (corrupts `.next`).
+    - A create/edit form's browser check includes an edit that changes the
+      record's key, when the key is editable (#10).

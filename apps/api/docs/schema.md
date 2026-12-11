@@ -2,8 +2,8 @@
 
 Source of truth is `src/db/schema.ts` (Drizzle). This document is the map, not
 the definition — when they disagree, the code wins. Change flow: edit
-`schema.ts` → `bun run db:generate` → `bun run db:migrate`; never hand-edit
-`drizzle/` SQL or `drizzle/meta/`.
+`schema.ts` → `bun run db:generate` → `bun run db:migrate`; what may be added
+by hand to a generated migration is in `docs/rules.md` #9.
 
 ## Entity groups
 
