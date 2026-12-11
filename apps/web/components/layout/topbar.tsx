@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
@@ -23,6 +23,7 @@ import { menuLabel, useI18n, type Dict, type Lang } from "@/lib/i18n";
 import { NAV } from "@/lib/nav";
 import { notifText, notifTime, notifToneDot } from "@/lib/notifications-data";
 import { sessionKey } from "@/lib/queries/session";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { useNotifs } from "@/components/providers/notifications";
 import { useRole } from "@/components/providers/role-context";
@@ -56,7 +57,7 @@ function groupLabelOf(slug: string): keyof Dict | null {
 
 export function Topbar() {
   const pathname = usePathname();
-  const router = useRouter();
+  const navigate = useNavigation();
   const { t, lang, setLang } = useI18n();
   const { pref, resolved, setTheme } = useTheme();
   const { principal, roleLabel, access } = useRole();
@@ -127,7 +128,7 @@ export function Topbar() {
     // renders against the identity that just ended.
     await queryClient.invalidateQueries({ queryKey: sessionKey });
     pushToast("info", t.logout, account.identifier);
-    router.replace("/login");
+    navigate.replace("/login");
   }
 
   const toggle = (key: string) => setOpenDrop((v) => (v === key ? null : key));
