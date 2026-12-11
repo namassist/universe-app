@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
@@ -26,6 +25,7 @@ import {
   usersQueryOptions,
   type UserRow,
 } from "@/lib/queries/users";
+import { useNavigation } from "@/lib/use-navigation";
 import { AsyncSuggest, type AsyncOption } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -73,7 +73,7 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const nav = useNavigation();
   const canW = mode === "manage";
 
   const users = useQuery(usersQueryOptions);
@@ -336,7 +336,8 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
             {canW ? (
               <Button
                 variant="secondary"
-                onClick={() => router.push("/users/import")}
+                pending={nav.isPending("/users/import")}
+                onClick={() => nav.push("/users/import")}
               >
                 <Upload />
                 {t.cmImport}

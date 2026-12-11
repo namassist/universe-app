@@ -4046,8 +4046,11 @@ as they land.
 - Every in-page navigation goes through one shared hook (`useNavigation`), which
   wraps the router in a transition and refuses the repeat. The spinner is CSS
   animation only, so it keeps turning while the browser renders a large page.
-- First covered: the employee register, the employee detail, the add/edit
-  employee form and the photo review. The other menus follow in the same spec.
+- Covered so far: the employee register, the employee detail, the add/edit
+  employee form and the photo review; then the unit register, the catalogues,
+  the user list, fleet setting, roster data, roster correction (the list and
+  its add form) and the Fit To Work history. The remaining menus follow in the
+  same spec.
 
 ## Admin and the master catalogues
 

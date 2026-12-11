@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   keepPreviousData,
   useMutation,
@@ -45,6 +45,7 @@ import {
   type CatalogueQuery,
   type MasterRecord,
 } from "@/lib/queries/master";
+import { useNavigation } from "@/lib/use-navigation";
 import { MasterDialog } from "@/components/menus/master-dialog";
 import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
@@ -217,7 +218,7 @@ export function MasterMenu({
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const nav = useNavigation();
   const canW = mode === "manage";
   /**
    * A `dept`-scoped caller who manages `jabatan` writes only their own
@@ -278,6 +279,11 @@ export function MasterMenu({
   );
   const { page, pageSize } = state;
   const query = list.toFilters(state) as CatalogueQuery;
+  /** The list as it stands (search, filters, page, page size), so the import
+   *  page can hand the admin back to it. */
+  const viewQs = list.serialize(state);
+  const here = viewQs ? `/${cat}?${viewQs}` : `/${cat}`;
+  const importHref = `/${cat}/import?returnTo=${encodeURIComponent(here)}`;
 
   /* Written with the native `history.replaceState`, which Next syncs into
      `useSearchParams` without a server round trip; `router.replace` would
@@ -547,14 +553,8 @@ export function MasterMenu({
                 two tables and should not push this list off the screen. */}
             <Button
               variant="secondary"
-              onClick={() => {
-                // The list as it stands (search, filters, page, page size),
-                // so the import page can hand the admin back to it.
-                const here = `${window.location.pathname}${window.location.search}`;
-                router.push(
-                  `/${cat}/import?returnTo=${encodeURIComponent(here)}`
-                );
-              }}
+              pending={nav.isPending(importHref)}
+              onClick={() => nav.push(importHref)}
             >
               <Upload />
               {t.udbImport}
