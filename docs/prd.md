@@ -3889,6 +3889,84 @@ lists, manage changes).
 - None open. The route that answers the version check, the login throttle's
   limits, and the split-DNS setup are settled in the plan.
 
+## Unit register (Database Unit) — shipped
+
+The unit register follows the list, filter and form standards (ADR-0012,
+ADR-0013, ADR-0015), as the catalogues and the employee register do (rollout
+spec B, #119). Glossary: **Unit register**.
+
+### The register is paged, filtered and ordered by the server
+
+- **Paged, state in the URL.** The API answers one page (`{ rows, total, page,
+pageSize }`); there is no unbounded mode. Search, filters, page and page size
+  (5/10/25, default 10) live in the URL, the first page arrives with the HTML,
+  and a bare path is the default view. A malformed parameter falls back to its
+  default and a page past the end clamps to the last page.
+- **Order.** Inactive units last, then the unit whose registry record changed
+  most recently. Only registry writes count: create, edit (the active toggle
+  included) and an import that creates or updates a unit. Breakdown, standby,
+  work area, transport and fleet support never reorder the register.
+- **Search and filters.** Search matches the unit code and the serial. Filters
+  are pills in the shared grammar: Kelas, Jenis, Model, Merk, Kode SIMPER,
+  Departemen (`empty` finds Global units), Status and FTW, plus Merk Mesin and
+  Deskripsi under Lainnya. Export follows the search and filters.
+- **Bulk delete** keeps its selection across pages, names every selected unit
+  in the confirmation, and leaves only the blocked units selected after a
+  partial delete.
+- **Fleet Setting** reads a dedicated selection list (`GET /v1/units/options`:
+  active units, slim, unpaged), so paging truncates none of its pickers.
+
+### The add and edit unit pages (ADR-0015)
+
+Both pages are async server components that prefetch the unit and the six
+catalogue selection lists, so the form opens with no skeleton.
+
+- **Fields, in on-screen order:** Kode, Kelas, Jenis, Model, Merk, Kode SIMPER,
+  Departemen, Serial, Merk Mesin, Deskripsi, then FTW and Aktif. Kode, Kelas,
+  Jenis, Model and Merk are required; Kode SIMPER and Departemen are optional,
+  and an empty Departemen means Global (a company-wide asset).
+- **Pickers start empty.** Every catalogue picker is the searchable select over
+  its selection list; there is no first-option default, so a unit is never saved
+  with a class nobody chose. An inactive entry the unit already holds shows as
+  its label but is not offered.
+- **Errors on the field.** A missing required field is marked when Save is
+  pressed, the first wrong field in on-screen order is focused and scrolled into
+  view, and a field's error clears when that field changes. A 409 duplicate
+  code shows on Kode; a 422 shows on each field it names (for example a
+  catalogue entry that no longer exists). Only what belongs to no field (403,
+  5xx, a network failure, an issue on a field the form does not render) is a
+  toast, and everything typed is kept.
+- **The save never gets stuck.** Save is disabled and reads "Menyimpan…" only
+  while the request runs, and is usable again after a network failure.
+- **Return to the register as it was.** The register's **Tambah Unit**, row
+  edit and **Import** pass the current URL as `returnTo`. A save navigates with
+  replace to it (so Back does not reopen the form) and Cancel goes to it too;
+  only a same-origin path that is exactly `/database-unit`, with at most a
+  query string, is accepted, anything else falls back to the bare register.
+- **Unsaved changes survive a refresh only by asking.** While the form is dirty
+  a `beforeunload` listener makes the browser confirm a refresh or a closed tab;
+  a clean form never prompts and the listener is removed before the post-save
+  navigation. Cancel on a dirty form asks first.
+- **Simpan & tambah lagi (add only):** a second button beside **Simpan unit**,
+  absent on edit. On success it invalidates the unit queries, shows the same
+  success toast and resets the form in place for the next unit of the batch. It
+  **keeps** Kelas, Jenis, Model, Merk, Kode SIMPER, Departemen and Merk Mesin;
+  it **clears** Kode, Serial and Deskripsi, sets FTW off and Aktif on, clears
+  every error, keeps `returnTo` (so a final normal save still returns to the
+  register address the admin came from) and focuses Kode. A refused save does
+  not reset: the form stays as it was with the error on its field. The reset
+  is `nextUnitForm` in `apps/web/lib/units-form-rules.ts`.
+- **Rules module:** `apps/web/lib/units-form-rules.ts` holds the field order,
+  the required validation, the mapping of API errors to fields (409 onto Kode),
+  the first-invalid-field order, the next-unit reset and the safe return
+  address, with its tests beside it.
+
+### The import page returns to the register
+
+Import is a page of its own. The register's Import button passes its current
+URL as `returnTo`; the page returns there after a completed import and on
+Cancel, through the same safe-return function.
+
 ## Admin and the master catalogues
 
 Owner decision, 2026-12-11. The add/edit employee form reads six catalogues

@@ -127,6 +127,22 @@ nowhere.
   not-found state for an unknown NIK. No loading skeleton. Active-only catalogue
   queries have a 10-minute `staleTime` (`CATALOGUE_STALE_TIME` in
   `lib/queries/master.ts`); the paged list read keeps the global 30 s.
+- The unit register (`menus/database-unit.tsx`) is split the same way: the unit
+  selection list (`unitOptionsQueryOptions`, key `["units", "options"]`, active
+  units, slim, 10-minute stale time; Fleet Setting's pickers read it) and the
+  paged list (`unitsQueryOptions(query)`, key `["units", "list", query]`), so a
+  unit write invalidating `["units"]` refreshes both. Its URL state is
+  `lib/units-url-state.ts` (the shared list state with `UNIT_FILTER_SPEC`;
+  `unitReturnTo` is the safe return address for the add, edit and import pages).
+- The add and edit unit pages (`database-unit/new`, `database-unit/[code]/edit`)
+  are async server components like the employee form: `lib/unit-form-prefetch.ts`
+  prefetches the six active catalogues (Kelas, Jenis, Model, Merk, Kode SIMPER,
+  Departemen) and the edited unit through the form's own query options, with no
+  skeleton. The pickers are `AsyncSelect` in local-options mode, starting empty.
+  The form's decisions (field order, required Kode/Kelas/Jenis/Model/Merk, API
+  errors to fields with `unit_exists` onto Kode, first invalid field, the
+  next-unit reset of Simpan & tambah lagi, safe return) are the pure
+  `lib/units-form-rules.ts`, with a `bun test` beside it.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
   with each endpoint's declared fields beside it (`employee-filters.ts`); the
@@ -183,7 +199,8 @@ picks the first wrong field in the form's declared order, and `safeReturnPath`
 returns only a list's own path with at most a query string.
 `lib/use-dirty-guard.ts` is the `beforeunload` guard as a hook. A form supplies
 only a declaration (its field order, API field names and 409 codes) and its own
-validation; `lib/employees-form-rules.ts` is the employee form's.
+validation; `lib/employees-form-rules.ts` is the employee form's and
+`lib/units-form-rules.ts` the unit form's.
 
 ## Related docs
 
