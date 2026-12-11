@@ -6,6 +6,7 @@ import {
   type MasterKind,
 } from "@universe/contracts";
 
+import { safeReturnPath } from "@/lib/form-rules";
 import { createListState, type ListState } from "@/lib/list-state";
 
 export type { SearchParamsInput } from "@/lib/list-state";
@@ -30,3 +31,11 @@ const states = Object.fromEntries(
 ) as Record<MasterKind, ReturnType<typeof createListState<CataloguePageSize>>>;
 
 export const catalogueListState = (kind: MasterKind) => states[kind];
+
+/**
+ * Where a catalogue's import page returns to: the list as it was left (its own
+ * path with the query) or the bare list, through the shared safe-return
+ * function bound to this catalogue's path.
+ */
+export const catalogueReturnTo = (kind: MasterKind, raw: unknown) =>
+  safeReturnPath(`/${kind}`, raw);

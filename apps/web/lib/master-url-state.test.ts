@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { MASTER_KINDS } from "@universe/contracts";
 
-import { catalogueListState } from "./master-url-state";
+import { catalogueListState, catalogueReturnTo } from "./master-url-state";
 
 const parse = (query: string) =>
   catalogueListState("jabatan").parse(new URLSearchParams(query));
@@ -81,5 +81,27 @@ describe("per-catalogue filter fields", () => {
       new URLSearchParams("fleet=in.yes&description=eq.x&status=in.active")
     );
     expect(Object.keys(mess.filters)).toEqual(["status"]);
+  });
+});
+
+describe("a catalogue's safe return", () => {
+  test("its own path, with a query, is accepted", () => {
+    expect(catalogueReturnTo("jabatan", "/jabatan?q=a&page=2")).toBe(
+      "/jabatan?q=a&page=2"
+    );
+    expect(catalogueReturnTo("kode-simper", "/kode-simper")).toBe(
+      "/kode-simper"
+    );
+  });
+
+  test("another catalogue's path, an absolute URL or nothing fall back to the bare path", () => {
+    expect(catalogueReturnTo("jabatan", "/departemen?q=a")).toBe("/jabatan");
+    expect(catalogueReturnTo("jabatan", "https://evil.example/jabatan")).toBe(
+      "/jabatan"
+    );
+    expect(catalogueReturnTo("jabatan", "//evil.example/jabatan")).toBe(
+      "/jabatan"
+    );
+    expect(catalogueReturnTo("jabatan", undefined)).toBe("/jabatan");
   });
 });
