@@ -1,7 +1,12 @@
-import { MenuPage } from "@/components/menus/registry";
+import type { SearchParamsInput } from "@/lib/master-url-state";
+import { CataloguePage } from "@/components/menus/master-route";
 
 export const metadata = { title: "SIMPER" };
 
-export default function Page() {
-  return <MenuPage slug="simper" />;
+export default function Page({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsInput>;
+}) {
+  return <CataloguePage kind="simper" searchParams={searchParams} />;
 }
