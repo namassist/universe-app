@@ -36,6 +36,7 @@ import {
   type FieldErrors,
   type FieldKey,
 } from "@/lib/employees-form-rules";
+import { photoFailedHref, stashPhoto } from "@/lib/employees-photo-handoff";
 import { fmt, useI18n } from "@/lib/i18n";
 import {
   employeeQueryOptions,
@@ -47,6 +48,7 @@ import {
   recordDescription,
   recordParentId,
 } from "@/lib/queries/master";
+import { EmployeePhotoBanner } from "@/components/menus/employee-photo-banner";
 import {
   decodePhoto,
   EmployeePhotoCrop,
@@ -242,9 +244,12 @@ function fieldsOf(record: EmployeeRow): Fields {
 export function EmployeeForm({
   nik,
   returnTo,
+  photoFailed,
 }: {
   nik?: string;
   returnTo?: string;
+  /** Reached from an add whose photo upload failed; edit only. */
+  photoFailed?: boolean;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -286,6 +291,7 @@ export function EmployeeForm({
       nik={nik}
       record={record}
       returnTo={returnTo}
+      photoFailed={photoFailed}
     />
   );
 }
@@ -302,10 +308,12 @@ function EmployeeFields({
   nik,
   record,
   returnTo,
+  photoFailed,
 }: {
   nik?: string;
   record: EmployeeRow | null;
   returnTo?: string;
+  photoFailed?: boolean;
 }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
@@ -680,7 +688,7 @@ function EmployeeFields({
     }
 
     const savedNik = result.data.nik;
-    await uploadPhoto(savedNik);
+    const uploaded = await uploadPhoto(savedNik);
     setDirty(false);
     unguard.current?.();
 
@@ -692,6 +700,11 @@ function EmployeeFields({
     if (nik) {
       pushToast("success", t.toastSaveT, `${name} ${t.toastSaveD}`);
       router.push(`${listHref}/${savedNik}`);
+    } else if (!uploaded && photo) {
+      // Saved, but the photo did not land: hand off to the saved employee's
+      // edit page, where it can be retried. Any save from there is a PATCH.
+      stashPhoto(savedNik, photo);
+      router.replace(photoFailedHref(savedNik, returnTo ?? listHref));
     } else {
       // The new person may not match the register's filters, so the toast
       // offers their page; the form itself leaves history (replace) so Back
@@ -727,6 +740,14 @@ function EmployeeFields({
         title={nik ? `${t.efTitleEdit} — ${record?.name ?? nik}` : t.efTitleAdd}
         sub={t.efSubAdd}
       />
+
+      {nik && photoFailed ? (
+        <EmployeePhotoBanner
+          nik={nik}
+          returnTo={returnTo ?? listHref}
+          editHref={`${listHref}/${encodeURIComponent(nik)}/edit`}
+        />
+      ) : null}
 
       <form onSubmit={submit} noValidate>
         <div className="flex flex-col gap-6">

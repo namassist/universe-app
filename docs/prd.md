@@ -2313,6 +2313,15 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   (label plus callback). The add toast uses it for **Lihat**, which opens the
   new employee's detail page, because the new person may not match the filters
   the register comes back to.
+- **A failed photo upload hands off to the edit page:** the photo is uploaded
+  after the create (201). If that upload fails, the employee stays saved and the
+  page replaces its URL with `/employees/<nik>/edit`, carrying `returnTo` and a
+  `photo=failed` marker. The edit page shows the banner "Karyawan tersimpan, foto
+  gagal diunggah" with **Ulangi upload**, which retries the staged photo only,
+  and **Lewati**, which goes to `returnTo` through the safe-return function. The
+  staged file lives in memory only: after a refresh the banner says the photo
+  can be chosen again on this page and offers only **Lewati**. Every save from
+  the edit page is a PATCH, so the employee can never be created twice.
 - **Unsaved changes survive a refresh only by asking:** while the form is dirty
   a `beforeunload` listener makes the browser confirm a refresh or a closed
   tab; a clean form never prompts, and the listener is removed before the

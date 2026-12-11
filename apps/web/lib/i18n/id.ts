@@ -306,6 +306,14 @@ export const id = {
   kLicenseType: "Jenis lisensi",
   kMcuExp: "MCU berlaku s/d",
   kSimperNo: "Nomor SIMPER",
+  phoBannerT: "Karyawan tersimpan, foto gagal diunggah",
+  phoBannerRetry:
+    "Foto yang dipilih belum terunggah. Coba unggah lagi, atau lewati dan ganti foto nanti dari halaman ini.",
+  phoBannerGone:
+    "Foto yang dipilih sudah hilang setelah halaman dimuat ulang. Pilih fotonya lagi di halaman ini, atau lewati.",
+  phoRetry: "Ulangi upload",
+  phoSkip: "Lewati",
+  phoRetried: "Foto terunggah",
   efPhotoFailT: "Foto gagal diunggah",
   efPhotoType: "Foto harus .jpg, .jpeg, .png, atau .webp",
   efPhotoSize: "Berkas melebihi 5 MB",

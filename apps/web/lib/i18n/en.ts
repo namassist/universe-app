@@ -309,6 +309,14 @@ export const en: Dict = {
   kLicenseType: "License type",
   kMcuExp: "MCU valid until",
   kSimperNo: "SIMPER number",
+  phoBannerT: "Employee saved, photo upload failed",
+  phoBannerRetry:
+    "The chosen photo was not uploaded. Try the upload again, or skip and change the photo later from this page.",
+  phoBannerGone:
+    "The chosen photo is gone after the page reloaded. Choose the photo again on this page, or skip.",
+  phoRetry: "Retry upload",
+  phoSkip: "Skip",
+  phoRetried: "Photo uploaded",
   efPhotoFailT: "Photo upload failed",
   efPhotoType: "The photo must be .jpg, .jpeg, .png, or .webp",
   efPhotoSize: "The file exceeds 5 MB",
