@@ -1,5 +1,13 @@
 import { isEmployeeEmail } from "@universe/contracts";
 
+import {
+  apiFieldErrorsFor,
+  firstInvalidFieldIn,
+  safeReturnPath,
+  type FormDeclaration,
+  type FormError,
+} from "@/lib/form-rules";
+
 /**
  * The add/edit employee form's decision logic, kept pure so the component only
  * wires it up. Three questions live here: is the form complete, which field
@@ -60,84 +68,36 @@ export function validateFields(
   return errors;
 }
 
-/** The body's field names, as the API reports them, to the form's fields. */
-const API_FIELDS: Record<string, FieldKey> = {
-  name: "nama",
-  nik: "nik",
-  email: "email",
-  companyId: "companyId",
-  departmentId: "departmentId",
-  positionId: "positionId",
+/** What the employee form declares for the shared form rules. */
+const EMPLOYEE_FORM: FormDeclaration<FieldKey> = {
+  order: FIELD_ORDER,
+  apiFields: {
+    name: "nama",
+    nik: "nik",
+    email: "email",
+    companyId: "companyId",
+    departmentId: "departmentId",
+    positionId: "positionId",
+  },
+  conflicts: { employee_exists: "nik" },
 };
 
-/** An error that belongs to no field; `message` is the API's, when it gave one. */
-export type FormError = { message: string | null };
+export type { FormError };
 
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)
-    : null;
-
-/**
- * Sorts an API refusal (an Eden error: `{ status, value }`) or a thrown error
- * into field errors and a form-level error.
- *
- * - 422 `validation_failed`: each `issues[].field` the form renders lands on
- *   that field; any issue it does not render makes the form-level error.
- * - 409 `employee_exists`: NIK is taken.
- * - Anything else (403, 5xx, a request that never arrived): form-level.
- */
+/** Sorts an API refusal into the employee form's field errors (see the core). */
 export function apiFieldErrors(error: unknown): {
   fieldErrors: FieldErrors;
   formError: FormError | null;
 } {
-  const e = asRecord(error);
-  const value = asRecord(e?.value);
-  // Only an API body (it carries a `code`) has a message worth showing; the
-  // client library wraps a failed fetch as an error whose text is the browser's
-  // own ("Failed to fetch"), which the component replaces with its own.
-  const message =
-    typeof value?.code === "string" && typeof value.message === "string"
-      ? value.message
-      : null;
-
-  if (e?.status === 409 && value?.code === "employee_exists")
-    return { fieldErrors: { nik: "taken" }, formError: null };
-
-  if (e?.status === 422 && value?.code === "validation_failed") {
-    const fieldErrors: FieldErrors = {};
-    let unmapped = false;
-    const issues = Array.isArray(value.issues) ? value.issues : [];
-    for (const raw of issues) {
-      const issue = asRecord(raw);
-      const field =
-        typeof issue?.field === "string" ? API_FIELDS[issue.field] : undefined;
-      if (field && typeof issue?.message === "string")
-        fieldErrors[field] ??= { message: issue.message };
-      else unmapped = true;
-    }
-    // An empty issue list says nothing about any field, so it is form-level too.
-    return {
-      fieldErrors,
-      formError: unmapped || issues.length === 0 ? { message } : null,
-    };
-  }
-
-  return { fieldErrors: {}, formError: { message } };
+  return apiFieldErrorsFor(EMPLOYEE_FORM, error);
 }
 
-/**
- * The first field with an error, in on-screen order. `focusable` narrows it to
- * the fields that can take focus: a disabled control ignores `focus()`.
- */
+/** The first field with an error, in on-screen order. */
 export function firstInvalidField(
   errors: FieldErrors,
   focusable: (key: FieldKey) => boolean = () => true
 ): FieldKey | null {
-  return (
-    FIELD_ORDER.find((key) => errors[key] !== undefined && focusable(key)) ??
-    null
-  );
+  return firstInvalidFieldIn(FIELD_ORDER, errors, focusable);
 }
 
 /**
@@ -164,29 +124,9 @@ export function pickerOptions(
 /** Where a saved add returns to when no valid address was carried. */
 export const REGISTER_PATH = "/employees";
 
-/**
- * The register address an add may return to, or the register itself.
- *
- * `returnTo` arrives in the URL, so it is untrusted: only a same-origin path
- * that is exactly `/employees`, with at most a query string, is accepted.
- * Absolute and protocol-relative URLs, backslashes (browsers read `\` as `/`),
- * control characters, dot segments and every other path fall back, as does
- * anything that is not a single string. A fragment is dropped.
- */
+/** The register address an add may return to, or the register itself. */
 export function safeReturnTo(raw: unknown): string {
-  if (typeof raw !== "string") return REGISTER_PATH;
-
-  if (/[\\\u0000-\u001f\u007f]/.test(raw)) return REGISTER_PATH;
-  if (!raw.startsWith(REGISTER_PATH)) return REGISTER_PATH;
-  const rest = raw.slice(REGISTER_PATH.length);
-  if (rest !== "" && rest[0] !== "?" && rest[0] !== "#") return REGISTER_PATH;
-  const url = new URL(raw, "http://register.invalid");
-  if (
-    url.origin !== "http://register.invalid" ||
-    url.pathname !== REGISTER_PATH
-  )
-    return REGISTER_PATH;
-  return `${REGISTER_PATH}${url.search === "?" ? "" : url.search}`;
+  return safeReturnPath(REGISTER_PATH, raw);
 }
 
 /** The add page's address, carrying the register view the admin is leaving. */
