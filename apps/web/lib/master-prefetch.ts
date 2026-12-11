@@ -31,7 +31,7 @@ export const prefetchCatalogue = (
   kind: MasterKind,
   state: CatalogueState
 ): Promise<void> =>
-  prefetchList(queryClient, (client) => {
+  prefetchList((client) => {
     const parent = PARENT_KIND[kind];
     return [
       queryClient.prefetchQuery(
@@ -44,16 +44,12 @@ export const prefetchCatalogue = (
       ...(parent
         ? [queryClient.prefetchQuery(masterOptionsQueryOptions(parent, client))]
         : []),
-      // A position's department is labelled with its company.
       ...(kind === "jabatan"
         ? [
+            // A position's department is labelled with its company.
             queryClient.prefetchQuery(
               masterOptionsQueryOptions("perusahaan", client)
             ),
-          ]
-        : []),
-      ...(kind === "jabatan"
-        ? [
             client.v1.auth.session
               .get()
               .then(({ data }) => {

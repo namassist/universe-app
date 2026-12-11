@@ -93,10 +93,11 @@ nowhere.
   its exported names. Two callers do the actual I/O through it: the route
   (`app/(app)/employees/page.tsx`) reads the server's `searchParams`, and the
   screen reads `useSearchParams` and is the only writer. The route stays a thin
-  wrapper; `lib/list-prefetch.ts` (`prefetchList`) is the shared server helper:
-  it hands the screen's prefetches the server client (`serverApi()`), so each is
-  built from the screen's own query options and key and `queryFn` cannot drift,
-  and it swallows a failed prefetch so the client query runs.
+  wrapper. `lib/list-prefetch.ts` (`prefetchList`) is the shared server helper:
+  it hands each of the screen's prefetches the server client (`serverApi()`),
+  so every prefetch is built from the screen's own query options and key and
+  its `queryFn` cannot drift, and it swallows a failed prefetch so the client
+  query runs.
   `lib/employees-prefetch.ts` uses it for the page, the active catalogues and
   (manage access only) the photo queue. They are handed over in a
   `HydrationBoundary` inside `<Suspense>`. The screen writes the URL with
@@ -120,9 +121,9 @@ nowhere.
   (`employees/new`, `employees/[nik]/edit`) are async server components;
   `lib/employee-form-prefetch.ts` prefetches the six active catalogues, the
   edited employee's record and, for a department-scoped session, the caller's
-  own record, through the form's own query options with `serverApi()` (so
-  `masterOptionsQueryOptions` and `employeeQueryOptions` take the client). A failed
-  prefetch is not rethrown: the form's query runs and the edit page keeps its
+  own record, through the form's own query options with `serverApi()`
+  (`masterOptionsQueryOptions` and `employeeQueryOptions` take the client as
+  an argument). A failed prefetch is not rethrown: the form's query runs and the edit page keeps its
   not-found state for an unknown NIK. No loading skeleton. Active-only catalogue
   queries have a 10-minute `staleTime` (`CATALOGUE_STALE_TIME` in
   `lib/queries/master.ts`); the paged list read keeps the global 30 s.

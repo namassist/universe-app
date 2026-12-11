@@ -16,7 +16,7 @@ export const prefetchEmployeesRegister = (
   queryClient: QueryClient,
   state: RegisterState
 ): Promise<void> =>
-  prefetchList(queryClient, (client) => [
+  prefetchList((client) => [
     queryClient.prefetchQuery(employeesQueryOptions(toFilters(state), client)),
     queryClient.prefetchQuery(masterOptionsQueryOptions("departemen", client)),
     // The Jabatan and Kategori SIMPER filters' options.
