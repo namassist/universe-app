@@ -3,22 +3,9 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Download,
-  Pencil,
-  Plus,
-  Rows3,
-  Search,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 
-import {
-  UNIT_KIND_LABELS,
-  UNIT_KINDS,
-  type MasterKind,
-  type UnitKind,
-} from "@universe/contracts";
+import { UNIT_KIND_LABELS, type MasterKind } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
@@ -35,10 +22,11 @@ import {
   recordUnitKind,
   type MasterRecord,
 } from "@/lib/queries/master";
+import { MasterDialog } from "@/components/menus/master-dialog";
 import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
-import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogActions,
@@ -46,8 +34,6 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Pagination, usePagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -214,7 +200,6 @@ export function MasterMenu({
     canW && (!ownDeptOnly || (ownDeptId && recordParentId(r) === ownDeptId));
   const catLabel = menuLabel(t, cat);
   const cols = colsFor(cat, t);
-  const extra = EXTRA_OF_KIND[cat];
   const parent = PARENT_OF_KIND[cat];
 
   /**
@@ -258,17 +243,8 @@ export function MasterMenu({
 
   const [dlgOpen, setDlgOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<MasterRecord | null>(null);
-  const [fName, setFName] = React.useState("");
-  const [fDesc, setFDesc] = React.useState("");
-  const [fCode, setFCode] = React.useState("");
-  const [fParent, setFParent] = React.useState("");
-  const [fFleet, setFFleet] = React.useState(false);
-  const [fKind, setFKind] = React.useState<UnitKind>("other");
   /** Toolbar filter: which owner's rows to show. `""` is all of them. */
   const [parentF, setParentF] = React.useState("");
-  const [fActive, setFActive] = React.useState(true);
-  const [errName, setErrName] = React.useState(false);
-  const [errParent, setErrParent] = React.useState(false);
   const [delTarget, setDelTarget] = React.useState<MasterRecord | null>(null);
 
   /**
@@ -298,53 +274,6 @@ export function MasterMenu({
    */
   const invalidateAll = () =>
     queryClient.invalidateQueries({ queryKey: ["master", cat] });
-
-  const save = useMutation({
-    mutationFn: async (input: {
-      id: string | null;
-      name: string;
-      description: string;
-      code: string;
-      parentId: string;
-      fleetAllocation: boolean;
-      unitKind: UnitKind;
-      active: boolean;
-    }) => {
-      const body = {
-        name: input.name,
-        ...(extra === "description" ? { description: input.description } : {}),
-        ...(cat === "perusahaan" ? { code: input.code } : {}),
-        ...(cat === "jabatan"
-          ? { fleetAllocation: input.fleetAllocation }
-          : {}),
-        ...(cat === "jenis-unit" ? { unitKind: input.unitKind } : {}),
-        active: input.active,
-      };
-      const result = input.id
-        ? await api.v1.master({ kind: cat })({ id: input.id }).patch(body)
-        : // The owner is sent on create only. The API ignores it on an edit,
-          // so sending it would be a promise this screen cannot keep.
-          await api.v1
-            .master({ kind: cat })
-            .post(parent ? { ...body, [parent.field]: input.parentId } : body);
-      if (result.error) throw result.error;
-      return result.data;
-    },
-    onSuccess: async (_data, input) => {
-      await invalidateAll();
-      pushToast(
-        "success",
-        input.id ? t.mdEditToastT : t.mdAddToastT,
-        input.name
-      );
-      setDlgOpen(false);
-    },
-    // The API's own message, not a generic one: a 409 here is a
-    // case-insensitive duplicate, and saying so is the difference between the
-    // operator fixing it and retyping the same name.
-    onError: (error) =>
-      pushToast("error", t.mdAdd, errorMessage(error, t.loginErr)),
-  });
 
   const del = useMutation({
     mutationFn: async (row: MasterRecord) => {
@@ -488,76 +417,12 @@ export function MasterMenu({
 
   function openAdd() {
     setEditing(null);
-    setFName("");
-    setFDesc("");
-    setFCode("");
-    setFFleet(false);
-    setFKind("other");
-    // Pre-selected when there is exactly one to choose, which is the common
-    // case for a single-company installation and saves a click that has no
-    // decision in it.
-    setFParent(
-      ownDeptOnly
-        ? ownDeptId
-        : (parentQ.data ?? []).length === 1
-          ? (parentQ.data![0]!.id ?? "")
-          : ""
-    );
-    setFActive(true);
-    setErrName(false);
-    setErrParent(false);
     setDlgOpen(true);
   }
   function openEdit(r: MasterRecord) {
     setEditing(r);
-    setFName(r.name);
-    setFDesc(recordDescription(r));
-    setFCode(recordCode(r));
-    setFParent(recordParentId(r));
-    setFFleet(recordFleetAllocation(r));
-    setFKind(recordUnitKind(r));
-    setFActive(r.active);
-    setErrName(false);
-    setErrParent(false);
     setDlgOpen(true);
   }
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const name = fName.trim();
-    // Only on create: the owner is not editable, so an edit cannot be missing
-    // one it is not being asked for.
-    const missingParent = Boolean(parent) && !editing && !fParent;
-    setErrName(!name);
-    setErrParent(missingParent);
-    if (!name || missingParent) return;
-    save.mutate({
-      id: editing?.id ?? null,
-      name,
-      description: fDesc,
-      code: fCode.trim(),
-      parentId: fParent,
-      fleetAllocation: fFleet,
-      unitKind: fKind,
-      active: fActive,
-    });
-  }
-
-  const fieldValue = (key: Col["key"]) =>
-    key === "name"
-      ? fName
-      : key === "description"
-        ? fDesc
-        : key === "code"
-          ? fCode
-          : fParent;
-  const setFieldValue = (key: Col["key"], v: string) =>
-    key === "name"
-      ? setFName(v)
-      : key === "description"
-        ? setFDesc(v)
-        : key === "code"
-          ? setFCode(v)
-          : setFParent(v);
 
   return (
     <div className="flex flex-col gap-6">
@@ -752,124 +617,14 @@ export function MasterMenu({
         </PanelFoot>
       </Panel>
 
-      <Dialog
+      <MasterDialog
+        cat={cat}
         open={dlgOpen}
+        editing={editing}
         onClose={() => setDlgOpen(false)}
-        labelledBy="md-t"
-      >
-        <DialogIcon variant="info">
-          <Rows3 />
-        </DialogIcon>
-        <DialogTitle id="md-t">{editing ? t.mdEditT : t.mdAdd}</DialogTitle>
-        <DialogBody>{t.mdDlgB}</DialogBody>
-        <form onSubmit={submit} noValidate>
-          {cols.map((c) => (
-            <Field
-              key={c.key}
-              className="mt-4"
-              label={c.label}
-              htmlFor={`md-f-${c.key}`}
-              required={
-                c.key === "name" || c.key === "code" || c.key === "parent"
-              }
-              error={
-                (c.key === "name" && errName) ||
-                (c.key === "parent" && errParent)
-              }
-              errorMessage={
-                c.key === "name"
-                  ? t.mdErrName
-                  : c.key === "parent"
-                    ? t.mdErrParent
-                    : undefined
-              }
-              helper={
-                c.key === "parent" && editing ? t.mdParentLocked : undefined
-              }
-            >
-              {c.key === "fleet" ? (
-                <ToggleRow htmlFor="md-f-fleet">
-                  <Checkbox
-                    id="md-f-fleet"
-                    checked={fFleet}
-                    onChange={(e) => setFFleet(e.target.checked)}
-                  />
-                  {t.mdFleetHint}
-                </ToggleRow>
-              ) : c.key === "unitKind" ? (
-                <Select
-                  id="md-f-unitKind"
-                  value={fKind}
-                  onChange={(e) => setFKind(e.target.value as UnitKind)}
-                >
-                  {UNIT_KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {UNIT_KIND_LABELS[k]}
-                    </option>
-                  ))}
-                </Select>
-              ) : c.key === "parent" ? (
-                <Select
-                  id="md-f-parent"
-                  value={fParent}
-                  // Set once, at creation. Changing it would move every
-                  // employee filed under this row to somewhere nobody chose,
-                  // and the API refuses it regardless.
-                  disabled={Boolean(editing)}
-                  onChange={(e) => setFParent(e.target.value)}
-                >
-                  <option value="">{t.mdPickParent}</option>
-                  {(parentQ.data ?? [])
-                    .filter((o) => !ownDeptOnly || o.id === ownDeptId)
-                    .map((o) => (
-                      <option key={o.id} value={o.id}>
-                        {parentLabel(o.id)}
-                      </option>
-                    ))}
-                </Select>
-              ) : c.kind === "select" ? (
-                <Select
-                  id={`md-f-${c.key}`}
-                  value={fieldValue(c.key)}
-                  onChange={(e) => setFieldValue(c.key, e.target.value)}
-                >
-                  {(c.opts ?? []).map((o) => (
-                    <option key={o} value={o}>
-                      {o}
-                    </option>
-                  ))}
-                </Select>
-              ) : (
-                <Input
-                  id={`md-f-${c.key}`}
-                  value={fieldValue(c.key)}
-                  onChange={(e) => setFieldValue(c.key, e.target.value)}
-                />
-              )}
-            </Field>
-          ))}
-          <ToggleRow className="mt-4" htmlFor="md-active">
-            <Checkbox
-              id="md-active"
-              checked={fActive}
-              onChange={(e) => setFActive(e.target.checked)}
-            />
-            {t.stAktif}
-          </ToggleRow>
-          <DialogActions>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setDlgOpen(false)}
-            >
-              {t.btnCancel}
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {editing ? t.udbSaveEdit : t.mdSaveAdd}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+        ownDeptId={ownDeptOnly ? ownDeptId : null}
+        parentLabel={parentLabel}
+      />
 
       <Dialog
         open={!!delTarget}

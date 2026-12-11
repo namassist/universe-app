@@ -529,6 +529,7 @@ export const id = {
   mdEditT: "Edit Entri",
   mdDlgB: "Entri langsung tersedia di seluruh form yang memakainya.",
   mdErrName: "Wajib diisi.",
+  mdErrTaken: "Nama ini sudah ada.",
   apSelfT: "Ditolak sistem",
   apSelfD:
     "Pengusul tidak boleh mengesahkan usulannya sendiri (aturan approval).",
