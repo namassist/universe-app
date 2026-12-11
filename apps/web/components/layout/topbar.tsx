@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Bell,
@@ -22,6 +23,7 @@ import { menuLabel, useI18n, type Dict, type Lang } from "@/lib/i18n";
 import { NAV } from "@/lib/nav";
 import { notifText, notifTime, notifToneDot } from "@/lib/notifications-data";
 import { sessionKey } from "@/lib/queries/session";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { useNotifs } from "@/components/providers/notifications";
 import { useRole } from "@/components/providers/role-context";
@@ -34,6 +36,7 @@ import {
   DropMenu,
   DropMenuHeading,
   DropMenuItem,
+  DropMenuLink,
   DropMenuRadio,
   DropMenuWrap,
 } from "@/components/ui/drop-menu";
@@ -54,7 +57,7 @@ function groupLabelOf(slug: string): keyof Dict | null {
 
 export function Topbar() {
   const pathname = usePathname();
-  const router = useRouter();
+  const navigate = useNavigation();
   const { t, lang, setLang } = useI18n();
   const { pref, resolved, setTheme } = useTheme();
   const { principal, roleLabel, access } = useRole();
@@ -125,7 +128,7 @@ export function Topbar() {
     // renders against the identity that just ended.
     await queryClient.invalidateQueries({ queryKey: sessionKey });
     pushToast("info", t.logout, account.identifier);
-    router.replace("/login");
+    navigate.replace("/login");
   }
 
   const toggle = (key: string) => setOpenDrop((v) => (v === key ? null : key));
@@ -306,15 +309,13 @@ export function Topbar() {
                 >
                   {t.markRead}
                 </button>
-                <button
-                  onClick={() => {
-                    close();
-                    router.push("/notifications");
-                  }}
-                  className="flex h-9 cursor-pointer items-center rounded-lg px-3 text-[13px] font-medium whitespace-nowrap text-(--color-primary-bright) hover:bg-(--fill-hover)"
+                <Link
+                  href="/notifications"
+                  onClick={close}
+                  className="flex h-9 cursor-pointer items-center rounded-lg px-3 text-[13px] font-medium whitespace-nowrap text-(--color-primary-bright) no-underline hover:bg-(--fill-hover) hover:no-underline"
                 >
                   {t.ntfViewAll}
-                </button>
+                </Link>
               </div>
             </DropMenu>
           </DropMenuWrap>
@@ -366,25 +367,15 @@ export function Topbar() {
                 ))}
               </div>
             ) : null}
-            <DropMenuItem
-              onClick={() => {
-                close();
-                router.push("/profile");
-              }}
-            >
+            <DropMenuLink href="/profile" onClick={close}>
               <User />
               {t.profile}
-            </DropMenuItem>
+            </DropMenuLink>
             {access("setting") ? (
-              <DropMenuItem
-                onClick={() => {
-                  close();
-                  router.push("/setting");
-                }}
-              >
+              <DropMenuLink href="/setting" onClick={close}>
                 <Settings />
                 {t.navSettings}
-              </DropMenuItem>
+              </DropMenuLink>
             ) : null}
             <DropMenuItem
               className="text-(--color-danger-text) hover:bg-(--badge-danger-fill) hover:text-(--color-danger-text)"

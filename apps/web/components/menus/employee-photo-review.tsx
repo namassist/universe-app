@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { notFound, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ImageOff } from "lucide-react";
 
@@ -16,6 +16,7 @@ import {
   submissionPhotoUrl,
   type PhotoSubmissionItem,
 } from "@/lib/queries/photo-submissions";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
@@ -164,7 +165,7 @@ export function EmployeePhotoReview() {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const { access } = useRole();
-  const router = useRouter();
+  const nav = useNavigation();
   const queue = useQuery(photoSubmissionsQueryOptions());
   const items = React.useMemo(() => queue.data?.items ?? [], [queue.data]);
 
@@ -227,7 +228,11 @@ export function EmployeePhotoReview() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={t.photoReviewTitle} sub={t.photoReviewSub}>
-        <Button variant="ghost" onClick={() => router.push("/employees")}>
+        <Button
+          variant="ghost"
+          pending={nav.isPending("/employees")}
+          onClick={() => nav.push("/employees")}
+        >
           <ArrowLeft />
           {t.photoBack}
         </Button>

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { History, Zap } from "lucide-react";
 
@@ -14,6 +13,7 @@ import {
   actualListQueryOptions,
 } from "@/lib/queries/fleet-actual";
 import { siteClock } from "@/lib/site-clock";
+import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -64,7 +64,7 @@ function todayISO() {
 export function ActualTable({ canManage }: { canManage: boolean }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
-  const router = useRouter();
+  const nav = useNavigation();
   const queryClient = useQueryClient();
 
   const listQ = useQuery(actualListQueryOptions());
@@ -237,8 +237,11 @@ export function ActualTable({ canManage }: { canManage: boolean }) {
                       <Button
                         variant="secondary"
                         className="h-8 text-[13px]"
+                        pending={nav.isPending(
+                          `/fleet-allocation/detail?date=${r.date}&shift=${r.shift}`
+                        )}
                         onClick={() =>
-                          router.push(
+                          nav.push(
                             `/fleet-allocation/detail?date=${r.date}&shift=${r.shift}`
                           )
                         }

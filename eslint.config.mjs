@@ -104,6 +104,18 @@ function apiModuleBoundaries() {
   ];
 }
 
+// Menus and the shell change page through `useNavigation()`, which runs the
+// router inside a transition and exposes the pending state the sidebar and the
+// busy Buttons show. Importing `useRouter` skips all of that (spec #124), so
+// the import itself is what is forbidden: it covers `router.push`, `replace`
+// and `back` however the router is named.
+const NO_DIRECT_ROUTER = {
+  name: "next/navigation",
+  importNames: ["useRouter"],
+  message:
+    "Navigate through useNavigation() from @/lib/use-navigation (push/replace/back plus pending state), not the router directly (apps/web/AGENTS.md).",
+};
+
 /**
  * One flat config for the whole monorepo. ESLint 9 walks up from each file to
  * find this, and every block is scoped with `files`, so `eslint --fix <path>`
@@ -171,6 +183,23 @@ export default defineConfig([
     },
   },
 
+  // Menus, the shell and the (app) routes never use the router directly. Out
+  // of scope and not listed here: `components/auth` (login and change-password
+  // run before there is a shell), the walls under `app/display`, and the hook
+  // itself in `lib/`. URL-state writes use `history.replaceState` (ADR-0012),
+  // which this does not touch. Blocks below that set `no-restricted-imports`
+  // for a subset of these files must repeat `NO_DIRECT_ROUTER`.
+  {
+    files: [
+      "apps/web/components/**/*.{ts,tsx}",
+      "apps/web/app/(app)/**/*.{ts,tsx}",
+    ],
+    ignores: ["apps/web/components/auth/**"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [NO_DIRECT_ROUTER] }],
+    },
+  },
+
   // The web design system (`components/ui`) stays backend- and data-agnostic
   // (apps/web/AGENTS.md, layer table): it takes data through props and never
   // reaches into pages, the shell, access rules or the API.
@@ -180,6 +209,7 @@ export default defineConfig([
       "no-restricted-imports": [
         "error",
         {
+          paths: [NO_DIRECT_ROUTER],
           patterns: [
             {
               group: [

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { notFound, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, Upload } from "lucide-react";
 
@@ -13,6 +13,7 @@ import {
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { fmt, useI18n } from "@/lib/i18n";
 import { fleetsKey } from "@/lib/queries/fleets";
+import { useNavigation } from "@/lib/use-navigation";
 import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button, Spinner } from "@/components/ui/button";
@@ -76,7 +77,7 @@ export function FleetImport() {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const { access } = useRole();
-  const router = useRouter();
+  const nav = useNavigation();
 
   const [stage, setStage] = React.useState<Stage>("idle");
 
@@ -161,7 +162,7 @@ export function FleetImport() {
     setStage("idle");
     setPreview(null);
     setFile(null);
-    router.push(LIST_HREF);
+    nav.push(LIST_HREF);
   }
 
   const prevRows = (preview?.rows ?? [])
@@ -264,7 +265,11 @@ export function FleetImport() {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.flImpTitle} sub={t.flImpSub}>
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => router.push(LIST_HREF)}>
+          <Button
+            variant="ghost"
+            pending={nav.isPending(LIST_HREF)}
+            onClick={() => nav.push(LIST_HREF)}
+          >
             <ArrowLeft />
             {t.flImpBack}
           </Button>

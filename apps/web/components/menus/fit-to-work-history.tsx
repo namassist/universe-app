@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search } from "lucide-react";
 
 import { errorMessage } from "@/lib/api";
 import { fmt, useI18n } from "@/lib/i18n";
 import { ftwQueryOptions } from "@/lib/queries/readiness";
+import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -118,7 +119,7 @@ function WindowPagination({
 
 export function FitToWorkHistory() {
   const { t, lang } = useI18n();
-  const router = useRouter();
+  const nav = useNavigation();
   const searchParams = useSearchParams();
   const listHref = `/fit-to-work`;
 
@@ -196,7 +197,11 @@ export function FitToWorkHistory() {
             : t.fhSubAll
         }
       >
-        <Button variant="ghost" onClick={() => router.push(listHref)}>
+        <Button
+          variant="ghost"
+          pending={nav.isPending(listHref)}
+          onClick={() => nav.push(listHref)}
+        >
           <ArrowLeft />
           {t.backFtw}
         </Button>

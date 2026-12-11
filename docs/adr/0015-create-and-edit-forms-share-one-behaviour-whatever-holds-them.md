@@ -6,7 +6,7 @@ Every form that creates or changes a record behaves the same way, so an admin wh
   - **Every refusal lands on its field.** Required and format errors are marked on their own fields when Save is pressed, the first wrong field in on-screen order is focused and scrolled into view, and there is no "check the form" toast. A field's error clears when that field changes.
   - **The API's refusals land on the field too.** A 422 `validation_failed` puts each `issues[].field` the form renders on that field, a 409 conflict on the field it names, and the rest of the form is kept. What belongs to no field is a toast: an issue on a field the form does not render, 403, 5xx, and a request that never reached the API.
   - **The save never gets stuck.** The button is disabled and says it is saving only while the request runs. A network failure is caught, shows the toast, re-enables the button and keeps everything typed.
-  - **The form opens ready.** What the first paint needs (the record being edited, the choices its pickers offer) is prefetched or already cached, so there is no skeleton and no second wait for a dropdown. Pickers over a catalogue search locally from its selection list and show an inactive entry the record already holds as its label without offering it for new choices.
+  - **The form opens ready.** What the first paint needs (the record being edited, the choices its pickers offer) is prefetched or already cached: one wait, not two. The data arrives with the page, so there is no second fetch in the browser and no second wait for a dropdown, and the route skeleton covers that one wait. Pickers over a catalogue search locally from its selection list and show an inactive entry the record already holds as its label without offering it for new choices.
 - **Required on a page only.**
   - **It returns to the list as it was.** The list passes its current URL as `returnTo`; after a save (and on Cancel, for an import) the page navigates with replace to that address, through one safe-return function that accepts only the list's own path with at most a query string and falls back to the bare path.
   - **Unsaved changes ask before a refresh.** While the form is dirty a `beforeunload` listener makes the browser confirm a refresh or a closed tab, and it is removed before the post-save navigation. In-app navigation is not intercepted.
@@ -17,3 +17,7 @@ Every form that creates or changes a record behaves the same way, so an admin wh
 
 - **Every create and edit on its own page.** One container everywhere, but a two-field catalogue entry would cost a navigation and a return for nothing. Rejected by the owner.
 - **A shared form component.** Rejected: the forms differ too much in layout. What they share is behaviour, so the shared piece is a rules module and its hooks, not a component.
+
+## Amendment
+
+- 2026-12-11 (spec #124, owner): this record first said the form opens with no skeleton. Every admin page now sits under a loading boundary, so a skeleton covers the wait for the prefetched data; the decision itself (prefetch, no second wait inside the form) is unchanged.

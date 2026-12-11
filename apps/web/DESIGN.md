@@ -306,7 +306,9 @@ panel, 20px inside a card, 20px between a toolbar or footer and the table, and
 
 Loading states use `skeleton` and `table-skeleton` shimmer. Empty and error
 states use `state-box`, and outcomes use `toast`. A screen is never blank
-while waiting.
+while waiting, and that includes the wait to change page: every admin route
+sits under a loading boundary (`app/(app)/loading.tsx`) that swaps the content
+area to a page-title-over-table skeleton the moment a navigation starts.
 
 Walls use a fixed 1920px-wide canvas scaled to the screen's width with
 `transform: scale()`, and the height follows the screen's ratio with no
@@ -319,7 +321,9 @@ monitor layouts flip each quadrant in place.
 
 **The Never-Blank Rule.** Every waiting, empty or failed state has a shape:
 a skeleton, a state box, or on a wall a sentence saying why there is nothing
-to show.
+to show. The rule covers navigation: between a click and the arrival of the next
+page the content area shows that page's skeleton, never the previous page
+frozen and never a blank.
 
 ## Elevation & Depth
 
@@ -385,6 +389,15 @@ stays quiet glass.
   primary text on hover.
 - **Icon button:** a 36px glass square. On hover it turns cyan, or red with
   the `danger` prop.
+- **Busy (`pending`):** a button that leads to another page, or runs a move
+  after a save, swaps its content for a 15px spinner until the page changes.
+  The content stays in the layout, hidden, so the width does not change; the
+  spinner takes the button's text colour and turns by CSS only, so it keeps
+  moving while the browser is busy. The button gets `aria-busy` and the
+  progress cursor, keeps its variant colours (it is not disabled) and ignores
+  clicks, so a submit button does not submit. The Button knows nothing about
+  routing: the menu passes the shared navigation hook's pending state in. The
+  icon button takes the same prop.
 - **Focus:** a 2px cyan outline offset by 2px on every button.
 - **Transition:** box-shadow, background, border and transform, 150ms.
 
@@ -453,6 +466,17 @@ The sidebar is a glass panel. The active item gets the `--gradient-nav-active`
 wash, a cyan border at 50% and a 10px cyan glow, with semibold primary text.
 Inactive items are secondary text with a hover fill. Per-role looks come from
 tokens, never from forks of the shell.
+
+The sidebar answers a click before the page does. The clicked item takes the
+active look at once and shows a **running line** under it until its page
+arrives: a 2px track inset 12px from the item's sides, 3px above its bottom
+edge, with a bar 40% of the track wide sweeping across it in `--color-primary-bright`
+over a `--fill-subtle` track. The line is always rendered at that fixed size and
+shown by opacity alone, so it never moves the label; the bar moves by `transform`
+only (`nav-run`, 1.1s), so it keeps moving while the browser is busy rendering
+the page. With reduced motion the bar stops and fills its track. It is the same
+on a top-level item, a child in a group, a collapsed icon and the off-canvas
+sidebar. The topbar's menu entries are links and close their menu on click.
 
 ### Filters
 

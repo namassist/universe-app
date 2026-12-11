@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -27,6 +27,7 @@ import {
   type AuditRow,
 } from "@/lib/queries/fleet-actual";
 import { siteClock } from "@/lib/site-clock";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
@@ -88,7 +89,7 @@ function deptAbbrev(name: string): string {
 export function FleetAllocationDetail() {
   const { t } = useI18n();
   const { access } = useRole();
-  const router = useRouter();
+  const nav = useNavigation();
   const params = useSearchParams();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
@@ -224,7 +225,8 @@ export function FleetAllocationDetail() {
       >
         <Button
           variant="ghost"
-          onClick={() => router.push(`/fleet-allocation?mode=actual`)}
+          pending={nav.isPending("/fleet-allocation?mode=actual")}
+          onClick={() => nav.push("/fleet-allocation?mode=actual")}
         >
           <ArrowLeft />
           {t.upBack}

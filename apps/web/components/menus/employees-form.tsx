@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -49,6 +48,7 @@ import {
   optionParentId,
 } from "@/lib/queries/master";
 import { useDirtyGuard } from "@/lib/use-dirty-guard";
+import { useNavigation } from "@/lib/use-navigation";
 import { EmployeePhotoBanner } from "@/components/menus/employee-photo-banner";
 import {
   decodePhoto,
@@ -72,9 +72,10 @@ import { Field, FormGrid } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { PageTitle, Panel, SectionTitle } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { StateBox } from "@/components/ui/state-box";
 import { useToast } from "@/components/ui/toast";
+
+import { EmployeeFormSkeleton } from "./employees-form-skeleton";
 
 /**
  * The API's photo rules, repeated here so a file that cannot be stored is
@@ -253,15 +254,10 @@ export function EmployeeForm({
   photoFailed?: boolean;
 }) {
   const { t } = useI18n();
-  const router = useRouter();
+  const nav = useNavigation();
   const empQ = useQuery({ ...employeeQueryOptions(nik ?? ""), enabled: !!nik });
 
-  if (nik && empQ.isPending)
-    return (
-      <Panel>
-        <Skeleton className="h-24" />
-      </Panel>
-    );
+  if (nik && empQ.isPending) return <EmployeeFormSkeleton />;
 
   if (nik && !empQ.data)
     return (
@@ -274,7 +270,8 @@ export function EmployeeForm({
           <Button
             variant="secondary"
             className="mx-auto"
-            onClick={() => router.push("/employees")}
+            pending={nav.isPending("/employees")}
+            onClick={() => nav.push("/employees")}
           >
             <ArrowLeft />
             {t.back}
@@ -320,7 +317,7 @@ function EmployeeFields({
   const { pushToast } = useToast();
   const { scope, principal } = useRole();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const nav = useNavigation();
   const listHref = `/employees`;
 
   // Active rows only: these are selection lists, so a retired catalogue entry
@@ -576,7 +573,7 @@ function EmployeeFields({
 
   function cancel() {
     if (dirty) setDirtyDlg(true);
-    else router.back();
+    else nav.back();
   }
 
   /** Uploaded after the record exists — the endpoint is keyed on NIK. */
@@ -716,22 +713,22 @@ function EmployeeFields({
 
     if (nik) {
       pushToast("success", t.toastSaveT, `${name} ${t.toastSaveD}`);
-      router.push(`${listHref}/${savedNik}`);
+      nav.push(`${listHref}/${savedNik}`);
     } else if (!uploaded && photo) {
       // Saved, but the photo did not land: hand off to the saved employee's
       // edit page, where it can be retried. Any save from there is a PATCH.
       stashPhoto(savedNik, photo);
-      router.replace(photoFailedHref(savedNik, returnTo ?? listHref));
+      nav.replace(photoFailedHref(savedNik, returnTo ?? listHref));
     } else {
       // The new person may not match the register's filters, so the toast
       // offers their page; the form itself leaves history (replace) so Back
       // does not reopen it.
       pushToast("success", t.toastAddT, `${name} — NIK ${savedNik}`, {
         label: t.toastAddView,
-        onClick: () => router.push(`${listHref}/${savedNik}`),
+        onClick: () => nav.push(`${listHref}/${savedNik}`),
       });
       if (again) startNext();
-      else router.replace(returnTo ?? listHref);
+      else nav.replace(returnTo ?? listHref);
     }
   }
 
@@ -1257,7 +1254,12 @@ function EmployeeFields({
                 {t.efUnsaved}
               </span>
             ) : null}
-            <Button type="button" variant="ghost" onClick={cancel}>
+            <Button
+              type="button"
+              variant="ghost"
+              pending={nav.isBackPending}
+              onClick={cancel}
+            >
               {t.btnCancel}
             </Button>
             {nik ? null : (
@@ -1270,7 +1272,11 @@ function EmployeeFields({
                 {t.efSaveAddAgain}
               </Button>
             )}
-            <Button type="submit" disabled={busy}>
+            <Button
+              type="submit"
+              disabled={busy}
+              pending={!busy && nav.pending && !nav.isBackPending}
+            >
               {busy ? t.efSaving : nik ? t.efSaveEdit : t.efSaveAdd}
             </Button>
           </div>
@@ -1291,7 +1297,11 @@ function EmployeeFields({
           <Button variant="ghost" onClick={() => setDirtyDlg(false)}>
             {t.dirtyStay}
           </Button>
-          <Button variant="destructive" onClick={() => router.back()}>
+          <Button
+            variant="destructive"
+            pending={nav.isBackPending}
+            onClick={() => nav.back()}
+          >
             {t.dirtyLeave}
           </Button>
         </DialogActions>

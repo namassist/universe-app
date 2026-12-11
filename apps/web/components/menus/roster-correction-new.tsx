@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { notFound, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
 import { useMutation, useQueries, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarClock, Plus, Save, Trash2 } from "lucide-react";
 
@@ -15,6 +15,7 @@ import {
   type RosterCorrectionPerson,
 } from "@/lib/queries/roster-corrections";
 import { rosterCodeLabel } from "@/lib/roster-data";
+import { useNavigation } from "@/lib/use-navigation";
 import { useRole } from "@/components/providers/role-context";
 import { AsyncSelect, type AsyncOption } from "@/components/ui/async-select";
 import { Button, IconButton } from "@/components/ui/button";
@@ -92,7 +93,7 @@ export function RosterCorrectionNew() {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const { access } = useRole();
-  const router = useRouter();
+  const nav = useNavigation();
   const queryClient = useQueryClient();
 
   const [date, setDate] = React.useState(today);
@@ -165,7 +166,7 @@ export function RosterCorrectionNew() {
         t.rcnSaved,
         fmt(t.rcnSavedB, { n: rows.length, date })
       );
-      router.push(LIST_HREF);
+      nav.push(LIST_HREF);
     },
     onError: (error) => {
       setReviewOpen(false);
@@ -215,7 +216,11 @@ export function RosterCorrectionNew() {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={t.shRcNew} sub={t.rcnSub}>
-        <Button variant="ghost" onClick={() => router.push(LIST_HREF)}>
+        <Button
+          variant="ghost"
+          pending={nav.isPending(LIST_HREF)}
+          onClick={() => nav.push(LIST_HREF)}
+        >
           <ArrowLeft />
           {t.back}
         </Button>
@@ -408,7 +413,13 @@ export function RosterCorrectionNew() {
           <Button variant="ghost" onClick={() => setReviewOpen(false)}>
             {t.btnCancel}
           </Button>
-          <Button disabled={save.isPending} onClick={() => save.mutate()}>
+          {/* The save is done before the move to the list begins, so the
+              button stays busy until that page arrives. */}
+          <Button
+            disabled={save.isPending}
+            pending={!save.isPending && nav.isPending(LIST_HREF)}
+            onClick={() => save.mutate()}
+          >
             {t.rcnSaveAll}
           </Button>
         </DialogActions>
