@@ -458,6 +458,17 @@ wash, a cyan border at 50% and a 10px cyan glow, with semibold primary text.
 Inactive items are secondary text with a hover fill. Per-role looks come from
 tokens, never from forks of the shell.
 
+The sidebar answers a click before the page does. The clicked item takes the
+active look at once and shows a **running line** under it until its page
+arrives: a 2px track inset 12px from the item's sides, 3px above its bottom
+edge, with a bar 40% of the track wide sweeping across it in `--color-primary-bright`
+over a `--fill-subtle` track. The line is always rendered at that fixed size and
+shown by opacity alone, so it never moves the label; the bar moves by `transform`
+only (`nav-run`, 1.1s), so it keeps moving while the browser is busy rendering
+the page. With reduced motion the bar stops and fills its track. It is the same
+on a top-level item, a child in a group, a collapsed icon and the off-canvas
+sidebar. The topbar's menu entries are links and close their menu on click.
+
 ### Filters
 
 One pattern for every list screen (ADR-0013). It is `components/ui/filter-bar`,
