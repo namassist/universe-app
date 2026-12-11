@@ -53,6 +53,8 @@ These override the skills' generic defaults.
    review. Schema and query changes get a look at indexes, migration safety and
    N+1 queries. `apps/web` changes: hook correctness, server/client component
    boundaries, accessibility.
+   A changed `docs/prd.md` statement is searched for in `docs/adr/`: an ADR
+   that now contradicts it gets a dated amendment note in the same change.
 6. **Docs.** Update `docs/prd.md`, the touched `apps/*/docs/`, and
    `GLOSSARY.md` or `docs/adr/` when a term or decision changes,
    in the same change.

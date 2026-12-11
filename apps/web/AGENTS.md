@@ -56,17 +56,7 @@ Compound examples already in the system — follow this shape:
    blocks)** — never inline it. Sole exception: the cyan brand-glow
    `rgba(0,212,255,…)` literals; reuse those exact values when matching that
    accent, and never introduce any other literal color.
-4. **Every page change gives feedback.** Every admin route sits under a loading
-   boundary: `app/(app)/loading.tsx` covers any new page with a table
-   skeleton, and a route whose shape differs (dashboard, board, timeline, a
-   form) adds its own `loading.tsx` beside its `page.tsx`. Navigation goes
-   through the shared hook, `useNavigation()` from `lib/use-navigation.ts`
-   (`push`, `replace`, `back`, plus `pending` and `isPending(href)`), never
-   `useRouter` directly: the hook runs the router in a transition and ignores
-   a second call for the navigation already in flight. A button that changes
-   page passes the hook's state to `Button`'s `pending` prop; a sidebar or
-   topbar entry is a `next/link`. ESLint enforces it: importing `useRouter`
-   anywhere in `components/**` or `app/(app)/**` is an error whose message
-   names the hook. Exempt: `components/auth` (login and change password, no
-   shell yet), the walls under `app/display`, and URL-state writes with
-   `history.replaceState` (ADR-0012), which are not navigations.
+4. **Every page change gives feedback.** A route whose shape differs from a
+   table adds its own `loading.tsx` beside its `page.tsx`; a button that
+   changes page navigates through `useNavigation()` and passes its state to
+   `Button`'s `pending`. Lint enforces the hook. Details: `docs/rules.md` #16.

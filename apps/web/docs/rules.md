@@ -97,9 +97,28 @@ The full list. The sharpest ones are repeated in `AGENTS.md`.
       template), env and header names in prose, and `lib/api.ts`'s transport
       fallback. `/ops` is internal and stays Indonesian.
 
+## Navigation
+
+16. **Every admin page change gives feedback** (spec #124).
+    - Every admin route sits under a loading boundary. `app/(app)/loading.tsx`
+      covers a new page with a table skeleton; a route whose shape differs
+      (dashboard, board, timeline, a form) adds its own `loading.tsx` beside
+      its `page.tsx`, reusing that menu's skeleton.
+    - Navigation goes through `useNavigation()` from `lib/use-navigation.ts`
+      (`push`, `replace`, `back`, plus `pending` and `isPending(href)`). It
+      runs the router in a transition and ignores a second call for the
+      navigation already in flight; ESLint rejects a direct `useRouter`
+      import in `components/**` and `app/(app)/**`, naming the hook.
+    - A button that changes page passes the hook's state to `Button`'s
+      `pending` prop (spinner, `aria-busy`, same width, repeat clicks
+      ignored). A sidebar or topbar entry is a `next/link`.
+    - Exempt: `components/auth` (login and change password, no shell yet),
+      the walls under `app/display`, and URL-state writes with
+      `history.replaceState` (ADR-0012), which are not navigations.
+
 ## Verification
 
-16. Pure logic gets a `bun test` beside it; UI is checked by
+17. Pure logic gets a `bun test` beside it; UI is checked by
     `bun run typecheck`, `bun run lint`, `bun run build:check`, then the
     running app (`docs/workflow.md`, step 4). Never a plain `next build`
     while the dev server runs (corrupts `.next`).
