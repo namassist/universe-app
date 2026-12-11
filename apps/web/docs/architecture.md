@@ -83,22 +83,27 @@ nowhere.
   `employeeQueryOptions`. `menus/employees.tsx` keeps the previous page as
   placeholder data, prefetches the next, and clamps after a delete. Roster
   detail still pages the same way from component state (ADR-0012).
-- The register's state lives in the URL. `lib/employees-url-state.ts` is the
-  pure seam: the only place that knows the parameter names and how they parse,
-  serialize and transition (`parseRegisterState`, `serializeRegisterState`,
-  `with*`, `toFilters`). Two callers do the actual I/O through it: the route
+- A list's state lives in the URL. `lib/list-state.ts` is the shared pure seam:
+  `createListState({ spec, defaultPageSize, pageSizes })` returns the only code
+  that knows the parameter names and how they parse, serialize and transition
+  (`parse`, `serialize`, `with*`, `clampPage`, `toFilters`, `toExportQuery`).
+  Malformed values read as defaults, defaults are not written, and a search or
+  filter change returns to page 1. A screen configures it with its filter spec;
+  the register's `lib/employees-url-state.ts` is that configuration and keeps
+  its exported names. Two callers do the actual I/O through it: the route
   (`app/(app)/employees/page.tsx`) reads the server's `searchParams`, and the
   screen reads `useSearchParams` and is the only writer. The route stays a thin
-  wrapper; `lib/employees-prefetch.ts` prefetches the page, the active
-  departments and (manage access only) the photo queue by calling the screen's
-  own query options (`employeesQueryOptions`, `masterOptionsQueryOptions`,
-  `photoSubmissionsQueryOptions`) with `serverApi()` as the client, so key and
-  `queryFn` cannot drift. They are handed over in a `HydrationBoundary` inside
-  `<Suspense>`. The screen writes the URL with `window.history.replaceState(null, …)` (never
-  `window.history.state`: Next skips its `useSearchParams` sync for a state that
-  carries its own `__NA` marker), not
-  `router.replace`, which would re-run the server prefetch on every change; the
-  search is debounced 250 ms before it reaches the URL.
+  wrapper; `lib/list-prefetch.ts` (`prefetchList`) is the shared server helper:
+  it hands the screen's prefetches the server client (`serverApi()`), so each is
+  built from the screen's own query options and key and `queryFn` cannot drift,
+  and it swallows a failed prefetch so the client query runs.
+  `lib/employees-prefetch.ts` uses it for the page, the active catalogues and
+  (manage access only) the photo queue. They are handed over in a
+  `HydrationBoundary` inside `<Suspense>`. The screen writes the URL with
+  `window.history.replaceState(null, …)` (never `window.history.state`: Next
+  skips its `useSearchParams` sync for a state that carries its own `__NA`
+  marker), not `router.replace`, which would re-run the server prefetch on every
+  change; the search is debounced 250 ms before it reaches the URL.
 - The add and edit employee pages open with their data loaded. Their routes
   (`employees/new`, `employees/[nik]/edit`) are async server components;
   `lib/employee-form-prefetch.ts` prefetches the six active catalogues, the
