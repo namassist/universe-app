@@ -14,6 +14,10 @@ _Avoid_: Vehicle, equipment
 One leader unit (usually a digger) plus 1–20 haulers, working one work area.
 _Avoid_: Fleet group, convoy
 
+**Unit register**:
+The searchable, filterable list of every unit, from which one is added or edited.
+_Avoid_: Database unit, unit list
+
 **Support unit**:
 A crewed unit that belongs to no formation, grouped together as Support.
 
