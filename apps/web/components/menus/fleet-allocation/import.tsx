@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { notFound, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, Upload } from "lucide-react";
 
@@ -14,6 +14,7 @@ import {
   planDefaultKey,
   planResetPreviewKey,
 } from "@/lib/queries/fleet-allocation";
+import { useNavigation } from "@/lib/use-navigation";
 import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button, Spinner } from "@/components/ui/button";
@@ -82,7 +83,7 @@ export function PlanImport() {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const { access } = useRole();
-  const router = useRouter();
+  const nav = useNavigation();
 
   const [stage, setStage] = React.useState<Stage>("idle");
 
@@ -167,7 +168,7 @@ export function PlanImport() {
     setStage("idle");
     setPreview(null);
     setFile(null);
-    router.push(LIST_HREF);
+    nav.push(LIST_HREF);
   }
 
   const prevRows = (preview?.rows ?? [])
@@ -257,7 +258,11 @@ export function PlanImport() {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.faImpTitle} sub={t.faImpSub}>
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => router.push(LIST_HREF)}>
+          <Button
+            variant="ghost"
+            pending={nav.isPending(LIST_HREF)}
+            onClick={() => nav.push(LIST_HREF)}
+          >
             <ArrowLeft />
             {t.faImpBack}
           </Button>

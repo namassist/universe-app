@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Download, Search } from "lucide-react";
 
@@ -14,6 +14,7 @@ import {
   rosterDocumentQueryOptions,
 } from "@/lib/queries/roster";
 import { rosterCodeColor, rosterCodeLabel } from "@/lib/roster-data";
+import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
@@ -97,7 +98,7 @@ function Figure({ label, value }: { label: string; value: number }) {
 export function RosterDetail() {
   const { t, lang } = useI18n();
   const { pushToast } = useToast();
-  const router = useRouter();
+  const nav = useNavigation();
   const listHref = `/roster-data`;
 
   const id = useSearchParams().get("p") ?? "";
@@ -220,7 +221,11 @@ export function RosterDetail() {
         sub={t.rdDetailSub}
       >
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => router.push(listHref)}>
+          <Button
+            variant="ghost"
+            pending={nav.isPending(listHref)}
+            onClick={() => nav.push(listHref)}
+          >
             <ArrowLeft />
             {t.upBack}
           </Button>

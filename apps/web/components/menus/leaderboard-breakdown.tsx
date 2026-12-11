@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { notFound, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Search, TriangleAlert } from "lucide-react";
 
@@ -15,6 +15,7 @@ import {
   type BreakdownLine,
   type OperatorBreakdown,
 } from "@/lib/queries/leaderboard";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
@@ -499,7 +500,7 @@ export function LeaderboardBreakdown({
 }) {
   const { t } = useI18n();
   const { access } = useRole();
-  const router = useRouter();
+  const nav = useNavigation();
   const filter = readBreakdownFilter(searchParamsOf(search));
   const dateLabel = useDateLabel(false);
   const allowed = access("leaderboard") !== undefined;
@@ -514,9 +515,13 @@ export function LeaderboardBreakdown({
      is an address: the board this page was opened from, which it reads on
      opening. History would also leave the site for somebody who came in
      from a link. */
-  const back = () => router.push(filter ? boardHref(filter) : "/leaderboard");
+  const backHref = filter ? boardHref(filter) : "/leaderboard";
   const backButton = (
-    <Button variant="secondary" onClick={back}>
+    <Button
+      variant="secondary"
+      pending={nav.isPending(backHref)}
+      onClick={() => nav.push(backHref)}
+    >
       <ArrowLeft />
       {t.lbBdBack}
     </Button>
