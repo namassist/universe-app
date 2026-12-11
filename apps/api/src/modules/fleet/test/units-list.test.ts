@@ -8,7 +8,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import ExcelJS from "exceljs";
-import { eq, inArray } from "drizzle-orm";
+import { readFileSync } from "node:fs";
+import { eq, inArray, sql } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
@@ -512,5 +513,71 @@ describe("GET /units/export", () => {
       if (n > 1) codes.push(String(row.getCell(1).value));
     });
     expect(codes).toEqual([code("S1")]);
+  });
+});
+
+describe("migration 0075 backfill", () => {
+  test("the UPDATE in the migration orders existing units by created_at", async () => {
+    const text = readFileSync(
+      new URL(
+        "../../../../drizzle/0075_minor_marvel_apes.sql",
+        import.meta.url
+      ),
+      "utf8"
+    );
+    const update = text
+      .split("--> statement-breakpoint")
+      .map((part) =>
+        part
+          .split("\n")
+          .filter((line) => !line.trim().startsWith("--"))
+          .join("\n")
+          .trim()
+      )
+      .find((part) => part.startsWith("UPDATE"));
+    expect(update).toBeDefined();
+
+    const rollback = new Error("rollback");
+    let ordered: string[] = [];
+    // The statement is unscoped (every unit), so it runs in a transaction that
+    // is always rolled back and leaves the dev rows as they were.
+    await db
+      .transaction(async (tx) => {
+        const base = new Date("2020-01-01T00:00:00Z").getTime();
+        // Created oldest to newest, but updated_at says the opposite, as the
+        // column's DEFAULT now() would for rows that existed before it.
+        const stamps = [0, 1, 2].map((i) => ({
+          created: new Date(base + i * 86_400_000),
+          updated: new Date(base + (10 - i) * 86_400_000),
+        }));
+        for (const [i, at] of stamps.entries())
+          await tx.insert(schema.units).values({
+            code: code(`M${i}`),
+            classId: classA.id,
+            typeId: typ.id,
+            modelId: mdl.id,
+            brandId: brd.id,
+            createdAt: at.created,
+            updatedAt: at.updated,
+          });
+        await tx.execute(sql.raw(update!));
+        const rows = await tx
+          .select({
+            code: schema.units.code,
+            updatedAt: schema.units.updatedAt,
+          })
+          .from(schema.units)
+          .where(sql`${schema.units.code} like ${`${tag}-M%`}`)
+          .orderBy(schema.units.updatedAt);
+        ordered = rows.map((r) => r.code);
+        expect(rows.map((r) => r.updatedAt.getTime())).toEqual(
+          stamps.map((a) => a.created.getTime())
+        );
+        throw rollback;
+      })
+      .catch((error) => {
+        if (error !== rollback) throw error;
+      });
+    expect(ordered).toEqual([code("M0"), code("M1"), code("M2")]);
   });
 });
