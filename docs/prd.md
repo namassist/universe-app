@@ -2512,6 +2512,31 @@ which wins over earlier wording that a page opens with no skeleton.
 - Out of scope: the walls (`/display/*`), the login and change-password pages,
   and the Operations Center.
 
+### The sidebar answers the click
+
+- **The clicked menu takes the highlight at once.** From the click until the
+  page arrives, the sidebar highlights the page that was asked for, not the page
+  still on screen. A menu inside a group lights and its group stays open. The
+  highlight follows the latest click: clicking one menu and then another before
+  the first arrives moves the highlight to the second, and the second page is
+  the one that opens.
+- **A thin running line shows under that menu** while its page is on its way,
+  and goes away when the page arrives, leaving the highlight on the page now
+  shown. It is the same in the collapsed icon rail and in the off-canvas
+  sidebar on a narrow screen (which stays open, showing the pending menu, until
+  the page changes). It is pure CSS animation, so it keeps moving while the
+  browser is busy rendering the page.
+- **Repeated clicks are harmless.** A second click on the menu already on its
+  way is ignored, so impatience does not restart the work. A click on a
+  different menu is never ignored: nothing is locked or disabled.
+- **A failed or overtaken navigation puts the highlight back** on the page still
+  on screen (for example when the server errors, or the session expired and the
+  admin is sent to login). The sidebar never claims the admin is somewhere they
+  are not.
+- **The topbar's Profile, Setting and "see all" Notifications entries are
+  links,** prefetched like the sidebar's menus. The menu still closes as soon as
+  an entry is picked, so the page change shows behind it.
+
 ## Accounts and roles
 
 ### One account, several roles — shipped
@@ -4021,15 +4046,17 @@ as they land.
 - Every in-page navigation goes through one shared hook (`useNavigation`), which
   wraps the router in a transition and refuses the repeat. The spinner is CSS
   animation only, so it keeps turning while the browser renders a large page.
-- First covered: the employee register, the employee detail, the add/edit
-  employee form and the photo review. The other menus follow in the same spec.
-- Also covered: the four import pages (catalogue and unit, users, fleet
-  allocation, fleet setting), the add/edit unit form, roster detail, the fleet
-  allocation board, detail, default bar and actual list, and the leaderboard
-  breakdown. After an import the page returns to its list and Back shows busy
-  until the list arrives. In the unit form, whichever of Save, Cancel and
-  "Leave anyway" was clicked is the one that shows busy, and a second save
-  (Enter in a field) is refused while the first is on its way out.
+- Covered so far: the employee register, the employee detail, the add/edit
+  employee form and the photo review; then the unit register, the catalogues,
+  the user list, fleet setting, roster data, roster correction (the list and
+  its add form) and the Fit To Work history; then the four import pages
+  (catalogue and unit, users, fleet allocation, fleet setting), the add/edit
+  unit form, roster detail, the fleet allocation board, detail, default bar and
+  actual list, and the leaderboard breakdown. After an import the page returns
+  to its list and Back shows busy until the list arrives. In the unit form,
+  whichever of Save, Cancel and "Leave anyway" was clicked is the one that
+  shows busy, and a second save (Enter in a field) is refused while the first
+  is on its way out.
 
 ## Admin and the master catalogues
 

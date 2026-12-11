@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Search, Undo2 } from "lucide-react";
 
@@ -13,6 +12,7 @@ import {
   rosterCorrectionsRoot,
   type RosterCorrectionRow,
 } from "@/lib/queries/roster-corrections";
+import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import {
@@ -76,7 +76,7 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const canW = mode === "manage";
-  const router = useRouter();
+  const nav = useNavigation();
 
   const [q, setQ] = React.useState("");
   const needle = React.useDeferredValue(q.trim());
@@ -123,7 +123,10 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
     <div className="flex flex-col gap-6">
       <PageTitle title={menuLabel(t, "roster-correction")} sub={t.rcSub}>
         {canW ? (
-          <Button onClick={() => router.push("/roster-correction/new")}>
+          <Button
+            pending={nav.isPending("/roster-correction/new")}
+            onClick={() => nav.push("/roster-correction/new")}
+          >
             <Plus />
             {t.rcAdd}
           </Button>
