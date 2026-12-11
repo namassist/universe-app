@@ -23,6 +23,7 @@ import {
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { menuLabel, useI18n } from "@/lib/i18n";
+import { employeeQueryOptions } from "@/lib/queries/employees";
 import {
   masterQueryOptions,
   recordCode,
@@ -32,6 +33,7 @@ import {
   recordUnitKind,
   type MasterRecord,
 } from "@/lib/queries/master";
+import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -192,6 +194,22 @@ export function MasterMenu({
   const queryClient = useQueryClient();
   const router = useRouter();
   const canW = mode === "manage";
+  /**
+   * A `dept`-scoped caller who manages `jabatan` writes only their own
+   * department's positions (the API answers 403 to anything else). The client
+   * learns that department from the caller's own employee record, as the
+   * employee form does, and offers nothing outside it.
+   */
+  const { scope, principal } = useRole();
+  const ownDeptOnly = cat === "jabatan" && canW && scope !== "all";
+  const ownNik = principal.kind === "user" ? principal.nik : null;
+  const ownQ = useQuery({
+    ...employeeQueryOptions(ownNik ?? ""),
+    enabled: ownDeptOnly && Boolean(ownNik),
+  });
+  const ownDeptId = ownDeptOnly ? (ownQ.data?.departmentId ?? "") : "";
+  const writable = (r: MasterRecord) =>
+    canW && (!ownDeptOnly || (ownDeptId && recordParentId(r) === ownDeptId));
   const catLabel = menuLabel(t, cat);
   const cols = colsFor(cat, t);
   const extra = EXTRA_OF_KIND[cat];
@@ -444,7 +462,7 @@ export function MasterMenu({
   // The header checkbox governs the page, not the whole filtered set: ticking
   // one box and silently arming a delete over rows on four other pages is the
   // kind of help nobody asks for. Selections still accumulate across pages.
-  const pageIds = pg.rows.map((r) => r.id);
+  const pageIds = pg.rows.filter((r) => writable(r)).map((r) => r.id);
   const allPageSel = pageIds.length > 0 && pageIds.every((id) => sel.has(id));
   const somePageSel = pageIds.some((id) => sel.has(id));
 
@@ -477,7 +495,11 @@ export function MasterMenu({
     // case for a single-company installation and saves a click that has no
     // decision in it.
     setFParent(
-      (parentQ.data ?? []).length === 1 ? (parentQ.data![0]!.id ?? "") : ""
+      ownDeptOnly
+        ? ownDeptId
+        : (parentQ.data ?? []).length === 1
+          ? (parentQ.data![0]!.id ?? "")
+          : ""
     );
     setFActive(true);
     setErrName(false);
@@ -641,6 +663,7 @@ export function MasterMenu({
                   {canW ? (
                     <TableCell>
                       <Checkbox
+                        disabled={!writable(r)}
                         checked={sel.has(r.id)}
                         onChange={() => toggleRow(r.id)}
                         aria-label={`${t.mdSelRow} — ${r.name}`}
@@ -680,7 +703,7 @@ export function MasterMenu({
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-2">
-                      {canW ? (
+                      {writable(r) ? (
                         <>
                           <IconButton
                             aria-label={t.mdEditT}
@@ -794,11 +817,13 @@ export function MasterMenu({
                   onChange={(e) => setFParent(e.target.value)}
                 >
                   <option value="">{t.mdPickParent}</option>
-                  {(parentQ.data ?? []).map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {parentLabel(o.id)}
-                    </option>
-                  ))}
+                  {(parentQ.data ?? [])
+                    .filter((o) => !ownDeptOnly || o.id === ownDeptId)
+                    .map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {parentLabel(o.id)}
+                      </option>
+                    ))}
                 </Select>
               ) : c.kind === "select" ? (
                 <Select

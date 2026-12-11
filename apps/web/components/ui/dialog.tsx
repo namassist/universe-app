@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/utils";
 
@@ -28,8 +29,15 @@ function Dialog({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
-  return (
+  /* Portal ke body: panel kaca (backdrop-filter) menjebak `fixed` dan z-index
+     anak-anaknya, sehingga dialog yang dirender di dalam panel bisa tertutup. */
+  const mounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
+  if (!open || !mounted) return null;
+  return createPortal(
     <div
       role="presentation"
       onClick={(e) => {
@@ -50,7 +58,8 @@ function Dialog({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

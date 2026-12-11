@@ -30,6 +30,7 @@ import {
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { localToday, registerFilterFields } from "@/lib/employees-filters";
+import { addEmployeeHref } from "@/lib/employees-form-rules";
 import {
   positionOptions,
   reconcilePositions,
@@ -465,7 +466,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
               <Upload />
               {t.udbImport}
             </Button>
-            <Button onClick={() => router.push(`${base}/new`)}>
+            <Button
+              onClick={() =>
+                router.push(
+                  addEmployeeHref(
+                    window.location.pathname + window.location.search
+                  )
+                )
+              }
+            >
               <Plus />
               {t.empAdd}
             </Button>

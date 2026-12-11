@@ -2064,7 +2064,9 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   reports narrow by the operator's department, Equipment No Operator by the
   unit's, and a unit with no department appears only site-wide. The department
   list comes from `GET /v1/reports/departments`, scoped the same way, because
-  admin and manajer hold no grant on the master catalogue.
+  manajer holds no grant on the master catalogue. Admin has held `view` on five
+  catalogues since 2026-12-11 (see "Admin and the master catalogues"), but the
+  report screen keeps using its own scoped list.
 - **The workbook is the template rebuilt in code** (owner, 2026-09-24), not the
   template files filled in: title across row 1, Date/Shift in B3:C4, header on
   row 6 in white on `#4E73DF`, rows from 7, header frozen, NIK written as text.
@@ -2271,6 +2273,90 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   query takes 1-3 ms and the count under 3 ms for the unfiltered page, a
   search and the largest department, so no index was added.
 
+### The add and edit form puts every refusal on its field
+
+- **Where a mistake shows:** Name, NIK (add only), Company, Department and
+  Position are required; Email may be empty, otherwise a company-domain
+  address. Each is marked on its own field when Save is pressed, the first
+  wrong field in on-screen order is focused and scrolled into view, and there
+  is no "check the form" toast. A field's error clears when that field
+  changes. A department-scoped caller's Company and Department are read from
+  their own record, not from the read-only fields.
+- **The API's refusals land on the field too:** a 422 `validation_failed` shows
+  each `issues[].field` the form renders on that field, a 409 `employee_exists`
+  shows "NIK sudah terdaftar" on NIK, and the rest of the form is kept. What
+  belongs to no field is a toast: an issue on a field the form does not render,
+  403, 5xx and a request that never reached the API.
+- **The NIK is checked when its field loses focus (ADR-0014, owner
+  2026-12-11), add only.** If its trimmed value is non-empty and differs from
+  the last one checked, the form asks `GET /v1/employees/nik-availability?nik=`
+  and a taken answer puts "NIK sudah terdaftar" on the field, with no link to
+  the record. The route needs `employees: manage` (view-only 403, no session
+  401), trims the NIK, ignores the caller's department scope and answers only
+  `{ taken: boolean }`. Editing the NIK aborts a check in flight and clears the
+  error. The check never blocks Save and a failed check shows nothing: the
+  create's 409 stays the authority.
+- **The save never gets stuck:** the button is disabled and reads "Menyimpan…"
+  only while the request runs. A network failure is caught, shows the toast,
+  re-enables the button and keeps everything typed.
+- **Rules module:** `apps/web/lib/employees-form-rules.ts` holds the validation,
+  the mapping of API errors to fields, the first-invalid-field order and the
+  safe return address, with its tests beside it.
+- **Saving an add returns to the register as it was:** the register's
+  **Tambah karyawan** button passes its current URL (search, filters, page,
+  page size) as `returnTo` on `/employees/new`. After a successful add the form
+  navigates with replace, so Back does not reopen it, to that address. Only a
+  same-origin path that is exactly `/employees`, with at most a query string,
+  is accepted; absolute and protocol-relative URLs, backslashes, control
+  characters, dot segments and any other path fall back to `/employees`, as
+  does a direct visit. Edit still goes to the employee's detail page, and
+  Cancel still uses Back with the unsaved-changes dialog.
+- **Lihat on the add toast:** the design system's toast takes an optional action
+  (label plus callback). The add toast uses it for **Lihat**, which opens the
+  new employee's detail page, because the new person may not match the filters
+  the register comes back to.
+- **A failed photo upload hands off to the edit page:** the photo is uploaded
+  after the create (201). If that upload fails, the employee stays saved and the
+  page replaces its URL with `/employees/<nik>/edit`, carrying `returnTo` and a
+  `photo=failed` marker. The edit page shows the banner "Karyawan tersimpan, foto
+  gagal diunggah" with **Ulangi upload**, which retries the staged photo only,
+  and **Lewati**, which goes to `returnTo` through the safe-return function. The
+  staged file lives in memory only: after a refresh the banner says the photo
+  can be chosen again on this page and offers only **Lewati**. Every save from
+  the edit page is a PATCH, so the employee can never be created twice.
+- **Simpan & tambah lagi (add only):** a second button beside **Simpan
+  Karyawan**, absent on edit. On success it invalidates the register queries,
+  shows the same success toast with **Lihat**, and resets the form in place:
+  empty, keeping Company and Department (a scoped caller's read-only values
+  stay too), status back to the default, no staged photo, no skills, no errors.
+  `returnTo` is kept, so finishing with a normal save returns to the original
+  register address, and focus lands on Name. The reset is the rules module's
+  `nextEmployeeForm`. If the photo upload fails, the batch stops: the saved
+  employee is handed off to their edit page as for a normal save, and the next
+  blank form is not started.
+- **Unsaved changes survive a refresh only by asking:** while the form is dirty
+  a `beforeunload` listener makes the browser confirm a refresh or a closed
+  tab; a clean form never prompts, and the listener is removed before the
+  post-save navigation. In-app navigation (sidebar, browser Back) is not
+  intercepted.
+
+### The add and edit form finds Department, Position, SIMPER category and Mess by typing
+
+- **Searchable pickers:** Department, Position, SIMPER category and Mess use
+  the design system's searchable select in its local-options mode: typing
+  narrows the list by substring, and no request is made. Company is a handful
+  of entries and stays a native select. Keyboard selection works (arrows,
+  Enter, Escape).
+- **The chain rules are unchanged:** Departments are those of the chosen
+  Company and Positions those of the chosen Department; changing a parent
+  clears its children; a child is disabled with a hint until its parent is
+  chosen; a department-scoped caller's Company and Department stay read-only.
+- **Retired entries:** an entry the record already holds but that is no longer
+  active still shows as the control's label, and is not offered for new
+  choices.
+- **Field errors** (above) work on the pickers: a missing Position is marked on
+  the picker, focused on Save, and cleared when it changes.
+
 ### The register filters with field pills (ADR-0013, owner 2026-12-10)
 
 - **Toolbar:** the panel has no list title of its own. Its first row holds the
@@ -2367,6 +2453,19 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   same function as the list (`registerWhere`), so a filter added to the list is
   exported with no further work. The Export button sends the screen's search and
   filters, never the page. With nothing applied it writes the whole scope.
+
+### The add and edit employee pages open ready (owner, 2026-12-11)
+
+- The add and edit pages arrive with the six active catalogues (companies,
+  departments, positions, messes, SIMPER categories, SIMPER codes) already
+  loaded, plus the edited employee's record on edit and, for a
+  department-scoped session, the caller's own record, so Company and Department
+  are filled on first paint. No skeleton, no second wait for the dropdowns; an
+  unknown NIK on edit still shows the not-found state.
+- Selection lists (active-only catalogues) are reused for 10 minutes. A change
+  made in the master screen or master import in the same browser shows in the
+  form at once (those invalidate the lists); another admin's change appears
+  within 10 minutes or when the form is opened again.
 
 ### The register reads most recently edited first (owner, 2026-12-02)
 
@@ -3789,3 +3888,24 @@ lists, manage changes).
 
 - None open. The route that answers the version check, the login throttle's
   limits, and the split-DNS setup are settled in the plan.
+
+## Admin and the master catalogues
+
+Owner decision, 2026-12-11. The add/edit employee form reads six catalogues
+(`GET /v1/master/:kind?active=true`), so the Admin role (scope `dept`) holds:
+
+- `view` on `perusahaan`, `departemen`, `mess`, `simper` and `kode-simper`.
+- `manage` on `jabatan` (Position), **within the caller's own department**.
+
+On every write of `jabatan` (create, edit, delete, bulk delete, catalogue
+import and its preview) a `dept`-scoped caller may only name positions of the
+department their NIK belongs to; anything else is a 403, never a silent swap,
+and a bulk delete or import naming one foreign department is refused whole. A
+position cannot be moved between departments by anyone (already the rule).
+Callers with scope `all` are unchanged, and reads of every catalogue stay
+unscoped: catalogue names are not sensitive. A `dept` account whose NIK has no
+employee record cannot write positions at all. Existing installations gain the
+grants through `db:bootstrap` (the new-slug mechanism, `ON CONFLICT DO NOTHING`,
+so a grant an administrator already edited is kept). The `jabatan` screen
+offers a scoped caller only their own department and only their own rows to
+edit or delete.

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
   Briefcase,
@@ -21,7 +21,6 @@ import {
 import {
   BLOOD_TYPES,
   EMPLOYEE_EMAIL_DOMAIN,
-  isEmployeeEmail,
   MCU_RESULTS,
   type BloodType,
   type EmployeeStatus,
@@ -29,6 +28,16 @@ import {
 } from "@universe/contracts";
 
 import { api, errorMessage } from "@/lib/api";
+import {
+  apiFieldErrors,
+  firstInvalidField,
+  nextEmployeeForm,
+  pickerOptions,
+  validateFields,
+  type FieldErrors,
+  type FieldKey,
+} from "@/lib/employees-form-rules";
+import { photoFailedHref, stashPhoto } from "@/lib/employees-photo-handoff";
 import { fmt, useI18n } from "@/lib/i18n";
 import {
   employeeQueryOptions,
@@ -40,12 +49,14 @@ import {
   recordDescription,
   recordParentId,
 } from "@/lib/queries/master";
+import { EmployeePhotoBanner } from "@/components/menus/employee-photo-banner";
 import {
   decodePhoto,
   EmployeePhotoCrop,
   type CropSource,
 } from "@/components/menus/employee-photo-crop";
 import { useRole } from "@/components/providers/role-context";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -136,6 +147,18 @@ type Fields = {
   status: EmployeeStatus;
 };
 
+const REQUIRED_TEXT: Record<
+  FieldKey,
+  (t: ReturnType<typeof useI18n>["t"]) => string
+> = {
+  nama: (t) => t.errNama,
+  nik: (t) => t.errNik,
+  email: (t) => fmt(t.efEmailErr, { domain: EMPLOYEE_EMAIL_DOMAIN }),
+  companyId: (t) => t.errCompany,
+  departmentId: (t) => t.errDept,
+  positionId: (t) => t.errPos,
+};
+
 const EMPTY: Fields = {
   nama: "",
   nik: "",
@@ -159,6 +182,26 @@ const EMPTY: Fields = {
   emergency: "",
   status: "aktif",
 };
+
+/** Which error a form field's change clears. */
+const ERROR_KEY_OF: Partial<Record<keyof Fields, FieldKey>> = {
+  nama: "nama",
+  nik: "nik",
+  email: "email",
+  positionId: "positionId",
+};
+
+/** The id of each markable field's control, to focus the first wrong one. */
+const CONTROL_ID: Record<FieldKey, string> = {
+  nama: "ef-nama",
+  nik: "ef-nik",
+  email: "ef-email",
+  companyId: "ef-comp",
+  departmentId: "ef-dept",
+  positionId: "ef-pos",
+};
+
+type SaveBody = Omit<Parameters<typeof api.v1.employees.post>[0], "nik">;
 
 /** `""` on the wire is `null` — "no mess", "no permit", "no date". */
 const orNull = (value: string) => (value.trim() ? value.trim() : null);
@@ -199,7 +242,16 @@ function fieldsOf(record: EmployeeRow): Fields {
  * instead would let a background refetch overwrite half-typed edits with the
  * stored values — the same data loss as a dropped connection, but silent.
  */
-export function EmployeeForm({ nik }: { nik?: string }) {
+export function EmployeeForm({
+  nik,
+  returnTo,
+  photoFailed,
+}: {
+  nik?: string;
+  returnTo?: string;
+  /** Reached from an add whose photo upload failed; edit only. */
+  photoFailed?: boolean;
+}) {
   const { t } = useI18n();
   const router = useRouter();
   const empQ = useQuery({ ...employeeQueryOptions(nik ?? ""), enabled: !!nik });
@@ -239,6 +291,8 @@ export function EmployeeForm({ nik }: { nik?: string }) {
       key={record?.id ?? "new"}
       nik={nik}
       record={record}
+      returnTo={returnTo}
+      photoFailed={photoFailed}
     />
   );
 }
@@ -254,9 +308,13 @@ export function EmployeeForm({ nik }: { nik?: string }) {
 function EmployeeFields({
   nik,
   record,
+  returnTo,
+  photoFailed,
 }: {
   nik?: string;
   record: EmployeeRow | null;
+  returnTo?: string;
+  photoFailed?: boolean;
 }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
@@ -288,14 +346,25 @@ function EmployeeFields({
   /** Object URL of the cropped square, so the avatar shows what will be sent. */
   const [preview, setPreview] = React.useState<string | null>(null);
   const [dragging, setDragging] = React.useState(false);
-  const [saving, setSaving] = React.useState(false);
-  const [errors, setErrors] = React.useState<{
-    nama?: boolean;
-    nik?: boolean;
-    email?: boolean;
-  }>({});
+  const [errors, setErrors] = React.useState<FieldErrors>({});
   const [dirtyDlg, setDirtyDlg] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
+  /** The NIK last sent to the availability check, and the check in flight. */
+  const checkedNik = React.useRef("");
+  const nikCheck = React.useRef<AbortController | null>(null);
+
+  /* Closing or refreshing the tab asks first, but only while there is
+     something to lose. `unguard` lets a save take the listener off before it
+     navigates, rather than waiting for the next render to do it. */
+  const unguard = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    const off = () => window.removeEventListener("beforeunload", warn);
+    unguard.current = off;
+    return off;
+  }, [dirty]);
 
   /* Object URLs are held by the document until revoked, so leaving the form
      mid-edit would otherwise keep every staged crop alive for the session. */
@@ -306,9 +375,63 @@ function EmployeeFields({
     [preview]
   );
 
+  /** A field's error goes away when that field changes. */
+  function clearErrors(...keys: FieldKey[]) {
+    setErrors((prev) => {
+      if (!keys.some((k) => prev[k] !== undefined)) return prev;
+      const next = { ...prev };
+      for (const k of keys) delete next[k];
+      return next;
+    });
+  }
+
   function up<K extends keyof Fields>(key: K, value: Fields[K]) {
     setF((prev) => ({ ...prev, [key]: value }));
     setDirty(true);
+    const errorKey = ERROR_KEY_OF[key];
+    if (errorKey) clearErrors(errorKey);
+    if (key === "nik") {
+      nikCheck.current?.abort();
+      checkedNik.current = "";
+    }
+  }
+
+  /**
+   * Asks whether the NIK is taken in any department (ADR-0014) once its field
+   * loses focus. Advisory only: a failed or aborted check shows nothing, and
+   * the create's 409 stays the authority. Not a mutation, so it is never
+   * paused while the browser reports offline.
+   */
+  async function checkNik() {
+    const value = f.nik.trim();
+    if (nik || !value || value === checkedNik.current) return;
+    checkedNik.current = value;
+    const controller = new AbortController();
+    nikCheck.current = controller;
+    try {
+      const { data } = await api.v1.employees["nik-availability"].get({
+        query: { nik: value },
+        fetch: { signal: controller.signal },
+      });
+      if (!controller.signal.aborted && data?.taken)
+        setErrors((prev) => ({ ...prev, nik: "taken" }));
+    } catch {
+      // Nothing to show: the form still saves, and the save reports a duplicate.
+      // Forget the value so leaving the field again retries the check, unless
+      // an edit already moved on (that reset checkedNik itself).
+      if (checkedNik.current === value) checkedNik.current = "";
+    }
+  }
+
+  /** The text shown under a field for its error, when it has one. */
+  function errorText(key: FieldKey): string | undefined {
+    const error = errors[key];
+    if (error === undefined) return undefined;
+    if (typeof error === "object") return error.message;
+    if (error === "taken") return t.efNikTaken;
+    if (error === "email")
+      return fmt(t.efEmailErr, { domain: EMPLOYEE_EMAIL_DOMAIN });
+    return REQUIRED_TEXT[key](t);
   }
 
   /* ------------------------------------------------- the organisation chain */
@@ -376,10 +499,12 @@ function EmployeeFields({
       positionId: "",
     }));
     setDirty(true);
+    clearErrors("companyId", "departmentId", "positionId");
   }
   function pickDepartment(departmentId: string) {
     setF((prev) => ({ ...prev, departmentId, positionId: "" }));
     setDirty(true);
+    clearErrors("departmentId", "positionId");
   }
 
   function toggleSkill(id: string) {
@@ -465,32 +590,79 @@ function EmployeeFields({
   /** Uploaded after the record exists — the endpoint is keyed on NIK. */
   async function uploadPhoto(targetNik: string): Promise<boolean> {
     if (!photo) return true;
-    const { error } = await api.v1
-      .employees({ nik: targetNik })
-      .photo.post({ file: photo });
-    if (error) {
-      pushToast("error", t.efPhotoFailT, errorMessage(error, t.loginErr));
+    try {
+      const { error } = await api.v1
+        .employees({ nik: targetNik })
+        .photo.post({ file: photo });
+      if (error) {
+        pushToast("error", t.efPhotoFailT, errorMessage(error, t.loginErr));
+        return false;
+      }
+      return true;
+    } catch {
+      // The record is saved; a rejected request must not skip the hand-off.
+      pushToast("error", t.efPhotoFailT, t.efNetworkErr);
       return false;
     }
-    return true;
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const email = f.email.trim();
-    const errs = {
-      nama: !f.nama.trim(),
-      nik: !f.nik.trim(),
-      // Optional, but only ever a company address; the API refuses the rest.
-      email: email !== "" && !isEmployeeEmail(email),
-    };
-    setErrors(errs);
-    if (errs.nama || errs.nik || errs.email) {
-      pushToast("error", t.toastFormErrT, t.toastFormErrD);
-      return;
+  /**
+   * One request, and never a thrown one. A request that never reaches the API
+   * (offline, DNS, a dropped connection) rejects inside Eden; letting that
+   * escape would leave `isPending` to the mutation's own error path, so it is
+   * folded into the same `error` the API's refusals use. The button always
+   * re-enables and nothing typed is lost.
+   */
+  const save = useMutation({
+    // TanStack pauses a mutation while the browser reports offline, which
+    // would leave the button on "Menyimpan…" until the connection returns;
+    // the request is made regardless so its failure is reported at once.
+    networkMode: "always",
+    mutationFn: async (input: { body: SaveBody; nik: string | undefined }) => {
+      try {
+        return input.nik
+          ? await api.v1.employees({ nik: input.nik }).patch(input.body)
+          : await api.v1.employees.post({
+              ...input.body,
+              nik: f.nik.trim(),
+            });
+      } catch (thrown) {
+        return { data: null, error: thrown };
+      }
+    },
+  });
+
+  /** Held from the first click to the end of the submit, photo and all. */
+  const submitting = React.useRef(false);
+  const [busy, setBusy] = React.useState(false);
+
+  async function submit(e: React.SyntheticEvent | null, again = false) {
+    e?.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      await runSubmit(again);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
     }
-    if (!effCompanyId || !f.positionId || !effDepartmentId) {
-      pushToast("error", t.toastFormErrT, t.efRefRequired);
+  }
+
+  async function runSubmit(again: boolean) {
+    const email = f.email.trim();
+    const found = validateFields(
+      { ...f, email },
+      {
+        isNew: !nik,
+        scoped,
+        effective: { companyId: effCompanyId, departmentId: effDepartmentId },
+      }
+    );
+    setErrors(found);
+    const first = firstInvalidField(found, canFocus);
+    if (first) {
+      focusField(first);
       return;
     }
 
@@ -522,25 +694,28 @@ function EmployeeFields({
       skillIds,
     };
 
-    setSaving(true);
-    const result = nik
-      ? await api.v1.employees({ nik }).patch(body)
-      : await api.v1.employees.post({ ...body, nik: f.nik.trim() });
+    const result = await save.mutateAsync({ body, nik });
 
-    if (result.error) {
-      setSaving(false);
-      pushToast(
-        "error",
-        nik ? t.toastSaveT : t.toastAddT,
-        errorMessage(result.error, t.loginErr)
-      );
+    if (result.error || !result.data) {
+      const { fieldErrors, formError } = apiFieldErrors(result.error);
+      setErrors(fieldErrors);
+      const refused = firstInvalidField(fieldErrors, canFocus);
+      if (refused) focusField(refused);
+      // A field's own message is on the field; only what belongs to no field
+      // is a toast.
+      if (formError)
+        pushToast(
+          "error",
+          nik ? t.toastSaveT : t.toastAddT,
+          formError.message ?? t.efNetworkErr
+        );
       return;
     }
 
     const savedNik = result.data.nik;
-    await uploadPhoto(savedNik);
-    setSaving(false);
+    const uploaded = await uploadPhoto(savedNik);
     setDirty(false);
+    unguard.current?.();
 
     // The affected queries, not the route: a refresh would re-render the whole
     // tree to pick up one record.
@@ -550,10 +725,50 @@ function EmployeeFields({
     if (nik) {
       pushToast("success", t.toastSaveT, `${name} ${t.toastSaveD}`);
       router.push(`${listHref}/${savedNik}`);
+    } else if (!uploaded && photo) {
+      // Saved, but the photo did not land: hand off to the saved employee's
+      // edit page, where it can be retried. Any save from there is a PATCH.
+      stashPhoto(savedNik, photo);
+      router.replace(photoFailedHref(savedNik, returnTo ?? listHref));
     } else {
-      pushToast("success", t.toastAddT, `${name} — NIK ${savedNik}`);
-      router.push(listHref);
+      // The new person may not match the register's filters, so the toast
+      // offers their page; the form itself leaves history (replace) so Back
+      // does not reopen it.
+      pushToast("success", t.toastAddT, `${name} — NIK ${savedNik}`, {
+        label: t.toastAddView,
+        onClick: () => router.push(`${listHref}/${savedNik}`),
+      });
+      if (again) startNext();
+      else router.replace(returnTo ?? listHref);
     }
+  }
+
+  /** "Simpan & tambah lagi": the next blank form, on the same page. */
+  function startNext() {
+    setF((prev) => nextEmployeeForm(prev, EMPTY));
+    setSkillIds([]);
+    setPhoto(null);
+    setOrigin(null);
+    setPreview(null);
+    setErrors({});
+    nikCheck.current?.abort();
+    checkedNik.current = "";
+    if (fileRef.current) fileRef.current.value = "";
+    focusField("nama");
+  }
+
+  /** A disabled control ignores `focus()`, so it is not worth picking. */
+  function canFocus(key: FieldKey): boolean {
+    const el = document.getElementById(CONTROL_ID[key]) as
+      (HTMLElement & { disabled?: boolean }) | null;
+    return el !== null && !el.disabled;
+  }
+
+  /** Focus the field and bring it into view. */
+  function focusField(key: FieldKey) {
+    const el = document.getElementById(CONTROL_ID[key]);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
   }
 
   /**
@@ -572,6 +787,14 @@ function EmployeeFields({
         title={nik ? `${t.efTitleEdit} — ${record?.name ?? nik}` : t.efTitleAdd}
         sub={t.efSubAdd}
       />
+
+      {nik && photoFailed ? (
+        <EmployeePhotoBanner
+          nik={nik}
+          returnTo={returnTo ?? listHref}
+          editHref={`${listHref}/${encodeURIComponent(nik)}/edit`}
+        />
+      ) : null}
 
       <form onSubmit={submit} noValidate>
         <div className="flex flex-col gap-6">
@@ -696,8 +919,8 @@ function EmployeeFields({
                   label={t.kFullName}
                   htmlFor="ef-nama"
                   required
-                  error={errors.nama}
-                  errorMessage={t.errNama}
+                  error={errors.nama !== undefined}
+                  errorMessage={errorText("nama")}
                 >
                   <Input
                     id="ef-nama"
@@ -710,8 +933,8 @@ function EmployeeFields({
                   htmlFor="ef-nik"
                   required
                   helper={t.helpNik}
-                  error={errors.nik}
-                  errorMessage={t.errNik}
+                  error={errors.nik !== undefined}
+                  errorMessage={errorText("nik")}
                 >
                   <Input
                     id="ef-nik"
@@ -719,16 +942,15 @@ function EmployeeFields({
                     value={f.nik}
                     disabled={!!nik}
                     onChange={(e) => up("nik", e.target.value)}
+                    onBlur={() => void checkNik()}
                   />
                 </Field>
                 <Field
                   label={t.cmEmail}
                   htmlFor="ef-email"
                   helper={fmt(t.efEmailHelp, { domain: EMPLOYEE_EMAIL_DOMAIN })}
-                  error={errors.email}
-                  errorMessage={fmt(t.efEmailErr, {
-                    domain: EMPLOYEE_EMAIL_DOMAIN,
-                  })}
+                  error={errors.email !== undefined}
+                  errorMessage={errorText("email")}
                 >
                   <Input
                     id="ef-email"
@@ -750,6 +972,8 @@ function EmployeeFields({
                   htmlFor="ef-comp"
                   required
                   helper={scoped ? t.efScopedPlacement : undefined}
+                  error={errors.companyId !== undefined}
+                  errorMessage={errorText("companyId")}
                 >
                   <Select
                     id="ef-comp"
@@ -776,20 +1000,19 @@ function EmployeeFields({
                         ? undefined
                         : t.efPickCompanyFirst
                   }
+                  error={errors.departmentId !== undefined}
+                  errorMessage={errorText("departmentId")}
                 >
-                  <Select
+                  <AsyncSelect
                     id="ef-dept"
                     value={effDepartmentId}
+                    {...pickerOptions(departmentOptions, effDepartmentId, {
+                      id: record?.departmentId ?? "",
+                      name: record?.departmentName ?? "",
+                    })}
                     disabled={scoped || !effCompanyId}
-                    onChange={(e) => pickDepartment(e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {departmentOptions.map((d) => (
-                      <option key={d.id} value={d.id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(o) => pickDepartment(o?.value ?? "")}
+                  />
                 </Field>
                 {/* Was a free `<Input>`, and its value is used to group and
                   filter — which is exactly what made two spellings of the same
@@ -799,20 +1022,19 @@ function EmployeeFields({
                   htmlFor="ef-pos"
                   required
                   helper={effDepartmentId ? undefined : t.efPickDeptFirst}
+                  error={errors.positionId !== undefined}
+                  errorMessage={errorText("positionId")}
                 >
-                  <Select
+                  <AsyncSelect
                     id="ef-pos"
                     value={f.positionId}
+                    {...pickerOptions(positionOptions, f.positionId, {
+                      id: record?.positionId ?? "",
+                      name: record?.positionName ?? "",
+                    })}
                     disabled={!effDepartmentId}
-                    onChange={(e) => up("positionId", e.target.value)}
-                  >
-                    <option value="">—</option>
-                    {positionOptions.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </Select>
+                    onChange={(o) => up("positionId", o?.value ?? "")}
+                  />
                 </Field>
                 <Field label={t.kJoin} htmlFor="ef-join">
                   <Input
@@ -850,21 +1072,23 @@ function EmployeeFields({
             </SectionTitle>
             <FormGrid>
               <Field label={t.kSimperCat} htmlFor="ef-simkat">
-                <Select
+                <AsyncSelect
                   id="ef-simkat"
                   value={f.simperTypeId}
-                  onChange={(e) => up("simperTypeId", e.target.value)}
-                >
-                  <option value="">—</option>
-                  {/* Permit type — whether this person may operate at all. A
-                      different catalogue from the qualification codes below
-                      (design D4). */}
-                  {(simperTypes.data ?? []).map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} — {recordDescription(s)}
-                    </option>
-                  ))}
-                </Select>
+                  {...pickerOptions(
+                    (simperTypes.data ?? []).map((s) => ({
+                      id: s.id,
+                      name: `${s.name} — ${recordDescription(s)}`,
+                    })),
+                    f.simperTypeId,
+                    {
+                      id: record?.simperTypeId ?? "",
+                      name: record?.simperTypeName ?? "",
+                    }
+                  )}
+                  clearLabel="—"
+                  onChange={(o) => up("simperTypeId", o?.value ?? "")}
+                />
               </Field>
               <Field label={t.kSimperNo} htmlFor="ef-simno">
                 <Input
@@ -982,18 +1206,17 @@ function EmployeeFields({
             </SectionTitle>
             <FormGrid>
               <Field label={t.cmMess} htmlFor="ef-mess">
-                <Select
+                <AsyncSelect
                   id="ef-mess"
                   value={f.messId}
-                  onChange={(e) => up("messId", e.target.value)}
-                >
-                  <option value="">{t.optNoMess}</option>
-                  {(messes.data ?? []).map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </Select>
+                  {...pickerOptions(messes.data ?? [], f.messId, {
+                    id: record?.messId ?? "",
+                    name: record?.messName ?? "",
+                  })}
+                  placeholder={t.optNoMess}
+                  clearLabel={t.optNoMess}
+                  onChange={(o) => up("messId", o?.value ?? "")}
+                />
               </Field>
               {/* Free text, deliberately (design D5): a block has no attributes
                   and participates in no matching, so validating it would cost a
@@ -1045,8 +1268,18 @@ function EmployeeFields({
             <Button type="button" variant="ghost" onClick={cancel}>
               {t.btnCancel}
             </Button>
-            <Button type="submit" disabled={saving}>
-              {saving ? t.efSaving : nik ? t.efSaveEdit : t.efSaveAdd}
+            {nik ? null : (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void submit(null, true)}
+              >
+                {t.efSaveAddAgain}
+              </Button>
+            )}
+            <Button type="submit" disabled={busy}>
+              {busy ? t.efSaving : nik ? t.efSaveEdit : t.efSaveAdd}
             </Button>
           </div>
         </div>

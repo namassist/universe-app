@@ -7,6 +7,9 @@ import { api, unwrap, type ApiClient } from "@/lib/api";
 export const masterKey = (kind: MasterKind, activeOnly = false) =>
   ["master", kind, activeOnly ? "active" : "all"] as const;
 
+/** How long a selection list (active rows only) is reused before a refetch. */
+export const CATALOGUE_STALE_TIME = 10 * 60_000;
+
 /**
  * One factory for all nine catalogues, matching the one generic route behind
  * them (design D3).
@@ -24,6 +27,12 @@ export const masterQueryOptions = (
 ) =>
   queryOptions({
     queryKey: masterKey(kind, activeOnly),
+    // Selection lists change rarely and the master screens invalidate them
+    // after an edit, so they outlive the global 30 s default (ADR-0012); the
+    // management screens' all-rows read keeps that default.
+    // The key is left out, not set to undefined: an explicit undefined would
+    // override the client default instead of inheriting it.
+    ...(activeOnly ? { staleTime: CATALOGUE_STALE_TIME } : {}),
     queryFn: () =>
       unwrap(
         client.v1

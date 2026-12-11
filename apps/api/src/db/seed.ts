@@ -61,8 +61,16 @@ export const ROLE_SEEDS: RoleSeed[] = [
       "fleet-setting",
       "report",
       "leaderboard",
+      // The catalogues the employee form reads (owner, 2026-12-11).
+      "perusahaan",
+      "departemen",
+      "mess",
+      "simper",
+      "kode-simper",
     ],
-    manage: ["employees", "roster-data", "attendance"],
+    // `jabatan` is manage, but the master module narrows every write of it to
+    // the caller's own department (`dept` scope).
+    manage: ["employees", "roster-data", "attendance", "jabatan"],
   },
   {
     slug: "manajer",
@@ -226,6 +234,15 @@ const NEW_SLUG_GRANTS: { slug: MenuSlug; mode: AccessMode; roles: string[] }[] =
        the whole grant. Manpower runs the muster; admin and manajer answer for
        their own department, which their `dept` scope narrows the reports to. */
     { slug: "report", mode: "view", roles: ["manpower", "manajer", "admin"] },
+    /* The add/edit employee form reads six catalogues (owner, 2026-12-11).
+       Admin only views five of them; `jabatan` is his to manage, within his own
+       department, which the master module enforces on every write. Inserted
+       per row so an installation whose administrator already decided a slug
+       keeps that decision. */
+    ...(
+      ["perusahaan", "departemen", "mess", "simper", "kode-simper"] as const
+    ).map((slug) => ({ slug, mode: "view" as const, roles: ["admin"] })),
+    { slug: "jabatan", mode: "manage", roles: ["admin"] },
     /* Peringkat Operator reads the settled points ledger and writes nothing.
        The same readers as the reports, narrowed by the same `dept` scope. */
     {

@@ -8,16 +8,25 @@ import { cn } from "@/lib/utils";
 
 export type ToastType = "success" | "error" | "info";
 
+/** An optional button on a toast: the caller decides what it does. */
+export type ToastAction = { label: string; onClick: () => void };
+
 export type Toast = {
   id: string;
   type: ToastType;
   title: string;
   detail?: string;
+  action?: ToastAction;
 };
 
 type ToastContextValue = {
   toasts: Toast[];
-  pushToast: (type: ToastType, title: string, detail?: string) => void;
+  pushToast: (
+    type: ToastType,
+    title: string,
+    detail?: string,
+    action?: ToastAction
+  ) => void;
   dismissToast: (id: string) => void;
 };
 
@@ -36,10 +45,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const pushToast = React.useCallback(
-    (type: ToastType, title: string, detail?: string) => {
+    (type: ToastType, title: string, detail?: string, action?: ToastAction) => {
       counter.current += 1;
       const id = `to${counter.current}`;
-      setToasts((prev) => [...prev.slice(-2), { id, type, title, detail }]);
+      setToasts((prev) => [
+        ...prev.slice(-2),
+        { id, type, title, detail, action },
+      ]);
       if (type !== "error") {
         setTimeout(() => dismissToast(id), 5000);
       }
@@ -113,6 +125,18 @@ function Toaster() {
                 <span className="mt-0.5 block text-xs leading-normal text-(--text-secondary)">
                   {toast.detail}
                 </span>
+              ) : null}
+              {toast.action ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    toast.action?.onClick();
+                    dismissToast(toast.id);
+                  }}
+                  className="mt-1.5 text-xs font-semibold text-(--color-primary-bright) hover:underline"
+                >
+                  {toast.action.label}
+                </button>
               ) : null}
             </div>
             <button

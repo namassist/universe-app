@@ -2,12 +2,18 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-/* Panel kaca G1 — sidebar, TableCard, section */
+/* Panel kaca G1 — sidebar, TableCard, section.
+   backdrop-filter membuat stacking context; `relative` + z-30 saat ada
+   combobox terbuka mengangkat panel itu di atas panel saudara di bawahnya,
+   supaya menu (z-80 di dalam panelnya) tidak tertutup. */
 function Panel({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="panel"
-      className={cn("rounded-panel p-6 glass-panel", className)}
+      className={cn(
+        "relative rounded-panel p-6 glass-panel has-[[aria-expanded=true]]:z-30",
+        className
+      )}
       {...props}
     />
   );

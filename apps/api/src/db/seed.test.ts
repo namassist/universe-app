@@ -28,3 +28,24 @@ test("Pengawas Lapangan reads the muster across the site and changes nothing", (
     ].sort()
   );
 });
+
+test("Admin reads the catalogues the employee form needs and manages positions", () => {
+  // Owner, 2026-12-11: the add/edit employee form reads six catalogues.
+  const admin = ROLE_SEEDS.find((r) => r.slug === "admin");
+  expect(admin).toBeDefined();
+  expect(admin!.scope).toBe("dept");
+  const view: string[] = admin!.view;
+  for (const slug of [
+    "perusahaan",
+    "departemen",
+    "mess",
+    "simper",
+    "kode-simper",
+  ])
+    expect(view).toContain(slug);
+  const manage: string[] = admin!.manage;
+  expect(manage).toContain("jabatan");
+  // Only positions are his to write; the other catalogues stay read-only.
+  expect(manage).not.toContain("departemen");
+  expect(manage).not.toContain("perusahaan");
+});
