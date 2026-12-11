@@ -78,3 +78,16 @@ describe("master selection", () => {
     expect(removeEntry(sel, "zzz")).toBe(sel);
   });
 });
+
+describe("master selection keyed by another identifier", () => {
+  test("a unit register selects by unit code and is labelled by code", () => {
+    const unit = (code: string) => ({ id: code, name: code, writable: true });
+    let sel = togglePage(EMPTY_SELECTION, [unit("DT-001"), unit("DT-002")]);
+    sel = toggleEntry(sel, "EX-010", "EX-010");
+    expect(selectedIds(sel)).toEqual(["DT-001", "DT-002", "EX-010"]);
+    expect(selectedNames(sel)).toEqual(["DT-001", "DT-002", "EX-010"]);
+    expect(afterBulkDelete(sel, [{ id: "DT-002" }])).toEqual(
+      new Map([["DT-002", "DT-002"]])
+    );
+  });
+});

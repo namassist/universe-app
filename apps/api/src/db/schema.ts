@@ -822,6 +822,19 @@ export const units = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /**
+     * When an admin last changed the registry record: create, edit (the active
+     * toggle included) or a unit import that created or updated it. The
+     * register orders by it, newest first.
+     *
+     * Set explicitly by those writers, never by a database on-update rule or
+     * `$onUpdate`: Unit Status (breakdown, standby), Fleet Setting (work area,
+     * transport, fleet support) and the seed also write this table, and those
+     * operational changes must not reshuffle the register.
+     */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     index("units_class_id_idx").on(table.classId),

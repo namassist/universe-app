@@ -1,19 +1,49 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+
+import {
+  draftRaw,
+  filterValueText,
+  parseFilter,
+  UNIT_PAGE_SIZES,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
+import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
+import { unitsQueryOptions, type UnitRow } from "@/lib/queries/units";
+import { unitFilterFields } from "@/lib/units-filters";
+import { addUnitHref, editUnitHref } from "@/lib/units-form-rules";
 import {
-  UNIT_UNASSIGNED,
-  unitsQueryOptions,
-  type UnitRow,
-} from "@/lib/queries/units";
+  clampPage,
+  isPastEnd,
+  parseUnitState,
+  resetView,
+  serializeUnitState,
+  toExportQuery,
+  toFilters,
+  UNIT_REGISTER_PATH,
+  withFilter,
+  withoutFilter,
+  withoutFilters,
+  withPage,
+  withPageSize,
+  withSearch,
+  type UnitPageSize,
+  type UnitRegisterState,
+} from "@/lib/units-url-state";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -24,18 +54,10 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
+import { Pagination } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
@@ -49,6 +71,18 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
+import {
+  afterBulkDelete,
+  EMPTY_SELECTION,
+  headerState,
+  removeEntry,
+  selectedIds,
+  selectedNames,
+  toggleEntry,
+  togglePage,
+  type Selection,
+} from "./master-selection";
+
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
 
@@ -58,66 +92,163 @@ const BULK_CHUNK = 200;
 /**
  * The unit registry.
  *
- * Search and the class/brand filters are served by the API rather than applied
- * to a full list here: the filter has to reach the *joined* catalogue names,
- * which the browser has no index for, and the registry is five hundred to a
- * thousand rows at the site's real size.
- *
- * The import is the real preview-then-commit flow now, sharing its results
- * presentation with the account and roster imports. What used to be here was a
- * progress bar counting up on a timer with no file behind it.
+ * The server pages, searches (code and serial) and filters it; the URL holds
+ * the view, so Back, a refresh and a shared link return to it. It is written
+ * with the native `history.replaceState`, which Next syncs into
+ * `useSearchParams` without re-running the route's prefetch.
  */
 export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const router = useRouter();
-  const base = `/database-unit`;
+  const base = UNIT_REGISTER_PATH;
   const canW = mode === "manage";
 
-  const [q, setQ] = React.useState("");
-  const [debouncedQ, setDebouncedQ] = React.useState("");
-  const [departmentId, setDepartmentId] = React.useState("");
-  // Kept as the select's own strings — "" is no filter, and turning them into
-  // booleans early would make "unfiltered" and "false" the same value.
-  const [statusF, setStatusF] = React.useState("");
-  const [ftwF, setFtwF] = React.useState("");
+  const searchParams = useSearchParams();
+  const state = React.useMemo(
+    () => parseUnitState(searchParams),
+    [searchParams]
+  );
+  const { page, pageSize } = state;
+
+  const update = React.useCallback((next: UnitRegisterState) => {
+    const qs = serializeUnitState(next);
+    // `null`, not `window.history.state`: Next's patched `replaceState` skips
+    // the sync into `useSearchParams` for a state carrying its own marker.
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  // The search box keeps what is typed; only the debounced value reaches the
+  // URL. `lastQ` tells our own write apart from Back or a link changing `q`.
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  const unitsQ = useQuery({
+    ...unitsQueryOptions(toFilters(state)),
+    placeholderData: keepPreviousData,
+  });
+  const rows = React.useMemo(() => unitsQ.data?.rows ?? [], [unitsQ.data]);
+  const total = unitsQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  // A page past the end (a stale link, or a delete that emptied the last page)
+  // lands on the new last page; until it does, the skeleton stands in for the
+  // empty state.
+  const pastEnd =
+    !!unitsQ.data && !unitsQ.isPlaceholderData && isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  // The next page is fetched ahead of the click that asks for it.
+  React.useEffect(() => {
+    if (unitsQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      unitsQueryOptions(toFilters(withPage(state, page + 1)))
+    );
+  }, [queryClient, state, page, pageCount, unitsQ.isPlaceholderData]);
+
+  // The filter choices read the catalogues' selection lists (active entries).
+  const classes = useQuery(masterOptionsQueryOptions("kelas-unit"));
+  const types = useQuery(masterOptionsQueryOptions("jenis-unit"));
+  const models = useQuery(masterOptionsQueryOptions("model-unit"));
+  const brands = useQuery(masterOptionsQueryOptions("merk-unit"));
+  const simperCodes = useQuery(masterOptionsQueryOptions("kode-simper"));
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
+  const filterFields = React.useMemo(() => {
+    const opts = (data?: readonly { id: string; name: string }[]) =>
+      (data ?? []).map((o) => ({ value: o.id, label: o.name }));
+    return unitFilterFields(t, {
+      class: opts(classes.data),
+      type: opts(types.data),
+      model: opts(models.data),
+      brand: opts(brands.data),
+      simperCode: opts(simperCodes.data),
+      department: opts(departments.data),
+    });
+  }, [
+    t,
+    classes.data,
+    types.data,
+    models.data,
+    brands.data,
+    simperCodes.data,
+    departments.data,
+  ]);
+  const filterItems = filterFields.flatMap((field): FilterItem[] => {
+    const f = state.filters[field.key];
+    return f
+      ? [
+          {
+            key: field.key,
+            operator: f.operator,
+            value: filterValueText(f),
+            text: pillText(field, f, Infinity),
+            parts: pillParts(field, f),
+          },
+        ]
+      : [];
+  });
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.udbFilterSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+
   const [delTarget, setDelTarget] = React.useState<UnitRow | null>(null);
 
   /**
-   * Selection is a set of codes, not of rows: the list refetches after every
-   * write and on every filter change, and holding row objects would keep a tick
-   * attached to a stale copy of a unit.
-   *
-   * Codes rather than ids because that is what the unit API addresses a unit by
-   * — the same key the single delete uses.
+   * Selection accumulates across pages, held as unit code to unit code: codes
+   * are what the unit API addresses a unit by, and the confirmation counts and
+   * names units whose rows are not on screen (`master-selection.ts`).
    */
-  const [sel, setSel] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [sel, setSel] = React.useState<Selection>(EMPTY_SELECTION);
   const [bulkOpen, setBulkOpen] = React.useState(false);
 
-  React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedQ(q), SEARCH_DEBOUNCE_MS);
-    return () => clearTimeout(timer);
-  }, [q]);
-
-  const unitsQ = useQuery(
-    unitsQueryOptions({
-      ...(debouncedQ.trim() ? { q: debouncedQ.trim() } : {}),
-      ...(departmentId ? { departmentId } : {}),
-      ...(statusF ? { active: statusF === "1" } : {}),
-      ...(ftwF ? { ftw: ftwF === "1" } : {}),
-    })
-  );
-  const rows = React.useMemo(() => unitsQ.data ?? [], [unitsQ.data]);
-
-  // Active rows only — a retired department is not something anyone is
-  // filtering for, and the units holding it still show its name in their own
-  // column. Class and brand have no dropdown of their own any more: the search
-  // box matches both by name, which is the same question with fewer controls.
-  const departments = useQuery(masterOptionsQueryOptions("departemen"));
-
+  /** The list, the selection list and the single-unit entries all read units. */
   const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: ["units"] });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["units"] }),
+      queryClient.invalidateQueries({ queryKey: ["unit"] }),
+    ]);
 
   const del = useMutation({
     mutationFn: async (unit: UnitRow) => {
@@ -128,12 +259,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
       await invalidate();
       pushToast("success", t.mdDelToastT, unit.code);
       setDelTarget(null);
-      setSel((prev) => {
-        if (!prev.has(unit.code)) return prev;
-        const next = new Set(prev);
-        next.delete(unit.code);
-        return next;
-      });
+      setSel((prev) => removeEntry(prev, unit.code));
     },
     // A unit with a bus schedule is refused with 409 and the API's wording.
     onError: (error) =>
@@ -157,9 +283,14 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
     },
     onSuccess: (result) => {
       setBulkOpen(false);
-      // The refused units stay ticked — they are still in the table, and that
-      // is what shows *which* ones need their bus schedule removed first.
-      setSel(new Set(result.blocked.map((b) => b.code)));
+      // Only the refused units stay ticked: that shows *which* ones need their
+      // bus schedule removed first.
+      setSel((prev) =>
+        afterBulkDelete(
+          prev,
+          result.blocked.map((b) => ({ id: b.code }))
+        )
+      );
 
       const shown = result.blocked.slice(0, 5).map((b) => b.code);
       const held = `${result.blocked.length} ${t.udbBulkHeld} ${shown.join(", ")}${
@@ -172,7 +303,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
         pushToast(
           "info",
           t.mdBulkPartT,
-          `${result.deleted} ${t.udbSumB} — ${held}`
+          fmt(t.udbBulkPartB, { n: result.deleted, held })
         );
       else pushToast("error", t.mdBulkNoneT, held);
     },
@@ -184,9 +315,13 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
 
   async function exportSheet() {
     try {
-      // fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
-      // mangles the workbook past recovery (lib/api.ts).
-      const blob = await fetchBlob("/v1/units/export");
+      // fetchBlob, not Eden: Treaty decodes an unrecognised body as text and
+      // mangles the workbook past recovery (lib/api.ts). What is on screen:
+      // the search and the filters, never the page.
+      const qs = toExportQuery(state);
+      const blob = await fetchBlob(
+        qs ? `/v1/units/export?${qs}` : "/v1/units/export"
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -203,35 +338,21 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
     }
   }
 
-  const pg = usePagination(rows);
+  // The header checkbox governs the page, not the whole filtered set.
+  const pageRows = rows.map((r) => ({
+    id: r.code,
+    name: r.code,
+    writable: canW,
+  }));
+  const header = headerState(sel, pageRows);
 
-  // Resolved against the loaded list, so a code left over from a previous
-  // filter never reaches the request.
-  const selectedRows = rows.filter((r) => sel.has(r.code));
+  /** The register as it stands, for the pages that hand the admin back to it. */
+  const here = () => `${window.location.pathname}${window.location.search}`;
 
-  // The header checkbox governs the page, not the whole filtered set: ticking
-  // one box and silently arming a delete over rows on four other pages is the
-  // kind of help nobody asks for. Selections still accumulate across pages.
-  const pageCodes = pg.rows.map((r) => r.code);
-  const allPageSel = pageCodes.length > 0 && pageCodes.every((c) => sel.has(c));
-  const somePageSel = pageCodes.some((c) => sel.has(c));
-
-  function toggleRow(code: string) {
-    setSel((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(code)) next.add(code);
-      return next;
-    });
-  }
-  function togglePage() {
-    setSel((prev) => {
-      const next = new Set(prev);
-      for (const c of pageCodes) {
-        if (allPageSel) next.delete(c);
-        else next.add(c);
-      }
-      return next;
-    });
+  function resetAll() {
+    lastQ.current = "";
+    setQInput("");
+    update(resetView(state));
   }
 
   const heads: { label: string; style?: React.CSSProperties }[] = [
@@ -254,92 +375,79 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.navUnitDb} sub={t.udbSub}>
         {canW ? (
-          <Button onClick={() => router.push(`${base}/new`)}>
-            <Plus />
-            {t.udbAdd}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* A page of its own, as the account import is: the flow carries
+                two tables and should not push this list off the screen. */}
+            <Button
+              variant="secondary"
+              onClick={() =>
+                router.push(
+                  `${base}/import?returnTo=${encodeURIComponent(here())}`
+                )
+              }
+            >
+              <Upload />
+              {t.udbImport}
+            </Button>
+            <Button onClick={() => router.push(addUnitHref(here()))}>
+              <Plus />
+              {t.udbAdd}
+            </Button>
+          </div>
         ) : null}
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.udbListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            {/* Wider than the other lists', because this one carries six
-                columns' worth of work: code, class, type, model, brand, and
-                qualification code all resolve through it. */}
+        <FilterBar
+          fields={filterFields}
+          menu={(query) => menuSections(filterFields, state.filters, query)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            const next =
+              field &&
+              parseFilter(field.type, draftRaw(draft.operator, draft.value));
+            if (next) update(withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(withoutFilter(state, key))}
+          onClear={() => update(withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-[360px]"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.searchUnit}
               aria-label={t.searchUnit}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-            <Select
-              wrapperClassName="w-[190px]"
-              aria-label={t.allDepts}
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">{t.allDepts}</option>
-              {(departments.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-              {/* Its own entry, not the blank one: "no department" is a
-                  category to look for, and the blank means "don't filter". */}
-              <option value={UNIT_UNASSIGNED}>{t.udbGlobal}</option>
-            </Select>
-            <Select
-              wrapperClassName="w-[150px]"
-              aria-label={t.allStatus}
-              value={statusF}
-              onChange={(e) => setStatusF(e.target.value)}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-            <Select
-              wrapperClassName="w-[140px]"
-              aria-label={t.allFtw}
-              value={ftwF}
-              onChange={(e) => setFtwF(e.target.value)}
-            >
-              <option value="">{t.allFtw}</option>
-              <option value="1">{t.cmFtw}</option>
-              <option value="0">{t.cmNonFtw}</option>
-            </Select>
-            <Button variant="secondary" onClick={exportSheet}>
-              <Download />
-              {t.export}
-            </Button>
-            {/* A page of its own, as the account import is: the flow carries
-                two tables and should not push this list off the screen. */}
-            {canW ? (
-              <Button
-                variant="secondary"
-                onClick={() => router.push(`${base}/import`)}
-              >
-                <Upload />
-                {t.udbImport}
+          }
+          actions={
+            <>
+              <Button variant="secondary" onClick={exportSheet}>
+                <Download />
+                {t.export}
               </Button>
-            ) : null}
-            {/* Appended so the controls either side keep their position when a
-                selection appears and disappears. */}
-            {canW && selectedRows.length ? (
-              <Button variant="destructive" onClick={() => setBulkOpen(true)}>
-                <Trash2 />
-                {t.mdBulkDel} ({selectedRows.length})
-              </Button>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
+              {/* Appended so the controls either side keep their position when
+                  a selection appears and disappears. */}
+              {canW && sel.size ? (
+                <Button variant="destructive" onClick={() => setBulkOpen(true)}>
+                  <Trash2 />
+                  {t.mdBulkDel} ({sel.size})
+                </Button>
+              ) : null}
+            </>
+          }
+        />
 
-        {unitsQ.isPending ? (
+        {unitsQ.isPending || pastEnd ? (
           <TableSkeleton rows={8} />
-        ) : pg.rows.length ? (
+        ) : rows.length ? (
           <div className="overflow-x-auto">
             <Table className="min-w-[1500px]">
               <TableHeader>
@@ -350,10 +458,10 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                         ref={(el) => {
                           // Indeterminate is a DOM property, not an attribute —
                           // there is no way to express it in JSX.
-                          if (el) el.indeterminate = somePageSel && !allPageSel;
+                          if (el) el.indeterminate = header.some && !header.all;
                         }}
-                        checked={allPageSel}
-                        onChange={togglePage}
+                        checked={header.all}
+                        onChange={() => setSel(togglePage(sel, pageRows))}
                         aria-label={t.mdSelAll}
                       />
                     </TableHead>
@@ -366,14 +474,16 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                 </tr>
               </TableHeader>
               <TableBody>
-                {pg.rows.map((u) => (
+                {rows.map((u) => (
                   <TableRow key={u.id} selected={sel.has(u.code)}>
                     {canW ? (
                       <TableCell>
                         <Checkbox
                           checked={sel.has(u.code)}
-                          onChange={() => toggleRow(u.code)}
-                          aria-label={`${t.mdSelRow} — ${u.code}`}
+                          onChange={() =>
+                            setSel(toggleEntry(sel, u.code, u.code))
+                          }
+                          aria-label={fmt(t.udbSelRow, { code: u.code })}
                         />
                       </TableCell>
                     ) : null}
@@ -449,16 +559,14 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                             <IconButton
                               aria-label={t.udbEditT}
                               onClick={() =>
-                                router.push(
-                                  `${base}/${encodeURIComponent(u.code)}/edit`
-                                )
+                                router.push(editUnitHref(u.code, here()))
                               }
                             >
                               <Pencil />
                             </IconButton>
                             <IconButton
                               danger
-                              aria-label={t.empDel}
+                              aria-label={t.udbDelAria}
                               onClick={() => setDelTarget(u)}
                             >
                               <Trash2 />
@@ -476,22 +584,27 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
           <StateBox
             icon={<Search className="text-(--color-primary-bright)" />}
             title={t.noResTitle}
-            body={t.usEmptyB}
-          />
+            body={t.udbEmptyB}
+          >
+            <Button variant="secondary" className="mx-auto" onClick={resetAll}>
+              {t.udbResetFilters}
+            </Button>
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.udbSumB}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.udbSumB}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={UNIT_PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(withPageSize(state, Number(next) as UnitPageSize))
+            }
           />
         </PanelFoot>
       </Panel>
@@ -535,7 +648,13 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
         </DialogIcon>
         <DialogTitle id="udbb-t">{t.udbBulkDelT}</DialogTitle>
         <DialogBody>
-          <b>{selectedRows.length}</b> {t.udbSumB} — {t.udbBulkDelB}
+          <b>{sel.size}</b> {t.udbSumB}: {t.udbBulkDelB}
+          {/* Every selected unit, including those ticked on other pages. */}
+          <ul className="mt-3 max-h-48 list-disc overflow-y-auto pl-5 text-left">
+            {selectedNames(sel).map((code) => (
+              <li key={code}>{code}</li>
+            ))}
+          </ul>
         </DialogBody>
         <DialogActions>
           <Button variant="ghost" onClick={() => setBulkOpen(false)}>
@@ -543,8 +662,8 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
           </Button>
           <Button
             variant="destructive"
-            disabled={bulkDel.isPending || !selectedRows.length}
-            onClick={() => bulkDel.mutate(selectedRows.map((r) => r.code))}
+            disabled={bulkDel.isPending || !sel.size}
+            onClick={() => bulkDel.mutate(selectedIds(sel))}
           >
             {t.mdBulkDel}
           </Button>

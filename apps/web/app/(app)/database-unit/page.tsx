@@ -1,7 +1,28 @@
+import { Suspense } from "react";
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+
+import { getQueryClient } from "@/lib/query-client";
+import { prefetchUnitRegister } from "@/lib/units-prefetch";
+import { parseUnitState, type SearchParamsInput } from "@/lib/units-url-state";
 import { MenuPage } from "@/components/menus/registry";
 
 export const metadata = { title: "Database Unit" };
 
-export default function Page() {
-  return <MenuPage slug="database-unit" />;
+/** Parses the URL, prefetches the first view, renders the menu. */
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsInput>;
+}) {
+  const queryClient = getQueryClient();
+  await prefetchUnitRegister(queryClient, parseUnitState(await searchParams));
+
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      {/* useSearchParams in the screen needs a boundary for the build. */}
+      <Suspense>
+        <MenuPage slug="database-unit" />
+      </Suspense>
+    </HydrationBoundary>
+  );
 }

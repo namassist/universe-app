@@ -219,6 +219,9 @@ export const id = {
   fltOpIn: "salah satu dari",
   fltOpNotIn: "bukan salah satu dari",
   fltPosition: "Jabatan",
+  fltEngineBrand: "Merk Mesin",
+  fltOpGlobal: "aset global",
+  fltOpNotGlobal: "bukan aset global",
   fltSimperCat: "Kategori SIMPER",
   fltOpEmpty: "kosong",
   fltOpNotEmpty: "tidak kosong",
@@ -1215,7 +1218,8 @@ export const id = {
   faHistSrcMigration: "sudah terpasang saat riwayat mulai dicatat",
   faHistBy: "oleh",
   udbSerial: "No. seri",
-  udbErrCode: "Kode wajib diisi dan belum terpakai.",
+  udbErrCodeReq: "Kode unit wajib diisi.",
+  udbErrCodeTaken: "Kode unit ini sudah terdaftar.",
   udbGlobal: "Aset global perusahaan",
   udbErrType: "Wajib diisi.",
   udbAddDo: "Simpan unit",
@@ -1228,7 +1232,7 @@ export const id = {
   thCap: "Kapasitas",
   allCats: "Semua kelas",
   allProds: "Semua product",
-  searchUnit: "Cari kode, kelas, jenis, model, merk, kode simper…",
+  searchUnit: "Cari kode atau serial…",
   allFtw: "Semua FTW",
   udbDelT: "Hapus unit",
   udbDelB:
@@ -1238,6 +1242,14 @@ export const id = {
   udbBulkDelB:
     "Unit yang masih punya jadwal bus tidak ikut terhapus. Sisanya tetap diproses, dan yang ditolak dilaporkan setelahnya.",
   udbBulkHeld: "tertahan jadwal bus:",
+  udbEditRowT: "Edit Unit · {code}",
+  udbSelRow: "Pilih unit {code}",
+  udbDelAria: "Hapus unit",
+  udbEmptyB:
+    "Tidak ada unit yang cocok dengan filter ini. Coba filter atau kata kunci lain.",
+  udbResetFilters: "Hapus semua filter",
+  udbFilterSearch: "Cari pilihan…",
+  udbBulkPartB: "{n} unit · {held}",
   usSub:
     "Status operasional unit. Ubah status dengan alasan; riwayatnya ada di panel samping.",
   usListTitle: "Daftar Unit",

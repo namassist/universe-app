@@ -1053,6 +1053,24 @@ export const UnitSchema = t.Object({
   createdAt: t.String(),
 });
 
+/** A page of the unit register, in the employee register's dialect. */
+export const UnitPageSchema = t.Object({
+  rows: t.Array(UnitSchema),
+  /** Everything matching the search and filters, not this page. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
+});
+
+/** The unit selection list: what Fleet Setting's pickers read, nothing more. */
+export const UnitOptionSchema = t.Object({
+  id: t.String(),
+  code: t.String(),
+  typeName: t.String(),
+  modelName: t.String(),
+  brandName: t.String(),
+});
+
 /**
  * The outcome of deleting a hand-picked selection of units.
  *
