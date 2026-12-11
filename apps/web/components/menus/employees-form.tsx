@@ -72,9 +72,10 @@ import { Field, FormGrid } from "@/components/ui/field";
 import { Input, Textarea } from "@/components/ui/input";
 import { PageTitle, Panel, SectionTitle } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { StateBox } from "@/components/ui/state-box";
 import { useToast } from "@/components/ui/toast";
+
+import { EmployeeFormSkeleton } from "./employees-form-skeleton";
 
 /**
  * The API's photo rules, repeated here so a file that cannot be stored is
@@ -256,12 +257,7 @@ export function EmployeeForm({
   const router = useRouter();
   const empQ = useQuery({ ...employeeQueryOptions(nik ?? ""), enabled: !!nik });
 
-  if (nik && empQ.isPending)
-    return (
-      <Panel>
-        <Skeleton className="h-24" />
-      </Panel>
-    );
+  if (nik && empQ.isPending) return <EmployeeFormSkeleton />;
 
   if (nik && !empQ.data)
     return (
