@@ -13,6 +13,8 @@ import {
   groupOpenFor,
   isClickIgnored,
   isHighlighted,
+  PENDING_CEILING_MS,
+  pendingExpired,
 } from "@/lib/nav-state";
 import { openDisplay } from "@/lib/open-display";
 import { cn } from "@/lib/utils";
@@ -105,6 +107,48 @@ export function Sidebar() {
     },
     []
   );
+  /* Next keeps a link's status pending after it falls back to a hard
+     navigation, so a load the browser aborted (Esc, Stop) or a page restored
+     from the back-forward cache would leave the clicked item lit, and block a
+     second click on it, for good. Let go of the target when the browser says
+     the page was restored or history moved, and, as the last resort, after
+     PENDING_CEILING_MS. Falling back to the page on screen is harmless. */
+  const pendingSince = React.useRef(0);
+  /* The link's own status stays pending after such a navigation, and it would
+     not show the next click on it, so a dropped item gets a fresh Link. */
+  const [fresh, setFresh] = React.useState<Record<string, number>>({});
+  const linkKey = (slug: string) => `${slug}:${fresh[slug] ?? 0}`;
+  React.useEffect(() => {
+    if (pending === null) return;
+    pendingSince.current = performance.now();
+    const slug = pending.slice(1);
+    const drop = () => {
+      setPending(null);
+      setFresh((f) => ({ ...f, [slug]: (f[slug] ?? 0) + 1 }));
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) drop();
+    };
+    // Timers are throttled in a hidden tab, so the age is checked again when
+    // the tab is shown.
+    const onVisible = () => {
+      if (
+        document.visibilityState === "visible" &&
+        pendingExpired(pendingSince.current, performance.now())
+      )
+        drop();
+    };
+    const timer = setTimeout(drop, PENDING_CEILING_MS);
+    window.addEventListener("pageshow", onPageShow);
+    window.addEventListener("popstate", drop);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("popstate", drop);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [pending]);
   const followed = activePath(pathname, pending);
   /* The last click, kept where the next click event can read it before React
      has rendered the pending state: a double click lands two events in one
@@ -152,7 +196,7 @@ export function Sidebar() {
       const Icon = entry.icon;
       return (
         <Link
-          key={entry.slug}
+          key={linkKey(entry.slug)}
           href={hrefOf(entry.slug)}
           onClick={clickItem(hrefOf(entry.slug))}
           className={cn(
@@ -265,6 +309,7 @@ export function Sidebar() {
               </button>
             ) : (
               <Link
+                key={linkKey(c.slug)}
                 href={hrefOf(c.slug)}
                 onClick={clickItem(hrefOf(c.slug))}
                 className={cn(kidClass, isActive(c.slug) && activeClass)}
