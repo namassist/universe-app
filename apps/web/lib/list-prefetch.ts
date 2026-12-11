@@ -1,11 +1,9 @@
-import type { QueryClient } from "@tanstack/react-query";
-
 import { serverApi } from "@/lib/api";
 
 type ServerClient = Awaited<ReturnType<typeof serverApi>>;
 
 /**
- * Fills `queryClient` with what a list screen paints on first load: its
+ * Runs the prefetches a list screen paints on first load: its
  * requested page and its first-paint companions (ADR-0012). Server only (the
  * client forwards the request's cookies).
  *
@@ -16,7 +14,6 @@ type ServerClient = Awaited<ReturnType<typeof serverApi>>;
  * client runs it again.
  */
 export async function prefetchList(
-  queryClient: QueryClient,
   queries: (client: ServerClient) => Promise<unknown>[]
 ): Promise<void> {
   try {

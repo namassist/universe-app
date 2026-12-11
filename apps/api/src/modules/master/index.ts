@@ -53,6 +53,7 @@ import {
   catalogueWhere,
   cataloguePage,
   catalogueOptions,
+  updateCatalogueRow,
   previewCatalogue,
   positionDepartments,
   positionScopeRefusal,
@@ -563,7 +564,6 @@ export const masterRoutes = new Elysia({
         });
 
       const changes = {
-        updatedAt: sql`now()`,
         ...(name !== undefined ? { name } : {}),
         ...(body.active !== undefined ? { active: body.active } : {}),
         ...(config.extra === "description" && body.description !== undefined
@@ -585,25 +585,11 @@ export const masterRoutes = new Elysia({
         // that refusal is the point.
       };
 
-      // An edit that named only fields this kind does not hold — a stripped
-      // parent among them — has nothing to write. Drizzle refuses an empty
-      // `set`, and "you changed nothing" is a 200 with the record as it
-      // stands, not a 500.
-      if (Object.keys(changes).length === 1) {
-        const [row] = (await db
-          .select(projection(config))
-          .from(config.table)
-          .where(eq(config.table.id, params.id))) as CatalogueRow[];
-        if (!row) return status(404, notFound);
-        return toRecord(row);
-      }
-
+      // An edit that named only fields this kind does not hold has nothing
+      // to write: a 200 with the record as it stands, not a 500. The same
+      // goes for an edit that sets what is already stored.
       try {
-        const [row] = (await db
-          .update(config.table)
-          .set(changes)
-          .where(eq(config.table.id, params.id))
-          .returning(projection(config))) as CatalogueRow[];
+        const row = await updateCatalogueRow(config, params.id, changes);
         if (!row) return status(404, notFound);
         return toRecord(row);
       } catch (error) {

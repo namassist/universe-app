@@ -110,7 +110,12 @@ beforeAll(async () => {
   // Beyond one page's worth of entries, so a silent cap would show.
   const rows = await db
     .insert(schema.simperTypes)
-    .values(Array.from({ length: 120 }, (_, i) => ({ name: `${tag} S${i}` })))
+    .values(
+      Array.from({ length: 120 }, (_, i) => ({
+        name: `${tag} S${i}`,
+        description: "uraian simper",
+      }))
+    )
     .returning({ id: schema.simperTypes.id });
   made.simper.push(...rows.map((r) => r.id));
 
@@ -189,7 +194,25 @@ describe("GET /master/:kind/options", () => {
     const simper = (await (
       await get("/master/simper/options", superAdmin)
     ).json()) as Record<string, unknown>[];
-    expect(Object.keys(simper[0]!).sort()).toEqual(["id", "name"]);
+    expect(Object.keys(simper[0]!).sort()).toEqual([
+      "description",
+      "id",
+      "name",
+    ]);
+
+    const slim = (await (
+      await get("/master/kode-simper/options", superAdmin)
+    ).json()) as Record<string, unknown>[];
+    if (slim.length) expect("description" in slim[0]!).toBe(false);
+  });
+
+  test("simper options carry the description for the picker label", async () => {
+    const rows = (await (
+      await get("/master/simper/options", superAdmin)
+    ).json()) as { id: string; description?: string }[];
+    expect(rows.find((r) => r.id === made.simper[0])?.description).toBe(
+      "uraian simper"
+    );
   });
 
   test("is complete beyond one page's worth of entries", async () => {

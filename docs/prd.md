@@ -3953,6 +3953,8 @@ the admin on an empty page. Back and a refresh return to the same view.
 The list read (`GET /v1/master/:kind`) answers `{ rows, total, page, pageSize }`
 and has no unbounded mode; the old `active` flag is gone (pickers use the
 selection lists). A page past the end answers no rows and the true total.
+The `simper` selection list also carries each entry's `description`, so the
+employee form's picker can label it `NAME — description`.
 Department and position rows carry the parent's names (the company's name; the
 department's name and its company's code), so the screen needs no second
 catalogue to label them.

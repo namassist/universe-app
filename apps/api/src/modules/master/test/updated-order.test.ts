@@ -107,6 +107,20 @@ describe("catalogue order", () => {
     expect(await order()).toEqual([a!, b!]);
   });
 
+  test("a PATCH that sets the stored values does not move the entry", async () => {
+    const a = await make("same");
+    await pause();
+    const b = await make("fresher");
+    await pause();
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+    const res = await send("PATCH", `/master/mess/${a}`, {
+      name: `${tag} same`,
+      active: true,
+    });
+    expect(res.status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
   test("an import that updates an existing entry moves it to the top", async () => {
     const ids = await order();
     const last = ids[1]!;

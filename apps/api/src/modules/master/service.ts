@@ -22,6 +22,7 @@ import {
 import { t } from "elysia";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
+  CATALOGUE_DEFAULT_PAGE_SIZE,
   CATALOGUE_FILTER_SPEC,
   CATALOGUE_FILTER_SPECS,
   isCatalogueStatus,
@@ -308,6 +309,37 @@ export function projection(config: KindConfig): Record<string, AnyPgColumn> {
       : {}),
     ...(config.parent ? { [config.parent.field]: config.parent.column } : {}),
   };
+}
+
+/**
+ * Apply an edit, but only when it changes a row: a PATCH that sets the values
+ * already stored must not bump `updated_at` (it drives the list order). Returns
+ * the row as it stands, or undefined when there is none.
+ */
+export async function updateCatalogueRow(
+  config: KindConfig,
+  id: string,
+  values: Record<string, unknown>
+): Promise<CatalogueRow | undefined> {
+  const table = config.table as unknown as Record<string, AnyPgColumn>;
+  const differs = Object.entries(values).map(
+    ([key, value]) => sql`${table[key]} is distinct from ${value}`
+  );
+  const [updated] = (
+    differs.length
+      ? await db
+          .update(config.table)
+          .set({ ...values, updatedAt: sql`now()` })
+          .where(and(eq(config.table.id, id), or(...differs)))
+          .returning(projection(config))
+      : []
+  ) as CatalogueRow[];
+  if (updated) return updated;
+  const [row] = (await db
+    .select(projection(config))
+    .from(config.table)
+    .where(eq(config.table.id, id))) as CatalogueRow[];
+  return row;
 }
 
 export type CatalogueRow = {
@@ -610,6 +642,9 @@ export async function catalogueOptions(kind: MasterKind) {
       id: config.table.id,
       name: config.table.name,
       ...(parent ? { [parent.field]: parent.column } : {}),
+      ...(kind === "simper"
+        ? { description: schema.simperTypes.description }
+        : {}),
     })
     .from(config.table)
     .where(eq(config.table.active, true))
@@ -618,13 +653,12 @@ export async function catalogueOptions(kind: MasterKind) {
     name: string;
     companyId?: string;
     departmentId?: string;
+    description?: string;
   }[];
   return rows;
 }
 
 /* ------------------------------------------------------------ paged list */
-
-export const DEFAULT_CATALOGUE_PAGE_SIZE = 10;
 
 /** The Status filter as a where clause; a malformed one is dropped. */
 function statusWhere(
@@ -779,7 +813,7 @@ export async function cataloguePage(
 ) {
   const config = KIND_TABLES[kind];
   const page = query.page ?? 1;
-  const pageSize = query.pageSize ?? DEFAULT_CATALOGUE_PAGE_SIZE;
+  const pageSize = query.pageSize ?? CATALOGUE_DEFAULT_PAGE_SIZE;
   const where = catalogueWhere(kind, query);
   const table = config.table;
 
