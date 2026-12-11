@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { notFound, useRouter } from "next/navigation";
+import { notFound } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Download, TriangleAlert, Upload } from "lucide-react";
 
@@ -17,6 +17,7 @@ import {
 
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { menuLabel, useI18n } from "@/lib/i18n";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
@@ -105,7 +106,7 @@ export function MasterImport({
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const { access } = useRole();
-  const router = useRouter();
+  const nav = useNavigation();
 
   // The three targets differ only in which endpoints they call and which
   // cache the commit invalidates. `kind` rather than a pair of booleans, so
@@ -283,7 +284,7 @@ export function MasterImport({
     setStage("idle");
     setPreview(null);
     setFile(null);
-    router.replace(listHref);
+    nav.replace(listHref);
   }
 
   /**
@@ -442,7 +443,11 @@ export function MasterImport({
     <div className="flex flex-col gap-6">
       <PageTitle title={`${t.mdImpTitle} — ${label}`} sub={t.mdImpSub}>
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => router.replace(listHref)}>
+          <Button
+            variant="ghost"
+            pending={nav.isPending(listHref)}
+            onClick={() => nav.replace(listHref)}
+          >
             <ArrowLeft />
             {t.umImpBack}
           </Button>

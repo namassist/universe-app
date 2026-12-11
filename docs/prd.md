@@ -4049,8 +4049,14 @@ as they land.
 - Covered so far: the employee register, the employee detail, the add/edit
   employee form and the photo review; then the unit register, the catalogues,
   the user list, fleet setting, roster data, roster correction (the list and
-  its add form) and the Fit To Work history. The remaining menus follow in the
-  same spec.
+  its add form) and the Fit To Work history; then the four import pages
+  (catalogue and unit, users, fleet allocation, fleet setting), the add/edit
+  unit form, roster detail, the fleet allocation board, detail, default bar and
+  actual list, and the leaderboard breakdown. After an import the page returns
+  to its list and Back shows busy until the list arrives. In the unit form,
+  whichever of Save, Cancel and "Leave anyway" was clicked is the one that
+  shows busy, and a second save (Enter in a field) is refused while the first
+  is on its way out.
 
 ## Admin and the master catalogues
 
