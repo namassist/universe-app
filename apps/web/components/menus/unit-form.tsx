@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Search, TriangleAlert, Truck } from "lucide-react";
 
@@ -25,6 +24,7 @@ import {
 } from "@/lib/units-form-rules";
 import { UNIT_REGISTER_PATH } from "@/lib/units-url-state";
 import { useDirtyGuard } from "@/lib/use-dirty-guard";
+import { useNavigation } from "@/lib/use-navigation";
 import { AsyncSelect } from "@/components/ui/async-select";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -136,7 +136,7 @@ export function UnitForm({
   returnTo?: string;
 }) {
   const { t } = useI18n();
-  const router = useRouter();
+  const nav = useNavigation();
   const unitQ = useQuery({
     ...unitQueryOptions(code ?? ""),
     enabled: Boolean(code),
@@ -156,7 +156,8 @@ export function UnitForm({
           <Button
             variant="secondary"
             className="mx-auto"
-            onClick={() => router.replace(returnTo ?? UNIT_REGISTER_PATH)}
+            pending={nav.isPending(returnTo ?? UNIT_REGISTER_PATH)}
+            onClick={() => nav.replace(returnTo ?? UNIT_REGISTER_PATH)}
           >
             <ArrowLeft />
             {t.back}
@@ -183,7 +184,7 @@ function UnitFields({
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const nav = useNavigation();
   const backTo = returnTo ?? UNIT_REGISTER_PATH;
 
   // Active only: these are selection lists, not management screens.
@@ -203,6 +204,12 @@ function UnitFields({
   const [dirty, setDirty] = React.useState(false);
   const [dirtyDlg, setDirtyDlg] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
+  /* Save, cancel and "leave anyway" all lead to `backTo`, so the hook cannot
+     say which of them is the busy one: this does. */
+  const [left, setLeft] = React.useState<"save" | "cancel" | "leave" | null>(
+    null
+  );
+  const leaving = nav.isPending(backTo) ? left : null;
   /** Held from the first click to the end of the submit. */
   const submitting = React.useRef(false);
 
@@ -285,7 +292,9 @@ function UnitFields({
 
   async function submit(e: React.SyntheticEvent | null, again = false) {
     e?.preventDefault();
-    if (submitting.current) return;
+    // Saved and on its way out: a second save (Enter in a field) would create
+    // the unit twice.
+    if (submitting.current || leaving === "save") return;
     submitting.current = true;
     setBusy(true);
     try {
@@ -358,7 +367,10 @@ function UnitFields({
       `${saved.code} · ${saved.modelName} · ${saved.brandName}`
     );
     if (again && !record) startNext();
-    else router.replace(backTo);
+    else {
+      setLeft("save");
+      nav.replace(backTo);
+    }
   }
 
   /** "Simpan & tambah lagi": the next unit of the batch, on the same page. */
@@ -372,7 +384,10 @@ function UnitFields({
 
   function cancel() {
     if (dirty) setDirtyDlg(true);
-    else router.replace(backTo);
+    else {
+      setLeft("cancel");
+      nav.replace(backTo);
+    }
   }
 
   return (
@@ -483,20 +498,29 @@ function UnitFields({
                 {t.efUnsaved}
               </span>
             ) : null}
-            <Button type="button" variant="ghost" onClick={cancel}>
+            <Button
+              type="button"
+              variant="ghost"
+              pending={leaving === "cancel"}
+              onClick={cancel}
+            >
               {t.btnCancel}
             </Button>
             {record ? null : (
               <Button
                 type="button"
                 variant="secondary"
-                disabled={busy}
+                disabled={busy || leaving === "save"}
                 onClick={() => void submit(null, true)}
               >
                 {t.efSaveAddAgain}
               </Button>
             )}
-            <Button type="submit" disabled={busy}>
+            <Button
+              type="submit"
+              disabled={busy}
+              pending={!busy && leaving === "save"}
+            >
               {busy ? t.efSaving : record ? t.udbSaveEdit : t.udbAddDo}
             </Button>
           </div>
@@ -519,9 +543,11 @@ function UnitFields({
           </Button>
           <Button
             variant="destructive"
+            pending={leaving === "leave"}
             onClick={() => {
               unguard();
-              router.replace(backTo);
+              setLeft("leave");
+              nav.replace(backTo);
             }}
           >
             {t.dirtyLeave}

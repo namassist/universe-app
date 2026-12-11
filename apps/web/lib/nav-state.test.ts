@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { groupOpenFor, isHighlighted, type NavTree } from "./nav-state";
+import {
+  activePath,
+  groupOpenFor,
+  isClickIgnored,
+  isHighlighted,
+  type NavTree,
+} from "./nav-state";
 
 const TREE: NavTree = [
   { kind: "item", slug: "dashboard" },
@@ -63,5 +69,61 @@ describe("groupOpenFor", () => {
   test("a path outside every menu opens no group", () => {
     expect(groupOpenFor(TREE, "/somewhere-else")).toBeNull();
     expect(groupOpenFor(TREE, "/")).toBeNull();
+  });
+});
+
+describe("activePath (the highlight follows the pending target)", () => {
+  test("follows the current path when nothing is pending", () => {
+    expect(activePath("/employees", null)).toBe("/employees");
+    expect(isHighlighted("employees", activePath("/employees", null))).toBe(
+      true
+    );
+  });
+
+  test("follows the pending target while one exists", () => {
+    const path = activePath("/employees", "/dashboard");
+    expect(isHighlighted("dashboard", path)).toBe(true);
+    expect(isHighlighted("employees", path)).toBe(false);
+  });
+
+  test("falls back to the current path once the pending target clears", () => {
+    // commit, failure and an overtaken click all end as "nothing pending"
+    const before = activePath("/employees", "/dashboard");
+    const after = activePath("/employees", null);
+    expect(isHighlighted("dashboard", before)).toBe(true);
+    expect(isHighlighted("employees", after)).toBe(true);
+    expect(isHighlighted("dashboard", after)).toBe(false);
+  });
+
+  test("a pending child opens its group, a pending top-level item closes none", () => {
+    expect(groupOpenFor(TREE, activePath("/employees", "/perusahaan"))).toBe(
+      "master"
+    );
+    expect(groupOpenFor(TREE, activePath("/perusahaan", "/employees"))).toBe(
+      null
+    );
+  });
+
+  test("the last click wins: the second target replaces the first", () => {
+    const path = activePath("/employees", "/attendance");
+    expect(isHighlighted("attendance", path)).toBe(true);
+    const moved = activePath("/employees", "/perusahaan");
+    expect(isHighlighted("attendance", moved)).toBe(false);
+    expect(isHighlighted("perusahaan", moved)).toBe(true);
+    expect(groupOpenFor(TREE, moved)).toBe("master");
+  });
+});
+
+describe("isClickIgnored", () => {
+  test("a click on the pending target is ignored", () => {
+    expect(isClickIgnored("/dashboard", "/dashboard")).toBe(true);
+  });
+
+  test("a click on another target is not", () => {
+    expect(isClickIgnored("/dashboard", "/employees")).toBe(false);
+  });
+
+  test("nothing is ignored while nothing is pending", () => {
+    expect(isClickIgnored(null, "/dashboard")).toBe(false);
   });
 });

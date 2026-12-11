@@ -356,6 +356,8 @@
   /* Decelerating curve — the element arrives rather than stops. */
   --animate-pop-in: pop-in 0.32s cubic-bezier(0.16, 1, 0.3, 1);
   --animate-rise-in: rise-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  /* The sidebar's running line: one bar sweeping its track, transform only. */
+  --animate-nav-run: nav-run 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 
   /* ---- Efek kedalaman 3D halaman auth ----
      Semua hanya menganimasikan transform/opacity (dikomposit GPU);
@@ -547,6 +549,16 @@
     from {
       opacity: 0;
       transform: translateY(6px);
+    }
+  }
+  /* The bar is 40% of its track, so -100% starts it fully off the left edge and
+     250% (of its own width) leaves it fully past the right. */
+  @keyframes nav-run {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(250%);
     }
   }
 }
@@ -801,6 +813,11 @@
   .animate-pop-in,
   .animate-rise-in {
     animation: none;
+  }
+  /* Still says "in flight" without moving: the bar fills its track. */
+  .animate-nav-run {
+    animation: none;
+    width: 100%;
   }
   /* The auth depth scene keeps its shape and its depth; only the movement
      stops. Motes and shooting stars are hidden outright — motion is the whole

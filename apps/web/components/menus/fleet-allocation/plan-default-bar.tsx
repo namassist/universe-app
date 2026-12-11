@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RotateCcw, Sparkles, Upload } from "lucide-react";
 
@@ -12,6 +11,7 @@ import {
   planDefaultQueryOptions,
   planResetPreviewQueryOptions,
 } from "@/lib/queries/fleet-allocation";
+import { useNavigation } from "@/lib/use-navigation";
 import { Button, Spinner } from "@/components/ui/button";
 import {
   Dialog,
@@ -45,7 +45,7 @@ function dateOf(iso: string, lang: string) {
  */
 export function PlanDefaultBar({ canManage }: { canManage: boolean }) {
   const { t, lang } = useI18n();
-  const router = useRouter();
+  const nav = useNavigation();
   const [open, setOpen] = React.useState(false);
   const [generating, setGenerating] = React.useState(false);
   const defaultQ = useQuery(planDefaultQueryOptions());
@@ -77,7 +77,8 @@ export function PlanDefaultBar({ canManage }: { canManage: boolean }) {
           <Button
             variant="secondary"
             className="h-10"
-            onClick={() => router.push("/fleet-allocation/import")}
+            pending={nav.isPending("/fleet-allocation/import")}
+            onClick={() => nav.push("/fleet-allocation/import")}
           >
             <Upload />
             {t.upImport}

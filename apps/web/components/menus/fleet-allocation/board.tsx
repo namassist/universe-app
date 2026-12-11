@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 
@@ -18,6 +17,7 @@ import {
   type PlanBoard,
 } from "@/lib/queries/fleet-allocation";
 import { siteClock } from "@/lib/site-clock";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { AsyncSelect } from "@/components/ui/async-select";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
@@ -446,7 +446,7 @@ export function AllocBoard({
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const nav = useNavigation();
 
   // PLAN reads the server; ACTUAL stays the static port until its own
   // change lands the generation engine.
@@ -1218,7 +1218,8 @@ export function AllocBoard({
                   <Button
                     variant="secondary"
                     className="h-[34px] flex-1 text-[13px]"
-                    onClick={() => router.push(`/unit-status`)}
+                    pending={nav.isPending("/unit-status")}
+                    onClick={() => nav.push("/unit-status")}
                   >
                     {t.faGoStatus}
                   </Button>

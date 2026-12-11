@@ -3,8 +3,9 @@
  * path. Pure: no React, no Next, so the rules can be tested on their own and
  * the sidebar only draws what this answers.
  *
- * Both functions take a plain `path`, not the router's pathname, so the caller
- * decides what the sidebar should follow (today the page on screen).
+ * The functions take a plain `path`, not the router's pathname, so the caller
+ * decides what the sidebar should follow: `activePath` answers that, the page
+ * asked for while a click is in flight, the page on screen otherwise.
  */
 
 /* The slice of `NAV` these rules read; `NAV` satisfies it structurally, which
@@ -16,6 +17,24 @@ export type NavTree = readonly (
 
 /* Routes carry no role prefix: the slug is the first path segment. */
 const hrefOf = (slug: string) => `/${slug}`;
+
+/**
+ * The path the sidebar follows: the pending target while a click is in flight,
+ * the page on screen otherwise.
+ *
+ * Clearing the pending target (the page arrived, the navigation failed, or a
+ * later click overtook it) is all it takes to put the highlight back on the
+ * real page; no caller has to remember what it was before.
+ */
+export function activePath(path: string, pending: string | null): string {
+  return pending ?? path;
+}
+
+/* A second click on the target already in flight would only start the same
+   navigation over. Any other target is a new intent and is never ignored. */
+export function isClickIgnored(pending: string | null, href: string): boolean {
+  return pending === href;
+}
 
 /* startsWith: sub-pages (detail, edit, import) keep their parent lit. */
 export function isHighlighted(slug: string, path: string): boolean {

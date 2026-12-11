@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 
@@ -11,6 +10,7 @@ import {
   stagedPhotoFor,
 } from "@/lib/employees-photo-handoff";
 import { useI18n } from "@/lib/i18n";
+import { useNavigation } from "@/lib/use-navigation";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
 import { useToast } from "@/components/ui/toast";
@@ -34,7 +34,7 @@ export function EmployeePhotoBanner({
 }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
-  const router = useRouter();
+  const nav = useNavigation();
   const queryClient = useQueryClient();
   const [file] = React.useState(() => stagedPhotoFor(nik));
   const [busy, setBusy] = React.useState(false);
@@ -61,12 +61,12 @@ export function EmployeePhotoBanner({
     await queryClient.invalidateQueries({ queryKey: ["employees"] });
     await queryClient.invalidateQueries({ queryKey: ["employee", nik] });
     pushToast("success", t.phoRetried, "");
-    router.replace(editHref);
+    nav.replace(editHref);
   }
 
   function skip() {
     clearStagedPhoto();
-    router.replace(returnTo);
+    nav.replace(returnTo);
   }
 
   return (
@@ -80,11 +80,21 @@ export function EmployeePhotoBanner({
       </div>
       <div className="flex gap-2">
         {file ? (
-          <Button size="sm" onClick={() => void retry()} disabled={busy}>
+          <Button
+            size="sm"
+            onClick={() => void retry()}
+            disabled={busy}
+            pending={nav.isPending(editHref)}
+          >
             {t.phoRetry}
           </Button>
         ) : null}
-        <Button size="sm" variant="ghost" onClick={skip}>
+        <Button
+          size="sm"
+          variant="ghost"
+          pending={nav.isPending(returnTo)}
+          onClick={skip}
+        >
           {t.phoSkip}
         </Button>
       </div>
