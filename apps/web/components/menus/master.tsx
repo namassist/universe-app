@@ -539,7 +539,14 @@ export function MasterMenu({
                 two tables and should not push this list off the screen. */}
             <Button
               variant="secondary"
-              onClick={() => router.push(`/${cat}/import`)}
+              onClick={() => {
+                // The list as it stands (search, filters, page, page size),
+                // so the import page can hand the admin back to it.
+                const here = `${window.location.pathname}${window.location.search}`;
+                router.push(
+                  `/${cat}/import?returnTo=${encodeURIComponent(here)}`
+                );
+              }}
             >
               <Upload />
               {t.udbImport}

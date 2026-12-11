@@ -1,7 +1,18 @@
+import { catalogueReturnTo } from "@/lib/master-url-state";
 import { MasterImport } from "@/components/menus/master-import";
 
 export const metadata = { title: "Import SIMPER" };
 
-export default function Page() {
-  return <MasterImport target="simper" />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ returnTo?: string | string[] }>;
+}) {
+  const { returnTo } = await searchParams;
+  return (
+    <MasterImport
+      target="simper"
+      returnTo={catalogueReturnTo("simper", returnTo)}
+    />
+  );
 }
