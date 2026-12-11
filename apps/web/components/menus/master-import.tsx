@@ -93,7 +93,14 @@ export type ImportTarget = MasterKind | "database-unit" | "employees";
  * One component for all ten targets, differing only in which endpoints it
  * calls, which menu governs it, and which list it returns to.
  */
-export function MasterImport({ target }: { target: ImportTarget }) {
+export function MasterImport({
+  target,
+  returnTo,
+}: {
+  target: ImportTarget;
+  /** Where to go back to, already made safe by the page. */
+  returnTo?: string;
+}) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
@@ -111,7 +118,7 @@ export function MasterImport({ target }: { target: ImportTarget }) {
         ? "employees"
         : "catalogue";
   const label = menuLabel(t, target);
-  const listHref = `/${target}`;
+  const listHref = returnTo ?? `/${target}`;
   const templatePath =
     kind === "units"
       ? "/v1/units/import/template"
@@ -273,7 +280,7 @@ export function MasterImport({ target }: { target: ImportTarget }) {
     setStage("idle");
     setPreview(null);
     setFile(null);
-    router.push(listHref);
+    router.replace(listHref);
   }
 
   /**
@@ -432,7 +439,7 @@ export function MasterImport({ target }: { target: ImportTarget }) {
     <div className="flex flex-col gap-6">
       <PageTitle title={`${t.mdImpTitle} — ${label}`} sub={t.mdImpSub}>
         <div className="flex gap-2">
-          <Button variant="ghost" onClick={() => router.push(listHref)}>
+          <Button variant="ghost" onClick={() => router.replace(listHref)}>
             <ArrowLeft />
             {t.umImpBack}
           </Button>

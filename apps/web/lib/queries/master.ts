@@ -4,46 +4,82 @@ import type { MasterKind, UnitKind } from "@universe/contracts";
 
 import { api, unwrap, type ApiClient } from "@/lib/api";
 
-export const masterKey = (kind: MasterKind, activeOnly = false) =>
-  ["master", kind, activeOnly ? "active" : "all"] as const;
+/**
+ * The list query a catalogue screen asks for: search, filters and paging,
+ * in the API's own parameter names (ADR-0012). Built from the parsed URL state
+ * by `catalogueListState(kind).toFilters`, on the server and in the browser.
+ */
+export type CatalogueQuery = {
+  q?: string;
+  status?: string;
+  description?: string;
+  company?: string;
+  department?: string;
+  fleet?: string;
+  unitKind?: string;
+  page: number;
+  pageSize: number;
+};
 
-/** How long a selection list (active rows only) is reused before a refetch. */
+/** The paged list's key. Under `["master", kind]`, so a write that invalidates the kind refreshes it. */
+export const masterListKey = (kind: MasterKind, query: CatalogueQuery) =>
+  ["master", kind, "list", query] as const;
+
+/** The selection list's key. Under `["master", kind]`, so a catalogue write that invalidates the kind refreshes both. */
+export const masterOptionsKey = (kind: MasterKind) =>
+  ["master", kind, "options"] as const;
+
+/** How long a selection list is reused before a refetch. */
 export const CATALOGUE_STALE_TIME = 10 * 60_000;
 
 /**
- * One factory for all nine catalogues, matching the one generic route behind
- * them (design D3).
+ * One page of a catalogue as its management screen reads it: inactive entries
+ * included, bounded by the page, never the whole catalogue. The query's abort
+ * signal goes to the request, so a superseded search is abandoned.
  *
- * `activeOnly` is the difference between the two things a catalogue is read
- * for: a management screen lists every record including the retired ones, and a
- * dropdown offers only what may still be chosen. They are separate cache
- * entries because they are separate questions — sharing one would mean a
- * dropdown either showing retired options or a management screen hiding them.
+ * `client` is the browser's by default; the route passes the server's, so the
+ * prefetch and the screen share one key and one `queryFn`.
  */
-export const masterQueryOptions = (
+export const masterListQueryOptions = (
   kind: MasterKind,
-  activeOnly = false,
+  query: CatalogueQuery,
   client: ApiClient = api
 ) =>
   queryOptions({
-    queryKey: masterKey(kind, activeOnly),
-    // Selection lists change rarely and the master screens invalidate them
-    // after an edit, so they outlive the global 30 s default (ADR-0012); the
-    // management screens' all-rows read keeps that default.
-    // The key is left out, not set to undefined: an explicit undefined would
-    // override the client default instead of inheriting it.
-    ...(activeOnly ? { staleTime: CATALOGUE_STALE_TIME } : {}),
-    queryFn: () =>
-      unwrap(
-        client.v1
-          .master({ kind })
-          .get(activeOnly ? { query: { active: true } } : { query: {} })
-      ),
+    queryKey: masterListKey(kind, query),
+    queryFn: ({ signal }) =>
+      unwrap(client.v1.master({ kind }).get({ query, fetch: { signal } })),
   });
 
-export type MasterRecord = Awaited<
-  ReturnType<NonNullable<ReturnType<typeof masterQueryOptions>["queryFn"]>>
+/**
+ * A catalogue as a picker reads it (ADR-0012, "Selection lists are not list
+ * screens"): active entries only, slim, unbounded, from its own endpoint.
+ * Slow-moving, so it outlives the global 30 s default; catalogue writes and
+ * imports invalidate it.
+ */
+export const masterOptionsQueryOptions = (
+  kind: MasterKind,
+  client: ApiClient = api
+) =>
+  queryOptions({
+    queryKey: masterOptionsKey(kind),
+    staleTime: CATALOGUE_STALE_TIME,
+    queryFn: () => unwrap(client.v1.master({ kind }).options.get()),
+  });
+
+export type MasterOption = Awaited<
+  ReturnType<
+    NonNullable<ReturnType<typeof masterOptionsQueryOptions>["queryFn"]>
+  >
 >[number];
+
+export type MasterRecord = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof masterListQueryOptions>["queryFn"]>>
+>["rows"][number];
+
+/** The owner's id of a selection-list entry, for Departemen and Jabatan. */
+export const optionParentId = (option: MasterOption): string =>
+  option.companyId ?? option.departmentId ?? "";
 
 /** Not every catalogue carries these; the narrowing is per kind, not per row. */
 export const recordDescription = (row: MasterRecord): string =>
@@ -74,3 +110,15 @@ export const recordParentId = (row: MasterRecord): string =>
     : "departmentId" in row
       ? row.departmentId
       : "";
+
+/** Departments only: the company's name, carried on the paged row. */
+export const recordCompanyName = (row: MasterRecord): string =>
+  "companyName" in row ? row.companyName : "";
+
+/** Positions only: the department's name, carried on the paged row. */
+export const recordDepartmentName = (row: MasterRecord): string =>
+  "departmentName" in row ? row.departmentName : "";
+
+/** Positions only: the code of the department's company. */
+export const recordCompanyCode = (row: MasterRecord): string =>
+  "companyCode" in row ? row.companyCode : "";

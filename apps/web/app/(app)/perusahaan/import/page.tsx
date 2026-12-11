@@ -1,7 +1,18 @@
+import { catalogueReturnTo } from "@/lib/master-url-state";
 import { MasterImport } from "@/components/menus/master-import";
 
 export const metadata = { title: "Import Perusahaan" };
 
-export default function Page() {
-  return <MasterImport target="perusahaan" />;
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ returnTo?: string | string[] }>;
+}) {
+  const { returnTo } = await searchParams;
+  return (
+    <MasterImport
+      target="perusahaan"
+      returnTo={catalogueReturnTo("perusahaan", returnTo)}
+    />
+  );
 }

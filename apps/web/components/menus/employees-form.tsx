@@ -45,10 +45,10 @@ import {
   type EmployeeRow,
 } from "@/lib/queries/employees";
 import {
-  masterQueryOptions,
-  recordDescription,
-  recordParentId,
+  masterOptionsQueryOptions,
+  optionParentId,
 } from "@/lib/queries/master";
+import { useDirtyGuard } from "@/lib/use-dirty-guard";
 import { EmployeePhotoBanner } from "@/components/menus/employee-photo-banner";
 import {
   decodePhoto,
@@ -325,12 +325,12 @@ function EmployeeFields({
 
   // Active rows only: these are selection lists, so a retired catalogue entry
   // stops being offered while the employees already holding it keep showing it.
-  const companies = useQuery(masterQueryOptions("perusahaan", true));
-  const positions = useQuery(masterQueryOptions("jabatan", true));
-  const departments = useQuery(masterQueryOptions("departemen", true));
-  const messes = useQuery(masterQueryOptions("mess", true));
-  const simperTypes = useQuery(masterQueryOptions("simper", true));
-  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
+  const companies = useQuery(masterOptionsQueryOptions("perusahaan"));
+  const positions = useQuery(masterOptionsQueryOptions("jabatan"));
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
+  const messes = useQuery(masterOptionsQueryOptions("mess"));
+  const simperTypes = useQuery(masterOptionsQueryOptions("simper"));
+  const simperCodes = useQuery(masterOptionsQueryOptions("kode-simper"));
 
   const [f, setF] = React.useState<Fields>(() =>
     record ? fieldsOf(record) : EMPTY
@@ -356,15 +356,7 @@ function EmployeeFields({
   /* Closing or refreshing the tab asks first, but only while there is
      something to lose. `unguard` lets a save take the listener off before it
      navigates, rather than waiting for the next render to do it. */
-  const unguard = React.useRef<(() => void) | null>(null);
-  React.useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    const off = () => window.removeEventListener("beforeunload", warn);
-    unguard.current = off;
-    return off;
-  }, [dirty]);
+  const unguard = useDirtyGuard(dirty);
 
   /* Object URLs are held by the document until revoked, so leaving the form
      mid-edit would otherwise keep every staged crop alive for the session. */
@@ -472,14 +464,14 @@ function EmployeeFields({
   const departmentOptions = React.useMemo(
     () =>
       (departments.data ?? []).filter(
-        (d) => recordParentId(d) === effCompanyId
+        (d) => optionParentId(d) === effCompanyId
       ),
     [departments.data, effCompanyId]
   );
   const positionOptions = React.useMemo(
     () =>
       (positions.data ?? []).filter(
-        (p) => recordParentId(p) === effDepartmentId
+        (p) => optionParentId(p) === effDepartmentId
       ),
     [positions.data, effDepartmentId]
   );
@@ -715,7 +707,7 @@ function EmployeeFields({
     const savedNik = result.data.nik;
     const uploaded = await uploadPhoto(savedNik);
     setDirty(false);
-    unguard.current?.();
+    unguard();
 
     // The affected queries, not the route: a refresh would re-render the whole
     // tree to pick up one record.
@@ -1078,7 +1070,7 @@ function EmployeeFields({
                   {...pickerOptions(
                     (simperTypes.data ?? []).map((s) => ({
                       id: s.id,
-                      name: `${s.name} — ${recordDescription(s)}`,
+                      name: `${s.name} — ${s.description ?? ""}`,
                     })),
                     f.simperTypeId,
                     {

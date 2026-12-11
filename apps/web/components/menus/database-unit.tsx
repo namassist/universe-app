@@ -8,7 +8,7 @@ import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
   UNIT_UNASSIGNED,
   unitsQueryOptions,
@@ -114,7 +114,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
   // filtering for, and the units holding it still show its name in their own
   // column. Class and brand have no dropdown of their own any more: the search
   // box matches both by name, which is the same question with fewer controls.
-  const departments = useQuery(masterQueryOptions("departemen", true));
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: ["units"] });

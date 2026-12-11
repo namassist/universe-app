@@ -9,7 +9,10 @@ import type { MasterKind } from "@universe/contracts";
 
 import { api, errorMessage } from "@/lib/api";
 import { useI18n, type Dict } from "@/lib/i18n";
-import { masterQueryOptions, type MasterRecord } from "@/lib/queries/master";
+import {
+  masterOptionsQueryOptions,
+  type MasterOption,
+} from "@/lib/queries/master";
 import { unitKey, unitQueryOptions } from "@/lib/queries/units";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -23,8 +26,8 @@ import { useToast } from "@/components/ui/toast";
 /**
  * Add and edit a unit.
  *
- * Every catalogue dropdown reads its own `masterQueryOptions(kind)` with
- * `activeOnly`, so a retired class stops being offered here while the units
+ * Every catalogue dropdown reads its own selection list
+ * (`masterOptionsQueryOptions(kind)`, active entries only), so a retired class stops being offered here while the units
  * already pointing at it keep resolving it — that is the whole meaning of the
  * active flag (design: deactivating hides from selection, never invalidates a
  * reference).
@@ -78,14 +81,14 @@ export function UnitForm({ code }: { code?: string }) {
   const record = unitQ.data;
 
   // Active-only: this is a selection list, not a management screen.
-  const classes = useQuery(masterQueryOptions("kelas-unit", true));
-  const types = useQuery(masterQueryOptions("jenis-unit", true));
-  const models = useQuery(masterQueryOptions("model-unit", true));
-  const brands = useQuery(masterQueryOptions("merk-unit", true));
-  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
-  const departments = useQuery(masterQueryOptions("departemen", true));
+  const classes = useQuery(masterOptionsQueryOptions("kelas-unit"));
+  const types = useQuery(masterOptionsQueryOptions("jenis-unit"));
+  const models = useQuery(masterOptionsQueryOptions("model-unit"));
+  const brands = useQuery(masterOptionsQueryOptions("merk-unit"));
+  const simperCodes = useQuery(masterOptionsQueryOptions("kode-simper"));
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
 
-  const options: Record<CatalogueKey, MasterRecord[]> = {
+  const options: Record<CatalogueKey, MasterOption[]> = {
     classId: classes.data ?? [],
     typeId: types.data ?? [],
     modelId: models.data ?? [],

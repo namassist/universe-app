@@ -112,9 +112,11 @@ describe("a unit type's equipment kind", () => {
     ).json()) as Row;
     expect(changed.unitKind).toBe("grader");
 
-    const listed = (await (
-      await send("GET", "/master/jenis-unit")
-    ).json()) as Row[];
+    const listed = (
+      (await (
+        await send("GET", `/master/jenis-unit?q=${encodeURIComponent(tag)}`)
+      ).json()) as { rows: Row[] }
+    ).rows;
     expect(listed.find((r) => r.id === created.id)?.unitKind).toBe("grader");
   });
 

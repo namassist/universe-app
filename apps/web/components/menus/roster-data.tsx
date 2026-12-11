@@ -10,7 +10,7 @@ import type { RosterDocumentStatus } from "@universe/contracts";
 import type { AccessMode } from "@/lib/access";
 import { api, API_URL, errorMessage, fetchBlob, unwrap } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
   rosterDocumentsQueryOptions,
   type RosterDocumentRow,
@@ -101,7 +101,7 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
       ...(status ? { status } : {}),
     })
   );
-  const departmentsQ = useQuery(masterQueryOptions("departemen", true));
+  const departmentsQ = useQuery(masterOptionsQueryOptions("departemen"));
 
   const rows: RosterDocumentRow[] = React.useMemo(
     () => documentsQ.data ?? [],

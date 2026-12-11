@@ -533,6 +533,7 @@ export const en: Dict = {
   mdEditT: "Edit Entry",
   mdDlgB: "The entry becomes available in every form that uses it.",
   mdErrName: "Required.",
+  mdErrTaken: "This name already exists.",
   apSelfT: "Blocked by system",
   apSelfD: "A proposer cannot approve their own submission (approval rule).",
   mdErrUnits: "Pick at least one EGI type.",

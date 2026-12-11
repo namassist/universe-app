@@ -14,7 +14,7 @@ import {
 import type { AccessMode } from "@/lib/access";
 import { errorMessage, fetchBlob } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
   attendanceQueryOptions,
   syncAttendance,
@@ -213,7 +213,7 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
       86_400_000 <
       MAX_SPAN_DAYS;
 
-  const deptsQ = useQuery(masterQueryOptions("departemen", true));
+  const deptsQ = useQuery(masterOptionsQueryOptions("departemen"));
   const listQ = useQuery({
     ...attendanceQueryOptions(from, to),
     enabled: spanOk,

@@ -17,7 +17,7 @@
  * union alone would let `manage` on `kelas-unit` create a department.
  */
 
-import { asc, eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { type MasterKind } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
@@ -33,6 +33,8 @@ import {
   MasterImportPreviewSchema,
   MasterImportResultSchema,
   MasterKindSchema,
+  MasterOptionSchema,
+  MasterPageSchema,
   MasterRecordSchema,
 } from "../../libs/schemas";
 import {
@@ -48,6 +50,10 @@ import {
   parentExists,
   holds,
   catalogueRows,
+  catalogueWhere,
+  cataloguePage,
+  catalogueOptions,
+  updateCatalogueRow,
   previewCatalogue,
   positionDepartments,
   positionScopeRefusal,
@@ -57,6 +63,20 @@ const forbidden = (kind: MasterKind) => ({
   code: "forbidden",
   message: `Tidak punya akses ke master ${MENU_OF_KIND[kind]}`,
 });
+
+/**
+ * What narrows a catalogue list: the search and the filter fields, nothing
+ * about paging. The list and the export both take exactly this.
+ */
+const listQuery = {
+  q: t.Optional(t.String()),
+  status: t.Optional(t.String()),
+  description: t.Optional(t.String()),
+  company: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  fleet: t.Optional(t.String()),
+  unitKind: t.Optional(t.String()),
+};
 
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
@@ -76,32 +96,50 @@ export const masterRoutes = new Elysia({
     async ({ params, query, permissions, status }) => {
       if (!holds(permissions, params.kind, "view"))
         return status(403, forbidden(params.kind));
-
-      const config = KIND_TABLES[params.kind];
-      const rows = (await db
-        .select(projection(config))
-        .from(config.table)
-        .where(
-          query.active === undefined
-            ? undefined
-            : eq(config.table.active, query.active)
-        )
-        .orderBy(asc(config.table.name))) as CatalogueRow[];
-      return rows.map(toRecord);
+      return cataloguePage(params.kind, query);
     },
     {
       auth: { menu: MASTER_MENUS, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
-      // `active=true` is what a selection list asks for; the management screen
-      // omits it and sees inactive rows too (spec: an inactive record stays
-      // visible where it is managed, and disappears where it is chosen).
-      query: t.Object({ active: t.Optional(t.Boolean()) }),
+      query: t.Object({
+        ...listQuery,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
       response: {
-        200: t.Array(MasterRecordSchema),
+        200: MasterPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List a master catalogue" },
+      detail: {
+        summary: "A page of a master catalogue",
+        description:
+          "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. `status` is `operator.value` (ADR-0013).",
+      },
+    }
+  )
+
+  /* The selection list, beside the list read. Declared before /:kind/:id. */
+  .get(
+    "/:kind/options",
+    async ({ params, permissions, status }) => {
+      if (!holds(permissions, params.kind, "view"))
+        return status(403, forbidden(params.kind));
+      return catalogueOptions(params.kind);
+    },
+    {
+      auth: { menu: MASTER_MENUS, mode: "view" },
+      params: t.Object({ kind: MasterKindSchema }),
+      response: {
+        200: t.Array(MasterOptionSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Selection list of a master catalogue",
+        description:
+          "Active entries only, slim, unbounded (ADR-0012). Department scope is ignored, as for the list read.",
+      },
     }
   )
 
@@ -204,12 +242,17 @@ export const masterRoutes = new Elysia({
 
   .get(
     "/:kind/export",
-    async ({ params, permissions, set, status }) => {
+    async ({ params, query, permissions, set, status }) => {
       if (!holds(permissions, params.kind, "view"))
         return status(403, forbidden(params.kind));
 
       const config = KIND_TABLES[params.kind];
-      const rows = await catalogueRows(params.kind, config);
+      // The list's where clause, so the sheet is the list without its paging.
+      const rows = await catalogueRows(
+        params.kind,
+        config,
+        catalogueWhere(params.kind, query)
+      );
       set.headers["content-type"] =
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
       set.headers["content-disposition"] =
@@ -221,10 +264,12 @@ export const masterRoutes = new Elysia({
     {
       auth: { menu: MASTER_MENUS, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
+      query: t.Object(listQuery),
       // Described by hand rather than with a `response` schema: the body is a
       // binary workbook, and TypeBox would try to validate it as an object.
       detail: {
-        summary: "Export a catalogue as a spreadsheet",
+        summary:
+          "Export the catalogue entries the screen shows for this search and Status, as a spreadsheet",
         responses: {
           200: {
             description:
@@ -347,6 +392,7 @@ export const masterRoutes = new Elysia({
       await db.transaction(async (tx) => {
         for (const row of result.accepted) {
           const values: Record<string, unknown> = {
+            updatedAt: sql`now()`,
             name: row.parsed.name,
             active: row.parsed.active,
             ...(config.extra === "description"
@@ -539,25 +585,11 @@ export const masterRoutes = new Elysia({
         // that refusal is the point.
       };
 
-      // An edit that named only fields this kind does not hold — a stripped
-      // parent among them — has nothing to write. Drizzle refuses an empty
-      // `set`, and "you changed nothing" is a 200 with the record as it
-      // stands, not a 500.
-      if (Object.keys(changes).length === 0) {
-        const [row] = (await db
-          .select(projection(config))
-          .from(config.table)
-          .where(eq(config.table.id, params.id))) as CatalogueRow[];
-        if (!row) return status(404, notFound);
-        return toRecord(row);
-      }
-
+      // An edit that named only fields this kind does not hold has nothing
+      // to write: a 200 with the record as it stands, not a 500. The same
+      // goes for an edit that sets what is already stored.
       try {
-        const [row] = (await db
-          .update(config.table)
-          .set(changes)
-          .where(eq(config.table.id, params.id))
-          .returning(projection(config))) as CatalogueRow[];
+        const row = await updateCatalogueRow(config, params.id, changes);
         if (!row) return status(404, notFound);
         return toRecord(row);
       } catch (error) {

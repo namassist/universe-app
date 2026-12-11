@@ -548,6 +548,13 @@ function catalogueColumns() {
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /**
+     * When an admin last changed the entry: create, edit, activation toggle or
+     * an import that updated it. The list orders by it, newest first.
+     */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   };
 }
 

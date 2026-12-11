@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 
 import { serverApi } from "@/lib/api";
 import { employeeQueryOptions } from "@/lib/queries/employees";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 
 /**
  * Fills `queryClient` with what the add and edit employee form paints on first
@@ -25,27 +25,27 @@ export async function prefetchEmployeeForm(
   // failed query again anyway.
   await Promise.all([
     queryClient.prefetchQuery({
-      ...masterQueryOptions("perusahaan", true, client),
+      ...masterOptionsQueryOptions("perusahaan", client),
       retry: false,
     }),
     queryClient.prefetchQuery({
-      ...masterQueryOptions("departemen", true, client),
+      ...masterOptionsQueryOptions("departemen", client),
       retry: false,
     }),
     queryClient.prefetchQuery({
-      ...masterQueryOptions("jabatan", true, client),
+      ...masterOptionsQueryOptions("jabatan", client),
       retry: false,
     }),
     queryClient.prefetchQuery({
-      ...masterQueryOptions("mess", true, client),
+      ...masterOptionsQueryOptions("mess", client),
       retry: false,
     }),
     queryClient.prefetchQuery({
-      ...masterQueryOptions("simper", true, client),
+      ...masterOptionsQueryOptions("simper", client),
       retry: false,
     }),
     queryClient.prefetchQuery({
-      ...masterQueryOptions("kode-simper", true, client),
+      ...masterOptionsQueryOptions("kode-simper", client),
       retry: false,
     }),
     nik

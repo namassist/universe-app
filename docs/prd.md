@@ -3892,7 +3892,7 @@ lists, manage changes).
 ## Admin and the master catalogues
 
 Owner decision, 2026-12-11. The add/edit employee form reads six catalogues
-(`GET /v1/master/:kind?active=true`), so the Admin role (scope `dept`) holds:
+(selection lists, `GET /v1/master/:kind/options`), so the Admin role (scope `dept`) holds:
 
 - `view` on `perusahaan`, `departemen`, `mess`, `simper` and `kode-simper`.
 - `manage` on `jabatan` (Position), **within the caller's own department**.
@@ -3909,3 +3909,110 @@ grants through `db:bootstrap` (the new-slug mechanism, `ON CONFLICT DO NOTHING`,
 so a grant an administrator already edited is kept). The `jabatan` screen
 offers a scoped caller only their own department and only their own rows to
 edit or delete.
+
+### The catalogue add and edit dialogs (ADR-0015)
+
+Catalogue entries are added and edited in a dialog, which follows the form
+standard through the shared form rules (`lib/form-rules.ts`; a catalogue's
+fields and their order in `lib/master-form-rules.ts`). The dialog lives in its
+own file (`master-dialog.tsx`); the screen only opens it.
+
+- **Errors on the field.** A blank name, and a missing parent on an add, are
+  marked on their fields when Save is pressed; the first wrong field in
+  on-screen order (the parent leads on Departemen and Jabatan) is focused. A
+  field's error clears when that field changes.
+- **The API's refusals on the field.** A 409 duplicate name shows on the name
+  field; a 422 shows on each field it names. Only what belongs to no field (403,
+  5xx, a network failure) is a toast, and everything typed is kept.
+- **The save never gets stuck.** Save is disabled and reads "Menyimpan…" only
+  while the request runs, and is usable again after a failure.
+- **Searchable parent pickers.** Departemen's Perusahaan and Jabatan's
+  Departemen use the searchable select over the selection list. An inactive
+  parent an entry already holds shows as its label but is not offered. The
+  parent is disabled on edit. A `dept`-scoped Admin is offered only their own
+  department on Jabatan, as before.
+- **No "Save and add another"**: catalogues are filled in bulk through import.
+
+## Catalogues — list standards
+
+The ten catalogues (Perusahaan, Departemen, Jabatan, Jenis Unit, Kelas Unit,
+Merk Unit, Model Unit, SIMPER, Kode SIMPER, Mess) follow the employee
+register's list standards (ADR-0012, ADR-0013). This section grows as the
+catalogue screens migrate.
+
+### Paged by the server, state in the URL
+
+Each screen opens with its first page already in the HTML, with no skeleton.
+The URL holds the search (`q`), the filters, `page` and `pageSize` (5, 10 or
+25; 10 by default); values at their defaults are not written, so the default
+view is the bare path. A malformed or unknown parameter reads as its default.
+A change of search or filter returns to page 1, and a page past the last clamps
+to the last page, so deleting the last entries of the last page does not strand
+the admin on an empty page. Back and a refresh return to the same view.
+
+The list read (`GET /v1/master/:kind`) answers `{ rows, total, page, pageSize }`
+and has no unbounded mode; the old `active` flag is gone (pickers use the
+selection lists). A page past the end answers no rows and the true total.
+The `simper` selection list also carries each entry's `description`, so the
+employee form's picker can label it `NAME — description`.
+Department and position rows carry the parent's names (the company's name; the
+department's name and its company's code), so the screen needs no second
+catalogue to label them.
+
+**Search** is a case-insensitive substring. Perusahaan matches name and code;
+Kelas Unit, SIMPER and Kode SIMPER match their code; every other catalogue
+matches its name.
+
+**Filters** are the shared pill builder (ADR-0013); each field is declared per
+catalogue in contracts and read by the browser, the prefetch and the API
+through one parser. Fields combine with AND, each at most once; columns that
+earn a filter come first in column order, then Lainnya. Choice options come
+from the selection lists. **Export** downloads only the entries the search and
+filters match.
+
+| Catalogue                       | Search reaches | Filter fields, in menu order                                      |
+| ------------------------------- | -------------- | ----------------------------------------------------------------- |
+| Perusahaan                      | name, code     | Deskripsi, Status                                                 |
+| Departemen                      | name           | Perusahaan, Deskripsi, Status                                     |
+| Jabatan                         | name           | Departemen, Deskripsi, Alokasi Fleet, Status; Lainnya: Perusahaan |
+| Jenis Unit                      | name           | Jenis Alat, Status                                                |
+| Kelas Unit, SIMPER, Kode SIMPER | code           | Deskripsi, Status                                                 |
+| Merk Unit, Model Unit, Mess     | name           | Status                                                            |
+
+Status is any of / none of Aktif and Nonaktif (`status=in.active`). Deskripsi
+is text: contains / does not contain / equals. Perusahaan, Departemen and Jenis
+Alat are any of / none of (`company`, `department`, `unitKind`). Alokasi Fleet
+is Ya / Tidak (`fleet=in.yes`). Jabatan's Perusahaan is reached through the
+position's department and sits under Lainnya because the table shows no
+company column; Jabatan's Departemen choices narrow to the Perusahaan filtered
+on.
+
+### Bulk selection
+
+Ticks accumulate across pages; the confirmation counts and names every selected
+entry, including those ticked on other pages. The header checkbox covers the
+writable entries of the current page only. A fully successful bulk delete
+clears the selection; after a partial one only the entries the API refused stay
+selected.
+
+### Order
+
+The entry an admin changed most recently comes first and inactive entries come
+last. The full order is: inactive last, then most recently updated, most
+recently created, name, id (the id keeps pages from overlapping).
+
+Every catalogue carries an updated timestamp. Any write that changes an entry
+sets it: create, edit, activation toggle, and an import that updates an
+existing entry (an import row that changes nothing leaves it alone). Existing
+entries were backfilled from their created timestamp, so before anyone edits
+them the order is by creation. No index backs the order: the largest catalogue
+holds about 500 rows.
+
+### Import returns to the list
+
+A catalogue's Import button opens the import page with the list's current
+address (search, filters, page, page size) as `returnTo`. After a completed
+import, and on cancel, the page returns there with a history replace, through
+the shared safe-return function bound to that catalogue's own list path: only
+that path with at most a query string is accepted; another path, an absolute
+URL or a missing `returnTo` fall back to the bare list.

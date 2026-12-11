@@ -83,32 +83,50 @@ nowhere.
   `employeeQueryOptions`. `menus/employees.tsx` keeps the previous page as
   placeholder data, prefetches the next, and clamps after a delete. Roster
   detail still pages the same way from component state (ADR-0012).
-- The register's state lives in the URL. `lib/employees-url-state.ts` is the
-  pure seam: the only place that knows the parameter names and how they parse,
-  serialize and transition (`parseRegisterState`, `serializeRegisterState`,
-  `with*`, `toFilters`). Two callers do the actual I/O through it: the route
+- A list's state lives in the URL. `lib/list-state.ts` is the shared pure seam:
+  `createListState({ spec, defaultPageSize, pageSizes })` returns the only code
+  that knows the parameter names and how they parse, serialize and transition
+  (`parse`, `serialize`, `with*`, `clampPage`, `toFilters`, `toExportQuery`).
+  Malformed values read as defaults, defaults are not written, and a search or
+  filter change returns to page 1. A screen configures it with its filter spec;
+  the register's `lib/employees-url-state.ts` is that configuration and keeps
+  its exported names. Two callers do the actual I/O through it: the route
   (`app/(app)/employees/page.tsx`) reads the server's `searchParams`, and the
   screen reads `useSearchParams` and is the only writer. The route stays a thin
-  wrapper; `lib/employees-prefetch.ts` prefetches the page, the active
-  departments and (manage access only) the photo queue by calling the screen's
-  own query options (`employeesQueryOptions`, `masterQueryOptions`,
-  `photoSubmissionsQueryOptions`) with `serverApi()` as the client, so key and
-  `queryFn` cannot drift. They are handed over in a `HydrationBoundary` inside
-  `<Suspense>`. The screen writes the URL with `window.history.replaceState(null, …)` (never
-  `window.history.state`: Next skips its `useSearchParams` sync for a state that
-  carries its own `__NA` marker), not
-  `router.replace`, which would re-run the server prefetch on every change; the
-  search is debounced 250 ms before it reaches the URL.
+  wrapper. `lib/list-prefetch.ts` (`prefetchList`) is the shared server helper:
+  it hands each of the screen's prefetches the server client (`serverApi()`),
+  so every prefetch is built from the screen's own query options and key and
+  its `queryFn` cannot drift, and it swallows a failed prefetch so the client
+  query runs.
+  `lib/employees-prefetch.ts` uses it for the page, the active catalogues and
+  (manage access only) the photo queue. They are handed over in a
+  `HydrationBoundary` inside `<Suspense>`. The screen writes the URL with
+  `window.history.replaceState(null, …)` (never `window.history.state`: Next
+  skips its `useSearchParams` sync for a state that carries its own `__NA`
+  marker), not `router.replace`, which would re-run the server prefetch on every
+  change; the search is debounced 250 ms before it reaches the URL.
+- The ten catalogue screens are server-paged the same way. `menus/master.tsx`
+  reads its state through `lib/master-url-state.ts` (`catalogueListState(kind)`,
+  the shared list state configured with `CATALOGUE_FILTER_SPECS` from
+  contracts), and its route (`menus/master-route.tsx`, one line per
+  `app/(app)/<kind>/page.tsx`) prefetches through `lib/master-prefetch.ts`: the
+  requested page and the selection list behind the parent picker.
+  `masterListQueryOptions(kind, query)` is the paged list (key
+  `["master", kind, "list", query]`); `masterOptionsQueryOptions` is the
+  selection list (ADR-0012), and a write invalidates `["master", kind]` and so
+  both. Rows carry the parent's names, so no screen reads a second catalogue to
+  label them. Bulk selection is the pure `menus/master-selection.ts` (id to
+  display name, accumulating across pages), with a `bun test` beside it.
 - The add and edit employee pages open with their data loaded. Their routes
   (`employees/new`, `employees/[nik]/edit`) are async server components;
   `lib/employee-form-prefetch.ts` prefetches the six active catalogues, the
   edited employee's record and, for a department-scoped session, the caller's
-  own record, through the form's own query options with `serverApi()` (so
-  `masterQueryOptions` and `employeeQueryOptions` take the client). A failed
-  prefetch is not rethrown: the form's query runs and the edit page keeps its
+  own record, through the form's own query options with `serverApi()`
+  (`masterOptionsQueryOptions` and `employeeQueryOptions` take the client as
+  an argument). A failed prefetch is not rethrown: the form's query runs and the edit page keeps its
   not-found state for an unknown NIK. No loading skeleton. Active-only catalogue
   queries have a 10-minute `staleTime` (`CATALOGUE_STALE_TIME` in
-  `lib/queries/master.ts`); the all-rows variant keeps the global 30 s.
+  `lib/queries/master.ts`); the paged list read keeps the global 30 s.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
   with each endpoint's declared fields beside it (`employee-filters.ts`); the
@@ -154,6 +172,18 @@ Helpers beside the dictionaries, each with a `bun test`:
 - `contract-labels.ts` — the contracts' vocabularies (shift kind, report,
   timeline action, running-text kind, sound offset) in the reader's language.
   The tests pin every Indonesian word to the contracts' own `*_LABELS`.
+
+## Forms
+
+Create and edit forms share the behaviour rules of ADR-0015 through one core,
+`lib/form-rules.ts` (pure, with a `bun test`): `apiFieldErrorsFor` maps an API
+refusal to a form's fields (a 422's `issues[].field` the form renders, a 409
+code the form names; everything else is a toast message), `firstInvalidFieldIn`
+picks the first wrong field in the form's declared order, and `safeReturnPath`
+returns only a list's own path with at most a query string.
+`lib/use-dirty-guard.ts` is the `beforeunload` guard as a hook. A form supplies
+only a declaration (its field order, API field names and 409 codes) and its own
+validation; `lib/employees-form-rules.ts` is the employee form's.
 
 ## Related docs
 

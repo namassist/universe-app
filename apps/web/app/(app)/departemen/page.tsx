@@ -1,7 +1,12 @@
-import { MenuPage } from "@/components/menus/registry";
+import type { SearchParamsInput } from "@/lib/master-url-state";
+import { CataloguePage } from "@/components/menus/master-route";
 
 export const metadata = { title: "Departemen" };
 
-export default function Page() {
-  return <MenuPage slug="departemen" />;
+export default function Page({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsInput>;
+}) {
+  return <CataloguePage kind="departemen" searchParams={searchParams} />;
 }
