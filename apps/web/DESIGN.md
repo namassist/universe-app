@@ -385,6 +385,15 @@ stays quiet glass.
   primary text on hover.
 - **Icon button:** a 36px glass square. On hover it turns cyan, or red with
   the `danger` prop.
+- **Busy (`pending`):** a button that leads to another page, or runs a move
+  after a save, swaps its content for a 15px spinner until the page changes.
+  The content stays in the layout, hidden, so the width does not change; the
+  spinner takes the button's text colour and turns by CSS only, so it keeps
+  moving while the browser is busy. The button gets `aria-busy` and the
+  progress cursor, keeps its variant colours (it is not disabled) and ignores
+  clicks, so a submit button does not submit. The Button knows nothing about
+  routing: the menu passes the shared navigation hook's pending state in. The
+  icon button takes the same prop.
 - **Focus:** a 2px cyan outline offset by 2px on every button.
 - **Transition:** box-shadow, background, border and transform, 150ms.
 

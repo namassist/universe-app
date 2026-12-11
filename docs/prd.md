@@ -3967,6 +3967,32 @@ Import is a page of its own. The register's Import button passes its current
 URL as `returnTo`; the page returns there after a completed import and on
 Cancel, through the same safe-return function.
 
+## Navigation feedback in the admin shell (spec #124)
+
+A page change in the admin shell answers at once, and a repeated click does
+nothing harmful. This section holds the behaviour of the buttons inside pages;
+the sidebar, topbar and loading boundaries are written in the sections below it
+as they land.
+
+### Navigation buttons show busy
+
+- A button that leads to another page (View, Edit, Add, Import, Photos, Back,
+  and the move after a save) shows a small spinner in place of its content as
+  soon as it is clicked, and stays busy until the page has changed. The button
+  keeps its size, so the layout does not shift under the cursor, and it is
+  announced as busy (`aria-busy`).
+- A click on a busy button is ignored, so a double click makes one navigation
+  request. A click on a different navigation button is not blocked: it moves
+  there, and the last click wins.
+- A form that saves and then moves to another page keeps its save button busy
+  from the end of the save until the destination arrives, so the save does not
+  look hung.
+- Every in-page navigation goes through one shared hook (`useNavigation`), which
+  wraps the router in a transition and refuses the repeat. The spinner is CSS
+  animation only, so it keeps turning while the browser renders a large page.
+- First covered: the employee register, the employee detail, the add/edit
+  employee form and the photo review. The other menus follow in the same spec.
+
 ## Admin and the master catalogues
 
 Owner decision, 2026-12-11. The add/edit employee form reads six catalogues

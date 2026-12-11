@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -23,6 +22,7 @@ import {
   photoUrl,
   type EmployeeRow,
 } from "@/lib/queries/employees";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
@@ -184,7 +184,7 @@ function expTone(exp: string): string {
 export function EmployeeDetail({ nik }: { nik: string }) {
   const { t } = useI18n();
   const { access } = useRole();
-  const router = useRouter();
+  const nav = useNavigation();
   const canW = access("employees") === "manage";
   const listHref = `/employees`;
 
@@ -213,7 +213,8 @@ export function EmployeeDetail({ nik }: { nik: string }) {
           <Button
             variant="secondary"
             className="mx-auto"
-            onClick={() => router.push(listHref)}
+            pending={nav.isPending(listHref)}
+            onClick={() => nav.push(listHref)}
           >
             <ArrowLeft />
             {t.back}
@@ -240,7 +241,7 @@ export function EmployeeDetail({ nik }: { nik: string }) {
           <PhotoBlock
             emp={emp}
             canW={canW}
-            onAdd={() => router.push(`${listHref}/${emp.nik}/edit`)}
+            onAdd={() => nav.push(`${listHref}/${emp.nik}/edit`)}
           />
           <div className="min-w-65 flex-1">
             <h1 className="text-2xl font-bold">{emp.name}</h1>
@@ -263,13 +264,18 @@ export function EmployeeDetail({ nik }: { nik: string }) {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button variant="secondary" onClick={() => router.push(listHref)}>
+            <Button
+              variant="secondary"
+              pending={nav.isPending(listHref)}
+              onClick={() => nav.push(listHref)}
+            >
               <ArrowLeft />
               {t.back}
             </Button>
             {canW ? (
               <Button
-                onClick={() => router.push(`${listHref}/${emp.nik}/edit`)}
+                pending={nav.isPending(`${listHref}/${emp.nik}/edit`)}
+                onClick={() => nav.push(`${listHref}/${emp.nik}/edit`)}
               >
                 <Pencil />
                 {t.empChange}

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   keepPreviousData,
   useMutation,
@@ -68,6 +68,7 @@ import {
   optionParentId,
 } from "@/lib/queries/master";
 import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
+import { useNavigation } from "@/lib/use-navigation";
 import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
@@ -162,7 +163,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const nav = useNavigation();
   const base = `/employees`;
   const canW = mode === "manage";
   const { scope } = useRole();
@@ -177,6 +178,10 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   );
   const { page, pageSize } = state;
   const filters = toFilters(state);
+  // The add form carries the view the admin is leaving, so it can come back
+  // to it. Built from the same state the URL is read into.
+  const registerQs = serializeRegisterState(state);
+  const addHref = addEmployeeHref(registerQs ? `${base}?${registerQs}` : base);
 
   /* Written with the native `history.replaceState`, which Next syncs into
      `useSearchParams` without a server round trip; `router.replace` would
@@ -454,7 +459,8 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                 photos waiting. */}
             <Button
               variant="secondary"
-              onClick={() => router.push(`${base}/photos`)}
+              pending={nav.isPending(`${base}/photos`)}
+              onClick={() => nav.push(`${base}/photos`)}
             >
               <ScanFace />
               {t.photoReviewBtn}
@@ -464,19 +470,15 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                 two tables and should not push this list off the screen. */}
             <Button
               variant="secondary"
-              onClick={() => router.push(`${base}/import`)}
+              pending={nav.isPending(`${base}/import`)}
+              onClick={() => nav.push(`${base}/import`)}
             >
               <Upload />
               {t.udbImport}
             </Button>
             <Button
-              onClick={() =>
-                router.push(
-                  addEmployeeHref(
-                    window.location.pathname + window.location.search
-                  )
-                )
-              }
+              pending={nav.isPending(addHref)}
+              onClick={() => nav.push(addHref)}
             >
               <Plus />
               {t.empAdd}
@@ -554,7 +556,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                       </Avatar>
                       <button
                         type="button"
-                        onClick={() => router.push(`${base}/${r.nik}`)}
+                        onClick={() => nav.push(`${base}/${r.nik}`)}
                         className="cursor-pointer text-left font-semibold text-inherit hover:underline"
                       >
                         {r.name}
@@ -576,7 +578,8 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                     <div className="flex gap-1.5">
                       <IconButton
                         aria-label={t.empSee}
-                        onClick={() => router.push(`${base}/${r.nik}`)}
+                        pending={nav.isPending(`${base}/${r.nik}`)}
+                        onClick={() => nav.push(`${base}/${r.nik}`)}
                       >
                         <Eye />
                       </IconButton>
@@ -584,7 +587,8 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
                         <>
                           <IconButton
                             aria-label={t.empChange}
-                            onClick={() => router.push(`${base}/${r.nik}/edit`)}
+                            pending={nav.isPending(`${base}/${r.nik}/edit`)}
+                            onClick={() => nav.push(`${base}/${r.nik}/edit`)}
                           >
                             <Pencil />
                           </IconButton>
