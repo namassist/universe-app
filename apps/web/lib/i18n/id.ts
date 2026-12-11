@@ -219,6 +219,9 @@ export const id = {
   fltOpIn: "salah satu dari",
   fltOpNotIn: "bukan salah satu dari",
   fltPosition: "Jabatan",
+  fltEngineBrand: "Merk Mesin",
+  fltOpGlobal: "aset global",
+  fltOpNotGlobal: "bukan aset global",
   fltSimperCat: "Kategori SIMPER",
   fltOpEmpty: "kosong",
   fltOpNotEmpty: "tidak kosong",
@@ -1228,7 +1231,7 @@ export const id = {
   thCap: "Kapasitas",
   allCats: "Semua kelas",
   allProds: "Semua product",
-  searchUnit: "Cari kode, kelas, jenis, model, merk, kode simper…",
+  searchUnit: "Cari kode atau serial…",
   allFtw: "Semua FTW",
   udbDelT: "Hapus unit",
   udbDelB:

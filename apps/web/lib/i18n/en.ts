@@ -221,6 +221,9 @@ export const en: Dict = {
   fltOpIn: "is any of",
   fltOpNotIn: "is none of",
   fltPosition: "Position",
+  fltEngineBrand: "Engine brand",
+  fltOpGlobal: "global asset",
+  fltOpNotGlobal: "not a global asset",
   fltSimperCat: "SIMPER category",
   fltOpEmpty: "is empty",
   fltOpNotEmpty: "is not empty",
@@ -1232,7 +1235,7 @@ export const en: Dict = {
   thCap: "Capacity",
   allCats: "All classes",
   allProds: "All products",
-  searchUnit: "Search code, class, type, model, brand, SIMPER code…",
+  searchUnit: "Search code or serial…",
   allFtw: "All FTW",
   udbDelT: "Delete unit",
   udbDelB:

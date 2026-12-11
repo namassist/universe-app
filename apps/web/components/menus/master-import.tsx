@@ -265,6 +265,9 @@ export function MasterImport({
             ? ["employees"]
             : ["master", target],
     });
+    // Units are also read one at a time, by the edit form.
+    if (kind === "units")
+      await queryClient.invalidateQueries({ queryKey: ["unit"] });
     // An import that created catalogue records touched every other master
     // screen, so all of them are stale too, not just this one.
     if (data.mastersCreated > 0)
