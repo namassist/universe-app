@@ -2537,7 +2537,10 @@ pages.
 - **A failed or overtaken navigation puts the highlight back** on the page still
   on screen (for example when the server errors, or the session expired and the
   admin is sent to login). The sidebar never claims the admin is somewhere they
-  are not.
+  are not. The same holds when the browser aborts the load (Esc, Stop) or the
+  page comes back from the back-forward cache: the highlight and the running
+  line are released on the restore or on history moving, and in any case after
+  20 seconds, and the item can be clicked again.
 - **The topbar's Profile, Setting and "see all" Notifications entries are
   links,** prefetched like the sidebar's menus. The menu still closes as soon as
   an entry is picked, so the page change shows behind it.
@@ -2549,6 +2552,9 @@ pages.
   soon as it is clicked, and stays busy until the page has changed. The button
   keeps its size, so the layout does not shift under the cursor, and it is
   announced as busy (`aria-busy`).
+- A Back button stays busy until the previous page has arrived, and is released
+  by the history move itself when the previous entry holds the same address
+  (nothing would change), so it never spins for good.
 - A click on a busy button is ignored, so a double click makes one navigation
   request. A click on a different navigation button is not blocked: it moves
   there, and the last click wins.
