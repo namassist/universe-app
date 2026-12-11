@@ -57,3 +57,19 @@ export const unitQueryOptions = (code: string) =>
 export type UnitRow = Awaited<
   ReturnType<NonNullable<ReturnType<typeof unitsQueryOptions>["queryFn"]>>
 >[number];
+
+/**
+ * The unit selection list: every active unit, slim, unpaged. Fleet Setting's
+ * pickers read it, so paging the register truncates none of them. Keyed under
+ * `units` so every unit write that invalidates `["units"]` refreshes it.
+ */
+export const unitOptionsQueryOptions = () =>
+  queryOptions({
+    queryKey: ["units", "options"] as const,
+    queryFn: () => unwrap(api.v1.units.options.get()),
+    staleTime: 10 * 60_000,
+  });
+
+export type UnitOption = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof unitOptionsQueryOptions>["queryFn"]>>
+>[number];

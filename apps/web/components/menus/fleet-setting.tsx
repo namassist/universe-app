@@ -31,7 +31,7 @@ import {
   spareRideQueryOptions,
   type FleetRow,
 } from "@/lib/queries/fleets";
-import { unitsQueryOptions, type UnitRow } from "@/lib/queries/units";
+import { unitOptionsQueryOptions, type UnitOption } from "@/lib/queries/units";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -100,7 +100,7 @@ const transportsOf = (f: FleetRow): Record<string, string> => ({
 });
 
 /** Label tipe unit ringkas: "model · merk". */
-const unitTypeLabel = (u: UnitRow) => `${u.modelName} · ${u.brandName}`;
+const unitTypeLabel = (u: UnitOption) => `${u.modelName} · ${u.brandName}`;
 
 /** Matches `maxItems` on the bulk-delete route; see the mutation for why. */
 const BULK_CHUNK = 200;
@@ -138,7 +138,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const spareRide = useQuery(spareRideQueryOptions()).data?.ride ?? null;
 
   // Active units — the only catalogue this screen still offers from.
-  const unitsQ = useQuery(unitsQueryOptions({ active: true }));
+  const unitsQ = useQuery(unitOptionsQueryOptions());
   const units = React.useMemo(() => unitsQ.data ?? [], [unitsQ.data]);
 
   /* Satu katalog untuk pemimpin maupun anggota: keduanya unit biasa, dan yang
