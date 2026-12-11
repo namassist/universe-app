@@ -130,3 +130,24 @@ export function apiFieldErrors(error: unknown): {
 export function firstInvalidField(errors: FieldErrors): FieldKey | null {
   return FIELD_ORDER.find((key) => errors[key] !== undefined) ?? null;
 }
+
+/**
+ * What a searchable picker is given: the entries still on offer, and the label
+ * for the current choice. The label falls back to the name the record holds, so
+ * a retired entry still reads as itself without being offered again.
+ */
+export function pickerOptions(
+  items: readonly { id: string; name: string }[],
+  value = "",
+  held?: { id: string; name: string } | null
+): {
+  options: { value: string; label: string }[];
+  valueLabel: string | undefined;
+} {
+  return {
+    options: items.map((i) => ({ value: i.id, label: i.name })),
+    valueLabel:
+      items.find((i) => i.id === value)?.name ??
+      (held && value && held.id === value ? held.name : undefined),
+  };
+}

@@ -2292,6 +2292,23 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   the mapping of API errors to fields and the first-invalid-field order, with
   its tests beside it.
 
+### The add and edit form finds Department, Position, SIMPER category and Mess by typing
+
+- **Searchable pickers:** Department, Position, SIMPER category and Mess use
+  the design system's searchable select in its local-options mode: typing
+  narrows the list by substring, and no request is made. Company is a handful
+  of entries and stays a native select. Keyboard selection works (arrows,
+  Enter, Escape).
+- **The chain rules are unchanged:** Departments are those of the chosen
+  Company and Positions those of the chosen Department; changing a parent
+  clears its children; a child is disabled with a hint until its parent is
+  chosen; a department-scoped caller's Company and Department stay read-only.
+- **Retired entries:** an entry the record already holds but that is no longer
+  active still shows as the control's label, and is not offered for new
+  choices.
+- **Field errors** (above) work on the pickers: a missing Position is marked on
+  the picker, focused on Save, and cleared when it changes.
+
 ### The register filters with field pills (ADR-0013, owner 2026-12-10)
 
 - **Toolbar:** the panel has no list title of its own. Its first row holds the
