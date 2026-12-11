@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   keepPreviousData,
   useMutation,
@@ -44,6 +44,7 @@ import {
   type UnitPageSize,
   type UnitRegisterState,
 } from "@/lib/units-url-state";
+import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -101,7 +102,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const nav = useNavigation();
   const base = UNIT_REGISTER_PATH;
   const canW = mode === "manage";
 
@@ -347,7 +348,10 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
   const header = headerState(sel, pageRows);
 
   /** The register as it stands, for the pages that hand the admin back to it. */
-  const here = () => `${window.location.pathname}${window.location.search}`;
+  const viewQs = serializeUnitState(state);
+  const here = viewQs ? `${base}?${viewQs}` : base;
+  const importHref = `${base}/import?returnTo=${encodeURIComponent(here)}`;
+  const addHref = addUnitHref(here);
 
   function resetAll() {
     lastQ.current = "";
@@ -380,16 +384,16 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                 two tables and should not push this list off the screen. */}
             <Button
               variant="secondary"
-              onClick={() =>
-                router.push(
-                  `${base}/import?returnTo=${encodeURIComponent(here())}`
-                )
-              }
+              pending={nav.isPending(importHref)}
+              onClick={() => nav.push(importHref)}
             >
               <Upload />
               {t.udbImport}
             </Button>
-            <Button onClick={() => router.push(addUnitHref(here()))}>
+            <Button
+              pending={nav.isPending(addHref)}
+              onClick={() => nav.push(addHref)}
+            >
               <Plus />
               {t.udbAdd}
             </Button>
@@ -558,8 +562,11 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                           <>
                             <IconButton
                               aria-label={t.udbEditT}
+                              pending={nav.isPending(
+                                editUnitHref(u.code, here)
+                              )}
                               onClick={() =>
-                                router.push(editUnitHref(u.code, here()))
+                                nav.push(editUnitHref(u.code, here))
                               }
                             >
                               <Pencil />

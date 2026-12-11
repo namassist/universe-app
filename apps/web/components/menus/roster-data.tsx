@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, Eye, RefreshCw, Search } from "lucide-react";
 
@@ -15,6 +14,7 @@ import {
   rosterDocumentsQueryOptions,
   type RosterDocumentRow,
 } from "@/lib/queries/roster";
+import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,7 +65,7 @@ function dateLabel(iso: string, lang: string): string {
 export function RosterDataMenu({ mode }: { mode: AccessMode }) {
   const { t, lang } = useI18n();
   const { pushToast } = useToast();
-  const router = useRouter();
+  const nav = useNavigation();
   const queryClient = useQueryClient();
   const base = `/roster-data`;
   const canW = mode === "manage";
@@ -240,7 +240,8 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
                     <div className="flex items-center gap-2">
                       <IconButton
                         aria-label={t.rdDetail}
-                        onClick={() => router.push(`${base}/detail?p=${r.id}`)}
+                        pending={nav.isPending(`${base}/detail?p=${r.id}`)}
+                        onClick={() => nav.push(`${base}/detail?p=${r.id}`)}
                       >
                         <Eye />
                       </IconButton>

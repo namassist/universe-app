@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Copy,
@@ -32,6 +31,7 @@ import {
   type FleetRow,
 } from "@/lib/queries/fleets";
 import { unitOptionsQueryOptions, type UnitOption } from "@/lib/queries/units";
+import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -109,7 +109,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
-  const router = useRouter();
+  const nav = useNavigation();
   const canW = mode === "manage";
   /* Filled from the contract rather than written into the sentence, so the
      message cannot drift from the bound the API enforces again. */
@@ -606,7 +606,8 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
           <div className="flex gap-2">
             <Button
               variant="secondary"
-              onClick={() => router.push("/fleet-setting/import")}
+              pending={nav.isPending("/fleet-setting/import")}
+              onClick={() => nav.push("/fleet-setting/import")}
             >
               <Upload />
               {t.upImport}
