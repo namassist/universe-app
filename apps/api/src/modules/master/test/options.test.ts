@@ -1,0 +1,225 @@
+/**
+ * The selection lists: `GET /master/:kind/options`, active entries only, slim,
+ * unbounded, under the catalogue's own `view` grant (ADR-0012).
+ * Needs the dev Postgres and Redis:
+ *   bun --env-file=.env test src/modules/master/test/options.test.ts
+ */
+
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { Elysia } from "elysia";
+import { inArray } from "drizzle-orm";
+import { MASTER_KINDS } from "@universe/contracts";
+
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { db, schema } from "../../../db/index";
+import { redis } from "../../../libs/redis";
+import { masterRoutes } from "../index";
+
+const app = new Elysia().use(masterRoutes);
+
+const uid = () => crypto.randomUUID().slice(0, 8);
+const tag = `ZZ Opsi ${uid()}`;
+
+const made = {
+  users: [] as string[],
+  roles: [] as string[],
+  companies: [] as string[],
+  departments: [] as string[],
+  positions: [] as string[],
+  simper: [] as string[],
+};
+
+let companyId = "";
+let activeDeptId = "";
+let activePositionId = "";
+let inactivePositionId = "";
+let superAdmin: string;
+let deptAdmin: string;
+let noGrant: string;
+
+async function makeUser(scope: "all" | "dept", grants: string[]) {
+  const [role] = await db
+    .insert(schema.roles)
+    .values({ slug: `zz-opt-${uid()}`, name: tag, scope })
+    .returning({ id: schema.roles.id });
+  made.roles.push(role!.id);
+  if (grants.length)
+    await db.insert(schema.rolePermissions).values(
+      grants.map((menuSlug) => ({
+        roleId: role!.id,
+        menuSlug,
+        mode: "view" as const,
+      }))
+    );
+  const [user] = await db
+    .insert(schema.users)
+    .values({
+      email: `zz-${uid()}@uji.local`,
+      name: tag,
+      passwordHash: "x",
+      roleId: role!.id,
+      mustChangePassword: false,
+    })
+    .returning({ id: schema.users.id });
+  made.users.push(user!.id);
+  const session = await createSession("user", user!.id, "cookie");
+  return `${SESSION_COOKIE}=${session.id}`;
+}
+
+const get = (path: string, cookie?: string) =>
+  app.handle(
+    new Request(
+      `http://localhost${path}`,
+      cookie ? { headers: { cookie } } : {}
+    )
+  );
+
+beforeAll(async () => {
+  if (redis.status === "end") await redis.connect();
+
+  const [company] = await db
+    .insert(schema.companies)
+    .values({ name: `${tag} PT`, code: `ZZ${uid()}` })
+    .returning({ id: schema.companies.id });
+  companyId = company!.id;
+  made.companies.push(companyId);
+
+  const [dept] = await db
+    .insert(schema.departments)
+    .values({ name: `${tag} D`, companyId })
+    .returning({ id: schema.departments.id });
+  activeDeptId = dept!.id;
+  made.departments.push(activeDeptId);
+
+  const [pa] = await db
+    .insert(schema.positions)
+    .values({ name: `${tag} aktif`, departmentId: activeDeptId })
+    .returning({ id: schema.positions.id });
+  const [pi] = await db
+    .insert(schema.positions)
+    .values({
+      name: `${tag} nonaktif`,
+      departmentId: activeDeptId,
+      active: false,
+    })
+    .returning({ id: schema.positions.id });
+  activePositionId = pa!.id;
+  inactivePositionId = pi!.id;
+  made.positions.push(activePositionId, inactivePositionId);
+
+  // Beyond one page's worth of entries, so a silent cap would show.
+  const rows = await db
+    .insert(schema.simperTypes)
+    .values(Array.from({ length: 120 }, (_, i) => ({ name: `${tag} S${i}` })))
+    .returning({ id: schema.simperTypes.id });
+  made.simper.push(...rows.map((r) => r.id));
+
+  superAdmin = await makeUser("all", [...MASTER_KINDS]);
+  deptAdmin = await makeUser("dept", [
+    "perusahaan",
+    "departemen",
+    "mess",
+    "simper",
+    "kode-simper",
+    "jabatan",
+  ]);
+  noGrant = await makeUser("all", ["mess"]);
+});
+
+afterAll(async () => {
+  if (made.simper.length)
+    await db
+      .delete(schema.simperTypes)
+      .where(inArray(schema.simperTypes.id, made.simper));
+  if (made.positions.length)
+    await db
+      .delete(schema.positions)
+      .where(inArray(schema.positions.id, made.positions));
+  if (made.departments.length)
+    await db
+      .delete(schema.departments)
+      .where(inArray(schema.departments.id, made.departments));
+  if (made.companies.length)
+    await db
+      .delete(schema.companies)
+      .where(inArray(schema.companies.id, made.companies));
+  if (made.users.length)
+    await db.delete(schema.users).where(inArray(schema.users.id, made.users));
+  if (made.roles.length)
+    await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
+});
+
+describe("GET /master/:kind/options", () => {
+  test("every catalogue has one", async () => {
+    for (const kind of MASTER_KINDS) {
+      const res = await get(`/master/${kind}/options`, superAdmin);
+      expect(res.status).toBe(200);
+      expect(Array.isArray(await res.json())).toBe(true);
+    }
+  });
+
+  test("answers active entries only", async () => {
+    const res = await get("/master/jabatan/options", superAdmin);
+    const rows = (await res.json()) as { id: string }[];
+    const ids = rows.map((r) => r.id);
+    expect(ids).toContain(activePositionId);
+    expect(ids).not.toContain(inactivePositionId);
+  });
+
+  test("is slim, with the parent's id for Departemen and Jabatan", async () => {
+    const positions = (await (
+      await get("/master/jabatan/options", superAdmin)
+    ).json()) as Record<string, unknown>[];
+    const position = positions.find((r) => r.id === activePositionId)!;
+    expect(position).toEqual({
+      id: activePositionId,
+      name: `${tag} aktif`,
+      departmentId: activeDeptId,
+    });
+
+    const departments = (await (
+      await get("/master/departemen/options", superAdmin)
+    ).json()) as Record<string, unknown>[];
+    expect(departments.find((r) => r.id === activeDeptId)).toEqual({
+      id: activeDeptId,
+      name: `${tag} D`,
+      companyId,
+    });
+
+    const simper = (await (
+      await get("/master/simper/options", superAdmin)
+    ).json()) as Record<string, unknown>[];
+    expect(Object.keys(simper[0]!).sort()).toEqual(["id", "name"]);
+  });
+
+  test("is complete beyond one page's worth of entries", async () => {
+    const rows = (await (
+      await get("/master/simper/options", superAdmin)
+    ).json()) as { id: string }[];
+    const mine = rows.filter((r) => made.simper.includes(r.id));
+    expect(mine.length).toBe(120);
+  });
+
+  test("no session is 401, no grant is 403", async () => {
+    expect((await get("/master/jabatan/options")).status).toBe(401);
+    expect((await get("/master/jabatan/options", noGrant)).status).toBe(403);
+  });
+
+  test("a dept-scoped Admin reads the catalogues it holds, scope ignored", async () => {
+    for (const kind of [
+      "perusahaan",
+      "departemen",
+      "mess",
+      "simper",
+      "kode-simper",
+      "jabatan",
+    ]) {
+      const res = await get(`/master/${kind}/options`, deptAdmin);
+      expect(res.status).toBe(200);
+    }
+    const rows = (await (
+      await get("/master/jabatan/options", deptAdmin)
+    ).json()) as { id: string }[];
+    expect(rows.map((r) => r.id)).toContain(activePositionId);
+  });
+});

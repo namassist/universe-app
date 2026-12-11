@@ -563,3 +563,27 @@ export {
   type ParseFailure,
   unknownColumnsFailure,
 } from "./import-columns";
+
+/**
+ * The selection list of a catalogue: active entries, slim, unbounded.
+ * Ordered by name, which is how a picker lists them.
+ */
+export async function catalogueOptions(kind: MasterKind) {
+  const config = KIND_TABLES[kind];
+  const parent = config.parent;
+  const rows = (await db
+    .select({
+      id: config.table.id,
+      name: config.table.name,
+      ...(parent ? { [parent.field]: parent.column } : {}),
+    })
+    .from(config.table)
+    .where(eq(config.table.active, true))
+    .orderBy(asc(config.table.name))) as {
+    id: string;
+    name: string;
+    companyId?: string;
+    departmentId?: string;
+  }[];
+  return rows;
+}
