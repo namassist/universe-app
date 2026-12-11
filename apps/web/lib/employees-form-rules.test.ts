@@ -303,3 +303,16 @@ describe("nextEmployeeForm", () => {
     expect(saved.nama).toBe("Budi");
   });
 });
+
+describe("firstInvalidField with a focusable filter", () => {
+  test("skips fields that cannot take focus", () => {
+    const errors = { companyId: "required", positionId: "required" } as const;
+    expect(firstInvalidField(errors, (key) => key !== "companyId")).toBe(
+      "positionId"
+    );
+  });
+
+  test("is null when every invalid field is disabled", () => {
+    expect(firstInvalidField({ nik: "taken" }, () => false)).toBeNull();
+  });
+});

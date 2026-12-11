@@ -126,9 +126,18 @@ export function apiFieldErrors(error: unknown): {
   return { fieldErrors: {}, formError: { message } };
 }
 
-/** The first field with an error, in on-screen order. */
-export function firstInvalidField(errors: FieldErrors): FieldKey | null {
-  return FIELD_ORDER.find((key) => errors[key] !== undefined) ?? null;
+/**
+ * The first field with an error, in on-screen order. `focusable` narrows it to
+ * the fields that can take focus: a disabled control ignores `focus()`.
+ */
+export function firstInvalidField(
+  errors: FieldErrors,
+  focusable: (key: FieldKey) => boolean = () => true
+): FieldKey | null {
+  return (
+    FIELD_ORDER.find((key) => errors[key] !== undefined && focusable(key)) ??
+    null
+  );
 }
 
 /**

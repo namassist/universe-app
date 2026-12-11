@@ -417,6 +417,9 @@ function EmployeeFields({
         setErrors((prev) => ({ ...prev, nik: "taken" }));
     } catch {
       // Nothing to show: the form still saves, and the save reports a duplicate.
+      // Forget the value so leaving the field again retries the check, unless
+      // an edit already moved on (that reset checkedNik itself).
+      if (checkedNik.current === value) checkedNik.current = "";
     }
   }
 
@@ -587,14 +590,20 @@ function EmployeeFields({
   /** Uploaded after the record exists — the endpoint is keyed on NIK. */
   async function uploadPhoto(targetNik: string): Promise<boolean> {
     if (!photo) return true;
-    const { error } = await api.v1
-      .employees({ nik: targetNik })
-      .photo.post({ file: photo });
-    if (error) {
-      pushToast("error", t.efPhotoFailT, errorMessage(error, t.loginErr));
+    try {
+      const { error } = await api.v1
+        .employees({ nik: targetNik })
+        .photo.post({ file: photo });
+      if (error) {
+        pushToast("error", t.efPhotoFailT, errorMessage(error, t.loginErr));
+        return false;
+      }
+      return true;
+    } catch {
+      // The record is saved; a rejected request must not skip the hand-off.
+      pushToast("error", t.efPhotoFailT, t.efNetworkErr);
       return false;
     }
-    return true;
   }
 
   /**
@@ -623,9 +632,24 @@ function EmployeeFields({
     },
   });
 
+  /** Held from the first click to the end of the submit, photo and all. */
+  const submitting = React.useRef(false);
+  const [busy, setBusy] = React.useState(false);
+
   async function submit(e: React.SyntheticEvent | null, again = false) {
     e?.preventDefault();
-    if (save.isPending) return;
+    if (submitting.current) return;
+    submitting.current = true;
+    setBusy(true);
+    try {
+      await runSubmit(again);
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function runSubmit(again: boolean) {
     const email = f.email.trim();
     const found = validateFields(
       { ...f, email },
@@ -636,7 +660,7 @@ function EmployeeFields({
       }
     );
     setErrors(found);
-    const first = firstInvalidField(found);
+    const first = firstInvalidField(found, canFocus);
     if (first) {
       focusField(first);
       return;
@@ -675,7 +699,7 @@ function EmployeeFields({
     if (result.error || !result.data) {
       const { fieldErrors, formError } = apiFieldErrors(result.error);
       setErrors(fieldErrors);
-      const refused = firstInvalidField(fieldErrors);
+      const refused = firstInvalidField(fieldErrors, canFocus);
       if (refused) focusField(refused);
       // A field's own message is on the field; only what belongs to no field
       // is a toast.
@@ -731,6 +755,13 @@ function EmployeeFields({
     checkedNik.current = "";
     if (fileRef.current) fileRef.current.value = "";
     focusField("nama");
+  }
+
+  /** A disabled control ignores `focus()`, so it is not worth picking. */
+  function canFocus(key: FieldKey): boolean {
+    const el = document.getElementById(CONTROL_ID[key]) as
+      (HTMLElement & { disabled?: boolean }) | null;
+    return el !== null && !el.disabled;
   }
 
   /** Focus the field and bring it into view. */
@@ -1241,14 +1272,14 @@ function EmployeeFields({
               <Button
                 type="button"
                 variant="secondary"
-                disabled={save.isPending}
+                disabled={busy}
                 onClick={() => void submit(null, true)}
               >
                 {t.efSaveAddAgain}
               </Button>
             )}
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending ? t.efSaving : nik ? t.efSaveEdit : t.efSaveAdd}
+            <Button type="submit" disabled={busy}>
+              {busy ? t.efSaving : nik ? t.efSaveEdit : t.efSaveAdd}
             </Button>
           </div>
         </div>

@@ -39,6 +39,9 @@ export function EmployeePhotoBanner({
   const [file] = React.useState(() => stagedPhotoFor(nik));
   const [busy, setBusy] = React.useState(false);
 
+  // The staged file lives in module memory: drop it when the banner goes.
+  React.useEffect(() => clearStagedPhoto, []);
+
   async function retry() {
     if (!file || busy) return;
     setBusy(true);

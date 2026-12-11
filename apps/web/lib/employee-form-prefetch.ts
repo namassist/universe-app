@@ -20,15 +20,39 @@ export async function prefetchEmployeeForm(
   nik?: string
 ): Promise<void> {
   const client = await serverApi();
+  // Every prefetch below is `retry: false`: an unknown NIK (404) would
+  // otherwise hold the render for the retry backoff, and the client runs a
+  // failed query again anyway.
   await Promise.all([
-    queryClient.prefetchQuery(masterQueryOptions("perusahaan", true, client)),
-    queryClient.prefetchQuery(masterQueryOptions("departemen", true, client)),
-    queryClient.prefetchQuery(masterQueryOptions("jabatan", true, client)),
-    queryClient.prefetchQuery(masterQueryOptions("mess", true, client)),
-    queryClient.prefetchQuery(masterQueryOptions("simper", true, client)),
-    queryClient.prefetchQuery(masterQueryOptions("kode-simper", true, client)),
+    queryClient.prefetchQuery({
+      ...masterQueryOptions("perusahaan", true, client),
+      retry: false,
+    }),
+    queryClient.prefetchQuery({
+      ...masterQueryOptions("departemen", true, client),
+      retry: false,
+    }),
+    queryClient.prefetchQuery({
+      ...masterQueryOptions("jabatan", true, client),
+      retry: false,
+    }),
+    queryClient.prefetchQuery({
+      ...masterQueryOptions("mess", true, client),
+      retry: false,
+    }),
+    queryClient.prefetchQuery({
+      ...masterQueryOptions("simper", true, client),
+      retry: false,
+    }),
+    queryClient.prefetchQuery({
+      ...masterQueryOptions("kode-simper", true, client),
+      retry: false,
+    }),
     nik
-      ? queryClient.prefetchQuery(employeeQueryOptions(nik, client))
+      ? queryClient.prefetchQuery({
+          ...employeeQueryOptions(nik, client),
+          retry: false,
+        })
       : undefined,
     client.v1.auth.session
       .get()
@@ -37,9 +61,10 @@ export async function prefetchEmployeeForm(
         return principal?.kind === "user" &&
           principal.scope !== "all" &&
           principal.nik
-          ? queryClient.prefetchQuery(
-              employeeQueryOptions(principal.nik, client)
-            )
+          ? queryClient.prefetchQuery({
+              ...employeeQueryOptions(principal.nik, client),
+              retry: false,
+            })
           : undefined;
       })
       .catch(() => undefined),

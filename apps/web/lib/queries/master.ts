@@ -30,7 +30,9 @@ export const masterQueryOptions = (
     // Selection lists change rarely and the master screens invalidate them
     // after an edit, so they outlive the global 30 s default (ADR-0012); the
     // management screens' all-rows read keeps that default.
-    staleTime: activeOnly ? CATALOGUE_STALE_TIME : undefined,
+    // The key is left out, not set to undefined: an explicit undefined would
+    // override the client default instead of inheriting it.
+    ...(activeOnly ? { staleTime: CATALOGUE_STALE_TIME } : {}),
     queryFn: () =>
       unwrap(
         client.v1
