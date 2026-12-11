@@ -57,3 +57,23 @@ export function groupOpenFor(nav: NavTree, path: string): string | null {
   }
   return null;
 }
+
+/*
+ * Next keeps a link's status pending after it falls back to a hard navigation.
+ * When that load is aborted (Esc, Stop) or the page is restored from the
+ * back-forward cache, nothing ever says so, and the clicked item would keep
+ * the highlight and block a second click on itself. `pageshow` and `popstate`
+ * cover most of those; this ceiling is the last resort. Falling back to the
+ * page on screen is harmless, so it only has to be longer than a slow load
+ * that still arrives.
+ */
+export const PENDING_CEILING_MS = 20_000;
+
+/** Whether a target pending since `startedAt` has been pending too long. */
+export function pendingExpired(
+  startedAt: number,
+  now: number,
+  ceiling: number = PENDING_CEILING_MS
+): boolean {
+  return now - startedAt >= ceiling;
+}

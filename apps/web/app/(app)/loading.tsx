@@ -1,5 +1,5 @@
-import { PageTitle, Panel, Toolbar } from "@/components/ui/panel";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Panel, Toolbar } from "@/components/ui/panel";
+import { PageTitleSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
 /**
@@ -11,7 +11,7 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 export default function Loading() {
   return (
     <>
-      <PageTitle title={<Skeleton className="h-8 w-56" />} />
+      <PageTitleSkeleton />
       <Panel aria-busy="true">
         <Toolbar>
           <Skeleton className="h-7 w-40" />

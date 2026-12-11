@@ -5,6 +5,8 @@ import {
   groupOpenFor,
   isClickIgnored,
   isHighlighted,
+  PENDING_CEILING_MS,
+  pendingExpired,
   type NavTree,
 } from "./nav-state";
 
@@ -125,5 +127,24 @@ describe("isClickIgnored", () => {
 
   test("nothing is ignored while nothing is pending", () => {
     expect(isClickIgnored(null, "/dashboard")).toBe(false);
+  });
+});
+
+describe("pendingExpired (the ceiling on a pending target)", () => {
+  // A hard navigation that the browser aborted (Esc, Stop) or a page restored
+  // from the back-forward cache leaves the link's status pending for good and
+  // nothing else says so; the ceiling is the last resort that gives the
+  // highlight back.
+  test("a navigation younger than the ceiling is still on its way", () => {
+    expect(pendingExpired(1_000, 1_000 + PENDING_CEILING_MS - 1)).toBe(false);
+  });
+
+  test("a navigation at or past the ceiling is given up", () => {
+    expect(pendingExpired(1_000, 1_000 + PENDING_CEILING_MS)).toBe(true);
+    expect(pendingExpired(1_000, 1_000 + PENDING_CEILING_MS * 2)).toBe(true);
+  });
+
+  test("the ceiling is long enough for a genuinely slow network", () => {
+    expect(PENDING_CEILING_MS).toBeGreaterThanOrEqual(15_000);
   });
 });
