@@ -306,7 +306,9 @@ panel, 20px inside a card, 20px between a toolbar or footer and the table, and
 
 Loading states use `skeleton` and `table-skeleton` shimmer. Empty and error
 states use `state-box`, and outcomes use `toast`. A screen is never blank
-while waiting.
+while waiting, and that includes the wait to change page: every admin route
+sits under a loading boundary (`app/(app)/loading.tsx`) that swaps the content
+area to a page-title-over-table skeleton the moment a navigation starts.
 
 Walls use a fixed 1920px-wide canvas scaled to the screen's width with
 `transform: scale()`, and the height follows the screen's ratio with no
@@ -319,7 +321,9 @@ monitor layouts flip each quadrant in place.
 
 **The Never-Blank Rule.** Every waiting, empty or failed state has a shape:
 a skeleton, a state box, or on a wall a sentence saying why there is nothing
-to show.
+to show. The rule covers navigation: between a click and the arrival of the next
+page the content area shows that page's skeleton, never the previous page
+frozen and never a blank.
 
 ## Elevation & Depth
 
