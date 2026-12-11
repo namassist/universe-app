@@ -2271,6 +2271,27 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   query takes 1-3 ms and the count under 3 ms for the unfiltered page, a
   search and the largest department, so no index was added.
 
+### The add and edit form puts every refusal on its field
+
+- **Where a mistake shows:** Name, NIK (add only), Company, Department and
+  Position are required; Email may be empty, otherwise a company-domain
+  address. Each is marked on its own field when Save is pressed, the first
+  wrong field in on-screen order is focused and scrolled into view, and there
+  is no "check the form" toast. A field's error clears when that field
+  changes. A department-scoped caller's Company and Department are read from
+  their own record, not from the read-only fields.
+- **The API's refusals land on the field too:** a 422 `validation_failed` shows
+  each `issues[].field` the form renders on that field, a 409 `employee_exists`
+  shows "NIK sudah terdaftar" on NIK, and the rest of the form is kept. What
+  belongs to no field is a toast: an issue on a field the form does not render,
+  403, 5xx and a request that never reached the API.
+- **The save never gets stuck:** the button is disabled and reads "Menyimpan…"
+  only while the request runs. A network failure is caught, shows the toast,
+  re-enables the button and keeps everything typed.
+- **Rules module:** `apps/web/lib/employees-form-rules.ts` holds the validation,
+  the mapping of API errors to fields and the first-invalid-field order, with
+  its tests beside it.
+
 ### The register filters with field pills (ADR-0013, owner 2026-12-10)
 
 - **Toolbar:** the panel has no list title of its own. Its first row holds the

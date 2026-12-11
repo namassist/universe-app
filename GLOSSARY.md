@@ -67,6 +67,23 @@ _Avoid_: Fatigue check
 A fingerprint attendance event at a booth.
 _Avoid_: Scan, absen
 
+### Organisation
+
+**Company**:
+An employer on site. Every employee belongs to exactly one.
+
+**Department**:
+A part of one company. Every employee works in exactly one, and it is what a department-scoped account sees.
+_Avoid_: Division
+
+**Position**:
+A job within one department. Every employee holds exactly one; the same name in two departments is two positions.
+_Avoid_: Job title, role
+
+**Employee register**:
+The searchable, filterable list of every employee, from which one is opened, added or edited.
+_Avoid_: Employee list, master karyawan
+
 ### Allocation
 
 **PLAN**:
