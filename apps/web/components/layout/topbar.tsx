@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -34,6 +35,7 @@ import {
   DropMenu,
   DropMenuHeading,
   DropMenuItem,
+  DropMenuLink,
   DropMenuRadio,
   DropMenuWrap,
 } from "@/components/ui/drop-menu";
@@ -306,15 +308,13 @@ export function Topbar() {
                 >
                   {t.markRead}
                 </button>
-                <button
-                  onClick={() => {
-                    close();
-                    router.push("/notifications");
-                  }}
-                  className="flex h-9 cursor-pointer items-center rounded-lg px-3 text-[13px] font-medium whitespace-nowrap text-(--color-primary-bright) hover:bg-(--fill-hover)"
+                <Link
+                  href="/notifications"
+                  onClick={close}
+                  className="flex h-9 cursor-pointer items-center rounded-lg px-3 text-[13px] font-medium whitespace-nowrap text-(--color-primary-bright) no-underline hover:bg-(--fill-hover) hover:no-underline"
                 >
                   {t.ntfViewAll}
-                </button>
+                </Link>
               </div>
             </DropMenu>
           </DropMenuWrap>
@@ -366,25 +366,15 @@ export function Topbar() {
                 ))}
               </div>
             ) : null}
-            <DropMenuItem
-              onClick={() => {
-                close();
-                router.push("/profile");
-              }}
-            >
+            <DropMenuLink href="/profile" onClick={close}>
               <User />
               {t.profile}
-            </DropMenuItem>
+            </DropMenuLink>
             {access("setting") ? (
-              <DropMenuItem
-                onClick={() => {
-                  close();
-                  router.push("/setting");
-                }}
-              >
+              <DropMenuLink href="/setting" onClick={close}>
                 <Settings />
                 {t.navSettings}
-              </DropMenuItem>
+              </DropMenuLink>
             ) : null}
             <DropMenuItem
               className="text-(--color-danger-text) hover:bg-(--badge-danger-fill) hover:text-(--color-danger-text)"

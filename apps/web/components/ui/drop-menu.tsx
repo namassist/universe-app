@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -92,14 +93,29 @@ function DropMenuRadio({
   );
 }
 
+const dropMenuItemClass =
+  "flex h-9.5 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-[13px] font-medium tracking-(--tracking-brand) text-(--text-secondary) no-underline hover:bg-(--fill-hover) hover:text-(--text-primary) hover:no-underline [&_svg]:size-[15px]";
+
 function DropMenuItem({ className, ...props }: React.ComponentProps<"button">) {
   return (
     <button
       role="menuitem"
-      className={cn(
-        "flex h-9.5 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-left text-[13px] font-medium tracking-(--tracking-brand) text-(--text-secondary) hover:bg-(--fill-hover) hover:text-(--text-primary) [&_svg]:size-[15px]",
-        className
-      )}
+      className={cn(dropMenuItemClass, className)}
+      {...props}
+    />
+  );
+}
+
+/* An item that goes to another page: a real link, so the route is prefetched
+   and the browser knows where it leads. Looks exactly like DropMenuItem. */
+function DropMenuLink({
+  className,
+  ...props
+}: React.ComponentProps<typeof Link>) {
+  return (
+    <Link
+      role="menuitem"
+      className={cn(dropMenuItemClass, className)}
       {...props}
     />
   );
@@ -117,4 +133,11 @@ function DropMenuHeading({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-export { DropMenuWrap, DropMenu, DropMenuRadio, DropMenuItem, DropMenuHeading };
+export {
+  DropMenuWrap,
+  DropMenu,
+  DropMenuRadio,
+  DropMenuItem,
+  DropMenuLink,
+  DropMenuHeading,
+};

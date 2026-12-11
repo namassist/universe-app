@@ -2,13 +2,18 @@
 
 import * as React from "react";
 import Image from "next/image";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { menuLabel, useI18n } from "@/lib/i18n";
 import { NAV, type NavEntry } from "@/lib/nav";
-import { groupOpenFor, isHighlighted } from "@/lib/nav-state";
+import {
+  activePath,
+  groupOpenFor,
+  isClickIgnored,
+  isHighlighted,
+} from "@/lib/nav-state";
 import { openDisplay } from "@/lib/open-display";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
@@ -16,11 +21,57 @@ import { SearchInput } from "@/components/ui/search-input";
 
 import { useShell } from "./shell-context";
 
+/* Two clicks closer than this are one impatient double click. */
+const DOUBLE_CLICK_MS = 400;
+
 const navBtnClass =
   "relative flex h-11 w-full flex-none cursor-pointer items-center gap-3 rounded-control border border-transparent px-3 text-left text-sm font-medium text-(--text-secondary) transition-colors duration-100 hover:bg-(--fill-hover) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--color-primary)";
 
 const activeClass =
   "border-[rgba(0,212,255,.5)] bg-(image:--gradient-nav-active) font-semibold text-(--text-primary) shadow-[0_0_10px_rgba(0,212,255,.4)]";
+
+/*
+ * The running line under a menu whose page is on its way. It sits inside the
+ * Link because `useLinkStatus` reads the nearest one, and that status is what
+ * ends a pending target however the navigation ends: the page committed, the
+ * request failed, or a later click overtook it. The sidebar needs no timer or
+ * error handling of its own to put the highlight back.
+ *
+ * Always rendered at a fixed size and toggled by opacity, so showing it never
+ * moves the label; the bar sweeps by transform alone, which keeps moving while
+ * the main thread is busy rendering the page that is arriving.
+ */
+function RunningLine({
+  href,
+  onPending,
+}: {
+  href: string;
+  onPending: (href: string, pending: boolean) => void;
+}) {
+  const { pending } = useLinkStatus();
+  React.useEffect(() => {
+    if (!pending) return;
+    onPending(href, true);
+    return () => onPending(href, false);
+  }, [pending, href, onPending]);
+  return (
+    <span
+      aria-hidden
+      data-pending={pending || undefined}
+      className={cn(
+        "pointer-events-none absolute inset-x-3 bottom-[3px] h-0.5 overflow-hidden rounded-full bg-(--fill-subtle) opacity-0 transition-opacity duration-100",
+        pending && "opacity-100"
+      )}
+    >
+      <span
+        className={cn(
+          "block h-full w-2/5 rounded-full bg-(--color-primary-bright)",
+          pending && "animate-nav-run"
+        )}
+      />
+    </span>
+  );
+}
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -44,7 +95,37 @@ export function Sidebar() {
      the whole tree, not the last query's remains. */
   const clearSearch = () => setMenuQ("");
 
-  const currentGroup = groupOpenFor(NAV, pathname);
+  /* The page a click asked for, from the moment of the click until the page
+     commits, fails or is overtaken. The highlight and the open group follow it
+     (lib/nav-state) so the sidebar answers before the page does. */
+  const [pending, setPending] = React.useState<string | null>(null);
+  const reportPending = React.useCallback(
+    (href: string, isPending: boolean) => {
+      setPending((prev) => (isPending ? href : prev === href ? null : prev));
+    },
+    []
+  );
+  const followed = activePath(pathname, pending);
+  /* The last click, kept where the next click event can read it before React
+     has rendered the pending state: a double click lands two events in one
+     frame. Only that short window counts, so a click whose navigation ended
+     without the status ever showing it can never leave an item stuck. */
+  const lastClick = React.useRef<{ href: string; at: number } | null>(null);
+  /* A second click on the item in flight would start the same navigation over;
+     any other item is a new intent and goes through. */
+  const clickItem = (href: string) => (e: React.MouseEvent) => {
+    const last = lastClick.current;
+    const justClicked =
+      last && performance.now() - last.at < DOUBLE_CLICK_MS ? last.href : null;
+    if (isClickIgnored(pending, href) || isClickIgnored(justClicked, href)) {
+      e.preventDefault();
+      return;
+    }
+    lastClick.current = { href, at: performance.now() };
+    clearSearch();
+  };
+
+  const currentGroup = groupOpenFor(NAV, followed);
   const [openGroup, setOpenGroup] = React.useState<string | null>(currentGroup);
 
   React.useEffect(() => {
@@ -61,7 +142,7 @@ export function Sidebar() {
   /* One page set serves every role, so a menu is reachable at its own slug and
      permission alone decides whether it is shown. */
   const hrefOf = (slug: string) => `/${slug}`;
-  const isActive = (slug: string) => isHighlighted(slug, pathname);
+  const isActive = (slug: string) => isHighlighted(slug, followed);
 
   function renderTop(entry: NavEntry) {
     if (entry.kind === "item") {
@@ -73,7 +154,7 @@ export function Sidebar() {
         <Link
           key={entry.slug}
           href={hrefOf(entry.slug)}
-          onClick={clearSearch}
+          onClick={clickItem(hrefOf(entry.slug))}
           className={cn(
             navBtnClass,
             isActive(entry.slug) && activeClass,
@@ -90,6 +171,7 @@ export function Sidebar() {
           >
             {label}
           </span>
+          <RunningLine href={hrefOf(entry.slug)} onPending={reportPending} />
         </Link>
       );
     }
@@ -184,10 +266,11 @@ export function Sidebar() {
             ) : (
               <Link
                 href={hrefOf(c.slug)}
-                onClick={clearSearch}
+                onClick={clickItem(hrefOf(c.slug))}
                 className={cn(kidClass, isActive(c.slug) && activeClass)}
               >
                 {menuLabel(t, c.slug)}
+                <RunningLine href={hrefOf(c.slug)} onPending={reportPending} />
               </Link>
             );
             return (
