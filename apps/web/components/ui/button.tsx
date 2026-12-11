@@ -31,15 +31,68 @@ const buttonVariants = cva(
 );
 
 export type ButtonProps = React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants>;
+  VariantProps<typeof buttonVariants> & {
+    /** Busy: a spinner in place of the content, same size, clicks ignored. */
+    pending?: boolean;
+  };
 
-function Button({ className, variant, size, ...props }: ButtonProps) {
+/* The pending look and behaviour, shared by the buttons that take `pending`.
+   The content stays in the layout but hidden, so the width does not change;
+   the spinner is laid over it and only animates through CSS, so it keeps
+   turning while the main thread is busy. A click is swallowed rather than the
+   button disabled: it stays focusable and keeps its colours, and a submit
+   button does not submit. */
+function pendingProps(
+  pending: boolean | undefined,
+  onClick: React.MouseEventHandler<HTMLButtonElement> | undefined
+) {
+  return {
+    "aria-busy": pending || undefined,
+    "data-pending": pending || undefined,
+    onClick: pending
+      ? (e: React.MouseEvent<HTMLButtonElement>) => e.preventDefault()
+      : onClick,
+  };
+}
+
+function PendingContent({
+  pending,
+  children,
+}: {
+  pending: boolean | undefined;
+  children: React.ReactNode;
+}) {
+  if (!pending) return children;
+  return (
+    <>
+      <span className="invisible contents">{children}</span>
+      <Spinner className="absolute inset-0 m-auto border-current/25 border-t-current" />
+    </>
+  );
+}
+
+function Button({
+  className,
+  variant,
+  size,
+  pending,
+  onClick,
+  children,
+  ...props
+}: ButtonProps) {
   return (
     <button
       data-slot="button"
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(
+        buttonVariants({ variant, size }),
+        pending && "relative cursor-progress",
+        className
+      )}
       {...props}
-    />
+      {...pendingProps(pending, onClick)}
+    >
+      <PendingContent pending={pending}>{children}</PendingContent>
+    </button>
   );
 }
 
@@ -47,8 +100,11 @@ function Button({ className, variant, size, ...props }: ButtonProps) {
 function IconButton({
   className,
   danger,
+  pending,
+  onClick,
+  children,
   ...props
-}: React.ComponentProps<"button"> & { danger?: boolean }) {
+}: React.ComponentProps<"button"> & { danger?: boolean; pending?: boolean }) {
   return (
     <button
       data-slot="icon-button"
@@ -57,10 +113,14 @@ function IconButton({
         danger
           ? "hover:border-(--badge-danger-border) hover:bg-(--badge-danger-fill) [&:hover_svg]:text-danger-text"
           : "hover:border-[rgba(0,212,255,.4)] hover:bg-[rgba(0,212,255,.14)] [&:hover_svg]:text-primary-bright",
+        pending && "relative cursor-progress",
         className
       )}
       {...props}
-    />
+      {...pendingProps(pending, onClick)}
+    >
+      <PendingContent pending={pending}>{children}</PendingContent>
+    </button>
   );
 }
 
