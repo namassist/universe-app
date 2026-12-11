@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { menuLabel, useI18n } from "@/lib/i18n";
 import { NAV, type NavEntry } from "@/lib/nav";
+import { groupOpenFor, isHighlighted } from "@/lib/nav-state";
 import { openDisplay } from "@/lib/open-display";
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
@@ -20,23 +21,6 @@ const navBtnClass =
 
 const activeClass =
   "border-[rgba(0,212,255,.5)] bg-(image:--gradient-nav-active) font-semibold text-(--text-primary) shadow-[0_0_10px_rgba(0,212,255,.4)]";
-
-/**
- * Which nav group (if any) owns the current path, for auto-expand.
- *
- * The slug is the first segment now that routes are no longer prefixed with a
- * role — reading segment 2 would look at the *sub*-page (`/employees/new`) and
- * never match a group.
- */
-function groupOfPath(pathname: string): string | null {
-  const slug = pathname.split("/")[1];
-  if (!slug) return null;
-  for (const e of NAV) {
-    if (e.kind === "group" && e.children.some((c) => c.slug === slug))
-      return e.key;
-  }
-  return null;
-}
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -60,7 +44,7 @@ export function Sidebar() {
      the whole tree, not the last query's remains. */
   const clearSearch = () => setMenuQ("");
 
-  const currentGroup = groupOfPath(pathname);
+  const currentGroup = groupOpenFor(NAV, pathname);
   const [openGroup, setOpenGroup] = React.useState<string | null>(currentGroup);
 
   React.useEffect(() => {
@@ -77,8 +61,7 @@ export function Sidebar() {
   /* One page set serves every role, so a menu is reachable at its own slug and
      permission alone decides whether it is shown. */
   const hrefOf = (slug: string) => `/${slug}`;
-  /* startsWith: sub-halaman (detail/edit/upload) tetap menyalakan induknya */
-  const isActive = (slug: string) => pathname.startsWith(hrefOf(slug));
+  const isActive = (slug: string) => isHighlighted(slug, pathname);
 
   function renderTop(entry: NavEntry) {
     if (entry.kind === "item") {
