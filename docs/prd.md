@@ -3917,6 +3917,40 @@ Merk Unit, Model Unit, SIMPER, Kode SIMPER, Mess) follow the employee
 register's list standards (ADR-0012, ADR-0013). This section grows as the
 catalogue screens migrate.
 
+### Paged by the server, state in the URL
+
+Each screen opens with its first page already in the HTML, with no skeleton.
+The URL holds the search (`q`), the filters, `page` and `pageSize` (5, 10 or
+25; 10 by default); values at their defaults are not written, so the default
+view is the bare path. A malformed or unknown parameter reads as its default.
+A change of search or filter returns to page 1, and a page past the last clamps
+to the last page, so deleting the last entries of the last page does not strand
+the admin on an empty page. Back and a refresh return to the same view.
+
+The list read (`GET /v1/master/:kind`) answers `{ rows, total, page, pageSize }`
+and has no unbounded mode; the old `active` flag is gone (pickers use the
+selection lists). A page past the end answers no rows and the true total.
+Department and position rows carry the parent's names (the company's name; the
+department's name and its company's code), so the screen needs no second
+catalogue to label them.
+
+**Search** is a case-insensitive substring. Perusahaan matches name and code;
+Kelas Unit, SIMPER and Kode SIMPER match their code; every other catalogue
+matches its name.
+
+**Filters** are the shared pill builder. Every catalogue declares Status (any
+of / none of Aktif and Nonaktif, `status=in.active`); the other fields come
+with their own change. **Export** downloads only the entries the search and
+filters match.
+
+### Bulk selection
+
+Ticks accumulate across pages; the confirmation counts and names every selected
+entry, including those ticked on other pages. The header checkbox covers the
+writable entries of the current page only. A fully successful bulk delete
+clears the selection; after a partial one only the entries the API refused stay
+selected.
+
 ### Order
 
 The entry an admin changed most recently comes first and inactive entries come
