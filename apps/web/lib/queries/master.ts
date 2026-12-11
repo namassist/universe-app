@@ -5,13 +5,18 @@ import type { MasterKind, UnitKind } from "@universe/contracts";
 import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /**
- * The list query a catalogue screen asks for: search, Status filter and paging,
+ * The list query a catalogue screen asks for: search, filters and paging,
  * in the API's own parameter names (ADR-0012). Built from the parsed URL state
  * by `catalogueListState(kind).toFilters`, on the server and in the browser.
  */
 export type CatalogueQuery = {
   q?: string;
   status?: string;
+  description?: string;
+  company?: string;
+  department?: string;
+  fleet?: string;
+  unitKind?: string;
   page: number;
   pageSize: number;
 };

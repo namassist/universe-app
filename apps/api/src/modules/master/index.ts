@@ -64,12 +64,17 @@ const forbidden = (kind: MasterKind) => ({
 });
 
 /**
- * What narrows a catalogue list: the search and the Status filter, nothing
+ * What narrows a catalogue list: the search and the filter fields, nothing
  * about paging. The list and the export both take exactly this.
  */
 const listQuery = {
   q: t.Optional(t.String()),
   status: t.Optional(t.String()),
+  description: t.Optional(t.String()),
+  company: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  fleet: t.Optional(t.String()),
+  unitKind: t.Optional(t.String()),
 };
 
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };

@@ -63,3 +63,23 @@ describe("a catalogue's list state", () => {
       expect(catalogueListState(kind).defaults.pageSize).toBe(10);
   });
 });
+
+describe("per-catalogue filter fields", () => {
+  test("each catalogue reads only the fields it declares, and round-trips", () => {
+    const list = catalogueListState("jabatan");
+    const qs =
+      "department=in.d1&description=contains.op&fleet=in.yes&status=in.active&company=notin.c1";
+    const state = list.parse(new URLSearchParams(qs));
+    expect(Object.keys(state.filters).sort()).toEqual(
+      ["company", "department", "description", "fleet", "status"].sort()
+    );
+    expect(list.parse(new URLSearchParams(list.serialize(state)))).toEqual(
+      state
+    );
+    // Mess declares Status only: the others are ignored.
+    const mess = catalogueListState("mess").parse(
+      new URLSearchParams("fleet=in.yes&description=eq.x&status=in.active")
+    );
+    expect(Object.keys(mess.filters)).toEqual(["status"]);
+  });
+});
