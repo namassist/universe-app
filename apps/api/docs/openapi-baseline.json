@@ -27447,6 +27447,116 @@
         ]
       }
     },
+    "/v1/master/{kind}/options": {
+      "get": {
+        "description": "Active entries only, slim, unbounded (ADR-0012). Department scope is ignored, as for the list read.",
+        "operationId": "getV1MasterByKindOptions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "default": "jenis-unit",
+              "enum": [
+                "jenis-unit",
+                "model-unit",
+                "merk-unit",
+                "kelas-unit",
+                "simper",
+                "kode-simper",
+                "departemen",
+                "mess",
+                "perusahaan",
+                "jabatan"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "companyId": {
+                        "type": "string"
+                      },
+                      "departmentId": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 401"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 403"
+          }
+        },
+        "summary": "Selection list of a master catalogue",
+        "tags": [
+          "master"
+        ]
+      }
+    },
     "/v1/master/{kind}/{id}": {
       "delete": {
         "operationId": "deleteV1MasterByKindById",

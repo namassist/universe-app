@@ -33,6 +33,7 @@ import {
   MasterImportPreviewSchema,
   MasterImportResultSchema,
   MasterKindSchema,
+  MasterOptionSchema,
   MasterRecordSchema,
 } from "../../libs/schemas";
 import {
@@ -48,6 +49,7 @@ import {
   parentExists,
   holds,
   catalogueRows,
+  catalogueOptions,
   previewCatalogue,
   positionDepartments,
   positionScopeRefusal,
@@ -102,6 +104,30 @@ export const masterRoutes = new Elysia({
         403: ErrorSchema,
       },
       detail: { summary: "List a master catalogue" },
+    }
+  )
+
+  /* The selection list, beside the list read. Declared before /:kind/:id. */
+  .get(
+    "/:kind/options",
+    async ({ params, permissions, status }) => {
+      if (!holds(permissions, params.kind, "view"))
+        return status(403, forbidden(params.kind));
+      return catalogueOptions(params.kind);
+    },
+    {
+      auth: { menu: MASTER_MENUS, mode: "view" },
+      params: t.Object({ kind: MasterKindSchema }),
+      response: {
+        200: t.Array(MasterOptionSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Selection list of a master catalogue",
+        description:
+          "Active entries only, slim, unbounded (ADR-0012). Department scope is ignored, as for the list read.",
+      },
     }
   )
 

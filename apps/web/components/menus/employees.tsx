@@ -63,7 +63,10 @@ import {
   photoUrl,
   type EmployeeListRow,
 } from "@/lib/queries/employees";
-import { masterQueryOptions, recordParentId } from "@/lib/queries/master";
+import {
+  masterOptionsQueryOptions,
+  optionParentId,
+} from "@/lib/queries/master";
 import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
 import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
@@ -253,17 +256,17 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
 
   // Active rows only: a retired department is not something anyone filters for,
   // and the employees still in it keep showing its name in their own column.
-  const departments = useQuery(masterQueryOptions("departemen", true));
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
   // Active positions, each knowing its department, and the SIMPER categories.
   // Both come with the first page (lib/employees-prefetch.ts).
-  const positionsQ = useQuery(masterQueryOptions("jabatan", true));
-  const categoriesQ = useQuery(masterQueryOptions("simper", true));
+  const positionsQ = useQuery(masterOptionsQueryOptions("jabatan"));
+  const categoriesQ = useQuery(masterOptionsQueryOptions("simper"));
   const positions = React.useMemo<PositionOption[]>(
     () =>
       (positionsQ.data ?? []).map((p) => ({
         id: p.id,
         name: p.name,
-        departmentId: recordParentId(p),
+        departmentId: optionParentId(p),
       })),
     [positionsQ.data]
   );
@@ -332,7 +335,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
   }
 
   // The filter menu is derived from the column definitions, in column order.
-  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
+  const simperCodes = useQuery(masterOptionsQueryOptions("kode-simper"));
   const filterFields = React.useMemo(
     () =>
       registerFilterFields(t, localToday(), {

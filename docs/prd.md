@@ -3892,7 +3892,7 @@ lists, manage changes).
 ## Admin and the master catalogues
 
 Owner decision, 2026-12-11. The add/edit employee form reads six catalogues
-(`GET /v1/master/:kind?active=true`), so the Admin role (scope `dept`) holds:
+(selection lists, `GET /v1/master/:kind/options`), so the Admin role (scope `dept`) holds:
 
 - `view` on `perusahaan`, `departemen`, `mess`, `simper` and `kode-simper`.
 - `manage` on `jabatan` (Position), **within the caller's own department**.

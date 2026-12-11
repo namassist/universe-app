@@ -109,7 +109,7 @@ nowhere.
   `lib/employee-form-prefetch.ts` prefetches the six active catalogues, the
   edited employee's record and, for a department-scoped session, the caller's
   own record, through the form's own query options with `serverApi()` (so
-  `masterQueryOptions` and `employeeQueryOptions` take the client). A failed
+  `masterOptionsQueryOptions` and `employeeQueryOptions` take the client). A failed
   prefetch is not rethrown: the form's query runs and the edit page keeps its
   not-found state for an unknown NIK. No loading skeleton. Active-only catalogue
   queries have a 10-minute `staleTime` (`CATALOGUE_STALE_TIME` in

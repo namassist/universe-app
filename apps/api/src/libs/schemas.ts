@@ -951,6 +951,17 @@ export const MasterRecordSchema = t.Union([
 ]);
 
 /**
+ * One choice in a selection list (ADR-0012): what a picker needs and nothing
+ * else. The parent's id is present for the two catalogues that hang off one.
+ */
+export const MasterOptionSchema = t.Object({
+  id: t.String(),
+  name: t.String(),
+  companyId: t.Optional(t.String()),
+  departmentId: t.Optional(t.String()),
+});
+
+/**
  * The outcome of deleting a hand-picked selection.
  *
  * `blocked` carries the name and the referencing count rather than just an id,
