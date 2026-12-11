@@ -1070,7 +1070,7 @@ function EmployeeFields({
                   {...pickerOptions(
                     (simperTypes.data ?? []).map((s) => ({
                       id: s.id,
-                      name: s.name,
+                      name: `${s.name} — ${s.description ?? ""}`,
                     })),
                     f.simperTypeId,
                     {

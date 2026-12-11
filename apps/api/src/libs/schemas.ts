@@ -992,6 +992,8 @@ export const MasterOptionSchema = t.Object({
   name: t.String(),
   companyId: t.Optional(t.String()),
   departmentId: t.Optional(t.String()),
+  /** SIMPER only: the picker labels an entry `NAME — description`. */
+  description: t.Optional(t.String()),
 });
 
 /**
