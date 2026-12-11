@@ -3987,3 +3987,12 @@ existing entry (an import row that changes nothing leaves it alone). Existing
 entries were backfilled from their created timestamp, so before anyone edits
 them the order is by creation. No index backs the order: the largest catalogue
 holds about 500 rows.
+
+### Import returns to the list
+
+A catalogue's Import button opens the import page with the list's current
+address (search, filters, page, page size) as `returnTo`. After a completed
+import, and on cancel, the page returns there with a history replace, through
+the shared safe-return function bound to that catalogue's own list path: only
+that path with at most a query string is accepted; another path, an absolute
+URL or a missing `returnTo` fall back to the bare list.
