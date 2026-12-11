@@ -10,6 +10,7 @@ import type { MasterKind } from "@universe/contracts";
 import { api } from "@/lib/api";
 import { pickerOptions } from "@/lib/employees-form-rules";
 import { useI18n, type Dict } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import { unitKey, unitQueryOptions, type UnitRow } from "@/lib/queries/units";
 import {
@@ -353,7 +354,7 @@ function UnitFields({
     pushToast(
       "success",
       record ? t.udbEditToastT : t.udbToastT,
-      `${saved.code} — ${saved.modelName} · ${saved.brandName}`
+      `${saved.code} · ${saved.modelName} · ${saved.brandName}`
     );
     if (again && !record) startNext();
     else router.replace(backTo);
@@ -361,6 +362,8 @@ function UnitFields({
 
   /** "Simpan & tambah lagi": the next unit of the batch, on the same page. */
   function startNext() {
+    // `dirty` stays as it is (off after a save): the kept values are the
+    // batch's defaults, not typing to lose, so the guard waits for the user.
     setF((prev) => nextUnitForm(prev));
     setErrors({});
     focusField("code");
@@ -374,7 +377,7 @@ function UnitFields({
   return (
     <div className="flex flex-col gap-6">
       <PageTitle
-        title={record ? `${t.udbEditT} — ${record.code}` : t.udbAdd}
+        title={record ? fmt(t.udbEditRowT, { code: record.code }) : t.udbAdd}
         sub={record ? t.udbEditB : t.udbAddB}
       />
 
@@ -403,8 +406,7 @@ function UnitFields({
 
               {PICKERS.map(({ key, label }) => {
                 const required = REQUIRED_PICKERS.has(key);
-                const blankLabel =
-                  key === "departmentId" ? `— ${t.udbGlobal}` : "—";
+                const blankLabel = key === "departmentId" ? t.udbGlobal : "—";
                 return (
                   <Field
                     key={key}

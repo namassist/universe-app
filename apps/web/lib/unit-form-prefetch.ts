@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { serverApi } from "@/lib/api";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import { unitQueryOptions } from "@/lib/queries/units";
+import { UNIT_CATALOGUES } from "@/lib/units-form-rules";
 
 /**
  * Fills `queryClient` with what the add and edit unit form paints on first
@@ -22,16 +23,7 @@ export async function prefetchUnitForm(
   // `retry: false`: an unknown code (404) would otherwise hold the render for
   // the retry backoff, and the client runs a failed query again anyway.
   await Promise.all([
-    ...(
-      [
-        "kelas-unit",
-        "jenis-unit",
-        "model-unit",
-        "merk-unit",
-        "kode-simper",
-        "departemen",
-      ] as const
-    ).map((kind) =>
+    ...UNIT_CATALOGUES.map((kind) =>
       queryClient.prefetchQuery({
         ...masterOptionsQueryOptions(kind, client),
         retry: false,

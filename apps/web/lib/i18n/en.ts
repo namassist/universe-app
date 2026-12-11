@@ -1246,6 +1246,13 @@ export const en: Dict = {
   udbBulkDelB:
     "Units that still have a bus schedule are kept. The rest are deleted, and anything refused is reported afterwards.",
   udbBulkHeld: "held by a bus schedule:",
+  udbEditRowT: "Edit Unit · {code}",
+  udbSelRow: "Select unit {code}",
+  udbDelAria: "Delete unit",
+  udbEmptyB: "No unit matches these filters. Try another filter or keyword.",
+  udbResetFilters: "Clear all filters",
+  udbFilterSearch: "Search options…",
+  udbBulkPartB: "{n} units · {held}",
   usSub:
     "Unit operational status. Change a status with a reason; the history is in the side panel.",
   usListTitle: "Unit list",

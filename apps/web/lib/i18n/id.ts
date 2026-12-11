@@ -1242,6 +1242,14 @@ export const id = {
   udbBulkDelB:
     "Unit yang masih punya jadwal bus tidak ikut terhapus. Sisanya tetap diproses, dan yang ditolak dilaporkan setelahnya.",
   udbBulkHeld: "tertahan jadwal bus:",
+  udbEditRowT: "Edit Unit · {code}",
+  udbSelRow: "Pilih unit {code}",
+  udbDelAria: "Hapus unit",
+  udbEmptyB:
+    "Tidak ada unit yang cocok dengan filter ini. Coba filter atau kata kunci lain.",
+  udbResetFilters: "Hapus semua filter",
+  udbFilterSearch: "Cari pilihan…",
+  udbBulkPartB: "{n} unit · {held}",
   usSub:
     "Status operasional unit. Ubah status dengan alasan; riwayatnya ada di panel samping.",
   usListTitle: "Daftar Unit",

@@ -12,6 +12,16 @@ import { UNIT_REGISTER_PATH, unitReturnTo } from "@/lib/units-url-state";
  * missing, where an API refusal belongs, and what "Simpan & tambah lagi" keeps.
  */
 
+/** The catalogues behind the register's filters and the form's pickers. */
+export const UNIT_CATALOGUES = [
+  "kelas-unit",
+  "jenis-unit",
+  "model-unit",
+  "merk-unit",
+  "kode-simper",
+  "departemen",
+] as const;
+
 /** The fields the form can mark, in on-screen order. */
 export const FIELD_ORDER = [
   "code",

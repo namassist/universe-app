@@ -25,6 +25,7 @@ import { fmt } from "@/lib/i18n/fmt";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import { unitsQueryOptions, type UnitRow } from "@/lib/queries/units";
 import { unitFilterFields } from "@/lib/units-filters";
+import { addUnitHref, editUnitHref } from "@/lib/units-form-rules";
 import {
   clampPage,
   isPastEnd,
@@ -225,7 +226,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
     removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
     editOne: (field: string) => fmt(t.fltEditOne, { field }),
     choice: {
-      searchLabel: t.faSkillSearch,
+      searchLabel: t.udbFilterSearch,
       clearLabel: t.faSkillClear,
       noMatchLabel: t.faSkillNoMatch,
       closeLabel: t.btnClose,
@@ -302,7 +303,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
         pushToast(
           "info",
           t.mdBulkPartT,
-          `${result.deleted} ${t.udbSumB} — ${held}`
+          fmt(t.udbBulkPartB, { n: result.deleted, held })
         );
       else pushToast("error", t.mdBulkNoneT, held);
     },
@@ -346,10 +347,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
   const header = headerState(sel, pageRows);
 
   /** The register as it stands, for the pages that hand the admin back to it. */
-  const hereHref = () => {
-    const here = `${window.location.pathname}${window.location.search}`;
-    return `returnTo=${encodeURIComponent(here)}`;
-  };
+  const here = () => `${window.location.pathname}${window.location.search}`;
 
   function resetAll() {
     lastQ.current = "";
@@ -382,12 +380,16 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                 two tables and should not push this list off the screen. */}
             <Button
               variant="secondary"
-              onClick={() => router.push(`${base}/import?${hereHref()}`)}
+              onClick={() =>
+                router.push(
+                  `${base}/import?returnTo=${encodeURIComponent(here())}`
+                )
+              }
             >
               <Upload />
               {t.udbImport}
             </Button>
-            <Button onClick={() => router.push(`${base}/new?${hereHref()}`)}>
+            <Button onClick={() => router.push(addUnitHref(here()))}>
               <Plus />
               {t.udbAdd}
             </Button>
@@ -481,7 +483,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                           onChange={() =>
                             setSel(toggleEntry(sel, u.code, u.code))
                           }
-                          aria-label={`${t.mdSelRow} — ${u.code}`}
+                          aria-label={fmt(t.udbSelRow, { code: u.code })}
                         />
                       </TableCell>
                     ) : null}
@@ -557,16 +559,14 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
                             <IconButton
                               aria-label={t.udbEditT}
                               onClick={() =>
-                                router.push(
-                                  `${base}/${encodeURIComponent(u.code)}/edit?${hereHref()}`
-                                )
+                                router.push(editUnitHref(u.code, here()))
                               }
                             >
                               <Pencil />
                             </IconButton>
                             <IconButton
                               danger
-                              aria-label={t.empDel}
+                              aria-label={t.udbDelAria}
                               onClick={() => setDelTarget(u)}
                             >
                               <Trash2 />
@@ -584,10 +584,10 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
           <StateBox
             icon={<Search className="text-(--color-primary-bright)" />}
             title={t.noResTitle}
-            body={t.usEmptyB}
+            body={t.udbEmptyB}
           >
             <Button variant="secondary" className="mx-auto" onClick={resetAll}>
-              {t.empResetF}
+              {t.udbResetFilters}
             </Button>
           </StateBox>
         )}
@@ -648,7 +648,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
         </DialogIcon>
         <DialogTitle id="udbb-t">{t.udbBulkDelT}</DialogTitle>
         <DialogBody>
-          <b>{sel.size}</b> {t.udbSumB} — {t.udbBulkDelB}
+          <b>{sel.size}</b> {t.udbSumB}: {t.udbBulkDelB}
           {/* Every selected unit, including those ticked on other pages. */}
           <ul className="mt-3 max-h-48 list-disc overflow-y-auto pl-5 text-left">
             {selectedNames(sel).map((code) => (

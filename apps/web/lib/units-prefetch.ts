@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { prefetchList } from "@/lib/list-prefetch";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import { unitsQueryOptions } from "@/lib/queries/units";
+import { UNIT_CATALOGUES } from "@/lib/units-form-rules";
 import { toFilters, type UnitRegisterState } from "@/lib/units-url-state";
 
 /**
@@ -16,16 +17,7 @@ export const prefetchUnitRegister = (
 ): Promise<void> =>
   prefetchList((client) => [
     queryClient.prefetchQuery(unitsQueryOptions(toFilters(state), client)),
-    ...(
-      [
-        "kelas-unit",
-        "jenis-unit",
-        "model-unit",
-        "merk-unit",
-        "kode-simper",
-        "departemen",
-      ] as const
-    ).map((kind) =>
+    ...UNIT_CATALOGUES.map((kind) =>
       queryClient.prefetchQuery(masterOptionsQueryOptions(kind, client))
     ),
   ]);
