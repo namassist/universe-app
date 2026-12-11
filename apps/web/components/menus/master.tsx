@@ -61,7 +61,6 @@ import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
