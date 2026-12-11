@@ -84,6 +84,14 @@ _Avoid_: Job title, role
 The searchable, filterable list of every employee, from which one is opened, added or edited.
 _Avoid_: Employee list, master karyawan
 
+**Catalogue**:
+A reference list the admins keep, whose entries other records choose from: companies, departments, positions, SIMPER categories and codes, messes, and the unit types, classes, brands and models.
+_Avoid_: Master data, lookup
+
+**Inactive entry**:
+A catalogue entry no longer offered for new choices, still shown on the records that already hold it.
+_Avoid_: Deleted, archived, retired
+
 ### Allocation
 
 **PLAN**:
