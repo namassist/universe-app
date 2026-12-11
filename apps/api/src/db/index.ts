@@ -15,6 +15,7 @@ export type NamedCatalogue = PgTable & {
   name: AnyPgColumn;
   active: AnyPgColumn;
   createdAt: AnyPgColumn;
+  updatedAt: AnyPgColumn;
 };
 
 const client = postgres(env.DATABASE_URL, { max: 10 });
