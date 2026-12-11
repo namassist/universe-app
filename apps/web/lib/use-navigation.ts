@@ -3,8 +3,11 @@
 import * as React from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { PENDING_CEILING_MS } from "@/lib/nav-state";
 import {
+  addressOf,
   BACK,
+  backEndedInPlace,
   isTargetPending,
   pendingTarget,
   requestNavigation,
@@ -44,14 +47,46 @@ export function useNavigation(): Navigation {
   // Where the screen was when a back was asked for. `usePathname` and
   // `useSearchParams` follow what is committed, not the address bar, so they
   // only move once the previous page has replaced this one.
-  const query = useSearchParams().toString();
-  const here = usePathname() + (query ? `?${query}` : "");
+  const here = addressOf(usePathname(), useSearchParams().toString());
   const [leftFrom, setLeftFrom] = React.useState(here);
 
   const pending = pendingTarget(transitionPending, target, {
     from: leftFrom,
     now: here,
   });
+
+  // A back is held until the address changes, which it never does when the
+  // previous history entry has the same path and query, and the page may be
+  // restored from the back-forward cache with the state it was left in. The
+  // traversal itself (`popstate`) tells the first case, `pageshow` the second.
+  const leftFromRef = React.useRef(here);
+  React.useEffect(() => {
+    if (target !== BACK) return;
+    const settle = () => {
+      inFlight.current = null;
+      setTarget(null);
+    };
+    const onPopState = () => {
+      const landed = addressOf(
+        window.location.pathname,
+        window.location.search
+      );
+      if (backEndedInPlace(leftFromRef.current, landed)) settle();
+    };
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) settle();
+    };
+    // As in the sidebar, a load the browser aborted is never reported, so a
+    // back is given up after the ceiling rather than held busy for good.
+    const timer = setTimeout(settle, PENDING_CEILING_MS);
+    window.addEventListener("popstate", onPopState);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [target]);
 
   // A navigation that settled without ever rendering as pending (the same URL)
   // must not leave its target blocked.
@@ -66,6 +101,7 @@ export function useNavigation(): Navigation {
       inFlight.current = next.inFlight;
       setTarget(next.inFlight);
       setLeftFrom(here);
+      leftFromRef.current = here;
       startTransition(run);
     },
     [startTransition, here]

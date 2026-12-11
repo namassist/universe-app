@@ -42,3 +42,24 @@ export function isTargetPending(
 ): boolean {
   return pending !== null && pending === target;
 }
+
+/**
+ * The address the router reports for a path and a search string, spelled one
+ * way. `useSearchParams().toString()` re-encodes the query while
+ * `location.search` keeps the raw text, so both go through URLSearchParams
+ * before they are compared.
+ */
+export function addressOf(pathname: string, search: string): string {
+  const query = new URLSearchParams(search).toString();
+  return query ? `${pathname}?${query}` : pathname;
+}
+
+/**
+ * A back whose previous history entry holds the same path and query as the
+ * one it left. The address never changes, so "pending until the address
+ * changes" would hold the button busy for good (and every further back with
+ * it); the traversal itself (`popstate`) is the only sign it happened.
+ */
+export function backEndedInPlace(from: string, landed: string): boolean {
+  return from === landed;
+}
