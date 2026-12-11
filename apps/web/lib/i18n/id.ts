@@ -326,6 +326,7 @@ export const id = {
   efSubAdd: "Field bertanda * wajib diisi.",
   efSaveEdit: "Simpan Perubahan",
   efSaveAdd: "Simpan Karyawan",
+  efSaveAddAgain: "Simpan & tambah lagi",
   efSaving: "Menyimpan…",
   toastSaveT: "Perubahan disimpan",
   toastSaveD: "diperbarui.",

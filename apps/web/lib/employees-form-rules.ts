@@ -184,3 +184,18 @@ export function safeReturnTo(raw: unknown): string {
 export function addEmployeeHref(registerUrl: string): string {
   return `${REGISTER_PATH}/new?returnTo=${encodeURIComponent(registerUrl)}`;
 }
+
+/**
+ * The form after "Simpan & tambah lagi": the blank form, keeping only the
+ * Company and Department just used, since a batch of new hires usually shares
+ * them. Everything else, status included, goes back to the blank form's value.
+ */
+export function nextEmployeeForm<
+  T extends { companyId: string; departmentId: string },
+>(saved: T, blank: T): T {
+  return {
+    ...blank,
+    companyId: saved.companyId,
+    departmentId: saved.departmentId,
+  };
+}

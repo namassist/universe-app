@@ -2313,6 +2313,15 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   (label plus callback). The add toast uses it for **Lihat**, which opens the
   new employee's detail page, because the new person may not match the filters
   the register comes back to.
+- **Simpan & tambah lagi (add only):** a second button beside **Simpan
+  Karyawan**, absent on edit. On success it invalidates the register queries,
+  shows the same success toast with **Lihat**, and resets the form in place:
+  empty, keeping Company and Department (a scoped caller's read-only values
+  stay too), status back to the default, no staged photo, no skills, no errors.
+  `returnTo` is kept, so finishing with a normal save returns to the original
+  register address, and focus lands on Name. The reset is the rules module's
+  `nextEmployeeForm`. If the photo upload fails, the photo failure toast shows
+  as it does for a normal save.
 - **Unsaved changes survive a refresh only by asking:** while the form is dirty
   a `beforeunload` listener makes the browser confirm a refresh or a closed
   tab; a clean form never prompts, and the listener is removed before the

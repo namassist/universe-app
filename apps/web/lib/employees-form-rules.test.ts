@@ -4,6 +4,7 @@ import {
   addEmployeeHref,
   apiFieldErrors,
   firstInvalidField,
+  nextEmployeeForm,
   pickerOptions,
   safeReturnTo,
   validateFields,
@@ -262,5 +263,43 @@ describe("addEmployeeHref", () => {
     expect(addEmployeeHref("/employees")).toBe(
       "/employees/new?returnTo=%2Femployees"
     );
+  });
+});
+
+describe("nextEmployeeForm", () => {
+  const blank = {
+    nama: "",
+    nik: "",
+    companyId: "",
+    departmentId: "",
+    status: "aktif",
+    phone: "",
+  };
+  const saved = {
+    nama: "Budi",
+    nik: "123",
+    companyId: "c1",
+    departmentId: "d1",
+    status: "cuti",
+    phone: "0812",
+  };
+
+  test("keeps Company and Department and nothing else", () => {
+    expect(nextEmployeeForm(saved, blank)).toEqual({
+      ...blank,
+      companyId: "c1",
+      departmentId: "d1",
+    });
+  });
+
+  test("status goes back to the blank form's default", () => {
+    expect(nextEmployeeForm(saved, blank).status).toBe("aktif");
+  });
+
+  test("does not alias or mutate its inputs", () => {
+    const next = nextEmployeeForm(saved, blank);
+    expect(next).not.toBe(blank);
+    expect(blank.companyId).toBe("");
+    expect(saved.nama).toBe("Budi");
   });
 });
