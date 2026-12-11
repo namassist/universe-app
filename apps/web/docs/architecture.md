@@ -160,6 +160,18 @@ Helpers beside the dictionaries, each with a `bun test`:
   timeline action, running-text kind, sound offset) in the reader's language.
   The tests pin every Indonesian word to the contracts' own `*_LABELS`.
 
+## Forms
+
+Create and edit forms share the behaviour rules of ADR-0015 through one core,
+`lib/form-rules.ts` (pure, with a `bun test`): `apiFieldErrorsFor` maps an API
+refusal to a form's fields (a 422's `issues[].field` the form renders, a 409
+code the form names; everything else is a toast message), `firstInvalidFieldIn`
+picks the first wrong field in the form's declared order, and `safeReturnPath`
+returns only a list's own path with at most a query string.
+`lib/use-dirty-guard.ts` is the `beforeunload` guard as a hook. A form supplies
+only a declaration (its field order, API field names and 409 codes) and its own
+validation; `lib/employees-form-rules.ts` is the employee form's.
+
 ## Related docs
 
 - `schema.md` — the data shapes web consumes and where they come from

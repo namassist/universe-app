@@ -49,6 +49,7 @@ import {
   recordDescription,
   recordParentId,
 } from "@/lib/queries/master";
+import { useDirtyGuard } from "@/lib/use-dirty-guard";
 import { EmployeePhotoBanner } from "@/components/menus/employee-photo-banner";
 import {
   decodePhoto,
@@ -356,15 +357,7 @@ function EmployeeFields({
   /* Closing or refreshing the tab asks first, but only while there is
      something to lose. `unguard` lets a save take the listener off before it
      navigates, rather than waiting for the next render to do it. */
-  const unguard = React.useRef<(() => void) | null>(null);
-  React.useEffect(() => {
-    if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    const off = () => window.removeEventListener("beforeunload", warn);
-    unguard.current = off;
-    return off;
-  }, [dirty]);
+  const unguard = useDirtyGuard(dirty);
 
   /* Object URLs are held by the document until revoked, so leaving the form
      mid-edit would otherwise keep every staged crop alive for the session. */
@@ -715,7 +708,7 @@ function EmployeeFields({
     const savedNik = result.data.nik;
     const uploaded = await uploadPhoto(savedNik);
     setDirty(false);
-    unguard.current?.();
+    unguard();
 
     // The affected queries, not the route: a refresh would re-render the whole
     // tree to pick up one record.
