@@ -3910,6 +3910,30 @@ so a grant an administrator already edited is kept). The `jabatan` screen
 offers a scoped caller only their own department and only their own rows to
 edit or delete.
 
+### The catalogue add and edit dialogs (ADR-0015)
+
+Catalogue entries are added and edited in a dialog, which follows the form
+standard through the shared form rules (`lib/form-rules.ts`; a catalogue's
+fields and their order in `lib/master-form-rules.ts`). The dialog lives in its
+own file (`master-dialog.tsx`); the screen only opens it.
+
+- **Errors on the field.** A blank name, and a missing parent on an add, are
+  marked on their fields when Save is pressed; the first wrong field in
+  on-screen order (the parent leads on Departemen and Jabatan) is focused. A
+  field's error clears when that field changes.
+- **The API's refusals on the field.** A 409 duplicate name shows on the name
+  field; a 422 shows on each field it names. Only what belongs to no field (403,
+  5xx, a network failure) is a toast, and everything typed is kept.
+- **The save never gets stuck.** Save is disabled and reads "Menyimpan…" only
+  while the request runs, and is usable again after a failure.
+- **Searchable parent pickers.** Departemen's Perusahaan and Jabatan's
+  Departemen use the searchable select over the selection list. An inactive
+  parent an entry already holds shows as its label but is not offered. The
+  parent is disabled on edit. A `dept`-scoped Admin is offered only their own
+  department on Jabatan, as before.
+- **No "Save and add another"**: catalogues are filled in bulk through import.
+  ||||||| 9539063
+
 ## Catalogues — list standards
 
 The ten catalogues (Perusahaan, Departemen, Jabatan, Jenis Unit, Kelas Unit,
