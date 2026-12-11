@@ -337,6 +337,7 @@ export const en: Dict = {
   efSubAdd: "Fields marked * are required.",
   efSaveEdit: "Save Changes",
   efSaveAdd: "Save Employee",
+  efSaveAddAgain: "Save & add another",
   efSaving: "Saving…",
   toastSaveT: "Changes saved",
   toastSaveD: "updated.",

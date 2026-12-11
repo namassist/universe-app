@@ -2322,6 +2322,16 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   staged file lives in memory only: after a refresh the banner says the photo
   can be chosen again on this page and offers only **Lewati**. Every save from
   the edit page is a PATCH, so the employee can never be created twice.
+- **Simpan & tambah lagi (add only):** a second button beside **Simpan
+  Karyawan**, absent on edit. On success it invalidates the register queries,
+  shows the same success toast with **Lihat**, and resets the form in place:
+  empty, keeping Company and Department (a scoped caller's read-only values
+  stay too), status back to the default, no staged photo, no skills, no errors.
+  `returnTo` is kept, so finishing with a normal save returns to the original
+  register address, and focus lands on Name. The reset is the rules module's
+  `nextEmployeeForm`. If the photo upload fails, the batch stops: the saved
+  employee is handed off to their edit page as for a normal save, and the next
+  blank form is not started.
 - **Unsaved changes survive a refresh only by asking:** while the form is dirty
   a `beforeunload` listener makes the browser confirm a refresh or a closed
   tab; a clean form never prompts, and the listener is removed before the

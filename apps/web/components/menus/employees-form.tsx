@@ -31,6 +31,7 @@ import { api, errorMessage } from "@/lib/api";
 import {
   apiFieldErrors,
   firstInvalidField,
+  nextEmployeeForm,
   pickerOptions,
   validateFields,
   type FieldErrors,
@@ -622,8 +623,8 @@ function EmployeeFields({
     },
   });
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(e: React.SyntheticEvent | null, again = false) {
+    e?.preventDefault();
     if (save.isPending) return;
     const email = f.email.trim();
     const found = validateFields(
@@ -713,8 +714,23 @@ function EmployeeFields({
         label: t.toastAddView,
         onClick: () => router.push(`${listHref}/${savedNik}`),
       });
-      router.replace(returnTo ?? listHref);
+      if (again) startNext();
+      else router.replace(returnTo ?? listHref);
     }
+  }
+
+  /** "Simpan & tambah lagi": the next blank form, on the same page. */
+  function startNext() {
+    setF((prev) => nextEmployeeForm(prev, EMPTY));
+    setSkillIds([]);
+    setPhoto(null);
+    setOrigin(null);
+    setPreview(null);
+    setErrors({});
+    nikCheck.current?.abort();
+    checkedNik.current = "";
+    if (fileRef.current) fileRef.current.value = "";
+    focusField("nama");
   }
 
   /** Focus the field and bring it into view. */
@@ -1221,6 +1237,16 @@ function EmployeeFields({
             <Button type="button" variant="ghost" onClick={cancel}>
               {t.btnCancel}
             </Button>
+            {nik ? null : (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={save.isPending}
+                onClick={() => void submit(null, true)}
+              >
+                {t.efSaveAddAgain}
+              </Button>
+            )}
             <Button type="submit" disabled={save.isPending}>
               {save.isPending ? t.efSaving : nik ? t.efSaveEdit : t.efSaveAdd}
             </Button>
