@@ -656,7 +656,7 @@ export const en: Dict = {
   dspUnitNone: "No active unit is in Fleet Setting yet.",
   dspUnitHelp:
     "The pick order is the card order on screen: 12 cards a slide, 18 with 3 rows.",
-  dspUnitStale: "No longer in Fleet Setting — dropped on save",
+  dspUnitStale: "No longer in Fleet Setting, dropped on save",
   dspUnitSupport: "Support",
   dspUnitCount: "{n} units",
   dspUnitRemove: "Remove {code} from the screen",
@@ -996,7 +996,7 @@ export const en: Dict = {
   faPlanGenListT: "Pairings to be made",
   faPlanGenReplaces: "replaces",
   faPlanGenUnfilledT:
-    "Units left empty — no spare on this shift holds the SIMPER code",
+    "Units left empty: no spare on this shift holds the SIMPER code",
   faPlanGenSparesLeft: "{n} spares on this shift are not used.",
   faPlanGenEmpty: "No empty unit can be filled by this shift's spares.",
   faPlanGenWarn:
@@ -1014,7 +1014,7 @@ export const en: Dict = {
   flImpHint:
     "One unit per row, columns {columns}. A hauler fills fleet with its leader's code; leaders and support units leave it blank. Max 2 MB.",
   flImpTplD:
-    "template_fleet.xlsx, columns {columns} — it has an example of each kind of row.",
+    "template_fleet.xlsx, columns {columns}. It has an example of each kind of row.",
   flImpDoneT: "Fleets imported",
   flImpFleets: "fleets",
   flImpSupport: "Support units",

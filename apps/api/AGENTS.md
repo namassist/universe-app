@@ -25,7 +25,8 @@ security-relevant bugs:
   into a 500.
 
 Schema changes go through Drizzle: edit the schema, run `bun run db:generate`,
-and never hand-edit `apps/api/drizzle/`.
+and keep the generated DDL and `drizzle/meta/` as written (a backfill may be
+added: `docs/rules.md` #9).
 
 Also non-negotiable: every route declares `body`, `params`, and `response`
 schemas; all routes live under `/v1`; TypeBox schemas stay in `apps/api` and

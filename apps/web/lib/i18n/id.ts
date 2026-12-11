@@ -651,7 +651,7 @@ export const id = {
   dspUnitNone: "Belum ada unit aktif di Setting Fleet.",
   dspUnitHelp:
     "Urutan pilihan adalah urutan kartu di layar: 12 kartu per slide, 18 dengan 3 baris.",
-  dspUnitStale: "Tidak lagi di Setting Fleet — dibuang saat disimpan",
+  dspUnitStale: "Tidak lagi di Setting Fleet, dibuang saat disimpan",
   dspUnitSupport: "Support",
   dspUnitCount: "{n} unit",
   dspUnitRemove: "Hapus {code} dari layar",
@@ -992,7 +992,7 @@ export const id = {
   faPlanGenListT: "Pasangan yang akan dibuat",
   faPlanGenReplaces: "menggantikan",
   faPlanGenUnfilledT:
-    "Unit yang tetap kosong — tidak ada spare shift ini dengan SIMPER yang cocok",
+    "Unit yang tetap kosong: tidak ada spare shift ini dengan SIMPER yang cocok",
   faPlanGenSparesLeft: "{n} spare shift ini tidak terpakai.",
   faPlanGenEmpty: "Tidak ada unit kosong yang bisa diisi spare shift ini.",
   faPlanGenWarn:
@@ -1010,7 +1010,7 @@ export const id = {
   flImpHint:
     "Satu unit per baris, kolom {columns}. Hauler mengisi fleet dengan kode leader-nya; leader dan unit support mengosongkannya. Maks 2 MB.",
   flImpTplD:
-    "template_fleet.xlsx, kolom {columns} — contoh tiap jenis baris ada di dalamnya.",
+    "template_fleet.xlsx, kolom {columns}. Contoh tiap jenis baris ada di dalamnya.",
   flImpDoneT: "Fleet diimpor",
   flImpFleets: "fleet",
   flImpSupport: "Unit support",
