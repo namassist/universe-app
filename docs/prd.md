@@ -3909,3 +3909,23 @@ grants through `db:bootstrap` (the new-slug mechanism, `ON CONFLICT DO NOTHING`,
 so a grant an administrator already edited is kept). The `jabatan` screen
 offers a scoped caller only their own department and only their own rows to
 edit or delete.
+
+## Catalogues — list standards
+
+The ten catalogues (Perusahaan, Departemen, Jabatan, Jenis Unit, Kelas Unit,
+Merk Unit, Model Unit, SIMPER, Kode SIMPER, Mess) follow the employee
+register's list standards (ADR-0012, ADR-0013). This section grows as the
+catalogue screens migrate.
+
+### Order
+
+The entry an admin changed most recently comes first and inactive entries come
+last. The full order is: inactive last, then most recently updated, most
+recently created, name, id (the id keeps pages from overlapping).
+
+Every catalogue carries an updated timestamp. Any write that changes an entry
+sets it: create, edit, activation toggle, and an import that updates an
+existing entry (an import row that changes nothing leaves it alone). Existing
+entries were backfilled from their created timestamp, so before anyone edits
+them the order is by creation. No index backs the order: the largest catalogue
+holds about 500 rows.

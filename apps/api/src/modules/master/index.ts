@@ -17,7 +17,7 @@
  * union alone would let `manage` on `kelas-unit` create a department.
  */
 
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import { type MasterKind } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
@@ -86,7 +86,15 @@ export const masterRoutes = new Elysia({
             ? undefined
             : eq(config.table.active, query.active)
         )
-        .orderBy(asc(config.table.name))) as CatalogueRow[];
+        // Inactive last, then the latest change, the latest creation, name and
+        // id, so ties never reorder between reads.
+        .orderBy(
+          desc(config.table.active),
+          desc(config.table.updatedAt),
+          desc(config.table.createdAt),
+          asc(config.table.name),
+          asc(config.table.id)
+        )) as CatalogueRow[];
       return rows.map(toRecord);
     },
     {
@@ -347,6 +355,7 @@ export const masterRoutes = new Elysia({
       await db.transaction(async (tx) => {
         for (const row of result.accepted) {
           const values: Record<string, unknown> = {
+            updatedAt: sql`now()`,
             name: row.parsed.name,
             active: row.parsed.active,
             ...(config.extra === "description"
@@ -518,6 +527,7 @@ export const masterRoutes = new Elysia({
         });
 
       const changes = {
+        updatedAt: sql`now()`,
         ...(name !== undefined ? { name } : {}),
         ...(body.active !== undefined ? { active: body.active } : {}),
         ...(config.extra === "description" && body.description !== undefined
@@ -543,7 +553,7 @@ export const masterRoutes = new Elysia({
       // parent among them — has nothing to write. Drizzle refuses an empty
       // `set`, and "you changed nothing" is a 200 with the record as it
       // stands, not a 500.
-      if (Object.keys(changes).length === 0) {
+      if (Object.keys(changes).length === 1) {
         const [row] = (await db
           .select(projection(config))
           .from(config.table)
