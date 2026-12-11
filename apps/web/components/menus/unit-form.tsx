@@ -38,9 +38,10 @@ import {
 import { Field, FormGrid } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PageTitle, Panel, SectionTitle } from "@/components/ui/panel";
-import { Skeleton } from "@/components/ui/skeleton";
 import { StateBox } from "@/components/ui/state-box";
 import { useToast } from "@/components/ui/toast";
+
+import { UnitFormSkeleton } from "./unit-form-skeleton";
 
 /**
  * Add and edit a unit (ADR-0015).
@@ -142,12 +143,7 @@ export function UnitForm({
   });
 
   // Only reached when the route's prefetch did not land.
-  if (code && unitQ.isPending)
-    return (
-      <Panel>
-        <Skeleton className="h-24" />
-      </Panel>
-    );
+  if (code && unitQ.isPending) return <UnitFormSkeleton />;
 
   if (code && !unitQ.data)
     return (
