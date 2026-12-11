@@ -101,7 +101,7 @@ function PageTitle({
   sub,
   children,
   ...props
-}: React.ComponentProps<"div"> & {
+}: Omit<React.ComponentProps<"div">, "title"> & {
   title: React.ReactNode;
   sub?: React.ReactNode;
 }) {

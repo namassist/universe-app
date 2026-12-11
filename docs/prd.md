@@ -2460,8 +2460,10 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   departments, positions, messes, SIMPER categories, SIMPER codes) already
   loaded, plus the edited employee's record on edit and, for a
   department-scoped session, the caller's own record, so Company and Department
-  are filled on first paint. No skeleton, no second wait for the dropdowns; an
-  unknown NIK on edit still shows the not-found state.
+  are filled on first paint. One wait, not two: the data arrives with the page,
+  so there is no second fetch in the browser and no second wait for the
+  dropdowns, and the route skeleton (see Admin shell navigation) covers that
+  one wait. An unknown NIK on edit still shows the not-found state.
 - Selection lists (active-only catalogues) are reused for 10 minutes. A change
   made in the master screen or master import in the same browser shows in the
   form at once (those invalidate the lists); another admin's change appears
@@ -2482,6 +2484,33 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
 - **Set by the writers, not by a hook.** Each writer stamps `updated_at`
   explicitly; there is no automatic on-update behaviour, because that would
   count the system's own status flips as edits.
+
+## Admin shell navigation
+
+Owner decision, 2026-12-11. Changing page in the admin shell answers at once;
+the admin never watches the old page and wonders whether the click registered.
+The owner's priority is the experience on a slow network or with large data,
+which wins over earlier wording that a page opens with no skeleton.
+
+### The content area changes at once
+
+- **Every admin page sits under one loading boundary.** On any page change
+  (a sidebar click, a topbar entry, a link or button inside a page, browser Back
+  or Forward, a refresh or a pasted link) the content area shows a skeleton of
+  the destination: a page title over a panel with a table skeleton. The shell
+  (sidebar and topbar) stays on screen. The real page streams in over the
+  skeleton when its data is ready. A page added later is covered with no extra
+  work.
+- **One wait, not two.** Pages that prefetch on the server (ADR-0012,
+  ADR-0015) keep doing so: the data arrives with the page, with no second fetch
+  in the browser. The skeleton covers the one wait for that data; it does not
+  add a second.
+- **Changes inside a list do not show it.** A filter, search or paging change
+  writes the URL in place and keeps the list's own loading state; the route
+  skeleton is for changing page only.
+- **Both themes.** The skeleton uses the theme's tokens.
+- Out of scope: the walls (`/display/*`), the login and change-password pages,
+  and the Operations Center.
 
 ## Accounts and roles
 
@@ -3919,7 +3948,9 @@ pageSize }`); there is no unbounded mode. Search, filters, page and page size
 ### The add and edit unit pages (ADR-0015)
 
 Both pages are async server components that prefetch the unit and the six
-catalogue selection lists, so the form opens with no skeleton.
+catalogue selection lists. One wait, not two: the data arrives with the page,
+with no second fetch in the browser, and the route skeleton covers that one
+wait.
 
 - **Fields, in on-screen order:** Kode, Kelas, Jenis, Model, Merk, Kode SIMPER,
   Departemen, Serial, Merk Mesin, Deskripsi, then FTW and Aktif. Kode, Kelas,
@@ -4020,7 +4051,9 @@ catalogue screens migrate.
 
 ### Paged by the server, state in the URL
 
-Each screen opens with its first page already in the HTML, with no skeleton.
+Each screen opens with its first page already in the HTML. One wait, not two:
+the data arrives with the page, with no second fetch in the browser, and the
+route skeleton covers that one wait.
 The URL holds the search (`q`), the filters, `page` and `pageSize` (5, 10 or
 25; 10 by default); values at their defaults are not written, so the default
 view is the bare path. A malformed or unknown parameter reads as its default.
