@@ -25,7 +25,9 @@ import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { menuLabel, useI18n } from "@/lib/i18n";
 import { employeeQueryOptions } from "@/lib/queries/employees";
 import {
+  masterOptionsQueryOptions,
   masterQueryOptions,
+  optionParentId,
   recordCode,
   recordDescription,
   recordFleetAllocation,
@@ -224,12 +226,12 @@ export function MasterMenu({
    * component.
    */
   const parentQ = useQuery({
-    ...masterQueryOptions(parent?.kind ?? "perusahaan", true),
+    ...masterOptionsQueryOptions(parent?.kind ?? "perusahaan"),
     enabled: Boolean(parent),
   });
-  /** Only for `jabatan`, to say which company a department belongs to. */
-  const grandparentQ = useQuery({
-    ...masterQueryOptions("perusahaan", true),
+  /** The company's short code is not in the slim selection list, so the label reads the list. */
+  const companiesQ = useQuery({
+    ...masterQueryOptions("perusahaan"),
     enabled: cat === "jabatan",
   });
 
@@ -238,12 +240,12 @@ export function MasterMenu({
       const row = (parentQ.data ?? []).find((r) => r.id === id);
       if (!row) return "—";
       if (cat !== "jabatan") return row.name;
-      const company = (grandparentQ.data ?? []).find(
-        (c) => c.id === recordParentId(row)
+      const company = (companiesQ.data ?? []).find(
+        (c) => c.id === optionParentId(row)
       );
       return company ? `${recordCode(company)} / ${row.name}` : row.name;
     },
-    [parentQ.data, grandparentQ.data, cat]
+    [parentQ.data, companiesQ.data, cat]
   );
 
   // The management list, not the selection list: inactive records belong here

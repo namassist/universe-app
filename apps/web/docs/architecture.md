@@ -91,7 +91,7 @@ nowhere.
   screen reads `useSearchParams` and is the only writer. The route stays a thin
   wrapper; `lib/employees-prefetch.ts` prefetches the page, the active
   departments and (manage access only) the photo queue by calling the screen's
-  own query options (`employeesQueryOptions`, `masterQueryOptions`,
+  own query options (`employeesQueryOptions`, `masterOptionsQueryOptions`,
   `photoSubmissionsQueryOptions`) with `serverApi()` as the client, so key and
   `queryFn` cannot drift. They are handed over in a `HydrationBoundary` inside
   `<Suspense>`. The screen writes the URL with `window.history.replaceState(null, …)` (never
@@ -104,7 +104,7 @@ nowhere.
   `lib/employee-form-prefetch.ts` prefetches the six active catalogues, the
   edited employee's record and, for a department-scoped session, the caller's
   own record, through the form's own query options with `serverApi()` (so
-  `masterQueryOptions` and `employeeQueryOptions` take the client). A failed
+  `masterOptionsQueryOptions` and `employeeQueryOptions` take the client). A failed
   prefetch is not rethrown: the form's query runs and the edit page keeps its
   not-found state for an unknown NIK. No loading skeleton. Active-only catalogue
   queries have a 10-minute `staleTime` (`CATALOGUE_STALE_TIME` in

@@ -45,9 +45,8 @@ import {
   type EmployeeRow,
 } from "@/lib/queries/employees";
 import {
-  masterQueryOptions,
-  recordDescription,
-  recordParentId,
+  masterOptionsQueryOptions,
+  optionParentId,
 } from "@/lib/queries/master";
 import { EmployeePhotoBanner } from "@/components/menus/employee-photo-banner";
 import {
@@ -325,12 +324,12 @@ function EmployeeFields({
 
   // Active rows only: these are selection lists, so a retired catalogue entry
   // stops being offered while the employees already holding it keep showing it.
-  const companies = useQuery(masterQueryOptions("perusahaan", true));
-  const positions = useQuery(masterQueryOptions("jabatan", true));
-  const departments = useQuery(masterQueryOptions("departemen", true));
-  const messes = useQuery(masterQueryOptions("mess", true));
-  const simperTypes = useQuery(masterQueryOptions("simper", true));
-  const simperCodes = useQuery(masterQueryOptions("kode-simper", true));
+  const companies = useQuery(masterOptionsQueryOptions("perusahaan"));
+  const positions = useQuery(masterOptionsQueryOptions("jabatan"));
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
+  const messes = useQuery(masterOptionsQueryOptions("mess"));
+  const simperTypes = useQuery(masterOptionsQueryOptions("simper"));
+  const simperCodes = useQuery(masterOptionsQueryOptions("kode-simper"));
 
   const [f, setF] = React.useState<Fields>(() =>
     record ? fieldsOf(record) : EMPTY
@@ -472,14 +471,14 @@ function EmployeeFields({
   const departmentOptions = React.useMemo(
     () =>
       (departments.data ?? []).filter(
-        (d) => recordParentId(d) === effCompanyId
+        (d) => optionParentId(d) === effCompanyId
       ),
     [departments.data, effCompanyId]
   );
   const positionOptions = React.useMemo(
     () =>
       (positions.data ?? []).filter(
-        (p) => recordParentId(p) === effDepartmentId
+        (p) => optionParentId(p) === effDepartmentId
       ),
     [positions.data, effDepartmentId]
   );
@@ -1078,7 +1077,7 @@ function EmployeeFields({
                   {...pickerOptions(
                     (simperTypes.data ?? []).map((s) => ({
                       id: s.id,
-                      name: `${s.name} — ${recordDescription(s)}`,
+                      name: s.name,
                     })),
                     f.simperTypeId,
                     {

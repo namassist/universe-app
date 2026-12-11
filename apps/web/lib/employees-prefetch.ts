@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { serverApi } from "@/lib/api";
 import { toFilters, type RegisterState } from "@/lib/employees-url-state";
 import { employeesQueryOptions } from "@/lib/queries/employees";
-import { masterQueryOptions } from "@/lib/queries/master";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import { photoSubmissionsQueryOptions } from "@/lib/queries/photo-submissions";
 
 /**
@@ -25,11 +25,11 @@ export async function prefetchEmployeesRegister(
   const client = await serverApi();
   await Promise.all([
     queryClient.prefetchQuery(employeesQueryOptions(toFilters(state), client)),
-    queryClient.prefetchQuery(masterQueryOptions("departemen", true, client)),
+    queryClient.prefetchQuery(masterOptionsQueryOptions("departemen", client)),
     // The Jabatan and Kategori SIMPER filters' options.
-    queryClient.prefetchQuery(masterQueryOptions("jabatan", true, client)),
-    queryClient.prefetchQuery(masterQueryOptions("simper", true, client)),
-    queryClient.prefetchQuery(masterQueryOptions("kode-simper", true, client)),
+    queryClient.prefetchQuery(masterOptionsQueryOptions("jabatan", client)),
+    queryClient.prefetchQuery(masterOptionsQueryOptions("simper", client)),
+    queryClient.prefetchQuery(masterOptionsQueryOptions("kode-simper", client)),
     client.v1.auth.session
       .get()
       .then(({ data }) =>
