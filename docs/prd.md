@@ -2289,8 +2289,26 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   only while the request runs. A network failure is caught, shows the toast,
   re-enables the button and keeps everything typed.
 - **Rules module:** `apps/web/lib/employees-form-rules.ts` holds the validation,
-  the mapping of API errors to fields and the first-invalid-field order, with
-  its tests beside it.
+  the mapping of API errors to fields, the first-invalid-field order and the
+  safe return address, with its tests beside it.
+- **Saving an add returns to the register as it was:** the register's
+  **Tambah karyawan** button passes its current URL (search, filters, page,
+  page size) as `returnTo` on `/employees/new`. After a successful add the form
+  navigates with replace, so Back does not reopen it, to that address. Only a
+  same-origin path that is exactly `/employees`, with at most a query string,
+  is accepted; absolute and protocol-relative URLs, backslashes, control
+  characters, dot segments and any other path fall back to `/employees`, as
+  does a direct visit. Edit still goes to the employee's detail page, and
+  Cancel still uses Back with the unsaved-changes dialog.
+- **Lihat on the add toast:** the design system's toast takes an optional action
+  (label plus callback). The add toast uses it for **Lihat**, which opens the
+  new employee's detail page, because the new person may not match the filters
+  the register comes back to.
+- **Unsaved changes survive a refresh only by asking:** while the form is dirty
+  a `beforeunload` listener makes the browser confirm a refresh or a closed
+  tab; a clean form never prompts, and the listener is removed before the
+  post-save navigation. In-app navigation (sidebar, browser Back) is not
+  intercepted.
 
 ### The register filters with field pills (ADR-0013, owner 2026-12-10)
 

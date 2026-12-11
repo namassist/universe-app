@@ -237,7 +237,13 @@ function fieldsOf(record: EmployeeRow): Fields {
  * instead would let a background refetch overwrite half-typed edits with the
  * stored values — the same data loss as a dropped connection, but silent.
  */
-export function EmployeeForm({ nik }: { nik?: string }) {
+export function EmployeeForm({
+  nik,
+  returnTo,
+}: {
+  nik?: string;
+  returnTo?: string;
+}) {
   const { t } = useI18n();
   const router = useRouter();
   const empQ = useQuery({ ...employeeQueryOptions(nik ?? ""), enabled: !!nik });
@@ -277,6 +283,7 @@ export function EmployeeForm({ nik }: { nik?: string }) {
       key={record?.id ?? "new"}
       nik={nik}
       record={record}
+      returnTo={returnTo}
     />
   );
 }
@@ -292,9 +299,11 @@ export function EmployeeForm({ nik }: { nik?: string }) {
 function EmployeeFields({
   nik,
   record,
+  returnTo,
 }: {
   nik?: string;
   record: EmployeeRow | null;
+  returnTo?: string;
 }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
@@ -329,6 +338,19 @@ function EmployeeFields({
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [dirtyDlg, setDirtyDlg] = React.useState(false);
   const fileRef = React.useRef<HTMLInputElement>(null);
+
+  /* Closing or refreshing the tab asks first, but only while there is
+     something to lose. `unguard` lets a save take the listener off before it
+     navigates, rather than waiting for the next render to do it. */
+  const unguard = React.useRef<(() => void) | null>(null);
+  React.useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    const off = () => window.removeEventListener("beforeunload", warn);
+    unguard.current = off;
+    return off;
+  }, [dirty]);
 
   /* Object URLs are held by the document until revoked, so leaving the form
      mid-edit would otherwise keep every staged crop alive for the session. */
@@ -627,6 +649,7 @@ function EmployeeFields({
     const savedNik = result.data.nik;
     await uploadPhoto(savedNik);
     setDirty(false);
+    unguard.current?.();
 
     // The affected queries, not the route: a refresh would re-render the whole
     // tree to pick up one record.
@@ -637,8 +660,14 @@ function EmployeeFields({
       pushToast("success", t.toastSaveT, `${name} ${t.toastSaveD}`);
       router.push(`${listHref}/${savedNik}`);
     } else {
-      pushToast("success", t.toastAddT, `${name} — NIK ${savedNik}`);
-      router.push(listHref);
+      // The new person may not match the register's filters, so the toast
+      // offers their page; the form itself leaves history (replace) so Back
+      // does not reopen it.
+      pushToast("success", t.toastAddT, `${name} — NIK ${savedNik}`, {
+        label: t.toastAddView,
+        onClick: () => router.push(`${listHref}/${savedNik}`),
+      });
+      router.replace(returnTo ?? listHref);
     }
   }
 

@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  addEmployeeHref,
   apiFieldErrors,
   firstInvalidField,
+  safeReturnTo,
   validateFields,
   type FormValues,
 } from "@/lib/employees-form-rules";
@@ -175,5 +177,57 @@ describe("firstInvalidField", () => {
 
   test("no errors, no field", () => {
     expect(firstInvalidField({})).toBeNull();
+  });
+});
+
+describe("safeReturnTo", () => {
+  test.each([
+    ["/employees", "/employees"],
+    ["/employees?q=budi", "/employees?q=budi"],
+    [
+      "/employees?q=a%20b&departmentId=d1&status=aktif&page=3&pageSize=25",
+      "/employees?q=a%20b&departmentId=d1&status=aktif&page=3&pageSize=25",
+    ],
+    ["/employees?", "/employees"],
+    ["/employees#top", "/employees"],
+  ])("accepts %s", (raw, expected) => {
+    expect(safeReturnTo(raw)).toBe(expected);
+  });
+
+  test.each([
+    ["absolute URL", "https://evil.example/employees"],
+    ["protocol-relative", "//evil.example/employees"],
+    ["protocol-relative via backslash", "/\\evil.example"],
+    ["backslash after path", "/employees\\..\\x"],
+    ["javascript scheme", "javascript:alert(1)"],
+    ["foreign app path", "/roster"],
+    ["a sub-page of the register", "/employees/new"],
+    ["a path that only starts with the register's", "/employeesx"],
+    ["dot segments", "/employees/../roster"],
+    ["relative", "employees"],
+    ["control characters", "/employees?q=a\nb"],
+    ["empty", ""],
+    ["not a string", 42],
+    ["missing", undefined],
+    ["a repeated param (array)", ["/employees", "/roster"]],
+  ])("falls back to /employees for %s", (_label, raw) => {
+    expect(safeReturnTo(raw)).toBe("/employees");
+  });
+});
+
+describe("addEmployeeHref", () => {
+  test("carries the register's URL, encoded, as returnTo", () => {
+    const href = addEmployeeHref("/employees?q=a&page=2");
+    expect(href).toBe(
+      "/employees/new?returnTo=%2Femployees%3Fq%3Da%26page%3D2"
+    );
+    const returnTo = new URL(href, "http://x").searchParams.get("returnTo");
+    expect(safeReturnTo(returnTo)).toBe("/employees?q=a&page=2");
+  });
+
+  test("a bare register carries just its path", () => {
+    expect(addEmployeeHref("/employees")).toBe(
+      "/employees/new?returnTo=%2Femployees"
+    );
   });
 });

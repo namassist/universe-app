@@ -332,6 +332,7 @@ export const en: Dict = {
   efSaving: "Saving…",
   toastSaveT: "Changes saved",
   toastSaveD: "updated.",
+  toastAddView: "View",
   toastAddT: "Employee added",
   dirtyTitle: "Leave the form without saving?",
   dirtyBody: "Your changes have not been saved and will be lost.",

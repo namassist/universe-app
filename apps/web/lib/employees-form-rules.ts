@@ -130,3 +130,36 @@ export function apiFieldErrors(error: unknown): {
 export function firstInvalidField(errors: FieldErrors): FieldKey | null {
   return FIELD_ORDER.find((key) => errors[key] !== undefined) ?? null;
 }
+
+/** Where a saved add returns to when no valid address was carried. */
+export const REGISTER_PATH = "/employees";
+
+/**
+ * The register address an add may return to, or the register itself.
+ *
+ * `returnTo` arrives in the URL, so it is untrusted: only a same-origin path
+ * that is exactly `/employees`, with at most a query string, is accepted.
+ * Absolute and protocol-relative URLs, backslashes (browsers read `\` as `/`),
+ * control characters, dot segments and every other path fall back, as does
+ * anything that is not a single string. A fragment is dropped.
+ */
+export function safeReturnTo(raw: unknown): string {
+  if (typeof raw !== "string") return REGISTER_PATH;
+
+  if (/[\\\u0000-\u001f\u007f]/.test(raw)) return REGISTER_PATH;
+  if (!raw.startsWith(REGISTER_PATH)) return REGISTER_PATH;
+  const rest = raw.slice(REGISTER_PATH.length);
+  if (rest !== "" && rest[0] !== "?" && rest[0] !== "#") return REGISTER_PATH;
+  const url = new URL(raw, "http://register.invalid");
+  if (
+    url.origin !== "http://register.invalid" ||
+    url.pathname !== REGISTER_PATH
+  )
+    return REGISTER_PATH;
+  return `${REGISTER_PATH}${url.search === "?" ? "" : url.search}`;
+}
+
+/** The add page's address, carrying the register view the admin is leaving. */
+export function addEmployeeHref(registerUrl: string): string {
+  return `${REGISTER_PATH}/new?returnTo=${encodeURIComponent(registerUrl)}`;
+}

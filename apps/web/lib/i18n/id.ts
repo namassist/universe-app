@@ -329,6 +329,7 @@ export const id = {
   efSaving: "Menyimpan…",
   toastSaveT: "Perubahan disimpan",
   toastSaveD: "diperbarui.",
+  toastAddView: "Lihat",
   toastAddT: "Karyawan ditambahkan",
   dirtyTitle: "Tinggalkan form tanpa menyimpan?",
   dirtyBody: "Perubahan pada form belum disimpan dan akan hilang.",
