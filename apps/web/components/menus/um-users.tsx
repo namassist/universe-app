@@ -183,7 +183,14 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
     );
   }, [queryClient, state, page, pageCount, users.isPlaceholderData]);
 
-  const filterFields = React.useMemo(() => accountFilterFields(t), [t]);
+  const roleChoices = React.useMemo(
+    () => (roles.data ?? []).map((r) => ({ value: r.id, label: r.name })),
+    [roles.data]
+  );
+  const filterFields = React.useMemo(
+    () => accountFilterFields(t, { roles: roleChoices }),
+    [t, roleChoices]
+  );
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];
     return f

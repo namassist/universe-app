@@ -2750,8 +2750,7 @@ Stored as `employees.email` (nullable).
 ## Accounts — list standards
 
 The account list (User menu) follows the catalogues' and the unit register's
-list standards (ADR-0012, ADR-0013). Only the Status filter is shipped so far;
-the other account filters follow.
+list standards (ADR-0012, ADR-0013).
 
 **Paged by the server, state in the URL.** `GET /v1/users` answers
 `{ rows, total, page, pageSize }`, page sizes 5, 10 or 25 (10 by default), with
@@ -2768,8 +2767,21 @@ page. The first page arrives with the HTML.
 
 **Filters** are the shared pill builder, declared in contracts
 (`ACCOUNT_FILTER_SPEC`) and read by the browser, the prefetch and the API
-through one parser. **Status** is any of / none of Aktif and Nonaktif
-(`status=in.active`, `status=notin.inactive`).
+through one parser. Four fields, in this order:
+
+- **Role** (`role`, a set): has any of, has all of, has none of, over every
+  role the account holds, its default and its extras
+  (`role=all.<id>,<id>`). "Has none" (`empty`) is not offered, since every
+  account holds a default role.
+- **Status** (`status`): any of / none of Aktif and Nonaktif
+  (`status=in.active`, `status=notin.inactive`).
+- **Password** (`password`): any of / none of Harus ganti (`mustChange`, the
+  issued password is still in use) and Sudah diganti (`changed`).
+- **Role default** (`defaultRole`), under Lainnya: any of / none of the role the
+  account's login lands on. Only the default counts, never an extra role.
+
+The Role and Role default choices are every role by name, from the role
+selection list (`GET /v1/roles/options`). Different fields combine with AND.
 
 **Export** (`GET /v1/users/export`, `users:view`) writes the list's search and
 filters without paging as an .xlsx in exactly the import's columns and order:

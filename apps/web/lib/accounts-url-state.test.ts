@@ -45,6 +45,33 @@ describe("the account list's URL state", () => {
     });
   });
 
+  test("reads Role, Password and Role default, and builds the same query", () => {
+    const state = parse(
+      "role=all.r1,r2&password=in.mustChange&defaultRole=notin.r1"
+    );
+    expect(state.filters).toEqual({
+      role: { type: "set", operator: "all", values: ["r1", "r2"] },
+      password: { type: "choice", operator: "in", values: ["mustChange"] },
+      defaultRole: { type: "choice", operator: "notin", values: ["r1"] },
+    });
+    expect(toFilters(state)).toMatchObject({
+      role: "all.r1,r2",
+      password: "in.mustChange",
+      defaultRole: "notin.r1",
+    });
+    expect(toExportQuery(state)).toBe(
+      "role=all.r1%2Cr2&password=in.mustChange&defaultRole=notin.r1"
+    );
+    expect(
+      parseAccountState(new URLSearchParams(serializeAccountState(state)))
+    ).toEqual(state);
+  });
+
+  test("a malformed Role or Password reads as no filter", () => {
+    expect(parse("role=bogus&role=any.")).toEqual(DEFAULT_STATE);
+    expect(parse("defaultRole=empty&password=empty")).toEqual(DEFAULT_STATE);
+  });
+
   test("malformed, unknown and old parameters read as defaults", () => {
     expect(
       parse("status=bogus&page=0&pageSize=50&role=in.x&active=true&empty=1")
