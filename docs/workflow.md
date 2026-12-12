@@ -60,6 +60,8 @@ These override the skills' generic defaults.
    in the same change.
 7. **Commit** small, conventional messages scoped by area, as in the history:
    `feat(reports): …`, `fix(api): …`, `docs(web): …`.
+   No `Co-Authored-By` or `Claude-Session` trailer, whatever the agent harness
+   suggests: `.husky/commit-msg` refuses the commit.
 8. **Open the PR as the review surface.** Work merges into `development`
    through a PR. The branch is pushed and the PR opened as a draft as soon as
    it carries a commit, so CI runs on it; once `/code-review` is answered it is
