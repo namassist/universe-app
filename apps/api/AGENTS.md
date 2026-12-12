@@ -43,8 +43,8 @@ one that merges second regenerates its migration on top of the merged schema:
 3. `bun run db:generate`. drizzle-kit diffs `schema.ts` against the newest
    snapshot, now the integration branch's, so the new file holds the ticket's
    change alone, under the next number.
-4. `bun run openapi:check`; refresh the baseline only if the merge changed the
-   contract.
+4. `bun run openapi:check`; if the merge changed the contract, refresh the
+   baseline with `bun run openapi:dump --write`.
 5. Paste the comments and backfill into the new `.sql`; the generated DDL stays.
 
 A database that already ran the dropped migration keeps its change, and

@@ -66,7 +66,9 @@ These override the skills' generic defaults.
    through a PR. The branch is pushed and the PR opened as a draft as soon as
    it carries a commit, so CI runs on it; once `/code-review` is answered it is
    marked ready, and the user reviews it there before merging. The body lists
-   every ticket it finishes as `Closes #N`.
+   every ticket it finishes as `Closes #N`. A change to the shape of a route
+   the phone app calls is a contract change: say so in the PR, because the phone
+   breaks until its own repository follows.
 9. **Close the tickets after the merge.** Tickets stay open while their work
    sits on a branch. GitHub honours `Closes #N` only on the default branch
    (`main`), so after the PR merges into `development` each ticket is closed by
@@ -88,16 +90,13 @@ These override the skills' generic defaults.
 
 ## Worktrees and the database
 
-`bun run worktree:setup` gives a worktree its own test database
-(`universe_app_wt_<folder>_<hash>`) and its own Redis index (4-15), points the
-worktree's `apps/api/.env` at them, migrates the database to the branch's schema
-and seeds it. Run it again after merging a branch with new migrations: it
-migrates what is new. `bun run worktree:teardown` drops the database and empties
-the index. The main checkout keeps `universe_app_test`.
-
 **The dev database stays shared.** It is a copy of production, too large to
 clone per worktree, and a dev server of the main checkout is always connected to
-it. Tests are what ran in parallel and wrote fixtures and migrations, so tests
-get their own. In a worktree, never run `db:migrate` or `db:seed` without
-`NODE_ENV=test`: that is what points them at the worktree's own database. To see
-a migration in the browser, run the worktree's API with `NODE_ENV=test` too.
+it. Tests are what ran in parallel and wrote fixtures and migrations, so a
+worktree's tests get their own database and Redis index. In a worktree, run
+`db:migrate` and `db:seed` with `NODE_ENV=test`: that is what points them at
+that database. To see a migration in the browser, run the worktree's API with
+`NODE_ENV=test` too.
+
+How the database is made and removed: `scripts/worktree-setup.sh`,
+`scripts/worktree-teardown.sh` and the header of `apps/api/scripts/worktree-db.ts`.
