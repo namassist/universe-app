@@ -1,3 +1,5 @@
+import { INTEGRATION_ENDING_WINDOW_DAYS } from "@universe/contracts";
+
 import type { Dict } from "@/lib/i18n";
 
 /**
@@ -9,8 +11,8 @@ import type { Dict } from "@/lib/i18n";
  */
 
 const DAY_MS = 86_400_000;
-/** From here on the list warns, so there is time to extend before it stops. */
-const SOON_DAYS = 14;
+/* From `INTEGRATION_ENDING_WINDOW_DAYS` on the list warns, so there is time to
+   extend before it stops. The API's Status filter reads the same constant. */
 
 /** Days from `a` to `b`, both `YYYY-MM-DD`. UTC midnight on both sides, so
  *  no daylight-saving hour can make a day 23 or 25 hours long. */
@@ -36,7 +38,7 @@ export function validityState(
   if (!validUntil) return { kind: "never" };
   if (today > validUntil) return { kind: "expired" };
   const daysLeft = daysBetween(today, validUntil);
-  return daysLeft <= SOON_DAYS
+  return daysLeft <= INTEGRATION_ENDING_WINDOW_DAYS
     ? { kind: "soon", daysLeft }
     : { kind: "valid", daysLeft };
 }

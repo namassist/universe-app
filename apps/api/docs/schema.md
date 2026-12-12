@@ -24,7 +24,8 @@ by hand to a generated migration is in `docs/rules.md` #9.
 - `devices` — kiosk displays (all four kinds) with their own auth.
 - `integration_clients` — other services that read from Universe: name,
   sha256 of the token (never the token), its shown prefix, `scopes text[]`,
-  `allowed_ips text[]` (empty = any), creator, last use, `valid_from` /
+  `allowed_ips text[]` (empty = any), creator, `updated_at` (the list order's key: an admin's create, rotate, revoke or
+  date change stamps it, a service's reads never do), last use, `valid_from` /
   `valid_until` (site dates, inclusive; null end = never), and a revoke stamp instead of deletion. Rotating rewrites the hash
   and prefix in place. A live name is unique case-insensitively
   (`integration_clients_live_name_idx`, partial on `revoked_at is null`).
