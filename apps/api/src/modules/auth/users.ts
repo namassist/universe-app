@@ -67,13 +67,21 @@ const userColumns = {
   active: schema.users.active,
   mustChangePassword: schema.users.mustChangePassword,
   createdAt: schema.users.createdAt,
+  updatedAt: schema.users.updatedAt,
 };
 
 /** Postgres returns Date; the wire contract is an ISO string. */
-function toUser<T extends { createdAt: Date }>(
+function toUser<T extends { createdAt: Date; updatedAt: Date }>(
   row: T
-): Omit<T, "createdAt"> & { createdAt: string } {
-  return { ...row, createdAt: row.createdAt.toISOString() };
+): Omit<T, "createdAt" | "updatedAt"> & {
+  createdAt: string;
+  updatedAt: string;
+} {
+  return {
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
 }
 
 const baseQuery = (ex: typeof db | Transaction = db) =>
@@ -239,11 +247,15 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
       (
         await withRoles(
           // Active accounts first, the switched-off ones last, so the people
-          // an admin actually works with are on the first page; oldest first
-          // within each, as before.
+          // an admin actually works with are on the first page; within each
+          // the latest admin change, then the latest creation, name and id,
+          // so ties never reorder between reads.
           await baseQuery().orderBy(
             desc(schema.users.active),
-            asc(schema.users.createdAt)
+            desc(schema.users.updatedAt),
+            desc(schema.users.createdAt),
+            asc(schema.users.name),
+            asc(schema.users.id)
           )
         )
       ).map(toUser),
@@ -433,17 +445,25 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
               created++;
               continue;
             }
+            updated++;
+            // The preview names what each row would change; a row naming
+            // nothing is not a change, so it neither writes nor stamps.
+            if (!row.changes.length) continue;
             const account = existingByNik.get(row.nik)!;
             await tx
               .update(schema.users)
               // Password deliberately untouched: an update must not reset the
               // credential of someone already using the system.
-              .set({ name: row.nama, email: row.email, roleId: roleId! })
+              .set({
+                name: row.nama,
+                email: row.email,
+                roleId: roleId!,
+                updatedAt: sql`now()`,
+              })
               .where(eq(schema.users.id, account.id));
             // The file states the whole set, so the extras are replaced.
             await writeExtras(tx, account.id, extraIds);
             touched.push(account.id);
-            updated++;
           }
           if (adminBefore && !(await rolesAdminExists(tx)))
             throw lastRolesAdmin(
@@ -570,6 +590,7 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
               active: schema.users.active,
               mustChangePassword: schema.users.mustChangePassword,
               createdAt: schema.users.createdAt,
+              updatedAt: schema.users.updatedAt,
             });
           await writeExtras(
             tx,
@@ -687,14 +708,28 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
           if (isRoleSetFailure(set)) throw new Refusal(422, set);
 
           const adminBefore = await rolesAdminExists(tx);
+          // An admin's save stamps the account only when it changed
+          // something: the list's order says who was last worked on, and a
+          // save that sets what is stored is not work.
+          const name = body.name !== undefined ? body.name.trim() : null;
+          const wantedExtras = set.extras.map((r) => r.id);
+          const changed =
+            (name !== null && name !== current!.name) ||
+            email !== current!.email ||
+            nik !== current!.nik ||
+            set.defaultRole.id !== current!.roleId ||
+            (body.active !== undefined && body.active !== current!.active) ||
+            wantedExtras.length !== currentExtras.length ||
+            wantedExtras.some((id) => !currentExtras.some((r) => r.id === id));
           await tx
             .update(schema.users)
             .set({
               email,
               nik,
-              ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+              ...(name !== null ? { name } : {}),
               roleId: set.defaultRole.id,
               ...(body.active !== undefined ? { active: body.active } : {}),
+              ...(changed ? { updatedAt: sql`now()` } : {}),
             })
             .where(eq(schema.users.id, params.id));
           await writeExtras(
@@ -829,6 +864,7 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
           // Re-arms the gate: the account authenticates but is refused
           // everywhere else until it sets a new password.
           mustChangePassword: true,
+          updatedAt: sql`now()`,
         })
         .where(eq(schema.users.id, params.id));
       await invalidateUser(params.id);

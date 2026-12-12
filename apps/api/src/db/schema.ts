@@ -184,6 +184,15 @@ export const users = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /**
+     * When an admin last changed the account: create, an edit that changed
+     * something, switching off or on, a password reset, an import row that
+     * created or changed it. The list orders by it, newest first. Never the
+     * person's own doing (password change, login, switching role).
+     */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
     check(
@@ -338,6 +347,14 @@ export const integrationClients = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
     createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    /**
+     * When an admin last changed the client: create, token rotation, revoke
+     * (and edit). The list orders by it. A service's own reads
+     * (`last_used_at`) never stamp it.
+     */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),

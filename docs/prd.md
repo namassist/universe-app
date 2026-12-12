@@ -2620,8 +2620,22 @@ both carry. Now the account holds both, and **a session acts as exactly one**:
 - **Users screen:** the dialog ticks every role the person holds and, when
   there is more than one, picks the default. The list shows every role, the
   default highlighted. The CSV export writes them comma separated, the import's
-  format. The list (`GET /v1/users`, the phone's Akun list too) puts active
-  accounts first and switched-off ones last, oldest first within each.
+  format.
+- **The list's order** (`GET /v1/users`, the phone's Akun list too): switched-off
+  accounts last, then the most recently updated, the most recently created,
+  name, and id as the final tie-breaker. Accounts carry an `updated_at`,
+  backfilled from their creation time, so before anyone edits them the order is
+  by creation.
+  - **What counts as a change** (stamps `updated_at`): creating the account; an
+    admin's edit of the name, email, NIK, role set or default role, when the
+    save changes at least one of them (a save that sets the stored values does
+    not); switching it off or on; an admin's password reset; an import row that
+    creates or changes the account.
+  - **What does not:** the person's own password change, login and switching
+    the active role; any change to a role the account holds (its name, scope or
+    permissions); an import row the preview reports unchanged.
+  - **Set by the writers, not by a hook**, so none of the second kind can move
+    it by accident.
 - **Role selection list:** `GET /v1/roles/options` answers every role slim
   (`id`, `name`, `scope`), unbounded and ordered by name, to anyone holding
   `view` on either the `users` or the `roles` menu (403 with neither). The
@@ -3455,6 +3469,25 @@ is its own business; Universe provides the read.
   new token for the same client with new dates — shown once, `no-store` — and
   the old one stops on the next request, with name, scopes and addresses
   kept.
+- **The client list** follows the list standards (ADR-0012, ADR-0013): paged
+  by the server (`GET /v1/integration-clients` answers `{ rows, total, page,
+pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
+  and page in the URL, its first page in the HTML, footer "x–y of N".
+  - **Order:** revoked last, then most recently updated, most recently
+    created, name, id. A client carries an updated timestamp, backfilled from
+    its creation and stamped by create, **Ubah masa berlaku**, token rotation
+    and revoke (edit joins them when clients become editable). A service's
+    own reads (`last_used_at`) never stamp it, so the list is not reshuffled
+    by traffic.
+  - **Search** matches the client's name.
+  - **Status filter** (any of / none of): _Aktif_, _Segera habis_,
+    _Terjadwal_, _Kedaluwarsa_, _Dicabut_, judged against the site date
+    (`localDate`, WITA) in the query: revoked when revoked, whatever its
+    dates; otherwise _Terjadwal_ before `valid_from`, _Kedaluwarsa_ after
+    `valid_until`, _Segera habis_ when `valid_until` is at most
+    `INTEGRATION_ENDING_WINDOW_DAYS` (14) days away, the last day included,
+    and _Aktif_ otherwise. The list's badge reads the same constant, so the
+    filter and the badge never disagree.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`

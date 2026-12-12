@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Ban,
   CalendarClock,
@@ -14,14 +20,26 @@ import {
 } from "lucide-react";
 
 import {
+  draftRaw,
+  filterValueText,
+  INTEGRATION_PAGE_SIZES,
   INTEGRATION_SCOPE_ENDPOINTS,
   INTEGRATION_SCOPES,
+  parseFilter,
   type IntegrationScope,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
+import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
+import { integrationFilterFields } from "@/lib/integrations-filters";
+import {
+  integrationsQuery,
+  integrationsListState as list,
+  type IntegrationsPageSize,
+  type IntegrationsState,
+} from "@/lib/integrations-url-state";
 import {
   integrationClientsKey,
   integrationClientsQueryOptions,
@@ -38,15 +56,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
+import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
 import { Input } from "@/components/ui/input";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { Pagination } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
+import { SearchInput } from "@/components/ui/search-input";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -56,6 +70,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
 import {
@@ -67,6 +82,9 @@ import {
   type ValidityInput,
 } from "./integration-validity";
 import { ValidityFields } from "./integration-validity-fields";
+
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
 
 const stamp = (iso: string | null) =>
   iso
@@ -106,9 +124,121 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
   const queryClient = useQueryClient();
   const canW = mode === "manage";
 
-  const listQ = useQuery(integrationClientsQueryOptions());
-  const rows = listQ.data ?? [];
-  const live = rows.filter((r) => !r.revokedAt).length;
+  // The URL is the one source of truth for what the screen shows. It is read
+  // through the same parser the route's prefetch uses, so both build the same
+  // query key (ADR-0012).
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { page, pageSize } = state;
+
+  /* Written with the native `history.replaceState`, which Next syncs into
+     `useSearchParams` without a server round trip; `router.replace` would
+     re-run the route's prefetch on every change. `replace`, not `push`: Back
+     leaves the screen, and coming back lands on the URL that holds the view. */
+  const update = React.useCallback((next: IntegrationsState) => {
+    const qs = list.serialize(next);
+    // `null`, not `window.history.state`: Next's patched `replaceState` skips
+    // the sync into `useSearchParams` for a state carrying its own marker.
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  // The search box keeps what is typed; only the debounced value reaches the
+  // URL. `lastQ` tells our own write apart from Back or a link changing `q`.
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  // The previous page stays on screen while the next loads.
+  const listQ = useQuery({
+    ...integrationClientsQueryOptions(integrationsQuery(state)),
+    placeholderData: keepPreviousData,
+  });
+  const rows = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
+  const total = listQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  // A page past the end (a stale link, or a change that emptied the last page)
+  // lands on the new last page; until it does, the skeleton stands in for the
+  // empty state.
+  const pastEnd =
+    !!listQ.data && !listQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  // The next page is fetched ahead of the click that asks for it.
+  React.useEffect(() => {
+    if (listQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      integrationClientsQueryOptions(
+        integrationsQuery(list.withPage(state, page + 1))
+      )
+    );
+  }, [queryClient, state, page, pageCount, listQ.isPlaceholderData]);
+
+  const filterFields = React.useMemo(() => integrationFilterFields(t), [t]);
+  const filterItems = filterFields.flatMap((field): FilterItem[] => {
+    const f = state.filters[field.key];
+    return f
+      ? [
+          {
+            key: field.key,
+            operator: f.operator,
+            value: filterValueText(f),
+            text: pillText(field, f, Infinity),
+            parts: pillParts(field, f),
+          },
+        ]
+      : [];
+  });
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+  const narrowed = state.q !== "" || filterItems.length > 0;
+
+  function resetAll() {
+    lastQ.current = "";
+    setQInput("");
+    update(list.resetView(state));
+  }
 
   const [adding, setAdding] = React.useState(false);
   const [name, setName] = React.useState("");
@@ -338,11 +468,40 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.igListT}</ToolbarTitle>
-        </Toolbar>
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            const next =
+              field &&
+              parseFilter(field.type, draftRaw(draft.operator, draft.value));
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
+            <SearchInput
+              className="w-[280px] max-sm:w-full"
+              placeholder={t.igSearchPh}
+              aria-label={t.igSearchPh}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
+            />
+          }
+        />
 
-        {rows.length ? (
+        {listQ.isPending || pastEnd ? (
+          <TableSkeleton rows={8} />
+        ) : rows.length ? (
           <Table>
             <TableHeader>
               <tr>
@@ -466,15 +625,41 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
             icon={<Search className="text-(--color-primary-bright)" />}
             title={listQ.isError ? t.igLoadFail : t.noResTitle}
             body={
-              listQ.isError ? errorMessage(listQ.error, t.loginErr) : t.igEmptyB
+              listQ.isError
+                ? errorMessage(listQ.error, t.loginErr)
+                : narrowed
+                  ? t.mdEmptyB
+                  : t.igEmptyB
             }
-          />
+          >
+            {narrowed && !listQ.isError ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={resetAll}
+              >
+                {t.empResetF}
+              </Button>
+            ) : null}
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            <b>{live}</b> {t.igSumA} <b>{rows.length}</b> {t.igSumB}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.igClients}
           </FootSum>
+          <Pagination
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={INTEGRATION_PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(
+                list.withPageSize(state, Number(next) as IntegrationsPageSize)
+              )
+            }
+          />
         </PanelFoot>
       </Panel>
 

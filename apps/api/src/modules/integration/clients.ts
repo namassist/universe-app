@@ -11,15 +11,42 @@
  * and until when, and frees the name for the replacement.
  */
 
-import { and, desc, eq, isNull } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  ilike,
+  isNotNull,
+  isNull,
+  lt,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
-import { INTEGRATION_SCOPES } from "@universe/contracts";
+import {
+  INTEGRATION_DEFAULT_PAGE_SIZE,
+  INTEGRATION_ENDING_WINDOW_DAYS,
+  INTEGRATION_FILTER_SPEC,
+  INTEGRATION_SCOPES,
+  INTEGRATION_STATUSES,
+  isIntegrationStatus,
+  parseFilters,
+  type Filter,
+  type IntegrationStatus,
+} from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { db, isUniqueViolation, schema } from "../../db/index";
 import { mintToken, normalizeIp } from "./service";
 import { localDate } from "../muster/service";
+import { literalPattern } from "../../libs/like";
 import { ErrorSchema } from "../../libs/schemas";
 
 const ic = schema.integrationClients;
@@ -98,6 +125,83 @@ const CreatedSchema = t.Composite([
   }),
 ]);
 
+/** A page of clients, in the register's dialect (ADR-0012). */
+const ClientPageSchema = t.Object({
+  rows: t.Array(ClientSchema),
+  /** Everything matching the search and filters, not this page. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
+});
+
+/** `today` plus `days`, both `YYYY-MM-DD` on the site calendar. */
+function addDays(date: string, days: number): string {
+  const at = new Date(`${date}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + days);
+  return at.toISOString().slice(0, 10);
+}
+
+/**
+ * What each Status means as a where clause, judged against the site date.
+ * They partition the table: revoked when revoked; otherwise scheduled before
+ * the start, expired after the end, ending within the warning window of the
+ * end (the last day included), active otherwise.
+ */
+function statusClauses(today: string): Record<IntegrationStatus, SQL> {
+  const live = isNull(ic.revokedAt);
+  const started = lte(ic.validFrom, today);
+  const endingBy = addDays(today, INTEGRATION_ENDING_WINDOW_DAYS);
+  const notEnded = or(isNull(ic.validUntil), gte(ic.validUntil, today))!;
+  return {
+    revoked: isNotNull(ic.revokedAt),
+    scheduled: and(live, gt(ic.validFrom, today))!,
+    expired: and(live, started, lt(ic.validUntil, today))!,
+    ending: and(
+      live,
+      started,
+      gte(ic.validUntil, today),
+      lte(ic.validUntil, endingBy)
+    )!,
+    active: and(
+      live,
+      started,
+      notEnded,
+      or(isNull(ic.validUntil), gt(ic.validUntil, endingBy))!
+    )!,
+  };
+}
+
+/** The Status filter as a where clause; a malformed one is dropped. */
+function statusWhere(
+  filter: Filter | undefined,
+  today: string
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  const listed = filter.values.filter(isIntegrationStatus);
+  if (!listed.length) return undefined;
+  const keep = INTEGRATION_STATUSES.filter((status) =>
+    filter.operator === "in"
+      ? listed.includes(status)
+      : !listed.includes(status)
+  );
+  if (keep.length === INTEGRATION_STATUSES.length) return undefined;
+  if (!keep.length) return sql`false`;
+  const clauses = statusClauses(today);
+  return or(...keep.map((status) => clauses[status]));
+}
+
+/** What the list's search and filters mean: one where clause for page and count. */
+function clientWhere(query: { q?: string; status?: string }, today: string) {
+  const needle = query.q?.trim();
+  const filters = parseFilters(INTEGRATION_FILTER_SPEC, (name) =>
+    name === "status" ? query.status : undefined
+  );
+  return and(
+    statusWhere(filters.status, today),
+    needle ? ilike(ic.name, literalPattern(needle)) : undefined
+  );
+}
+
 function listed() {
   return db
     .select({
@@ -162,18 +266,51 @@ export const integrationClientRoutes = new Elysia({
 
   .get(
     "/",
-    async () => {
-      const rows = await listed().orderBy(desc(ic.createdAt));
-      return rows.map(toClient);
+    async ({ query }) => {
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? INTEGRATION_DEFAULT_PAGE_SIZE;
+      const where = clientWhere(query, localDate(new Date()));
+      const [rows, [totals]] = await Promise.all([
+        listed()
+          .where(where)
+          // Revoked last, then the latest change, the latest creation, name
+          // and id, so ties never reorder and pages never overlap.
+          .orderBy(
+            sql`${ic.revokedAt} is not null`,
+            desc(ic.updatedAt),
+            desc(ic.createdAt),
+            asc(ic.name),
+            asc(ic.id)
+          )
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db.select({ total: count() }).from(ic).where(where),
+      ]);
+      return {
+        rows: rows.map(toClient),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "integrations", mode: "view" },
+      query: t.Object({
+        q: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
       response: {
-        200: t.Array(ClientSchema),
+        200: ClientPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List integration clients (never their tokens)" },
+      detail: {
+        summary: "A page of integration clients (never their tokens)",
+        description:
+          "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. `q` searches the name; `status` is `operator.value` over active, ending, scheduled, expired, revoked (ADR-0013), judged against the site date. Order: revoked last, then most recently updated, created, name, id.",
+      },
     }
   )
 
@@ -212,6 +349,7 @@ export const integrationClientRoutes = new Elysia({
             validFrom,
             validUntil,
             createdBy: principal.id,
+            updatedAt: sql`now()`,
           })
           .returning({ id: ic.id });
         const client = await clientById(row!.id);
@@ -257,7 +395,11 @@ export const integrationClientRoutes = new Elysia({
 
       const [extended] = await db
         .update(ic)
-        .set({ validFrom: body.validFrom, validUntil: body.validUntil })
+        .set({
+          validFrom: body.validFrom,
+          validUntil: body.validUntil,
+          updatedAt: sql`now()`,
+        })
         .where(and(eq(ic.id, params.id), isNull(ic.revokedAt)))
         .returning({ id: ic.id });
       if (!extended) {
@@ -301,6 +443,7 @@ export const integrationClientRoutes = new Elysia({
           validFrom: body.validFrom,
           validUntil: body.validUntil,
           lastUsedAt: null,
+          updatedAt: sql`now()`,
         })
         .where(and(eq(ic.id, params.id), isNull(ic.revokedAt)))
         .returning({ id: ic.id });
@@ -336,7 +479,11 @@ export const integrationClientRoutes = new Elysia({
       // Conditional, so two admins revoking at once cannot both "succeed".
       const [revoked] = await db
         .update(ic)
-        .set({ revokedAt: new Date(), revokedBy: principal.id })
+        .set({
+          revokedAt: new Date(),
+          revokedBy: principal.id,
+          updatedAt: sql`now()`,
+        })
         .where(and(eq(ic.id, params.id), isNull(ic.revokedAt)))
         .returning({ id: ic.id });
       if (!revoked) {

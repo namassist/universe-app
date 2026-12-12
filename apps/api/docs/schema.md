@@ -14,7 +14,9 @@ by hand to a generated migration is in `docs/rules.md` #9.
   from the UM menus.
 - `users` — login accounts. Linked to an employee by **NIK** (string), not by
   FK id — see known-issues: renaming an employee's NIK orphans the account.
-  `role_id` is the account's **default** role.
+  `role_id` is the account's **default** role. `updated_at` is when an admin
+  last changed the account (not the person's own password change, login or
+  role switch); the list orders by it, inactive last. Stamped by the writers.
 - `user_roles` — the roles an account holds **beyond** its default
   (`user_id` cascade, `role_id` restrict; PK on the pair, index on `role_id`).
   An account's role set is `users.role_id` plus these rows; a session acts as
@@ -22,7 +24,8 @@ by hand to a generated migration is in `docs/rules.md` #9.
 - `devices` — kiosk displays (all four kinds) with their own auth.
 - `integration_clients` — other services that read from Universe: name,
   sha256 of the token (never the token), its shown prefix, `scopes text[]`,
-  `allowed_ips text[]` (empty = any), creator, last use, `valid_from` /
+  `allowed_ips text[]` (empty = any), creator, `updated_at` (the list order's key: an admin's create, rotate, revoke or
+  date change stamps it, a service's reads never do), last use, `valid_from` /
   `valid_until` (site dates, inclusive; null end = never), and a revoke stamp instead of deletion. Rotating rewrites the hash
   and prefix in place. A live name is unique case-insensitively
   (`integration_clients_live_name_idx`, partial on `revoked_at is null`).

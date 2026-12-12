@@ -15,6 +15,7 @@ export * from "./filters";
 export * from "./fleet";
 export * from "./fleet-import";
 export * from "./integration";
+export * from "./integration-filters";
 export * from "./master";
 export * from "./master-import";
 export * from "./notifications";

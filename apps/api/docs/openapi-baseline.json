@@ -22856,106 +22856,212 @@
     },
     "/v1/integration-clients/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. `q` searches the name; `status` is `operator.value` over active, ending, scheduled, expired, revoked (ADR-0013), judged against the site date. Order: revoked last, then most recently updated, created, name, id.",
         "operationId": "getV1Integration-clients",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "allowedIps": {
-                        "items": {
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
                           "type": "string"
                         },
-                        "type": "array"
-                      },
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "createdByName": {
-                        "type": "string"
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "lastUsedAt": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "revokedAt": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "revokedByName": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "scopes": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "tokenPrefix": {
-                        "type": "string"
-                      },
-                      "validFrom": {
-                        "type": "string"
-                      },
-                      "validUntil": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      }
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     },
-                    "required": [
-                      "id",
-                      "name",
-                      "tokenPrefix",
-                      "scopes",
-                      "allowedIps",
-                      "createdByName",
-                      "createdAt",
-                      "lastUsedAt",
-                      "validFrom",
-                      "validUntil",
-                      "revokedAt",
-                      "revokedByName"
-                    ],
-                    "type": "object"
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "allowedIps": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "createdByName": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "lastUsedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "revokedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "revokedByName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "scopes": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "tokenPrefix": {
+                            "type": "string"
+                          },
+                          "validFrom": {
+                            "type": "string"
+                          },
+                          "validUntil": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "tokenPrefix",
+                          "scopes",
+                          "allowedIps",
+                          "createdByName",
+                          "createdAt",
+                          "lastUsedAt",
+                          "validFrom",
+                          "validUntil",
+                          "revokedAt",
+                          "revokedByName"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -23006,7 +23112,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "List integration clients (never their tokens)",
+        "summary": "A page of integration clients (never their tokens)",
         "tags": [
           "integrations"
         ]
@@ -47885,6 +47991,9 @@
                           "self"
                         ],
                         "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -47898,7 +48007,8 @@
                       "roles",
                       "active",
                       "mustChangePassword",
-                      "createdAt"
+                      "createdAt",
+                      "updatedAt"
                     ],
                     "type": "object"
                   },
@@ -48164,6 +48274,9 @@
                         "self"
                       ],
                       "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -48177,7 +48290,8 @@
                     "roles",
                     "active",
                     "mustChangePassword",
-                    "createdAt"
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "type": "object"
                 }
@@ -49159,6 +49273,9 @@
                         "self"
                       ],
                       "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -49172,7 +49289,8 @@
                     "roles",
                     "active",
                     "mustChangePassword",
-                    "createdAt"
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "type": "object"
                 }
@@ -49505,6 +49623,9 @@
                         "self"
                       ],
                       "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -49518,7 +49639,8 @@
                     "roles",
                     "active",
                     "mustChangePassword",
-                    "createdAt"
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "type": "object"
                 }
