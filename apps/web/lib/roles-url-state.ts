@@ -10,7 +10,7 @@ import type { RoleListQuery } from "@/lib/queries/roles";
 
 export type { SearchParamsInput } from "@/lib/list-state";
 
-/** The role list's path; the return address of its future add and edit pages. */
+/** The role list's path; the return address of its add and edit form. */
 export const ROLE_LIST_PATH = "/roles";
 
 export type RolePageSize = (typeof ROLE_PAGE_SIZES)[number];
@@ -42,7 +42,7 @@ export const toFilters = (s: RoleListState): RoleListQuery =>
   list.toFilters(s) as RoleListQuery;
 
 /**
- * Where the add and edit pages return to: the list as it was left (its own
+ * Where the role form (add and edit) returns to: the list as it was left (its own
  * path with the query) or the bare list, through the shared safe-return
  * function.
  */

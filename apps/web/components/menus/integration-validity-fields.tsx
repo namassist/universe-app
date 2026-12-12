@@ -9,9 +9,9 @@ import type { ValidityInput } from "./integration-validity";
 
 /**
  * A token's dates — "Berlaku dari" / "Berlaku sampai" date pickers and a
- * "Tanpa batas" box — shared by the add page and the change-dates and rotate
- * dialogs of the Integrasi API menu. Both ends are inclusive site dates; the problem, if
- * any, is worked out by the caller (`validityProblem`) and shown here.
+ * "Tanpa batas" box — shared by the add and edit form and the rotate dialog
+ * of the Integrasi API menu. Both ends are inclusive site dates; the problem,
+ * if any, is worked out by the caller (`validityProblem`) and shown here.
  */
 function ValidityFields({
   idPrefix,

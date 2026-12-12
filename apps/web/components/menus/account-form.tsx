@@ -457,8 +457,7 @@ function AccountFields({
                   aria-label={t.umRoles}
                   className={cn(
                     "grid grid-cols-3 gap-x-6 gap-y-2 rounded-control border border-(--glass-1-border) bg-(--fill-subtle) p-3 outline-none max-xl:grid-cols-2 max-md:grid-cols-1",
-                    errors.roleIds !== undefined &&
-                      "border-(--color-danger) shadow-[0_0_0_3px_rgba(252,60,59,.18)]"
+                    errors.roleIds !== undefined && "border-(--color-danger)"
                   )}
                 >
                   {roles.map((r) => (
