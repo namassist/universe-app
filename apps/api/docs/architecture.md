@@ -266,6 +266,18 @@ app-wide handler shares, so a form with one control per list can place the
 refusal. The 422 of these two routes is `FieldRefusalSchema`: `issues` is
 present for a schema failure and absent for a route's own refusal.
 
+## #163 Wall list filters per kind
+
+`GET /v1/devices` reads its filters through `deviceFilterSpecOf(kind)`
+(`packages/contracts/src/device-filters.ts`), so a field the kind does not
+offer is never parsed: `subject`, `layout` and `cardLayout` exist for
+`kind=fleet` only. `connection` is the row's own `online` flag as a clause
+(`onlineNow()` in `muster/devices.ts`): active and `last_seen_at` newer than
+now minus `DEVICE_ONLINE_WINDOW_SECONDS`, cut off in the application so the
+filter and `toDevice` read one clock and one strict comparison. The clause is
+never null (a wall never seen is false), so `notin` keeps it. Choice and flag
+clauses go through `libs/filter-where.ts` like the other lists.
+
 ## Related docs
 
 - `schema.md` — database entities and relationships

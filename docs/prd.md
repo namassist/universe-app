@@ -2969,6 +2969,34 @@ its ID was now taken.
   one request before it opens, and saves in one request. Nothing is fetched
   after it opens.
 
+## #163 Remaining wall filters
+
+Part of spec #158. Both wall lists filter by Koneksi and, under Lainnya, by
+Suara; Display Fleet adds Subjek and Layout (columns of its table) and Tampilan
+kartu (under Lainnya). Every one offers "any of" and "none of", combines with
+the others by AND, and is used at most once, like Status.
+
+- **Koneksi** (`connection=in.online`, `in.offline`, `notin.online`...) is
+  computed by the API, in the query, with the same three-minute window as the
+  row's `online` flag and the badge: one constant
+  (`DEVICE_ONLINE_WINDOW_SECONDS`) serves both. A wall is online when it is
+  switched on and its last heartbeat is less than three minutes old, so a
+  heartbeat of exactly three minutes ago is offline, and a switched-off wall or
+  one never seen is offline however recent its last sign. The window is judged
+  at each request, so the list's 30-second refresh drops a TV that went dark
+  from an Online result on its own.
+- **Suara** (`sound=in.yes`, `in.no`): whether the wall plays the timeline's
+  sounds (Ya / Tidak).
+- **Subjek** (`subject=in.fleet`, `in.unit`: Formasi / Unit), **Layout**
+  (`layout=in.slideshow`, `monitor-2`, `monitor-4`) and **Tampilan kartu**
+  (`cardLayout=in.overlay`, `identity`) are Display Fleet's own. They are
+  declared per kind (`DEVICE_FILTER_FIELDS_OF_KIND`): sent with `kind=att`
+  they fall back to absent, in the API and in the URL state, like any unknown
+  parameter, so a hand-written Attendance link cannot narrow by them.
+- The menu lists the table's columns first (Status, Koneksi, and on Fleet
+  Subjek and Layout) and then Lainnya (Suara, and on Fleet Tampilan kartu).
+  A malformed value, or an operator the field does not take, is ignored.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV

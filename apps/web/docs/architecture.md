@@ -308,6 +308,18 @@ per-wall running-text queries and the `run-texts` calls are gone. The detail
 has its own query root (`["device", id]`), dropped after a save, so the list's
 keys never match it.
 
+## #163 Display walls: filters per kind
+
+`wallListStateOf(kind)` (`lib/walls-url-state.ts`) builds the list state from
+`deviceFilterSpecOf(kind)`, so Display Attendance's URL state reads Status,
+Koneksi and Suara and drops Subjek, Layout and Tampilan kartu, and
+`wallsQuery(kind, state)` never sends a field the kind does not offer; the
+route's prefetch and the screen therefore meet at one key per kind.
+`wallFilterFields(t, kind)` (`lib/walls-filters.ts`) declares the menu from
+`DEVICE_FILTER_FIELDS_OF_KIND`: columns first (Status, Koneksi, Subjek,
+Layout), then Lainnya (Suara, Tampilan kartu). All are choices with any of /
+none of.
+
 ## Related docs
 
 - `schema.md` — the data shapes web consumes and where they come from
