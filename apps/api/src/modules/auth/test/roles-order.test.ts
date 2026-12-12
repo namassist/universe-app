@@ -72,10 +72,10 @@ async function makeUser(roleId: string, extra: string[] = []) {
 
 /** This test's own roles, in the order the list returns them. */
 async function order() {
-  const rows = (await (await send("GET", "/roles")).json()) as {
-    id: string;
-  }[];
-  return rows.map((r) => r.id).filter((id) => made.roles.includes(id));
+  const page = (await (
+    await send("GET", `/roles?q=${encodeURIComponent(tag)}&pageSize=100`)
+  ).json()) as { rows: { id: string }[] };
+  return page.rows.map((r) => r.id).filter((id) => made.roles.includes(id));
 }
 
 const stampOf = async (id: string) =>

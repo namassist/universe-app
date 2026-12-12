@@ -683,7 +683,7 @@ export const en: Dict = {
   umUsersT: "Users",
   umRolesT: "Roles",
   umSearchPh: "Search email / name / NIK…",
-  umRoleSearchPh: "Search roles…",
+  umRoleSearchPh: "Search name or description…",
   umUserListT: "User list",
   umRoleListT: "Role list",
   umToastImp: "Import processed",
@@ -1557,6 +1557,10 @@ export const en: Dict = {
   umImpBlocked: "Fix the failing rows before importing.",
   umRoleScopeNote:
     "The dept and self scopes require the account to carry a NIK.",
+  umRoleScopeF: "Scope",
+  umRoleInUseF: "In use",
+  umRoleInUseYes: "Yes",
+  umRoleInUseNo: "No",
 
   /* --- display devices: identity, pairing, heartbeat --- */
   dspId: "Device ID",
@@ -2066,7 +2070,7 @@ export const en: Dict = {
   igSub:
     "Tokens for other services on the site network that read data from Universe",
   igAdd: "Add Client",
-  igListT: "Registered Clients",
+  igClients: "clients",
   igAccess: "Access",
   igIps: "Allowed IPs",
   igCreated: "Created",
@@ -2086,8 +2090,9 @@ export const en: Dict = {
   igRevoke: "Revoke token",
   igLoadFail: "Could not load clients",
   igEmptyB: "No service has been given a token yet.",
-  igSumA: "active tokens out of",
-  igSumB: "clients",
+  igStEnding: "Ending soon",
+  igStScheduled: "Scheduled",
+  igSearchPh: "Search client name…",
   igName: "Service name",
   igNamePh: "e.g. HRIS Site",
   igIpsField: "Allowed IPs",

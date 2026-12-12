@@ -2681,6 +2681,39 @@ searched, filtered and paged without the matrix losing a column.
   (the matrix's column order, unchanged). It ignores any query. The matrix
   panel reads only this; the list above it reads `GET /v1/roles`.
 
+### Role list standards — shipped
+
+The Role screen follows the list standards of the employee register and the
+catalogues (ADR-0012, ADR-0013); its add and edit stay a dialog for now.
+
+- **Paged by the server, state in the URL.** The first page arrives with the
+  HTML, together with the RBAC matrix. The URL holds the search (`q`), the
+  filters, `page` and `pageSize` (5, 10 or 25; 10 by default); values at their
+  defaults are not written. A malformed or unknown parameter reads as its
+  default, a change of search or filter returns to page 1, and a page past the
+  last clamps to the last page, so deleting the last role of the last page does
+  not strand the admin on an empty page. Back and a refresh return to the same
+  view.
+- **`GET /v1/roles`** (`roles:view`) answers `{ rows, total, page, pageSize }`,
+  with no unbounded mode; a page past the end answers no rows and the true
+  total. Rows keep their shape: permissions, user count, locked. The footer
+  reads "x–y dari N role".
+- **Search** is a case-insensitive substring of the name or the description.
+- **Filters** are the shared pills, each at most once, combined with AND:
+  **Lingkup** (any of / none of Lintas divisi, Divisi sendiri, Diri sendiri;
+  `scope=in.dept`) and **Dipakai** (Ya / Tidak, `inUse=in.yes`). Dipakai counts
+  an account that holds the role as its default and one that holds it as an
+  extra, so Tidak finds the roles that can be deleted.
+- **The matrix ignores the list's view.** It shows every role whatever the
+  search, filters and page above it.
+- **Export** (`GET /v1/roles/export`, `roles:view`) downloads an .xlsx of the
+  roles the search and filters match, without paging, in the list's order, with
+  the columns `role`, `deskripsi`, `lingkup` and one column per menu holding
+  `none`, `view` or `manage`. The CSV export is gone.
+- **Layout.** Tambah role in the page title; Export at the right end of the
+  search row. Hapus stays a row action with its confirmation, still refused for
+  a locked role or one that is held.
+
 ### The account form suggests from the employee register — shipped
 
 **An admin creating an account for someone already in the register picks them
@@ -3477,6 +3510,25 @@ is its own business; Universe provides the read.
   new token for the same client with new dates — shown once, `no-store` — and
   the old one stops on the next request, with name, scopes and addresses
   kept.
+- **The client list** follows the list standards (ADR-0012, ADR-0013): paged
+  by the server (`GET /v1/integration-clients` answers `{ rows, total, page,
+pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
+  and page in the URL, its first page in the HTML, footer "x–y of N".
+  - **Order:** revoked last, then most recently updated, most recently
+    created, name, id. A client carries an updated timestamp, backfilled from
+    its creation and stamped by create, **Ubah masa berlaku**, token rotation
+    and revoke (edit joins them when clients become editable). A service's
+    own reads (`last_used_at`) never stamp it, so the list is not reshuffled
+    by traffic.
+  - **Search** matches the client's name.
+  - **Status filter** (any of / none of): _Aktif_, _Segera habis_,
+    _Terjadwal_, _Kedaluwarsa_, _Dicabut_, judged against the site date
+    (`localDate`, WITA) in the query: revoked when revoked, whatever its
+    dates; otherwise _Terjadwal_ before `valid_from`, _Kedaluwarsa_ after
+    `valid_until`, _Segera habis_ when `valid_until` is at most
+    `INTEGRATION_ENDING_WINDOW_DAYS` (14) days away, the last day included,
+    and _Aktif_ otherwise. The list's badge reads the same constant, so the
+    filter and the badge never disagree.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`

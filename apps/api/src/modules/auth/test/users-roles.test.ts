@@ -263,11 +263,10 @@ describe("a role held only as an extra", () => {
     const lone = await role("Lone", "all");
     await create({ roleId: roleA, roleIds: [roleA, lone] });
 
-    const roles = (await (await send("GET", "/roles")).json()) as {
-      id: string;
-      userCount: number;
-    }[];
-    expect(roles.find((r) => r.id === lone)!.userCount).toBe(1);
+    const page = (await (
+      await send("GET", `/roles?q=${encodeURIComponent(`${tag} Lone`)}`)
+    ).json()) as { rows: { id: string; userCount: number }[] };
+    expect(page.rows.find((r) => r.id === lone)!.userCount).toBe(1);
 
     const del = await send("DELETE", `/roles/${lone}`);
     expect(del.status).toBe(409);
