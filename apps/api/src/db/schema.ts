@@ -297,6 +297,15 @@ export const devices = pgTable("devices", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  /**
+   * The last time an admin changed this wall — the key of the list order.
+   * Stamped by the routes, never by `$onUpdate`: the heartbeat writes
+   * `last_seen_at` on this same row, and a TV's own activity must not move
+   * its wall (#160).
+   */
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 /**
