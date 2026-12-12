@@ -2,13 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import { PAGE_SIZES, type Filter } from "@universe/contracts";
 
-import {
-  wallListState as list,
-  WALL_LIST_PATH,
-  wallsQuery,
-} from "./walls-url-state";
+import { WALL_LIST_PATH, wallListStateOf, wallsQuery } from "./walls-url-state";
 
+// Display Fleet offers every field; Display Attendance a part of them.
+const list = wallListStateOf("fleet");
+const att = wallListStateOf("att");
 const parse = (query: string) => list.parse(new URLSearchParams(query));
+const parseAtt = (query: string) => att.parse(new URLSearchParams(query));
 
 describe("the wall lists' URL state", () => {
   test("a bare URL is the default view, and writes back as a bare path", () => {
@@ -29,9 +29,45 @@ describe("the wall lists' URL state", () => {
 
   test("malformed and unknown values read as defaults", () => {
     expect(
-      parse("status=bogus&page=0&pageSize=50&color=red&layout=in.monitor-2")
+      parse("status=bogus&page=0&pageSize=50&color=red&layout=bogus&sound=in.")
     ).toEqual(parse(""));
     expect(parse("status=in.&page=abc").filters).toEqual({});
+  });
+
+  test("reads Koneksi, Suara, Subjek, Layout and Tampilan kartu on Display Fleet", () => {
+    const state = parse(
+      "connection=in.online&sound=notin.yes&subject=in.unit&layout=in.monitor-2,monitor-4&cardLayout=in.identity"
+    );
+    expect(state.filters).toEqual({
+      connection: { type: "choice", operator: "in", values: ["online"] },
+      sound: { type: "choice", operator: "notin", values: ["yes"] },
+      subject: { type: "choice", operator: "in", values: ["unit"] },
+      layout: {
+        type: "choice",
+        operator: "in",
+        values: ["monitor-2", "monitor-4"],
+      },
+      cardLayout: { type: "choice", operator: "in", values: ["identity"] },
+    });
+    // And writes them back in the spec's order, which is the menu's.
+    expect(list.serialize(state)).toBe(
+      "connection=in.online&subject=in.unit&layout=in.monitor-2%2Cmonitor-4&sound=notin.yes&cardLayout=in.identity"
+    );
+  });
+
+  test("Display Attendance reads Status, Koneksi and Suara, and drops the fleet-only fields", () => {
+    const state = parseAtt(
+      "status=in.active&connection=in.offline&sound=in.yes&subject=in.unit&layout=in.monitor-2&cardLayout=in.identity"
+    );
+    expect(Object.keys(state.filters)).toEqual([
+      "status",
+      "connection",
+      "sound",
+    ]);
+    expect(att.serialize(state)).toBe(
+      "status=in.active&connection=in.offline&sound=in.yes"
+    );
+    expect(parseAtt("layout=in.monitor-2")).toEqual(parseAtt(""));
   });
 
   test("the sizes offered are 5, 10 and 25, and 10 is the default", () => {
@@ -97,6 +133,21 @@ describe("the wall lists' URL state", () => {
     expect(list.clampPage(parse("page=9"), 0).page).toBe(1);
     expect(list.isPastEnd(parse("page=9"), 12)).toBe(true);
     expect(list.isPastEnd(parse("page=2"), 12)).toBe(false);
+  });
+
+  test("the query sent drops a fleet-only filter on Display Attendance", () => {
+    const fleetState = parse("layout=in.monitor-2&sound=in.yes");
+    expect(wallsQuery("fleet", fleetState)).toMatchObject({
+      layout: "in.monitor-2",
+      sound: "in.yes",
+    });
+    const sent = wallsQuery("att", fleetState);
+    expect(sent).toEqual({
+      kind: "att",
+      sound: "in.yes",
+      page: 1,
+      pageSize: 10,
+    });
   });
 
   test("the query sent names its kind and is the one prefetch and screen share", () => {

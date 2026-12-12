@@ -10,7 +10,14 @@
  *   bun --env-file=.env test src/modules/muster/test/devices.test.ts
  */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
@@ -134,6 +141,35 @@ async function listAll(kind = "fleet", cookie = admin.cookie, query = "") {
     rows.push(...body.rows);
     if (!body.rows.length || rows.length >= body.total) return rows;
   }
+}
+
+/** A signed-in user holding exactly these display grants. */
+async function holder(grants: Record<string, "view" | "manage">) {
+  const [role] = await db
+    .insert(schema.roles)
+    .values({ slug: `zz-disp-${uid()}`, name: tag, scope: "all" })
+    .returning({ id: schema.roles.id });
+  made.roles.push(role!.id);
+  await db.insert(schema.rolePermissions).values(
+    Object.entries(grants).map(([menuSlug, mode]) => ({
+      roleId: role!.id,
+      menuSlug,
+      mode,
+    }))
+  );
+  const [user] = await db
+    .insert(schema.users)
+    .values({
+      email: `zz-${uid()}@uji.local`,
+      name: tag,
+      passwordHash: "x",
+      roleId: role!.id,
+      mustChangePassword: false,
+    })
+    .returning({ id: schema.users.id });
+  made.users.push(user!.id);
+  const session = await createSession("user", user!.id, "cookie");
+  return { cookie: `${SESSION_COOKIE}=${session.id}` };
 }
 
 /** A device id nothing else in the dev database will collide with. */
@@ -1518,6 +1554,250 @@ describe("the paged wall list", () => {
   });
 });
 
+describe("the other wall filters", () => {
+  const filterTag = `${tag} filtros`;
+  const mine: Record<string, string> = {};
+  let now = Date.now();
+  type Row = { id: string; online: boolean; active: boolean };
+  type Page = { rows: Row[]; total: number };
+
+  const pageOf = async (query: string, cookie = admin.cookie) => {
+    const res = await send("GET", `/devices?${query}`, cookie);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Page;
+  };
+  const q = (extra = "", kind = "fleet") =>
+    `kind=${kind}&q=${encodeURIComponent(filterTag)}&pageSize=25${extra}`;
+  /** The fixture walls a query returns, by their letters. */
+  const lettersOf = (page: Page) =>
+    Object.entries(mine)
+      .filter(([, id]) => page.rows.some((r) => r.id === id))
+      .map(([letter]) => letter)
+      .sort()
+      .join("");
+  const letters = async (extra: string) => lettersOf(await pageOf(q(extra)));
+
+  async function place(letter: string, values: Record<string, unknown>) {
+    const id = newId();
+    mine[letter] = id;
+    await db.insert(schema.devices).values({
+      id,
+      name: `${filterTag} ${letter}`,
+      kind: "fleet",
+      ...values,
+    });
+  }
+  const ago = (seconds: number) => new Date(now - seconds * 1000);
+
+  beforeAll(async () => {
+    now = Date.now();
+    // A: online, sound, slideshow, overlay.
+    await place("A", { lastSeenAt: ago(60), sound: true });
+    // B: seen five minutes ago: offline. Monitor 2, identity.
+    await place("B", {
+      lastSeenAt: ago(300),
+      layout: "monitor-2",
+      cardLayout: "identity",
+    });
+    // C: never seen. Monitor 4, sound.
+    await place("C", { layout: "monitor-4", sound: true });
+    // D: switched off, however fresh its heartbeat: the badge says offline.
+    await place("D", { active: false, lastSeenAt: ago(10) });
+    // E: a unit wall, just inside the window.
+    await place("E", { subject: "unit", lastSeenAt: ago(179) });
+    // F: just outside it.
+    await place("F", { lastSeenAt: ago(181), cardLayout: "identity" });
+  });
+
+  describe("Koneksi", () => {
+    test("in online: the walls the badge calls online", async () => {
+      expect(await letters("&connection=in.online")).toBe("AE");
+    });
+
+    test("in offline: never seen, long unseen, and switched off", async () => {
+      expect(await letters("&connection=in.offline")).toBe("BCDF");
+    });
+
+    test("notin is the other value, and both or neither narrow as expected", async () => {
+      expect(await letters("&connection=notin.online")).toBe("BCDF");
+      expect(await letters("&connection=notin.offline")).toBe("AE");
+      expect(await letters("&connection=in.online,offline")).toBe("ABCDEF");
+      expect(await letters("&connection=notin.online,offline")).toBe("");
+    });
+
+    test("agrees with the row's own online flag, on every row", async () => {
+      const online = await pageOf(q("&connection=in.online"));
+      expect(online.rows.every((r) => r.online)).toBe(true);
+      const offline = await pageOf(q("&connection=in.offline"));
+      expect(offline.rows.every((r) => !r.online)).toBe(true);
+    });
+
+    test("is judged at each request: a wall that goes quiet leaves Online", async () => {
+      const id = mine.A!;
+      expect(await letters("&connection=in.online")).toContain("A");
+      await db
+        .update(schema.devices)
+        .set({ lastSeenAt: ago(600) })
+        .where(eq(schema.devices.id, id));
+      expect(await letters("&connection=in.online")).not.toContain("A");
+      await db
+        .update(schema.devices)
+        .set({ lastSeenAt: ago(60) })
+        .where(eq(schema.devices.id, id));
+    });
+
+    test("the boundary is the badge's: under three minutes is online, three minutes is not", async () => {
+      const at = new Date();
+      setSystemTime(at);
+      try {
+        const edge = at.getTime() - 3 * 60 * 1000;
+        await place("G", { lastSeenAt: new Date(edge + 1) });
+        await place("H", { lastSeenAt: new Date(edge) });
+        const online = await pageOf(q("&connection=in.online"));
+        const offline = await pageOf(q("&connection=in.offline"));
+        expect(online.rows.some((r) => r.id === mine.G)).toBe(true);
+        expect(online.rows.some((r) => r.id === mine.H)).toBe(false);
+        expect(offline.rows.some((r) => r.id === mine.H)).toBe(true);
+        expect(offline.rows.some((r) => r.id === mine.G)).toBe(false);
+        // The rows say the same of themselves.
+        const all = await pageOf(q());
+        expect(all.rows.find((r) => r.id === mine.G)!.online).toBe(true);
+        expect(all.rows.find((r) => r.id === mine.H)!.online).toBe(false);
+      } finally {
+        setSystemTime();
+        await db
+          .delete(schema.devices)
+          .where(inArray(schema.devices.id, [mine.G!, mine.H!]));
+        delete mine.G;
+        delete mine.H;
+      }
+    });
+  });
+
+  describe("Suara", () => {
+    test("in yes / in no", async () => {
+      expect(await letters("&sound=in.yes")).toBe("AC");
+      expect(await letters("&sound=in.no")).toBe("BDEF");
+    });
+
+    test("notin is the other value", async () => {
+      expect(await letters("&sound=notin.yes")).toBe("BDEF");
+      expect(await letters("&sound=notin.no")).toBe("AC");
+      expect(await letters("&sound=in.yes,no")).toBe("ABCDEF");
+      expect(await letters("&sound=notin.yes,no")).toBe("");
+    });
+  });
+
+  describe("Subjek", () => {
+    test("in fleet (Formasi) / in unit", async () => {
+      expect(await letters("&subject=in.fleet")).toBe("ABCDF");
+      expect(await letters("&subject=in.unit")).toBe("E");
+    });
+
+    test("notin is the other value", async () => {
+      expect(await letters("&subject=notin.unit")).toBe("ABCDF");
+      expect(await letters("&subject=notin.fleet")).toBe("E");
+    });
+  });
+
+  describe("Layout", () => {
+    test("in: any of the listed layouts", async () => {
+      expect(await letters("&layout=in.monitor-2")).toBe("B");
+      expect(await letters("&layout=in.monitor-2,monitor-4")).toBe("BC");
+      expect(await letters("&layout=in.slideshow")).toBe("ADEF");
+    });
+
+    test("notin: none of the listed layouts", async () => {
+      expect(await letters("&layout=notin.slideshow")).toBe("BC");
+      expect(await letters("&layout=notin.monitor-2,monitor-4")).toBe("ADEF");
+    });
+  });
+
+  describe("Tampilan kartu", () => {
+    test("in overlay / in identity", async () => {
+      expect(await letters("&cardLayout=in.identity")).toBe("BF");
+      expect(await letters("&cardLayout=in.overlay")).toBe("ACDE");
+    });
+
+    test("notin is the other value", async () => {
+      expect(await letters("&cardLayout=notin.identity")).toBe("ACDE");
+      expect(await letters("&cardLayout=notin.overlay")).toBe("BF");
+    });
+  });
+
+  test("filters on different fields combine with AND, and the total counts the result", async () => {
+    const both = await pageOf(
+      q("&connection=in.online&sound=in.yes&layout=in.slideshow")
+    );
+    expect(lettersOf(both)).toBe("A");
+    expect(both.total).toBe(1);
+    const status = await pageOf(q("&status=in.active&connection=in.offline"));
+    expect(lettersOf(status)).toBe("BCF");
+  });
+
+  test("a malformed value, or an operator the field does not take, is ignored", async () => {
+    for (const bad of [
+      "connection=bogus",
+      "connection=in.bogus",
+      "connection=empty",
+      "sound=in.",
+      "sound=in.maybe",
+      "subject=between.1,2",
+      "layout=in.monitor-9",
+      "cardLayout=notempty",
+    ])
+      expect(await letters(`&${bad}`)).toBe("ABCDEF");
+  });
+
+  describe("on Display Attendance", () => {
+    let attOnly: { cookie: string };
+    const attMine: string[] = [];
+
+    beforeAll(async () => {
+      attOnly = await holder({ "display-attendance": "manage" });
+      const rows = [
+        { n: "on", seen: ago(30), sound: true },
+        { n: "off", seen: null, sound: false },
+      ];
+      for (const r of rows) {
+        const id = newId();
+        attMine.push(id);
+        await db.insert(schema.devices).values({
+          id,
+          name: `${filterTag} absen ${r.n}`,
+          kind: "att",
+          lastSeenAt: r.seen,
+          sound: r.sound,
+        });
+      }
+    });
+
+    const attQuery = (extra: string) =>
+      `kind=att&q=${encodeURIComponent(`${filterTag} absen`)}${extra}`;
+    const names = async (extra: string) =>
+      (await pageOf(attQuery(extra), attOnly.cookie)).rows
+        .map((r) => r.id)
+        .sort();
+
+    test("Koneksi and Suara filter the attendance walls", async () => {
+      const [on, off] = attMine as [string, string];
+      expect(await names("&connection=in.online")).toEqual([on]);
+      expect(await names("&connection=in.offline")).toEqual([off]);
+      expect(await names("&sound=in.yes")).toEqual([on]);
+      expect(await names("&sound=notin.yes")).toEqual([off]);
+    });
+
+    test("Subjek, Layout and Tampilan kartu are fleet-only: sent here, they are ignored", async () => {
+      const every = [...attMine].sort();
+      expect(await names("")).toEqual(every);
+      expect(await names("&subject=in.unit")).toEqual(every);
+      expect(await names("&layout=in.monitor-4")).toEqual(every);
+      expect(await names("&cardLayout=in.identity")).toEqual(every);
+      expect(await names("&layout=notin.slideshow")).toEqual(every);
+    });
+  });
+});
+
 /*
  * Each kind's list is governed by the grant on its own menu: a role holding
  * only Display Attendance never reads, lists or learns the IDs of the fleet
@@ -1528,34 +1808,6 @@ describe("the wall list and next-ID per kind's grant", () => {
   let fleetOnly: { cookie: string };
   let fleetView: { cookie: string };
   let attWall = "";
-
-  async function holder(grants: Record<string, "view" | "manage">) {
-    const [role] = await db
-      .insert(schema.roles)
-      .values({ slug: `zz-disp-${uid()}`, name: tag, scope: "all" })
-      .returning({ id: schema.roles.id });
-    made.roles.push(role!.id);
-    await db.insert(schema.rolePermissions).values(
-      Object.entries(grants).map(([menuSlug, mode]) => ({
-        roleId: role!.id,
-        menuSlug,
-        mode,
-      }))
-    );
-    const [user] = await db
-      .insert(schema.users)
-      .values({
-        email: `zz-${uid()}@uji.local`,
-        name: tag,
-        passwordHash: "x",
-        roleId: role!.id,
-        mustChangePassword: false,
-      })
-      .returning({ id: schema.users.id });
-    made.users.push(user!.id);
-    const session = await createSession("user", user!.id, "cookie");
-    return { cookie: `${SESSION_COOKIE}=${session.id}` };
-  }
 
   beforeAll(async () => {
     attOnly = await holder({ "display-attendance": "manage" });

@@ -4,6 +4,7 @@ import {
   count,
   desc,
   eq,
+  gt,
   ilike,
   inArray,
   isNotNull,
@@ -16,10 +17,16 @@ import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
   BUILT_IN_FLEET_DEVICE_IDS,
+  CARD_LAYOUTS,
   DEFAULT_PAGE_SIZE,
-  DEVICE_FILTER_SPEC,
   DEVICE_ID_PREFIX,
+  DEVICE_ONLINE_WINDOW_SECONDS,
+  deviceFilterSpecOf,
+  DISPLAY_LAYOUTS,
   DISPLAY_ROUTE_OF_KIND,
+  DISPLAY_SUBJECTS,
+  isDeviceConnection,
+  isDeviceSound,
   isDeviceStatus,
   parseFilters,
   SPARE_DEVICE_ID,
@@ -58,7 +65,7 @@ import { redis } from "../../libs/redis";
 import { nextDeviceId } from "./device-id";
 import { nextSoundCue } from "./sound-cue";
 import { literalExact, literalPattern } from "../../libs/like";
-import { flagWhere } from "../../libs/filter-where";
+import { choiceWhere, flagWhere } from "../../libs/filter-where";
 import { pageOf } from "../../libs/page";
 import {
   CardLayoutSchema,
@@ -81,9 +88,6 @@ import {
  * thread is dead by the time anyone else reads it.
  */
 const PAIRING_TTL_SECONDS = 15 * 60;
-
-/** A device seen within this window counts as online. */
-const ONLINE_WINDOW_SECONDS = 3 * 60;
 
 const pairingKey = (token: string) => `pairing:${token}`;
 
@@ -169,7 +173,7 @@ function toDevice(
   const online =
     row.active &&
     row.lastSeenAt !== null &&
-    Date.now() - row.lastSeenAt.getTime() < ONLINE_WINDOW_SECONDS * 1000;
+    Date.now() - row.lastSeenAt.getTime() < DEVICE_ONLINE_WINDOW_SECONDS * 1000;
   return {
     id: row.id,
     name: row.name,
@@ -454,20 +458,47 @@ async function writeUnitPicks(
 const DevicePageSchema = pageOf(DeviceSchema);
 
 /**
+ * The row's `online` flag as a clause: switched on and heard from inside the
+ * window. The cutoff is read from the clock at each request, and the test is
+ * strict, exactly as `toDevice` reads it, so the filter and the badge agree
+ * down to the boundary.
+ */
+const onlineNow = (): SQL => {
+  const cutoff = new Date(Date.now() - DEVICE_ONLINE_WINDOW_SECONDS * 1000);
+  // Never null: a wall with no heartbeat is false, so `not` of it is true.
+  return sql`(${and(
+    eq(schema.devices.active, true),
+    isNotNull(schema.devices.lastSeenAt),
+    gt(schema.devices.lastSeenAt, cutoff)
+  )})`;
+};
+
+/**
  * What narrows the wall list: its kind, the search on name and ID, and the
- * Status filter, one clause for the page and for the count. A wall's kind is
- * never a filter the admin chooses, so it is always part of the clause.
+ * filters, one clause for the page and for the count. A wall's kind is never a
+ * filter the admin chooses, so it is always part of the clause. A kind reads
+ * only the filters it offers (`deviceFilterSpecOf`): Subjek, Layout and
+ * Tampilan kartu sent for any other kind than fleet are ignored.
  */
 function wallWhere(query: {
   kind: DeviceKind;
   q?: string;
   status?: string;
+  connection?: string;
+  sound?: string;
+  subject?: string;
+  layout?: string;
+  cardLayout?: string;
 }): SQL | undefined {
   const needle = query.q?.trim();
-  const filters = parseFilters(DEVICE_FILTER_SPEC, (name) =>
-    name === "status" ? query.status : undefined
+  const filters = parseFilters(deviceFilterSpecOf(query.kind), (name) =>
+    name in query
+      ? (query as Record<string, string | undefined>)[name]
+      : undefined
   );
   const pattern = needle ? literalPattern(needle) : null;
+  const oneOf = (values: readonly string[]) => (v: string) =>
+    values.includes(v);
   return and(
     eq(schema.devices.kind, query.kind),
     pattern
@@ -481,6 +512,29 @@ function wallWhere(query: {
       filters.status,
       isDeviceStatus,
       (v) => v === "active"
+    ),
+    flagWhere(
+      onlineNow(),
+      filters.connection,
+      isDeviceConnection,
+      (v) => v === "online"
+    ),
+    flagWhere(
+      schema.devices.sound,
+      filters.sound,
+      isDeviceSound,
+      (v) => v === "yes"
+    ),
+    choiceWhere(
+      schema.devices.subject,
+      filters.subject,
+      oneOf(DISPLAY_SUBJECTS)
+    ),
+    choiceWhere(schema.devices.layout, filters.layout, oneOf(DISPLAY_LAYOUTS)),
+    choiceWhere(
+      schema.devices.cardLayout,
+      filters.cardLayout,
+      oneOf(CARD_LAYOUTS)
     )
   );
 }
@@ -649,6 +703,12 @@ export const devicesRoutes = new Elysia({
         q: t.Optional(t.String()),
         // `operator.value` filters (ADR-0013): see `DEVICE_FILTER_SPEC`.
         status: t.Optional(t.String()),
+        connection: t.Optional(t.String()),
+        sound: t.Optional(t.String()),
+        // Fleet walls only; ignored for any other kind.
+        subject: t.Optional(t.String()),
+        layout: t.Optional(t.String()),
+        cardLayout: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
@@ -660,7 +720,7 @@ export const devicesRoutes = new Elysia({
       detail: {
         summary: "A page of display walls of one kind with their online state",
         description:
-          "Paged (ADR-0012): no unbounded mode. `kind` is required and the caller must hold the grant on that kind's menu (403 otherwise). A page past the end answers no rows and the true total. `q` searches the name and the ID; `status` is `operator.value` over active, inactive (ADR-0013). Order: switched-off last, then most recently changed by an admin, created, name, id.",
+          "Paged (ADR-0012): no unbounded mode. `kind` is required and the caller must hold the grant on that kind's menu (403 otherwise). A page past the end answers no rows and the true total. `q` searches the name and the ID; filters are `operator.value` (ADR-0013): `status` (active, inactive), `connection` (online, offline: the row's own `online` flag, one three-minute window), `sound` (yes, no) and, on `kind=fleet` only, `subject` (fleet, unit), `layout` (slideshow, monitor-2, monitor-4) and `cardLayout` (overlay, identity); fleet-only filters sent for another kind are ignored. Order: switched-off last, then most recently changed by an admin, created, name, id.",
       },
     }
   )

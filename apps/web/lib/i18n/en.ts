@@ -649,6 +649,14 @@ export const en: Dict = {
   dspSubject: "Show",
   dspSubjectFleet: "By fleet",
   dspSubjectUnit: "By unit",
+  dspFltConnOnline: "Online",
+  dspFltConnOffline: "Offline",
+  dspFltSubject: "Subject",
+  dspFltSubjectFleet: "Formation",
+  dspFltSubjectUnit: "Unit",
+  dspFltLayout: "Layout",
+  dspFltYes: "Yes",
+  dspFltNo: "No",
   dspSubjectHelpFleet:
     "The wall turns over formation by formation, from Fleet Setting.",
   dspSubjectHelpUnit:

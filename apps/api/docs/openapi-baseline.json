@@ -4757,7 +4757,7 @@
     },
     "/v1/devices/": {
       "get": {
-        "description": "Paged (ADR-0012): no unbounded mode. `kind` is required and the caller must hold the grant on that kind's menu (403 otherwise). A page past the end answers no rows and the true total. `q` searches the name and the ID; `status` is `operator.value` over active, inactive (ADR-0013). Order: switched-off last, then most recently changed by an admin, created, name, id.",
+        "description": "Paged (ADR-0012): no unbounded mode. `kind` is required and the caller must hold the grant on that kind's menu (403 otherwise). A page past the end answers no rows and the true total. `q` searches the name and the ID; filters are `operator.value` (ADR-0013): `status` (active, inactive), `connection` (online, offline: the row's own `online` flag, one three-minute window), `sound` (yes, no) and, on `kind=fleet` only, `subject` (fleet, unit), `layout` (slideshow, monitor-2, monitor-4) and `cardLayout` (overlay, identity); fleet-only filters sent for another kind are ignored. Order: switched-off last, then most recently changed by an admin, created, name, id.",
         "operationId": "getV1Devices",
         "parameters": [
           {
@@ -4785,6 +4785,46 @@
           {
             "in": "query",
             "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "connection",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sound",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cardLayout",
             "required": false,
             "schema": {
               "type": "string"

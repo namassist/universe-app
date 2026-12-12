@@ -45,8 +45,8 @@ import { useNavigation } from "@/lib/use-navigation";
 import { wallFilterFields } from "@/lib/walls-filters";
 import { addWallHref, editWallHref } from "@/lib/walls-form-rules";
 import {
-  wallListState as list,
   WALL_LIST_PATH,
+  wallListStateOf,
   wallsQuery,
   type WallListState,
   type WallScreenKind,
@@ -106,6 +106,8 @@ export function DisplayAdminMenu({
   const queryClient = useQueryClient();
   const nav = useNavigation();
   const canW = mode === "manage";
+  /* The filters this kind of wall offers: the state drops the others. */
+  const list = wallListStateOf(kind);
 
   /* The URL is the one source of truth for what the screen shows. It is read
      through the same parser the route's prefetch uses, so both build the same
@@ -274,7 +276,10 @@ export function DisplayAdminMenu({
     fitwork: t.dspSubFitwork,
     fingerprint: t.dspSubFinger,
   }[kind];
-  const filterFields = React.useMemo(() => wallFilterFields(t), [t]);
+  const filterFields = React.useMemo(
+    () => wallFilterFields(t, kind),
+    [t, kind]
+  );
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];
     return f

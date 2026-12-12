@@ -6,7 +6,7 @@ import {
   wallsListKey,
   wallsQueryOptions,
 } from "@/lib/queries/devices";
-import { wallListState, wallsQuery } from "@/lib/walls-url-state";
+import { wallListStateOf, wallsQuery } from "@/lib/walls-url-state";
 
 /*
  * The route prefetches under the key the screen reads (ADR-0012): both build
@@ -15,7 +15,7 @@ import { wallListState, wallsQuery } from "@/lib/walls-url-state";
  */
 const keyOf = (kind: "att" | "fleet", query: string) =>
   wallsQueryOptions(
-    wallsQuery(kind, wallListState.parse(new URLSearchParams(query)))
+    wallsQuery(kind, wallListStateOf(kind).parse(new URLSearchParams(query)))
   ).queryKey;
 
 describe("the wall lists' query keys", () => {
@@ -23,7 +23,7 @@ describe("the wall lists' query keys", () => {
     const fromServer = wallsQueryOptions(
       wallsQuery(
         "fleet",
-        wallListState.parse({ status: "in.inactive", page: "2" })
+        wallListStateOf("fleet").parse({ status: "in.inactive", page: "2" })
       )
     ).queryKey;
     expect(fromServer).toEqual(keyOf("fleet", "status=in.inactive&page=2"));
@@ -34,6 +34,14 @@ describe("the wall lists' query keys", () => {
     expect(keyOf("att", "page=0&status=bogus")).toEqual(keyOf("att", ""));
   });
 
+  test("a fleet-only filter is not part of Display Attendance's key", () => {
+    expect(keyOf("att", "layout=in.monitor-2")).toEqual(keyOf("att", ""));
+    expect(keyOf("fleet", "layout=in.monitor-2")).not.toEqual(
+      keyOf("fleet", "")
+    );
+    expect(keyOf("att", "connection=in.online")).not.toEqual(keyOf("att", ""));
+  });
+
   test("another view, or the other screen, is another key", () => {
     expect(keyOf("att", "q=a")).not.toEqual(keyOf("att", ""));
     expect(keyOf("att", "page=2")).not.toEqual(keyOf("att", ""));
@@ -41,7 +49,7 @@ describe("the wall lists' query keys", () => {
   });
 
   test("every list sits under the root a wall write invalidates", () => {
-    const query = wallsQuery("fleet", wallListState.defaults);
+    const query = wallsQuery("fleet", wallListStateOf("fleet").defaults);
     expect(wallsListKey(query).slice(0, 2)).toEqual([...wallsKey("fleet")]);
     expect(wallsKey("att")).not.toEqual(wallsKey("fleet"));
   });

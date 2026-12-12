@@ -1,6 +1,6 @@
 import {
   DEFAULT_PAGE_SIZE,
-  DEVICE_FILTER_SPEC,
+  deviceFilterSpecOf,
   PAGE_SIZES,
   type DeviceKind,
   type PageSize,
@@ -25,22 +25,33 @@ export type WallScreenKind = keyof typeof WALL_LIST_PATH;
 export type WallListState = ListState<PageSize>;
 
 /**
- * The wall lists' URL state: the shared list state configured with the device
- * filter spec (ADR-0012). The screen and the route's prefetch both read the URL
- * through it, which is what keeps their query keys equal. One spec for both
- * screens: a kind never asks for a field it does not offer.
+ * The wall lists' URL state: the shared list state configured with the filter
+ * spec of the screen's kind (ADR-0012). The screen and the route's prefetch
+ * both read the URL through it, which is what keeps their query keys equal.
+ * Display Attendance reads Status, Koneksi and Suara; Display Fleet adds
+ * Subjek, Layout and Tampilan kartu, which Attendance's state drops.
  */
-export const wallListState = createListState<PageSize>({
-  spec: DEVICE_FILTER_SPEC,
-  defaultPageSize: DEFAULT_PAGE_SIZE,
-  pageSizes: PAGE_SIZES,
-});
+const makeState = (kind: DeviceKind) =>
+  createListState<PageSize>({
+    spec: deviceFilterSpecOf(kind),
+    defaultPageSize: DEFAULT_PAGE_SIZE,
+    pageSizes: PAGE_SIZES,
+  });
+const fleetState = makeState("fleet");
+const attState = makeState("att");
 
-/** The list query of a kind's screen. Both sides build their key from this. */
+/** Every kind but fleet reads the fields that apply to any wall. */
+export const wallListStateOf = (kind: DeviceKind) =>
+  kind === "fleet" ? fleetState : attState;
+
+/**
+ * The list query of a kind's screen. Both sides build their key from this; a
+ * filter the kind does not offer is not sent.
+ */
 export const wallsQuery = (
   kind: DeviceKind,
   state: WallListState
 ): WallsQuery => ({
   kind,
-  ...(wallListState.toFilters(state) as Omit<WallsQuery, "kind">),
+  ...(wallListStateOf(kind).toFilters(state) as Omit<WallsQuery, "kind">),
 });
