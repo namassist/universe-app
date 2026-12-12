@@ -52,6 +52,7 @@ import {
   type Transaction,
 } from "../../db/index";
 import { env } from "../../env";
+import { validationIssues } from "../../libs/validation-issues";
 import { takesPartInAllocation } from "../allocation/service";
 import { redis } from "../../libs/redis";
 import { nextDeviceId } from "./device-id";
@@ -62,6 +63,7 @@ import { pageOf } from "../../libs/page";
 import {
   CardLayoutSchema,
   SlideGridSchema,
+  DeviceDetailSchema,
   DeviceKindSchema,
   DeviceRunTextSchema,
   DeviceSchema,
@@ -69,6 +71,7 @@ import {
   DisplayLayoutSchema,
   DisplaySubjectSchema,
   ErrorSchema,
+  FieldRefusalSchema,
   FleetUnitOptionSchema,
   RequiredDeviceKindSchema,
 } from "../../libs/schemas";
@@ -258,7 +261,7 @@ async function fleetPicksOf(deviceIds: string[]) {
 }
 
 /**
- * Replace a device's fleet picks wholesale, the same contract the run-texts
+ * Replace a device's fleet picks wholesale, the same contract the running texts
  * PUT uses: an empty list is how a screen is handed back to "every fleet",
  * which a merge could never express.
  *
@@ -482,6 +485,52 @@ function wallWhere(query: {
   );
 }
 
+type RunTextInput = { text: string; color: RunTextColor };
+
+/**
+ * Replace a wall's own running texts wholesale, inside the caller's
+ * transaction. Empty is how a wall is handed back to the master list, which a
+ * merge could never express; a blank line is dropped, never stored.
+ */
+async function writeRunTexts(
+  tx: Transaction,
+  deviceId: string,
+  runTexts: readonly RunTextInput[]
+) {
+  await tx
+    .delete(schema.deviceRunTexts)
+    .where(eq(schema.deviceRunTexts.deviceId, deviceId));
+  const rows = runTexts
+    .map((r, ord) => ({
+      deviceId,
+      text: r.text.trim(),
+      color: r.color,
+      ord,
+    }))
+    .filter((r) => r.text.length > 0);
+  if (rows.length) await tx.insert(schema.deviceRunTexts).values(rows);
+}
+
+/** A wall's own running texts in screen order, empty when it follows master. */
+async function runTextsOf(deviceId: string) {
+  const rows = await db
+    .select({
+      text: schema.deviceRunTexts.text,
+      color: schema.deviceRunTexts.color,
+    })
+    .from(schema.deviceRunTexts)
+    .where(eq(schema.deviceRunTexts.deviceId, deviceId))
+    .orderBy(asc(schema.deviceRunTexts.ord));
+  return rows.map((r) => ({ text: r.text, color: r.color as RunTextColor }));
+}
+
+/** A refusal of one field of the form, in the shape the 422 of a schema has. */
+const fieldRefusal = (field: string, message: string) => ({
+  code: "validation_failed",
+  message,
+  issues: [{ field, message }],
+});
+
 /** The units of the picker beside a formation's leader code, for the label. */
 const leaderUnit = alias(schema.units, "leader_unit");
 
@@ -490,6 +539,18 @@ export const devicesRoutes = new Elysia({
   tags: ["devices"],
 })
   .use(requireAuth)
+  /*
+   * A schema refusal names the field the form renders. A list's entry is named
+   * by its list: the unit picker is one control, so `unitIds/0` is `unitIds`.
+   */
+  .onError(({ code, error, status }) => {
+    if (code !== "VALIDATION") return;
+    return status(422, {
+      code: "validation_failed",
+      message: "Request failed validation",
+      issues: validationIssues(error, { byTopField: true }),
+    });
+  })
 
   /**
    * Pairing consumption is deliberately unauthenticated — the token *is* the
@@ -701,9 +762,55 @@ export const devicesRoutes = new Elysia({
     }
   )
 
+  /**
+   * One wall with its running texts, for the form that edits both. The same
+   * answer for an unknown id and for a kind the caller's grants do not cover,
+   * so the route does not say which walls exist. Declared after the static
+   * routes above, which must never be read as an id.
+   */
+  .get(
+    "/:id",
+    async ({ params, permissions, status }) => {
+      const [row] = await db
+        .select()
+        .from(schema.devices)
+        .where(eq(schema.devices.id, params.id))
+        .limit(1);
+      if (!row || !mayTouch(permissions, row.kind, "view"))
+        return status(404, {
+          code: "device_not_found",
+          message: "Perangkat tidak ditemukan",
+        });
+      const [picks, units, runTexts] = await Promise.all([
+        fleetPicksOf([row.id]),
+        unitPicksOf([row.id]),
+        runTextsOf(row.id),
+      ]);
+      return {
+        ...toDevice(row, picks.get(row.id) ?? [], units.get(row.id) ?? []),
+        runTexts,
+      };
+    },
+    {
+      auth: { menu: DISPLAY_MENUS, mode: "view" },
+      params: t.Object({ id: t.String({ minLength: 1 }) }),
+      response: {
+        200: DeviceDetailSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+      },
+      detail: { summary: "One display device with its own running texts" },
+    }
+  )
+
   .post(
     "/",
     async ({ body, permissions, status }) => {
+      if (!body.id.trim())
+        return status(422, fieldRefusal("id", "ID tidak boleh kosong"));
+      if (!body.name.trim())
+        return status(422, fieldRefusal("name", "Nama tidak boleh kosong"));
       if (BUILT_IN_FLEET_DEVICE_IDS.includes(body.id.trim()))
         return status(422, {
           code: "reserved_id",
@@ -760,6 +867,8 @@ export const devicesRoutes = new Elysia({
           if (subject === "unit")
             await writeUnitPicks(tx, inserted!.id, unitIds);
           else await writeFleetPicks(tx, inserted!.id, body.fleetIds ?? []);
+          if (body.runTexts?.length)
+            await writeRunTexts(tx, inserted!.id, body.runTexts);
           return inserted!;
         });
         const units = await unitPicksOf([row.id]);
@@ -803,15 +912,19 @@ export const devicesRoutes = new Elysia({
         subject: t.Optional(DisplaySubjectSchema),
         /** Unit walls only: at least one unit in Fleet Setting, in order. */
         unitIds: t.Optional(t.Array(t.String({ format: "uuid" }))),
+        /** The wall's own texts, saved with it; empty or absent means master. */
+        runTexts: t.Optional(t.Array(DeviceRunTextSchema)),
       }),
       response: {
         201: DeviceSchema,
         401: ErrorSchema,
         403: ErrorSchema,
         409: ErrorSchema,
-        422: ErrorSchema,
+        422: FieldRefusalSchema,
       },
-      detail: { summary: "Register a display device" },
+      detail: {
+        summary: "Register a display device, with its running texts",
+      },
     }
   )
 
@@ -820,6 +933,8 @@ export const devicesRoutes = new Elysia({
     async ({ params, body, permissions, status }) => {
       const denied = await refuseUnlessOwned(params.id, permissions);
       if (denied) return status(denied.status, denied.body);
+      if (body.name !== undefined && !body.name.trim())
+        return status(422, fieldRefusal("name", "Nama tidak boleh kosong"));
 
       /*
        * The support wall is fixed in everything but its dwell.
@@ -956,6 +1071,9 @@ export const devicesRoutes = new Elysia({
         // Absent leaves the picks alone; an empty array is how a screen is
         // handed back to every fleet. The two are deliberately different.
         if (sendsFleets) await writeFleetPicks(tx, updated.id, body.fleetIds!);
+        // Same rule for the texts: absent keeps them, `[]` returns the wall to
+        // the master list.
+        if (body.runTexts) await writeRunTexts(tx, updated.id, body.runTexts);
         return updated;
       });
       // The update targeted a row that was read a moment ago, so it exists —
@@ -994,15 +1112,19 @@ export const devicesRoutes = new Elysia({
         subject: t.Optional(DisplaySubjectSchema),
         /** Absent keeps a unit wall's picks; present replaces them. */
         unitIds: t.Optional(t.Array(t.String({ format: "uuid" }))),
+        /** Absent keeps the texts; present replaces them, `[]` is master. */
+        runTexts: t.Optional(t.Array(DeviceRunTextSchema)),
       }),
       response: {
         200: DeviceSchema,
         401: ErrorSchema,
         403: ErrorSchema,
         404: ErrorSchema,
-        422: ErrorSchema,
+        422: FieldRefusalSchema,
       },
-      detail: { summary: "Edit a device: name, state, rotation, fleets" },
+      detail: {
+        summary: "Edit a device: name, state, rotation, fleets, texts",
+      },
     }
   )
 
@@ -1093,103 +1215,6 @@ export const devicesRoutes = new Elysia({
         404: ErrorSchema,
       },
       detail: { summary: "Mint a single-use, 15-minute pairing link" },
-    }
-  )
-
-  /**
-   * A device's own running texts.
-   *
-   * Governed by the menu owning *this device's* kind rather than by
-   * `running-text`: these are the screen's content, and the caller who may
-   * revoke an attendance TV is the caller who may decide what it says.
-   * `refuseUnlessOwned` is the same check the rename and delete routes use.
-   */
-  .get(
-    "/:id/run-texts",
-    async ({ params, permissions, status }) => {
-      const denied = await refuseUnlessOwned(params.id, permissions);
-      if (denied) return status(denied.status, denied.body);
-      const rows = await db
-        .select({
-          text: schema.deviceRunTexts.text,
-          color: schema.deviceRunTexts.color,
-        })
-        .from(schema.deviceRunTexts)
-        .where(eq(schema.deviceRunTexts.deviceId, params.id))
-        .orderBy(asc(schema.deviceRunTexts.ord));
-      return rows.map((r) => ({
-        text: r.text,
-        color: r.color as RunTextColor,
-      }));
-    },
-    {
-      auth: { menu: DISPLAY_MENUS, mode: "view" },
-      params: t.Object({ id: t.String({ minLength: 1 }) }),
-      response: {
-        200: t.Array(DeviceRunTextSchema),
-        401: ErrorSchema,
-        403: ErrorSchema,
-        404: ErrorSchema,
-      },
-      detail: { summary: "A device's own running texts" },
-    }
-  )
-
-  /**
-   * PUT rather than POST/DELETE per row: the screen edits an ordered list as a
-   * whole, and `ord` is that list's position. Replacing it in one transaction
-   * is also what makes "empty means follow master" reachable — sending `[]` is
-   * how a device is handed back to the master list.
-   */
-  .put(
-    "/:id/run-texts",
-    async ({ params, body, permissions, status }) => {
-      const denied = await refuseUnlessOwned(params.id, permissions);
-      if (denied) return status(denied.status, denied.body);
-
-      await db.transaction(async (tx) => {
-        await tx
-          .update(schema.devices)
-          .set(stampedNow())
-          .where(eq(schema.devices.id, params.id));
-        await tx
-          .delete(schema.deviceRunTexts)
-          .where(eq(schema.deviceRunTexts.deviceId, params.id));
-        const rows = body.runTexts
-          .map((r, ord) => ({
-            deviceId: params.id,
-            text: r.text.trim(),
-            color: r.color,
-            ord,
-          }))
-          .filter((r) => r.text.length > 0);
-        if (rows.length) await tx.insert(schema.deviceRunTexts).values(rows);
-      });
-
-      const rows = await db
-        .select({
-          text: schema.deviceRunTexts.text,
-          color: schema.deviceRunTexts.color,
-        })
-        .from(schema.deviceRunTexts)
-        .where(eq(schema.deviceRunTexts.deviceId, params.id))
-        .orderBy(asc(schema.deviceRunTexts.ord));
-      return rows.map((r) => ({
-        text: r.text,
-        color: r.color as RunTextColor,
-      }));
-    },
-    {
-      auth: { menu: DISPLAY_MENUS, mode: "manage" },
-      params: t.Object({ id: t.String({ minLength: 1 }) }),
-      body: t.Object({ runTexts: t.Array(DeviceRunTextSchema) }),
-      response: {
-        200: t.Array(DeviceRunTextSchema),
-        401: ErrorSchema,
-        403: ErrorSchema,
-        404: ErrorSchema,
-      },
-      detail: { summary: "Replace a device's own running texts" },
     }
   );
 

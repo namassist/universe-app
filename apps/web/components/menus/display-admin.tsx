@@ -50,14 +50,16 @@ import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { fmt, useI18n, type Dict } from "@/lib/i18n";
 import { openDisplay } from "@/lib/open-display";
 import {
+  deviceKey,
+  deviceQueryOptions,
   fleetUnitOptionsQueryOptions,
   nextWallIdQueryOptions,
   wallsKey,
   wallsQueryOptions,
+  type DeviceDetail,
   type DeviceRow,
 } from "@/lib/queries/devices";
 import { fleetsQueryOptions } from "@/lib/queries/fleets";
-import { deviceRunTextsKey } from "@/lib/queries/run-texts";
 import { cn } from "@/lib/utils";
 import { wallFilterFields } from "@/lib/walls-filters";
 import {
@@ -281,6 +283,9 @@ export function DisplayAdminMenu({
             !BUILT_IN_FLEET_DEVICE_IDS.includes(input.existingId)
               ? picks
               : { fleetIds: input.fleetIds }),
+            // Saved with the wall, in one transaction: an empty list is how a
+            // screen is handed back to the master texts.
+            runTexts: input.runTexts,
           })
         : await api.v1.devices.post({
             id: input.id,
@@ -293,23 +298,16 @@ export function DisplayAdminMenu({
             slideGrid: input.slideGrid,
             sound: input.sound,
             ...(kind === "fleet" ? picks : { fleetIds: input.fleetIds }),
+            runTexts: input.runTexts,
           });
       if (result.error) throw result.error;
 
-      // Written after the device exists, because a new device has no id to
-      // attach them to until it does. PUT replaces the whole list, so an empty
-      // one is how a screen is handed back to the master texts.
-      const deviceId = result.data?.id ?? input.id;
-      const { error } = await api.v1
-        .devices({ id: deviceId })
-        ["run-texts"].put({ runTexts: input.runTexts });
-      if (error) throw error;
       return result.data;
     },
     onSuccess: async (_d, input) => {
       await invalidate();
-      await queryClient.invalidateQueries({
-        queryKey: deviceRunTextsKey(input.existingId ?? input.id),
+      queryClient.removeQueries({
+        queryKey: deviceKey(input.existingId ?? input.id),
       });
       pushToast(
         "success",
@@ -371,7 +369,7 @@ export function DisplayAdminMenu({
   /* --------------------------------------------------------------- dialog */
 
   const [dlgOpen, setDlgOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<DeviceRow | null>(null);
+  const [editing, setEditing] = React.useState<DeviceDetail | null>(null);
   const [fId, setFId] = React.useState("");
   const [fName, setFName] = React.useState("");
   const [fSel, setFSel] = React.useState<string[]>([]);
@@ -501,31 +499,41 @@ export function DisplayAdminMenu({
       // The ID is typed by hand, as it always can be.
     }
   }
+  /* The edit form opens on one read of the wall: its settings, its picks and
+     its running texts together, never on the list's copy plus a second fetch
+     for the texts. It opens only once they are here. */
+  const [opening, setOpening] = React.useState<string | null>(null);
   async function openEdit(d: DeviceRow) {
-    setEditing(d);
-    setFId(d.id);
-    setFName(d.name);
-    // Loaded from the row rather than reset: a screen's picks are stored now,
+    if (opening) return;
+    setOpening(d.id);
+    let wall: DeviceDetail;
+    try {
+      wall = await queryClient.fetchQuery(deviceQueryOptions(d.id));
+    } catch (error) {
+      pushToast("error", t.dspAdd, errorMessage(error, t.loginErr));
+      return;
+    } finally {
+      setOpening(null);
+    }
+    setEditing(wall);
+    setFId(wall.id);
+    setFName(wall.name);
+    // Loaded from the wall rather than reset: a screen's picks are stored now,
     // so reopening it has to show what it is actually displaying.
-    setFSel(d.fleetIds);
-    setFSubject(d.subject);
-    setFUnits(d.unitIds);
+    setFSel(wall.fleetIds);
+    setFSubject(wall.subject);
+    setFUnits(wall.unitIds);
     setUnitErr(false);
-    setFRotate(d.rotateSeconds);
-    setFLayout(d.layout);
-    setFCardLayout(d.cardLayout);
-    setFSlideGrid(d.slideGrid);
-    setFSound(d.sound);
+    setFRotate(wall.rotateSeconds);
+    setFLayout(wall.layout);
+    setFCardLayout(wall.cardLayout);
+    setFSlideGrid(wall.slideGrid);
+    setFSound(wall.sound);
     setFleetQ("");
-    setFRuntexts([]);
-    setFActive(d.active);
+    setFRuntexts(wall.runTexts);
+    setFActive(wall.active);
     setNameErr(false);
     setDlgOpen(true);
-    // Fetched on open rather than for every row in the list: a registry of
-    // twenty TVs would otherwise make twenty requests to render a table that
-    // shows none of it.
-    const { data } = await api.v1.devices({ id: d.id })["run-texts"].get();
-    if (data) setFRuntexts(data);
   }
   /* Appends rather than inserting in master order: the array *is* the screen's
      order — the rotation sequence, and the quadrant on a monitor — so ticking
@@ -826,6 +834,7 @@ export function DisplayAdminMenu({
                           </IconButton>
                           <IconButton
                             aria-label={t.udbEditT}
+                            disabled={opening !== null}
                             onClick={() => void openEdit(d)}
                           >
                             <Pencil />

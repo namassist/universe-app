@@ -1186,7 +1186,7 @@ describe("which wall the list shows first", () => {
   test("an edit of only the running texts counts", async () => {
     const a = await make();
     const b = await make();
-    const res = await send("PUT", `/devices/${a}/run-texts`, admin.cookie, {
+    const res = await patch(a, {
       runTexts: [{ text: `${tag} teks`, color: "Oranye" }],
     });
     expect(res.status).toBe(200);
@@ -1675,5 +1675,358 @@ describe("the next wall ID", () => {
     expect(
       (await send("GET", "/devices/next-id?kind=bogus", admin.cookie)).status
     ).toBe(422);
+  });
+});
+
+/*
+ * A wall and its running texts are read in one request and saved in one
+ * request, in one transaction (#162): a failed save never leaves a wall
+ * without its texts, and a refused new wall can be retried.
+ */
+describe("a wall and its running texts in one request", () => {
+  type Text = { text: string; color: string };
+  type Wall = { id: string; runTexts: Text[]; fleetIds: string[] };
+  const own = (suffix: string): Text => ({
+    text: `${tag} ${suffix}`,
+    color: "Oranye",
+  });
+  const create = (body: Record<string, unknown>) =>
+    send("POST", "/devices", admin.cookie, {
+      name: tag,
+      kind: "fleet",
+      ...body,
+    });
+  const patch = (id: string, body: Record<string, unknown>) =>
+    send("PATCH", `/devices/${id}`, admin.cookie, body);
+  const read = async (id: string, cookie = admin.cookie) =>
+    send("GET", `/devices/${id}`, cookie);
+  const textsOf = async (id: string) =>
+    (
+      await db
+        .select({ text: schema.deviceRunTexts.text })
+        .from(schema.deviceRunTexts)
+        .where(eq(schema.deviceRunTexts.deviceId, id))
+    ).map((r) => r.text);
+  const wallRows = async (id: string) =>
+    db.select().from(schema.devices).where(eq(schema.devices.id, id));
+  const attWall = async () => {
+    const id = newId();
+    await db
+      .insert(schema.devices)
+      .values({ id, name: `${tag} att`, kind: "att" });
+    return id;
+  };
+
+  /** A caller who holds one display menu and nothing else. */
+  async function holderOf(slug: "display-attendance" | "display-fleet") {
+    const [role] = await db
+      .insert(schema.roles)
+      .values({ slug: `zz-disp-${uid()}`, name: tag, scope: "all" })
+      .returning({ id: schema.roles.id });
+    made.roles.push(role!.id);
+    await db
+      .insert(schema.rolePermissions)
+      .values({ roleId: role!.id, menuSlug: slug, mode: "manage" });
+    const [user] = await db
+      .insert(schema.users)
+      .values({
+        email: `zz-${uid()}@uji.local`,
+        name: tag,
+        passwordHash: "x",
+        roleId: role!.id,
+        mustChangePassword: false,
+      })
+      .returning({ id: schema.users.id });
+    made.users.push(user!.id);
+    const session = await createSession("user", user!.id, "cookie");
+    return `${SESSION_COOKIE}=${session.id}`;
+  }
+
+  describe("reading one wall", () => {
+    test("brings its running texts in screen order, with its picks", async () => {
+      const id = newId();
+      const created = await create({
+        id,
+        fleetIds: [fixtureFleets[1]!, fixtureFleets[0]!],
+        runTexts: [own("satu"), { text: `${tag} dua`, color: "Cyan" }],
+      });
+      expect(created.status).toBe(201);
+      const res = await read(id);
+      expect(res.status).toBe(200);
+      const wall = (await res.json()) as Wall;
+      expect(wall.id).toBe(id);
+      expect(wall.fleetIds).toEqual([fixtureFleets[1]!, fixtureFleets[0]!]);
+      expect(wall.runTexts).toEqual([
+        own("satu"),
+        { text: `${tag} dua`, color: "Cyan" },
+      ]);
+    });
+
+    test("a wall with no texts of its own reads an empty list", async () => {
+      const id = newId();
+      await create({ id });
+      expect(((await (await read(id)).json()) as Wall).runTexts).toEqual([]);
+    });
+
+    test("is a 404 for an id nothing holds", async () => {
+      const res = await read(`ZZD${uid().toUpperCase()}`);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({ code: "device_not_found" });
+    });
+
+    test("needs a signed-in caller", async () => {
+      const id = newId();
+      await create({ id });
+      expect((await send("GET", `/devices/${id}`)).status).toBe(401);
+    });
+
+    test("is a 404 for a kind the caller's grants do not cover, either way round", async () => {
+      const fleetWall = newId();
+      await create({ id: fleetWall });
+      const attId = await attWall();
+      const attendanceOnly = await holderOf("display-attendance");
+      const fleetOnly = await holderOf("display-fleet");
+
+      expect((await read(attId, attendanceOnly)).status).toBe(200);
+      expect((await read(fleetWall, attendanceOnly)).status).toBe(404);
+      expect((await read(fleetWall, fleetOnly)).status).toBe(200);
+      expect((await read(attId, fleetOnly)).status).toBe(404);
+    });
+
+    test("is a read: it does not stamp the wall", async () => {
+      const id = newId();
+      await create({ id });
+      const [before] = await wallRows(id);
+      await read(id);
+      const [after] = await wallRows(id);
+      expect(after!.updatedAt.getTime()).toBe(before!.updatedAt.getTime());
+    });
+  });
+
+  describe("saving", () => {
+    test("a create writes the wall and its texts together", async () => {
+      const id = newId();
+      const res = await create({
+        id,
+        runTexts: [own("a"), own("b"), { text: "   ", color: "Oranye" }],
+      });
+      expect(res.status).toBe(201);
+      // Blank lines are dropped, the rest keep their order.
+      expect(await textsOf(id)).toEqual([`${tag} a`, `${tag} b`]);
+      expect(((await (await read(id)).json()) as Wall).runTexts).toEqual([
+        own("a"),
+        own("b"),
+      ]);
+    });
+
+    test("an edit replaces the texts, and absent leaves them alone", async () => {
+      const id = newId();
+      await create({ id, runTexts: [own("lama")] });
+      expect((await patch(id, { rotateSeconds: 40 })).status).toBe(200);
+      expect(await textsOf(id)).toEqual([`${tag} lama`]);
+      expect(
+        (await patch(id, { runTexts: [own("baru 1"), own("baru 2")] })).status
+      ).toBe(200);
+      expect(await textsOf(id)).toEqual([`${tag} baru 1`, `${tag} baru 2`]);
+    });
+
+    test("an empty list returns the wall to the master texts", async () => {
+      const id = newId();
+      await create({ id, runTexts: [own("sendiri")] });
+      expect((await effectiveRunTexts(id)).map((r) => r.text)).toEqual([
+        `${tag} sendiri`,
+      ]);
+      expect((await patch(id, { runTexts: [] })).status).toBe(200);
+      expect(await textsOf(id)).toEqual([]);
+      expect(await effectiveRunTexts(id)).toEqual(
+        await effectiveRunTexts(null)
+      );
+    });
+
+    test("an edit of the texts alone stamps the wall", async () => {
+      const id = newId();
+      await create({ id });
+      const [before] = await wallRows(id);
+      await Bun.sleep(5);
+      expect((await patch(id, { runTexts: [own("saja")] })).status).toBe(200);
+      const [after] = await wallRows(id);
+      expect(after!.updatedAt.getTime()).toBeGreaterThan(
+        before!.updatedAt.getTime()
+      );
+    });
+
+    test("a built-in wall takes texts of its own, and nothing else changes", async () => {
+      const res = await patch(SUPPORT_DEVICE_ID, {
+        runTexts: [own("support")],
+      });
+      expect(res.status).toBe(200);
+      expect(await textsOf(SUPPORT_DEVICE_ID)).toEqual([`${tag} support`]);
+      expect((await patch(SUPPORT_DEVICE_ID, { runTexts: [] })).status).toBe(
+        200
+      );
+    });
+
+    test("an attendance wall saves with its texts for the attendance holder", async () => {
+      const attendanceOnly = await holderOf("display-attendance");
+      const id = newId();
+      const res = await send("POST", "/devices", attendanceOnly, {
+        id,
+        name: tag,
+        kind: "att",
+        runTexts: [own("att")],
+      });
+      expect(res.status).toBe(201);
+      expect(await textsOf(id)).toEqual([`${tag} att`]);
+      // ...and the fleet kind stays out of reach, with texts or without.
+      const refused = await send("POST", "/devices", attendanceOnly, {
+        id: newId(),
+        name: tag,
+        kind: "fleet",
+        runTexts: [own("x")],
+      });
+      expect(refused.status).toBe(403);
+      const wall = newId();
+      await create({ id: wall });
+      expect(
+        (
+          await send("PATCH", `/devices/${wall}`, attendanceOnly, {
+            runTexts: [own("x")],
+          })
+        ).status
+      ).toBe(403);
+      expect(await textsOf(wall)).toEqual([]);
+    });
+
+    test("an edit refused for its picks leaves the texts as they were", async () => {
+      const id = newId();
+      await create({ id, runTexts: [own("tetap")] });
+      const res = await patch(id, {
+        subject: "unit",
+        runTexts: [own("tidak masuk")],
+      });
+      expect(res.status).toBe(422);
+      expect(await textsOf(id)).toEqual([`${tag} tetap`]);
+    });
+  });
+
+  describe("a refused create leaves nothing behind", () => {
+    test("an ID already in use keeps the other wall's texts and adds none", async () => {
+      const id = newId();
+      await create({ id, runTexts: [own("asli")] });
+      const again = await create({ id, runTexts: [own("tabrakan")] });
+      expect(again.status).toBe(409);
+      expect(await textsOf(id)).toEqual([`${tag} asli`]);
+    });
+
+    test("a reserved ID leaves no wall and no texts", async () => {
+      const res = await create({
+        id: SPARE_DEVICE_ID,
+        runTexts: [own("reserved")],
+      });
+      expect(res.status).toBe(422);
+      expect(await textsOf(SPARE_DEVICE_ID)).not.toContain(`${tag} reserved`);
+    });
+
+    test("refused picks leave no wall and no texts, and the retry succeeds", async () => {
+      const id = newId();
+      const refused = await create({
+        id,
+        subject: "unit",
+        runTexts: [own("gagal")],
+      });
+      expect(refused.status).toBe(422);
+      expect(await wallRows(id)).toHaveLength(0);
+      expect(await textsOf(id)).toEqual([]);
+
+      const retried = await create({ id, runTexts: [own("ulang")] });
+      expect(retried.status).toBe(201);
+      expect(await textsOf(id)).toEqual([`${tag} ulang`]);
+    });
+
+    test("a formation that no longer exists leaves no wall and no texts", async () => {
+      const id = newId();
+      const refused = await create({
+        id,
+        fleetIds: [crypto.randomUUID()],
+        runTexts: [own("gagal")],
+      });
+      expect(refused.status).toBe(422);
+      expect(await refused.json()).toMatchObject({ code: "fleet_not_found" });
+      expect(await wallRows(id)).toHaveLength(0);
+      expect(await textsOf(id)).toEqual([]);
+    });
+  });
+
+  describe("the separate running-text routes are gone", () => {
+    test("neither the read nor the write of a wall's texts answers", async () => {
+      const id = newId();
+      await create({ id });
+      expect(
+        (await send("GET", `/devices/${id}/run-texts`, admin.cookie)).status
+      ).toBe(404);
+      expect(
+        (
+          await send("PUT", `/devices/${id}/run-texts`, admin.cookie, {
+            runTexts: [own("x")],
+          })
+        ).status
+      ).toBe(404);
+      expect(await textsOf(id)).toEqual([]);
+    });
+  });
+
+  describe("a refusal names the field it belongs to", () => {
+    type Refused = {
+      code: string;
+      issues: { field: string; message: string }[];
+    };
+    const fieldsOf = async (res: Response) => {
+      expect(res.status).toBe(422);
+      const body = (await res.json()) as Refused;
+      expect(body.code).toBe("validation_failed");
+      return body.issues.map((i) => i.field);
+    };
+
+    test("an empty ID", async () => {
+      expect(await fieldsOf(await create({ id: "" }))).toEqual(["id"]);
+    });
+
+    test("an ID of nothing but spaces", async () => {
+      expect(await fieldsOf(await create({ id: "   " }))).toEqual(["id"]);
+    });
+
+    test("an empty name, on a create and on an edit", async () => {
+      expect(await fieldsOf(await create({ id: newId(), name: "" }))).toEqual([
+        "name",
+      ]);
+      const id = newId();
+      await create({ id });
+      expect(await fieldsOf(await patch(id, { name: "" }))).toEqual(["name"]);
+      expect(await fieldsOf(await patch(id, { name: "  " }))).toEqual(["name"]);
+    });
+
+    test("a dwell out of range, on both sides and on both routes", async () => {
+      for (const rotateSeconds of [2, 601])
+        expect(
+          await fieldsOf(await create({ id: newId(), rotateSeconds }))
+        ).toEqual(["rotateSeconds"]);
+      const id = newId();
+      await create({ id });
+      expect(await fieldsOf(await patch(id, { rotateSeconds: 1 }))).toEqual([
+        "rotateSeconds",
+      ]);
+    });
+
+    test("a unit pick that is no unit, as one field and not one per entry", async () => {
+      expect(
+        await fieldsOf(
+          await create({
+            id: newId(),
+            subject: "unit",
+            unitIds: ["bukan-uuid", "juga-bukan"],
+          })
+        )
+      ).toEqual(["unitIds"]);
+    });
   });
 });

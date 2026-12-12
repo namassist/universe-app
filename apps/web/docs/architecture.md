@@ -297,6 +297,17 @@ employee form's, `lib/units-form-rules.ts` the unit form's,
 onto Lingkup, in the API's words, because the core's 409 mapping says only
 "taken").
 
+## #162 Display walls: one read, one save
+
+The Display Attendance and Display Fleet dialog (`components/menus/display-admin.tsx`)
+reads a wall with its running texts in one request (`deviceQueryOptions` in
+`lib/queries/devices.ts`, `GET /v1/devices/:id`, never stale) and opens only
+once it has them, instead of opening on the list's row and fetching the texts
+after. Saving sends the wall and its `runTexts` in one `POST` or `PATCH`; the
+per-wall running-text queries and the `run-texts` calls are gone. The detail
+has its own query root (`["device", id]`), dropped after a save, so the list's
+keys never match it.
+
 ## Related docs
 
 - `schema.md` — the data shapes web consumes and where they come from
