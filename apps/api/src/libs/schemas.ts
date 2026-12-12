@@ -302,6 +302,12 @@ type _RosterRevisionStatusInSync = Assert<
 
 export const OptionalScopeSchema = t.Optional(ScopeUnion);
 export const OptionalDeviceKindSchema = t.Optional(DeviceKindUnion);
+/**
+ * A device kind a request must name. The spelled-out union, not
+ * `DeviceKindSchema`: a required `t.UnionEnum` takes its first value when the
+ * field is absent, which would answer a request that forgot `kind` as `att`.
+ */
+export const RequiredDeviceKindSchema = DeviceKindUnion;
 export const OptionalRunTextColorSchema = t.Optional(RunTextColorUnion);
 export const OptionalRunTextKindSchema = t.Optional(RunTextKindUnion);
 export const OptionalTimelineActionSchema = t.Optional(TimelineActionUnion);

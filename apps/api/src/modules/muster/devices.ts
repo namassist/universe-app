@@ -1,9 +1,27 @@
-import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  like,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
   BUILT_IN_FLEET_DEVICE_IDS,
+  DEFAULT_PAGE_SIZE,
+  DEVICE_FILTER_SPEC,
+  DEVICE_ID_PREFIX,
   DISPLAY_ROUTE_OF_KIND,
+  isDeviceStatus,
+  parseFilters,
   SPARE_DEVICE_ID,
   SPARE_DEVICE_NAME,
   SUPPORT_DEVICE_ID,
@@ -36,7 +54,11 @@ import {
 import { env } from "../../env";
 import { takesPartInAllocation } from "../allocation/service";
 import { redis } from "../../libs/redis";
+import { nextDeviceId } from "./device-id";
 import { nextSoundCue } from "./sound-cue";
+import { literalExact, literalPattern } from "../../libs/like";
+import { flagWhere } from "../../libs/filter-where";
+import { pageOf } from "../../libs/page";
 import {
   CardLayoutSchema,
   SlideGridSchema,
@@ -48,7 +70,7 @@ import {
   DisplaySubjectSchema,
   ErrorSchema,
   FleetUnitOptionSchema,
-  OptionalDeviceKindSchema,
+  RequiredDeviceKindSchema,
 } from "../../libs/schemas";
 
 /**
@@ -426,6 +448,40 @@ async function writeUnitPicks(
       );
 }
 
+const DevicePageSchema = pageOf(DeviceSchema);
+
+/**
+ * What narrows the wall list: its kind, the search on name and ID, and the
+ * Status filter, one clause for the page and for the count. A wall's kind is
+ * never a filter the admin chooses, so it is always part of the clause.
+ */
+function wallWhere(query: {
+  kind: DeviceKind;
+  q?: string;
+  status?: string;
+}): SQL | undefined {
+  const needle = query.q?.trim();
+  const filters = parseFilters(DEVICE_FILTER_SPEC, (name) =>
+    name === "status" ? query.status : undefined
+  );
+  const pattern = needle ? literalPattern(needle) : null;
+  return and(
+    eq(schema.devices.kind, query.kind),
+    pattern
+      ? or(
+          ilike(schema.devices.name, pattern),
+          ilike(schema.devices.id, pattern)
+        )
+      : undefined,
+    flagWhere(
+      schema.devices.active,
+      filters.status,
+      isDeviceStatus,
+      (v) => v === "active"
+    )
+  );
+}
+
 /** The units of the picker beside a formation's leader code, for the label. */
 const leaderUnit = alias(schema.units, "leader_unit");
 
@@ -482,44 +538,109 @@ export const devicesRoutes = new Elysia({
 
   .get(
     "/",
-    async ({ query, permissions }) => {
+    async ({ query, permissions, status }) => {
+      if (!mayTouch(permissions, query.kind, "view"))
+        return status(403, {
+          code: "forbidden",
+          message: "Tidak punya akses ke layar tersebut",
+        });
       await ensureSupportDevice();
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const where = wallWhere(query);
       /* Switched-off walls last, then the wall an admin changed most
          recently, so the one just touched is where the admin looks. Built-in
          walls are ordered by the same rule, not pinned. */
-      const ordered = db
-        .select()
-        .from(schema.devices)
-        .orderBy(
-          desc(schema.devices.active),
-          desc(schema.devices.updatedAt),
-          desc(schema.devices.createdAt),
-          asc(schema.devices.name),
-          asc(schema.devices.id)
-        );
-      const rows = query.kind
-        ? await ordered.where(eq(schema.devices.kind, query.kind))
-        : await ordered;
-      // A caller sees the kinds its own display grants cover, and no others.
-      const visible = rows.filter((r) => mayTouch(permissions, r.kind, "view"));
-      const ids = visible.map((r) => r.id);
+      const [pageRows, [totals]] = await Promise.all([
+        db
+          .select()
+          .from(schema.devices)
+          .where(where)
+          .orderBy(
+            desc(schema.devices.active),
+            desc(schema.devices.updatedAt),
+            desc(schema.devices.createdAt),
+            asc(schema.devices.name),
+            asc(schema.devices.id)
+          )
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db.select({ total: count() }).from(schema.devices).where(where),
+      ]);
+      const ids = pageRows.map((r) => r.id);
       const [picks, units] = await Promise.all([
         fleetPicksOf(ids),
         unitPicksOf(ids),
       ]);
-      return visible.map((r) =>
-        toDevice(r, picks.get(r.id) ?? [], units.get(r.id) ?? [])
-      );
+      return {
+        rows: pageRows.map((r) =>
+          toDevice(r, picks.get(r.id) ?? [], units.get(r.id) ?? [])
+        ),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: DISPLAY_MENUS, mode: "view" },
-      query: t.Object({ kind: OptionalDeviceKindSchema }),
+      query: t.Object({
+        kind: RequiredDeviceKindSchema,
+        q: t.Optional(t.String()),
+        // `operator.value` filters (ADR-0013): see `DEVICE_FILTER_SPEC`.
+        status: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
       response: {
-        200: t.Array(DeviceSchema),
+        200: DevicePageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List display devices with their online state" },
+      detail: {
+        summary: "A page of display walls of one kind with their online state",
+        description:
+          "Paged (ADR-0012): no unbounded mode. `kind` is required and the caller must hold the grant on that kind's menu (403 otherwise). A page past the end answers no rows and the true total. `q` searches the name and the ID; `status` is `operator.value` over active, inactive (ADR-0013). Order: switched-off last, then most recently changed by an admin, created, name, id.",
+      },
+    }
+  )
+
+  /**
+   * The ID the add form suggests: the kind's prefix, the highest number in use
+   * plus one. Static, so it is matched before the `/:id` routes below.
+   */
+  .get(
+    "/next-id",
+    async ({ query, permissions, status }) => {
+      if (!mayTouch(permissions, query.kind, "manage"))
+        return status(403, {
+          code: "forbidden",
+          message: "Tidak punya akses ke layar tersebut",
+        });
+      const prefix = DEVICE_ID_PREFIX[query.kind];
+      const taken = await db
+        .select({ id: schema.devices.id })
+        .from(schema.devices)
+        .where(like(schema.devices.id, `${literalExact(prefix)}%`));
+      return {
+        id: nextDeviceId(
+          prefix,
+          taken.map((r) => r.id)
+        ),
+      };
+    },
+    {
+      auth: { menu: DISPLAY_MENUS, mode: "manage" },
+      query: t.Object({ kind: RequiredDeviceKindSchema }),
+      response: {
+        200: t.Object({ id: t.String() }),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "The next free wall ID for a kind",
+        description:
+          "The kind's prefix plus the highest number in use plus one, two digits at least. A suggestion: the create refuses an ID already taken.",
+      },
     }
   )
 

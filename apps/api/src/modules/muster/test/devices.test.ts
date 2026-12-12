@@ -117,6 +117,25 @@ const send = (method: string, path: string, cookie?: string, body?: unknown) =>
     })
   );
 
+/**
+ * Every wall of a kind, following the list's pages: the list is paged and has
+ * no unbounded mode, so a test that wants all of them walks it.
+ */
+async function listAll(kind = "fleet", cookie = admin.cookie, query = "") {
+  const rows: unknown[] = [];
+  for (let page = 1; ; page++) {
+    const res = await send(
+      "GET",
+      `/devices?kind=${kind}&page=${page}&pageSize=100${query}`,
+      cookie
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { rows: unknown[]; total: number };
+    rows.push(...body.rows);
+    if (!body.rows.length || rows.length >= body.total) return rows;
+  }
+}
+
 /** A device id nothing else in the dev database will collide with. */
 const newId = () => {
   const id = `ZZD${uid().toUpperCase()}`;
@@ -178,9 +197,7 @@ describe("the support wall exists on its own and stays fixed", () => {
     /* Part of the product rather than something somebody set up: the yard
        always has support units, so the screen for them is there the first time
        anybody opens the menu. */
-    const first = await send("GET", "/devices?kind=fleet", admin.cookie);
-    expect(first.status).toBe(200);
-    const rows = (await first.json()) as { id: string; name: string }[];
+    const rows = (await listAll()) as { id: string; name: string }[];
     const support = rows.find((r) => r.id === SUPPORT_DEVICE_ID);
     expect(support?.name).toBe(SUPPORT_DEVICE_NAME);
 
@@ -189,9 +206,7 @@ describe("the support wall exists on its own and stays fixed", () => {
       rotateSeconds: 45,
     });
     await send("GET", "/devices?kind=fleet", admin.cookie);
-    const again = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as { id: string; rotateSeconds: number }[];
+    const again = (await listAll()) as { id: string; rotateSeconds: number }[];
     expect(again.find((r) => r.id === SUPPORT_DEVICE_ID)?.rotateSeconds).toBe(
       45
     );
@@ -250,9 +265,7 @@ describe("the spare wall exists on its own and stays fixed, like support", () =>
     /* Part of the product rather than something somebody set up: the yard
        always has support units, so the screen for them is there the first time
        anybody opens the menu. */
-    const first = await send("GET", "/devices?kind=fleet", admin.cookie);
-    expect(first.status).toBe(200);
-    const rows = (await first.json()) as { id: string; name: string }[];
+    const rows = (await listAll()) as { id: string; name: string }[];
     const spareWall = rows.find((r) => r.id === SPARE_DEVICE_ID);
     expect(spareWall?.name).toBe(SPARE_DEVICE_NAME);
 
@@ -261,9 +274,7 @@ describe("the spare wall exists on its own and stays fixed, like support", () =>
       rotateSeconds: 45,
     });
     await send("GET", "/devices?kind=fleet", admin.cookie);
-    const again = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as { id: string; rotateSeconds: number }[];
+    const again = (await listAll()) as { id: string; rotateSeconds: number }[];
     expect(again.find((r) => r.id === SPARE_DEVICE_ID)?.rotateSeconds).toBe(45);
   });
 
@@ -537,8 +548,7 @@ describe("how a screen spends itself", () => {
       fleetIds: picked,
     });
     expect(res.status).toBe(201);
-    const read = await send("GET", `/devices?kind=fleet`, admin.cookie);
-    const rows = (await read.json()) as { id: string; fleetIds: string[] }[];
+    const rows = (await listAll()) as { id: string; fleetIds: string[] }[];
     expect(rows.find((r) => r.id === id)!.fleetIds).toEqual(picked);
   });
 });
@@ -794,9 +804,7 @@ describe("a wall pointed at units", () => {
     expect(made.subject).toBe("unit");
     expect(made.unitIds).toEqual([support, leaders[2]!, leaders[0]!]);
 
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as Device[];
+    const listed = (await listAll()) as Device[];
     expect(listed.find((d) => d.id === made.id)?.unitIds).toEqual([
       support,
       leaders[2]!,
@@ -979,9 +987,7 @@ describe("a wall pointed at units", () => {
       await create({ subject: "unit", unitIds: [gone, leaders[4]] })
     ).json()) as Device;
     await db.delete(schema.units).where(eq(schema.units.id, gone));
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as Device[];
+    const listed = (await listAll()) as Device[];
     expect(listed.find((d) => d.id === wall.id)?.unitIds).toEqual([
       leaders[4]!,
     ]);
@@ -1000,9 +1006,7 @@ describe("a wall pointed at units", () => {
       .where(eq(schema.units.id, leaving));
     expect(await deviceUnitScope(wall.id)).toEqual([leaders[1]!]);
     /* The pick itself stays, so the admin page can flag it. */
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as Device[];
+    const listed = (await listAll()) as Device[];
     expect(listed.find((d) => d.id === wall.id)?.unitIds).toEqual([
       leaving,
       leaders[1]!,
@@ -1021,9 +1025,7 @@ describe("a wall pointed at units", () => {
     });
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ code: "fleet_not_found" });
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as Device[];
+    const listed = (await listAll()) as Device[];
     expect(listed.find((d) => d.id === wall.id)).toMatchObject({
       subject: "unit",
       unitIds: [leaders[2], support],
@@ -1067,9 +1069,7 @@ describe("a wall pointed at units", () => {
     await db
       .insert(schema.deviceUnits)
       .values({ deviceId: wall.id, unitId: noFleet, sortOrder: 1 });
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as (Device & { unitCodes: string[] })[];
+    const listed = (await listAll()) as (Device & { unitCodes: string[] })[];
     expect(listed.find((d) => d.id === wall.id)?.unitCodes).toEqual([
       supportCode,
       noFleetCode,
@@ -1118,9 +1118,7 @@ describe("which wall the list shows first", () => {
 
   /** This describe's own walls, in the order the list returns them. */
   async function order() {
-    const res = await send("GET", "/devices?kind=fleet", admin.cookie);
-    expect(res.status).toBe(200);
-    const rows = (await res.json()) as { id: string }[];
+    const rows = (await listAll()) as { id: string }[];
     return rows.map((r) => r.id).filter((id) => mine.includes(id));
   }
 
@@ -1254,11 +1252,7 @@ describe("which wall the list shows first", () => {
     const a = await make();
     const built = [SUPPORT_DEVICE_ID, SPARE_DEVICE_ID];
     const listed = async () =>
-      (
-        (await (
-          await send("GET", "/devices?kind=fleet", admin.cookie)
-        ).json()) as { id: string }[]
-      ).map((r) => r.id);
+      ((await listAll()) as { id: string }[]).map((r) => r.id);
     const before = await listed();
     const after = await listed();
     expect(after).toEqual(before);
@@ -1273,9 +1267,7 @@ describe("which wall the list shows first", () => {
     const a = await make({ fleetIds: [gone] });
     const b = await make();
     await db.delete(schema.fleets).where(eq(schema.fleets.id, gone));
-    const shown = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as { id: string; fleetIds: string[] }[];
+    const shown = (await listAll()) as { id: string; fleetIds: string[] }[];
     expect(shown.find((r) => r.id === a)?.fleetIds).toEqual([]);
     expect((await order()).slice(0, 2)).toEqual([b, a]);
   });
@@ -1321,5 +1313,367 @@ describe("which wall the list shows first", () => {
     expect(
       (await order()).filter((id) => [edited, created, off].includes(id))
     ).toEqual([edited, created, off]);
+  });
+});
+
+/*
+ * The list is paged by the server (ADR-0012): `{ rows, total, page, pageSize }`,
+ * never the whole table, with a search on the wall's name and ID and the Status
+ * filter in the shared grammar (ADR-0013) (#161).
+ */
+describe("the paged wall list", () => {
+  const pageTag = `${tag} halaman`;
+  const mine: string[] = [];
+  type Page = {
+    rows: { id: string; name: string; active: boolean; kind: string }[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+
+  const get = (query: string, cookie = admin.cookie) =>
+    send("GET", `/devices?${query}`, cookie);
+  const pageOf = async (query: string, cookie = admin.cookie) => {
+    const res = await get(query, cookie);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Page;
+  };
+  const q = (extra = "") =>
+    `kind=fleet&q=${encodeURIComponent(pageTag)}${extra}`;
+
+  /** Walls placed straight in the table, so their order is the one asked for. */
+  async function place(name: string, values: Record<string, unknown> = {}) {
+    const id = newId();
+    mine.push(id);
+    await db.insert(schema.devices).values({
+      id,
+      name,
+      kind: "fleet",
+      ...values,
+    });
+    return id;
+  }
+
+  beforeAll(async () => {
+    // Twelve walls, newest first: 01 is the latest change, 12 the oldest.
+    for (let i = 1; i <= 12; i++) {
+      const at = new Date(Date.UTC(2003, 0, 1, 12 - i));
+      await place(`${pageTag} ${String(i).padStart(2, "0")}`, {
+        createdAt: at,
+        updatedAt: at,
+        // Every third wall is switched off.
+        active: i % 3 !== 0,
+      });
+    }
+  });
+
+  test("answers rows, the true total, the page and its size", async () => {
+    const body = await pageOf(q());
+    expect(body.total).toBe(12);
+    expect(body.page).toBe(1);
+    expect(body.pageSize).toBe(10);
+    expect(body.rows).toHaveLength(10);
+  });
+
+  test("keeps today's row shape", async () => {
+    const [row] = (await pageOf(q("&pageSize=5"))).rows;
+    expect(Object.keys(row!).sort()).toEqual(
+      [
+        "active",
+        "cardLayout",
+        "createdAt",
+        "fleetIds",
+        "id",
+        "kind",
+        "lastSeenAt",
+        "lastSeenLabel",
+        "layout",
+        "name",
+        "online",
+        "rotateSeconds",
+        "slideGrid",
+        "sound",
+        "subject",
+        "unitCodes",
+        "unitIds",
+      ].sort()
+    );
+  });
+
+  test("pages never overlap and add up to the whole, switched-off walls last", async () => {
+    const seen: string[] = [];
+    for (let page = 1; page <= 3; page++) {
+      const body = await pageOf(q(`&pageSize=5&page=${page}`));
+      expect(body.page).toBe(page);
+      expect(body.pageSize).toBe(5);
+      expect(body.rows).toHaveLength(page === 3 ? 2 : 5);
+      seen.push(...body.rows.map((r) => r.name.slice(-2)));
+    }
+    // Active walls newest first (01, 02, 04, ...), then the switched-off.
+    expect(seen).toEqual([
+      "01",
+      "02",
+      "04",
+      "05",
+      "07",
+      "08",
+      "10",
+      "11",
+      "03",
+      "06",
+      "09",
+      "12",
+    ]);
+  });
+
+  test("a page past the end answers no rows and the true total", async () => {
+    const body = await pageOf(q("&page=9"));
+    expect(body.rows).toEqual([]);
+    expect(body.total).toBe(12);
+    expect(body.page).toBe(9);
+  });
+
+  test("refuses a missing kind, a page below one and a size beyond the cap", async () => {
+    expect((await get("")).status).toBe(422);
+    expect((await get("kind=fleet&page=0")).status).toBe(422);
+    expect((await get("kind=fleet&pageSize=101")).status).toBe(422);
+    expect((await get("kind=bogus")).status).toBe(422);
+  });
+
+  test("searches the name, ignoring case", async () => {
+    const body = await pageOf(
+      `kind=fleet&q=${encodeURIComponent(pageTag.toUpperCase() + " 07")}`
+    );
+    expect(body.rows.map((r) => r.name)).toEqual([`${pageTag} 07`]);
+    expect(body.total).toBe(1);
+  });
+
+  test("searches the ID, ignoring case", async () => {
+    const id = await place(`${tag} tanpa kata kunci`);
+    const body = await pageOf(
+      `kind=fleet&q=${encodeURIComponent(id.toLowerCase())}`
+    );
+    expect(body.rows.map((r) => r.id)).toEqual([id]);
+  });
+
+  test("a search means its characters literally", async () => {
+    const odd = await place(`${tag} 100% (a_b)`);
+    const percent = await pageOf(
+      `kind=fleet&q=${encodeURIComponent("100% (a_b)")}`
+    );
+    expect(percent.rows.map((r) => r.id)).toEqual([odd]);
+    const wild = await pageOf(`kind=fleet&q=${encodeURIComponent("a%b")}`);
+    expect(wild.rows.map((r) => r.id)).not.toContain(odd);
+  });
+
+  test("lists one kind, never another's", async () => {
+    const body = await pageOf(q("&pageSize=25"));
+    expect(body.rows.every((r) => r.kind === "fleet")).toBe(true);
+    const att = await pageOf(`kind=fitwork&q=${encodeURIComponent(pageTag)}`);
+    expect(att.total).toBe(0);
+  });
+
+  describe("the Status filter", () => {
+    const names = (body: Page) => body.rows.map((r) => r.name.slice(-2)).sort();
+
+    test("in: only the walls with one of the listed statuses", async () => {
+      const off = await pageOf(q("&status=in.inactive&pageSize=25"));
+      expect(off.total).toBe(4);
+      expect(off.rows.every((r) => !r.active)).toBe(true);
+      const on = await pageOf(q("&status=in.active&pageSize=25"));
+      expect(on.total).toBe(8);
+      expect(on.rows.every((r) => r.active)).toBe(true);
+    });
+
+    test("notin: the walls without it, so none of is the other one", async () => {
+      const notOff = await pageOf(q("&status=notin.inactive&pageSize=25"));
+      expect(names(notOff)).toEqual(
+        names(await pageOf(q("&status=in.active&pageSize=25")))
+      );
+      expect((await pageOf(q("&status=notin.active"))).total).toBe(4);
+    });
+
+    test("both values narrow nothing, and notin of both is empty", async () => {
+      expect((await pageOf(q("&status=in.active,inactive"))).total).toBe(12);
+      expect((await pageOf(q("&status=notin.active,inactive"))).total).toBe(0);
+    });
+
+    test("the total counts the filtered rows, and a filter returns to what matches", async () => {
+      const body = await pageOf(q("&status=in.inactive&pageSize=5&page=1"));
+      expect(body.total).toBe(4);
+      expect(body.rows).toHaveLength(4);
+    });
+
+    test("a malformed or unknown value is ignored, like any unknown parameter", async () => {
+      for (const bad of [
+        "status=bogus",
+        "status=in.bogus",
+        "status=in.",
+        "status=empty",
+        "status=between.1,2",
+        "color=red",
+      ])
+        expect((await pageOf(q(`&${bad}`))).total).toBe(12);
+    });
+  });
+});
+
+/*
+ * Each kind's list is governed by the grant on its own menu: a role holding
+ * only Display Attendance never reads, lists or learns the IDs of the fleet
+ * walls, and the reverse (#161).
+ */
+describe("the wall list and next-ID per kind's grant", () => {
+  let attOnly: { cookie: string };
+  let fleetOnly: { cookie: string };
+  let fleetView: { cookie: string };
+  let attWall = "";
+
+  async function holder(grants: Record<string, "view" | "manage">) {
+    const [role] = await db
+      .insert(schema.roles)
+      .values({ slug: `zz-disp-${uid()}`, name: tag, scope: "all" })
+      .returning({ id: schema.roles.id });
+    made.roles.push(role!.id);
+    await db.insert(schema.rolePermissions).values(
+      Object.entries(grants).map(([menuSlug, mode]) => ({
+        roleId: role!.id,
+        menuSlug,
+        mode,
+      }))
+    );
+    const [user] = await db
+      .insert(schema.users)
+      .values({
+        email: `zz-${uid()}@uji.local`,
+        name: tag,
+        passwordHash: "x",
+        roleId: role!.id,
+        mustChangePassword: false,
+      })
+      .returning({ id: schema.users.id });
+    made.users.push(user!.id);
+    const session = await createSession("user", user!.id, "cookie");
+    return { cookie: `${SESSION_COOKIE}=${session.id}` };
+  }
+
+  beforeAll(async () => {
+    attOnly = await holder({ "display-attendance": "manage" });
+    fleetOnly = await holder({ "display-fleet": "manage" });
+    fleetView = await holder({ "display-fleet": "view" });
+    attWall = newId();
+    await db.insert(schema.devices).values({
+      id: attWall,
+      name: `${tag} absen`,
+      kind: "att",
+    });
+  });
+
+  test("a holder of only the attendance grant lists attendance walls", async () => {
+    const res = await send("GET", "/devices?kind=att", attOnly.cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { rows: { id: string }[] };
+    expect(body.rows.map((r) => r.id)).toContain(attWall);
+  });
+
+  test("and cannot list fleet walls, nor ask what the next fleet ID is", async () => {
+    const list = await send("GET", "/devices?kind=fleet", attOnly.cookie);
+    expect(list.status).toBe(403);
+    expect(await list.json()).toMatchObject({ code: "forbidden" });
+    const next = await send(
+      "GET",
+      "/devices/next-id?kind=fleet",
+      attOnly.cookie
+    );
+    expect(next.status).toBe(403);
+  });
+
+  test("a holder of only the fleet grant lists fleet walls and not attendance walls", async () => {
+    expect(
+      (await send("GET", "/devices?kind=fleet", fleetOnly.cookie)).status
+    ).toBe(200);
+    const att = await send("GET", "/devices?kind=att", fleetOnly.cookie);
+    expect(att.status).toBe(403);
+    expect(
+      (await send("GET", "/devices/next-id?kind=att", fleetOnly.cookie)).status
+    ).toBe(403);
+    const body = (await (
+      await send("GET", "/devices?kind=att", attOnly.cookie)
+    ).json()) as { rows: { id: string }[] };
+    expect(body.rows.length).toBeGreaterThan(0);
+  });
+
+  test("a viewer lists the walls but is not offered a new ID", async () => {
+    expect(
+      (await send("GET", "/devices?kind=fleet", fleetView.cookie)).status
+    ).toBe(200);
+    expect(
+      (await send("GET", "/devices/next-id?kind=fleet", fleetView.cookie))
+        .status
+    ).toBe(403);
+  });
+
+  test("nobody signed in reads neither", async () => {
+    expect((await send("GET", "/devices?kind=fleet")).status).toBe(401);
+    expect((await send("GET", "/devices/next-id?kind=fleet")).status).toBe(401);
+  });
+});
+
+/*
+ * The next ID is the kind's prefix, the highest number in use plus one, two
+ * digits at least. The pure rule has its own tests (device-id.test.ts); here
+ * the route is read through the table it reads.
+ */
+describe("the next wall ID", () => {
+  const next = async (kind: string, cookie = admin.cookie) => {
+    const res = await send("GET", `/devices/next-id?kind=${kind}`, cookie);
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { id: string }).id;
+  };
+
+  test("is the prefix, the highest number in use plus one", async () => {
+    // Numbers this far up are in nobody's way, so the answer is known.
+    for (const n of [61, 64, 62])
+      await db.insert(schema.devices).values({
+        id: `DSP-F${n}`,
+        name: `${tag} nomor ${n}`,
+        kind: "fleet",
+      });
+    made.devices.push("DSP-F61", "DSP-F64", "DSP-F62");
+    // The gap at 63 is not filled: the highest wins.
+    expect(await next("fleet")).toBe("DSP-F65");
+  });
+
+  test("moves on when the suggested wall is created, and grows past two digits", async () => {
+    const id = await next("fleet");
+    const res = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: `${tag} disarankan`,
+      kind: "fleet",
+    });
+    expect(res.status).toBe(201);
+    made.devices.push(id);
+    const after = await next("fleet");
+    expect(Number(after.replace("DSP-F", ""))).toBe(
+      Number(id.replace("DSP-F", "")) + 1
+    );
+    made.devices.push("DSP-F99");
+    await db
+      .insert(schema.devices)
+      .values({ id: "DSP-F99", name: `${tag} sembilan`, kind: "fleet" });
+    expect(await next("fleet")).toBe("DSP-F100");
+  });
+
+  test("answers each kind under its own prefix", async () => {
+    expect(await next("fitwork")).toMatch(/^DSP-W\d{2,}$/);
+  });
+
+  test("requires a kind it knows", async () => {
+    expect((await send("GET", "/devices/next-id", admin.cookie)).status).toBe(
+      422
+    );
+    expect(
+      (await send("GET", "/devices/next-id?kind=bogus", admin.cookie)).status
+    ).toBe(422);
   });
 });
