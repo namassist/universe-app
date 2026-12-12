@@ -47202,6 +47202,9 @@
                           "self"
                         ],
                         "type": "string"
+                      },
+                      "updatedAt": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -47215,7 +47218,8 @@
                       "roles",
                       "active",
                       "mustChangePassword",
-                      "createdAt"
+                      "createdAt",
+                      "updatedAt"
                     ],
                     "type": "object"
                   },
@@ -47481,6 +47485,9 @@
                         "self"
                       ],
                       "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -47494,7 +47501,8 @@
                     "roles",
                     "active",
                     "mustChangePassword",
-                    "createdAt"
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "type": "object"
                 }
@@ -48476,6 +48484,9 @@
                         "self"
                       ],
                       "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -48489,7 +48500,8 @@
                     "roles",
                     "active",
                     "mustChangePassword",
-                    "createdAt"
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "type": "object"
                 }
@@ -48822,6 +48834,9 @@
                         "self"
                       ],
                       "type": "string"
+                    },
+                    "updatedAt": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -48835,7 +48850,8 @@
                     "roles",
                     "active",
                     "mustChangePassword",
-                    "createdAt"
+                    "createdAt",
+                    "updatedAt"
                   ],
                   "type": "object"
                 }

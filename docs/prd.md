@@ -2620,8 +2620,22 @@ both carry. Now the account holds both, and **a session acts as exactly one**:
 - **Users screen:** the dialog ticks every role the person holds and, when
   there is more than one, picks the default. The list shows every role, the
   default highlighted. The CSV export writes them comma separated, the import's
-  format. The list (`GET /v1/users`, the phone's Akun list too) puts active
-  accounts first and switched-off ones last, oldest first within each.
+  format.
+- **The list's order** (`GET /v1/users`, the phone's Akun list too): switched-off
+  accounts last, then the most recently updated, the most recently created,
+  name, and id as the final tie-breaker. Accounts carry an `updated_at`,
+  backfilled from their creation time, so before anyone edits them the order is
+  by creation.
+  - **What counts as a change** (stamps `updated_at`): creating the account; an
+    admin's edit of the name, email, NIK, role set or default role, when the
+    save changes at least one of them (a save that sets the stored values does
+    not); switching it off or on; an admin's password reset; an import row that
+    creates or changes the account.
+  - **What does not:** the person's own password change, login and switching
+    the active role; any change to a role the account holds (its name, scope or
+    permissions); an import row the preview reports unchanged.
+  - **Set by the writers, not by a hook**, so none of the second kind can move
+    it by accident.
 - **Import:** the `role` column takes one name or several separated by commas
   (`Superadmin, Pengawas Lapangan`). The first is the default and together they
   are the account's whole role set, so a re-upload replaces the extras. The

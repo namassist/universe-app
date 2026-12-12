@@ -389,6 +389,8 @@ export const UserSchema = t.Object({
   active: t.Boolean(),
   mustChangePassword: t.Boolean(),
   createdAt: t.String(),
+  /** When an admin last changed the account; the list orders by it. */
+  updatedAt: t.String(),
 });
 
 /**

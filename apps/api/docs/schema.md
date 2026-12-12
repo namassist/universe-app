@@ -14,7 +14,9 @@ by hand to a generated migration is in `docs/rules.md` #9.
   from the UM menus.
 - `users` — login accounts. Linked to an employee by **NIK** (string), not by
   FK id — see known-issues: renaming an employee's NIK orphans the account.
-  `role_id` is the account's **default** role.
+  `role_id` is the account's **default** role. `updated_at` is when an admin
+  last changed the account (not the person's own password change, login or
+  role switch); the list orders by it, inactive last. Stamped by the writers.
 - `user_roles` — the roles an account holds **beyond** its default
   (`user_id` cascade, `role_id` restrict; PK on the pair, index on `role_id`).
   An account's role set is `users.role_id` plus these rows; a session acts as
