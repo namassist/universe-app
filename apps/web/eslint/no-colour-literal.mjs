@@ -8,9 +8,10 @@
  * `bg-[#fff]`) or a gradient string, not only `className`.
  *
  * A file that cannot follow the rule today is listed in `eslint.config.mjs`
- * (`COLOUR_EXCEPTIONS`) with its reason and the colours it keeps, passed as
- * the `allow` option: a prefix of the colour with spaces removed, such as
- * `rgba(252,60,59`. A colour outside that list still fails there.
+ * (`COLOUR_EXCEPTIONS`) with its reason and the literals it keeps, passed as
+ * the `allow` option: each the whole colour with spaces removed, such as
+ * `rgba(252,60,59,.18)`. Any other colour fails there, the same hue at
+ * another alpha included.
  */
 
 const RULE_FILE = "apps/web/eslint/no-colour-literal.mjs";
@@ -53,7 +54,7 @@ export default {
       for (const match of text.matchAll(COLOUR)) {
         const colour = normalise(match[0]);
         if (BRAND_GLOW.test(colour)) continue;
-        if (allow.some((prefix) => colour.startsWith(prefix))) continue;
+        if (allow.includes(colour)) continue;
         context.report({
           node,
           messageId: "literal",

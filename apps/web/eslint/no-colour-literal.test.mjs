@@ -24,10 +24,14 @@ tester.run("no-colour-literal", rule, {
     `const a = "#main-content";`,
     `const a = "&#123;";`,
     `const a = "item #12";`,
-    // A per-file allowance is a prefix of the normalised literal.
+    // A per-file allowance is the whole literal, spaces ignored.
     {
       code: `const a = "shadow-[0_0_0_3px_rgba(252,60,59,.18)]";`,
-      options: [{ allow: ["rgba(252,60,59"] }],
+      options: [{ allow: ["rgba(252,60,59,.18)"] }],
+    },
+    {
+      code: `const a = "border-[rgba(252, 60, 59, 0.18)]";`,
+      options: [{ allow: ["rgba(252,60,59,0.18)"] }],
     },
   ],
   invalid: [
@@ -54,6 +58,18 @@ tester.run("no-colour-literal", rule, {
     {
       code: `const a = "linear-gradient(rgba(1,19,46,.6), rgba(0,212,255,.2))";`,
       errors: [error("rgba(1,19,46,.6)")],
+    },
+    // The same hue at a new alpha is a new colour, not the allowed one.
+    {
+      code: `const a = "shadow-[0_0_0_3px_rgba(252,60,59,.5)]";`,
+      options: [{ allow: ["rgba(252,60,59,.18)"] }],
+      errors: [error("rgba(252,60,59,.5)")],
+    },
+    // A hue prefix is not an allowance.
+    {
+      code: `const a = "rgba(252,60,59,.18)";`,
+      options: [{ allow: ["rgba(252,60,59"] }],
+      errors: [error("rgba(252,60,59,.18)")],
     },
     // Other cyan-looking values are not the brand glow.
     {

@@ -119,39 +119,49 @@ const NO_DIRECT_ROUTER = {
 };
 
 // Files that still carry a colour literal the rule would refuse
-// (apps/web/eslint/no-colour-literal.mjs; apps/web/docs/rules.md #5). Each is
-// allowed only the colours listed in `allow` (a prefix of the literal with
-// spaces removed), so a new colour in the same file still fails. The rule
-// started green with this list; replace an entry's literals with a token, then
-// delete the entry. A literal that fits no token needs a new one in
+// (apps/web/eslint/no-colour-literal.mjs; apps/web/docs/rules.md #5). This list
+// is the one place a literal other than the cyan glow is allowed, and it only
+// shrinks. Each file is allowed exactly the literals it uses today, spelled out
+// whole (`rgba(252,60,59,.18)`, spaces removed): the same hue at a new alpha,
+// or any new colour, fails there. Replace an entry's literals with a token,
+// then delete the entry. A literal that fits no token needs a new one in
 // `globals.css`, in both the dark and light blocks, before it can leave here.
-const RED = "rgba(252,60,59"; // --color-danger at some alpha
-const WHITE = "rgba(255,255,255";
-const BLACK = "rgba(0,0,0";
-const GREEN = "rgba(32,200,120";
-const AMBER = "rgba(240,160,32";
+// The rule matches a literal, not a count, so a second use of a listed literal
+// still passes; code review catches that one.
 const COLOUR_EXCEPTIONS = [
   // The walls (`/display/*`) are fixed-theme screens on a TV, so their white
   // and black washes, red alert glow and blue header gradient never switch
   // with the light theme. The theme tokens do, which is why none is a swap.
   {
     files: ["apps/web/app/display/_components/display-table.tsx"],
-    allow: ["rgba(37,99,235", "rgba(0,84,199", WHITE],
+    allow: ["rgba(37,99,235,.4)", "rgba(0,84,199,.3)", "rgba(255,255,255,.08)"],
     reason: "wall table header gradient and row divider, fixed dark",
   },
   {
     files: ["apps/web/app/display/attendance/page-client.tsx"],
-    allow: [BLACK],
+    allow: ["rgba(0,0,0,.55)"],
     reason: "wall scrim, fixed dark",
   },
   {
     files: ["apps/web/app/display/fingerprint/page-client.tsx"],
-    allow: [RED, BLACK, WHITE],
+    allow: [
+      "rgba(252,60,59,.55)",
+      "rgba(252,60,59,.25)",
+      "rgba(0,0,0,.5)",
+      "rgba(255,255,255,.14)",
+    ],
     reason: "wall alert glow and progress track, fixed dark",
   },
   {
     files: ["apps/web/app/display/fleet/page-client.tsx"],
-    allow: [RED, WHITE],
+    allow: [
+      "rgba(252,60,59,.55)",
+      "rgba(252,60,59,.25)",
+      "rgba(252,60,59,.45)",
+      "rgba(255,255,255,.015)",
+      "rgba(255,255,255,.02)",
+      "rgba(255,255,255,.14)",
+    ],
     reason: "wall idle-fleet red border and empty-slot wash, fixed dark",
   },
   {
@@ -162,12 +172,17 @@ const COLOUR_EXCEPTIONS = [
   },
   {
     files: ["apps/web/components/auth/login-form.tsx"],
-    allow: ["rgba(1,19,46", WHITE, "rgba(1,4,22"],
+    allow: [
+      "rgba(1,19,46,.62)",
+      "rgba(1,19,46,.93)",
+      "rgba(255,255,255,.08)",
+      "rgba(1,4,22,.3)",
+    ],
     reason: "login photo scrim and glass, on a fixed dark backdrop",
   },
   {
     files: ["apps/web/components/menus/attendance.tsx"],
-    allow: ["rgba(255,159,10"],
+    allow: ["rgba(255,159,10,.07)"],
     reason: "mismatch row tint, no amber wash token",
   },
   {
@@ -178,7 +193,7 @@ const COLOUR_EXCEPTIONS = [
   },
   {
     files: ["apps/web/components/menus/fit-to-work.tsx"],
-    allow: ["rgba(23,206,100", "rgba(233,155,42"],
+    allow: ["rgba(23,206,100,.75)", "rgba(233,155,42,.85)"],
     reason: "heat-bar steps, an alpha of success and warning with no token",
   },
   {
@@ -186,32 +201,42 @@ const COLOUR_EXCEPTIONS = [
       "apps/web/components/menus/fleet-allocation/board.tsx",
       "apps/web/components/menus/fleet-allocation/detail.tsx",
     ],
-    allow: [RED, BLACK],
-    reason: "idle-fleet red border and glow, same literal in both files",
+    allow: ["rgba(252,60,59,.45)", "rgba(252,60,59,.18)", "rgba(0,0,0,.5)"],
+    reason: "idle-fleet red border and glow, same literals in both files",
   },
   {
     files: ["apps/web/components/menus/monitoring-tap.tsx"],
-    allow: [GREEN, AMBER, RED],
+    allow: [
+      "rgba(32,200,120,.12)",
+      "rgba(240,160,32,.12)",
+      "rgba(252,60,59,.12)",
+    ],
     reason: "status chip tints at .12, below the .16 badge tokens",
   },
   {
     files: ["apps/web/components/menus/scan-id.tsx"],
-    allow: [BLACK],
+    allow: ["rgba(0,0,0,.35)"],
     reason: "camera viewfinder cut-out, a 9999px black shadow",
   },
   {
     files: ["apps/web/components/menus/tickets.tsx"],
-    allow: [GREEN, RED],
+    allow: ["rgba(32,200,120,.12)", "rgba(252,60,59,.12)"],
     reason: "status chip tints at .12, below the .16 badge tokens",
   },
   {
     files: ["apps/web/components/menus/timeline.tsx"],
-    allow: [AMBER],
+    allow: ["rgba(240,160,32,.35)", "rgba(240,160,32,.10)"],
     reason: "warning note border and wash, no token at .35 and .10",
   },
   {
     files: ["apps/web/components/ui/button.tsx"],
-    allow: [RED, "rgba(255,122,121"],
+    allow: [
+      "rgba(252,60,59,.6)",
+      "rgba(252,60,59,.28)",
+      "rgba(252,60,59,.15)",
+      "rgba(252,60,59,.06)",
+      "rgba(255,122,121,.4)",
+    ],
     reason: "danger variant hover, focus and disabled tints, no token",
   },
   {
@@ -220,17 +245,17 @@ const COLOUR_EXCEPTIONS = [
     // `--ring-danger` token in both theme blocks and the three input slots
     // repeat it, a change to the form look and not a swap.
     files: ["apps/web/components/ui/field.tsx"],
-    allow: [RED],
+    allow: ["rgba(252,60,59,.18)"],
     reason: "error ring on input, select and textarea, needs a ring token",
   },
   {
     files: ["apps/web/components/ui/pagination.tsx"],
-    allow: [WHITE],
+    allow: ["rgba(255,255,255,.02)"],
     reason: "inactive page wash at .02, below any fill token",
   },
   {
     files: ["apps/web/components/ui/panel.tsx"],
-    allow: ["rgba(23,206,100"],
+    allow: ["rgba(23,206,100,.8)"],
     reason: "live-dot glow, an alpha of success with no token",
   },
 ];
