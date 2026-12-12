@@ -315,6 +315,244 @@ describe("the Status filter", () => {
   });
 });
 
+describe("the Role filter", () => {
+  let roleC = "";
+  let defaultOnly = "";
+  let extraOnly = "";
+  let both = "";
+  let neither = "";
+
+  beforeAll(async () => {
+    roleC = await role("C");
+    // Holds A as its default and nothing else.
+    defaultOnly = await account({ name: `${tag} rl default`, roleId: roleA });
+    // Default C, extra A.
+    extraOnly = await account({ name: `${tag} rl extra`, roleId: roleC });
+    // Default A, extras B and C.
+    both = await account({ name: `${tag} rl both`, roleId: roleA });
+    // Default C only.
+    neither = await account({ name: `${tag} rl neither`, roleId: roleC });
+    await db.insert(schema.userRoles).values([
+      { userId: extraOnly, roleId: roleA },
+      { userId: both, roleId: roleB },
+      { userId: both, roleId: roleC },
+    ]);
+  });
+
+  const mineIds = [
+    () => defaultOnly,
+    () => extraOnly,
+    () => both,
+    () => neither,
+  ];
+  const ids = async (role: string) =>
+    (await mine(`&role=${encodeURIComponent(role)}`))
+      .map((r) => r.id)
+      .filter((id) => mineIds.some((get) => get() === id))
+      .sort();
+  const sorted = (...list: string[]) => list.sort();
+
+  test("has any of counts the default and the extra roles", async () => {
+    expect(await ids(`any.${roleA}`)).toEqual(
+      sorted(defaultOnly, extraOnly, both)
+    );
+    expect(await ids(`any.${roleB}`)).toEqual([both]);
+    expect(await ids(`any.${roleB},${roleC}`)).toEqual(
+      sorted(extraOnly, both, neither)
+    );
+  });
+
+  test("an account whose default is the only match is found", async () => {
+    expect(await ids(`any.${roleA}`)).toContain(defaultOnly);
+    expect(await ids(`all.${roleA}`)).toContain(defaultOnly);
+  });
+
+  test("has all of needs every listed role, default or extra", async () => {
+    expect(await ids(`all.${roleA},${roleC}`)).toEqual(sorted(extraOnly, both));
+    expect(await ids(`all.${roleA},${roleB},${roleC}`)).toEqual([both]);
+    expect(await ids(`all.${roleB},${roleC}`)).toEqual([both]);
+  });
+
+  test("a role listed twice is counted once", async () => {
+    expect(await ids(`all.${roleA},${roleA}`)).toEqual(
+      sorted(defaultOnly, extraOnly, both)
+    );
+  });
+
+  test("has none of excludes an account holding any listed role, extras too", async () => {
+    expect(await ids(`none.${roleA}`)).toEqual([neither]);
+    expect(await ids(`none.${roleB}`)).toEqual(
+      sorted(defaultOnly, extraOnly, neither)
+    );
+    expect(await ids(`none.${roleA},${roleC}`)).toEqual([]);
+  });
+
+  test("the total counts accounts, not role rows", async () => {
+    const q = `q=${encodeURIComponent(`${tag} rl`)}`;
+    expect((await list(q)).total).toBe(4);
+    expect((await list(`${q}&role=any.${roleA},${roleB},${roleC}`)).total).toBe(
+      4
+    );
+    expect((await list(`${q}&role=all.${roleB},${roleC}`)).total).toBe(1);
+  });
+
+  test("a malformed filter, an id that is not a uuid, or empty is ignored", async () => {
+    const q = `q=${encodeURIComponent(`${tag} rl`)}`;
+    for (const bad of [
+      "role=bogus",
+      "role=any.",
+      "role=any.not-a-uuid",
+      `role=all.${roleA},not-a-uuid`,
+      "role=empty",
+      `role=in.${roleA}`,
+    ]) {
+      const res = await send(`/users?${q}&${bad}`);
+      expect(res.status, bad).toBe(200);
+      expect(((await res.json()) as Page).total, bad).toBe(4);
+    }
+  });
+
+  test("the export follows it", async () => {
+    const res = await send(
+      `/users/export?q=${encodeURIComponent(`${tag} rl`)}&role=all.${roleB},${roleC}`
+    );
+    expect(res.status).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await res.arrayBuffer());
+    const names = book.worksheets[0]!.getSheetValues()
+      .slice(2)
+      .map((r) => String((r as ExcelJS.CellValue[])[2]));
+    expect(names).toEqual([`${tag} rl both`]);
+  });
+});
+
+describe("the Password filter", () => {
+  let must = "";
+  let changed = "";
+
+  beforeAll(async () => {
+    must = await account({ name: `${tag} pw must`, mustChangePassword: true });
+    changed = await account({
+      name: `${tag} pw changed`,
+      mustChangePassword: false,
+    });
+  });
+
+  const q = () => `q=${encodeURIComponent(`${tag} pw`)}`;
+  const ids = async (filter: string) =>
+    (await list(`${q()}&password=${encodeURIComponent(filter)}`)).rows.map(
+      (r) => r.id
+    );
+
+  test("Harus ganti and Sudah diganti", async () => {
+    expect(await ids("in.mustChange")).toEqual([must]);
+    expect(await ids("in.changed")).toEqual([changed]);
+    expect((await ids("in.mustChange,changed")).sort()).toEqual(
+      [must, changed].sort()
+    );
+  });
+
+  test("none of one is the other", async () => {
+    expect(await ids("notin.mustChange")).toEqual([changed]);
+    expect(await ids("notin.changed")).toEqual([must]);
+    expect(await ids("notin.mustChange,changed")).toEqual([]);
+  });
+
+  test("a malformed or unknown value is ignored", async () => {
+    for (const bad of ["bogus", "in.bogus", "in.", "empty", "contains.changed"])
+      expect((await list(`${q()}&password=${bad}`)).total, bad).toBe(2);
+  });
+
+  test("the export follows it", async () => {
+    const res = await send(`/users/export?${q()}&password=in.mustChange`);
+    expect(res.status).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await res.arrayBuffer());
+    expect(book.worksheets[0]!.rowCount).toBe(2);
+  });
+});
+
+describe("the Role default filter", () => {
+  let onA = "";
+  let onB = "";
+  let extraB = "";
+
+  beforeAll(async () => {
+    onA = await account({ name: `${tag} df a`, roleId: roleA });
+    onB = await account({ name: `${tag} df b`, roleId: roleB });
+    // Holds B only as an extra: not a default match for B.
+    extraB = await account({ name: `${tag} df extra`, roleId: roleA });
+    await db.insert(schema.userRoles).values({ userId: extraB, roleId: roleB });
+  });
+
+  const q = () => `q=${encodeURIComponent(`${tag} df`)}`;
+  const ids = async (filter: string) =>
+    (await list(`${q()}&defaultRole=${encodeURIComponent(filter)}`)).rows
+      .map((r) => r.id)
+      .sort();
+
+  test("any of reads the default role only, never an extra", async () => {
+    expect(await ids(`in.${roleB}`)).toEqual([onB]);
+    expect(await ids(`in.${roleA}`)).toEqual([onA, extraB].sort());
+    expect(await ids(`in.${roleA},${roleB}`)).toEqual(
+      [onA, onB, extraB].sort()
+    );
+  });
+
+  test("none of keeps the accounts whose default is another role", async () => {
+    expect(await ids(`notin.${roleA}`)).toEqual([onB]);
+    expect(await ids(`notin.${roleB}`)).toEqual([onA, extraB].sort());
+  });
+
+  test("empty and a malformed id are ignored: every account has a default", async () => {
+    for (const bad of [
+      "empty",
+      "notempty",
+      "in.not-a-uuid",
+      "bogus",
+      "in.",
+      `all.${roleA}`,
+    ])
+      expect(
+        (await list(`${q()}&defaultRole=${encodeURIComponent(bad)}`)).total,
+        bad
+      ).toBe(3);
+  });
+
+  test("the export follows it", async () => {
+    const res = await send(`/users/export?${q()}&defaultRole=in.${roleB}`);
+    expect(res.status).toBe(200);
+    const book = new ExcelJS.Workbook();
+    await book.xlsx.load(await res.arrayBuffer());
+    expect(book.worksheets[0]!.rowCount).toBe(2);
+  });
+});
+
+describe("filters combine with AND", () => {
+  test("Role, Status and Password narrow together", async () => {
+    const name = `${tag} and`;
+    const a = await account({
+      name: `${name} 1`,
+      active: false,
+      mustChangePassword: true,
+    });
+    await account({
+      name: `${name} 2`,
+      active: true,
+      mustChangePassword: true,
+    });
+    await account({
+      name: `${name} 3`,
+      active: false,
+      mustChangePassword: false,
+    });
+    const res = await list(
+      `q=${encodeURIComponent(name)}&role=any.${roleA}&status=in.inactive&password=in.mustChange`
+    );
+    expect(res.rows.map((r) => r.id)).toEqual([a]);
+  });
+});
+
 describe("the export", () => {
   const cell = (v: ExcelJS.CellValue) => (v == null ? "" : String(v));
   let exportedActive = "";

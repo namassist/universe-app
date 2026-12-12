@@ -9,7 +9,10 @@ import { api, unwrap, type ApiClient } from "@/lib/api";
  */
 export type UserListQuery = {
   q?: string;
+  role?: string;
   status?: string;
+  password?: string;
+  defaultRole?: string;
   page: number;
   pageSize: number;
 };
