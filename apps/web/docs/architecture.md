@@ -143,6 +143,15 @@ nowhere.
   errors to fields with `unit_exists` onto Kode, first invalid field, the
   next-unit reset of Simpan & tambah lagi, safe return) are the pure
   `lib/units-form-rules.ts`, with a `bun test` beside it.
+- The role list (`menus/um-roles.tsx`) is the same shape: its URL state is
+  `lib/roles-url-state.ts` (the shared list state with `ROLE_FILTER_SPEC`), its
+  filter fields `lib/roles-filters.ts`, and `app/(app)/roles/page.tsx` prefetches
+  through `lib/roles-prefetch.ts` the requested page
+  (`rolesQueryOptions(query)`, key `["roles", "list", query]`) and the RBAC
+  matrix (`roleMatrixQueryOptions()`, key `["roles", "matrix"]`), which never
+  follows the list's view. A role write invalidates `["roles"]`, so the list,
+  the matrix and the selection list refresh together. Export is `fetchBlob` on
+  `/v1/roles/export` with the list's search and filters.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
   with each endpoint's declared fields beside it (`employee-filters.ts`); the

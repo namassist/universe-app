@@ -679,7 +679,7 @@ export const id = {
   umUsersT: "User",
   umRolesT: "Role",
   umSearchPh: "Cari email / nama / role…",
-  umRoleSearchPh: "Cari role…",
+  umRoleSearchPh: "Cari nama atau deskripsi…",
   umUserListT: "Daftar user",
   umRoleListT: "Daftar role",
   umFAll: "Semua status",
@@ -1556,6 +1556,10 @@ export const id = {
     "Setiap baris diperiksa di server sebelum ada yang ditulis ke database.",
   umImpBlocked: "Perbaiki baris bermasalah sebelum melakukan import.",
   umRoleScopeNote: "Lingkup dept dan self mensyaratkan akun punya NIK.",
+  umRoleScopeF: "Lingkup",
+  umRoleInUseF: "Dipakai",
+  umRoleInUseYes: "Ya",
+  umRoleInUseNo: "Tidak",
 
   /* --- display devices: identity, pairing, heartbeat --- */
   dspId: "ID Perangkat",

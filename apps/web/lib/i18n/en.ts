@@ -683,7 +683,7 @@ export const en: Dict = {
   umUsersT: "Users",
   umRolesT: "Roles",
   umSearchPh: "Search email / name / role…",
-  umRoleSearchPh: "Search roles…",
+  umRoleSearchPh: "Search name or description…",
   umUserListT: "User list",
   umRoleListT: "Role list",
   umFAll: "All statuses",
@@ -1560,6 +1560,10 @@ export const en: Dict = {
   umImpBlocked: "Fix the failing rows before importing.",
   umRoleScopeNote:
     "The dept and self scopes require the account to carry a NIK.",
+  umRoleScopeF: "Scope",
+  umRoleInUseF: "In use",
+  umRoleInUseYes: "Yes",
+  umRoleInUseNo: "No",
 
   /* --- display devices: identity, pairing, heartbeat --- */
   dspId: "Device ID",
