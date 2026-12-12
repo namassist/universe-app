@@ -51,6 +51,7 @@ import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
+import { roleOptionsQueryOptions } from "@/lib/queries/roles";
 import { usersKey, usersQueryOptions, type UserRow } from "@/lib/queries/users";
 import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
@@ -162,6 +163,7 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
     );
   }, [queryClient, state, page, pageCount, users.isPlaceholderData]);
 
+  const roles = useQuery(roleOptionsQueryOptions);
   const roleChoices = React.useMemo(
     () => (roles.data ?? []).map((r) => ({ value: r.id, label: r.name })),
     [roles.data]
