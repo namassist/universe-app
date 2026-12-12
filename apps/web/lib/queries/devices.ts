@@ -33,3 +33,22 @@ export type FleetUnitOption = Awaited<
     NonNullable<ReturnType<typeof fleetUnitOptionsQueryOptions>["queryFn"]>
   >
 >[number];
+
+/**
+ * One wall with its own running texts, for the form that edits both. An empty
+ * `runTexts` is not "no data": it is the wall following the master list
+ * (design D8). Its own root, so a list's key never matches it.
+ */
+export const deviceKey = (deviceId: string) => ["device", deviceId] as const;
+
+export const deviceQueryOptions = (deviceId: string) =>
+  queryOptions({
+    queryKey: deviceKey(deviceId),
+    queryFn: () => unwrap(api.v1.devices({ id: deviceId }).get()),
+    // A form must never open on a copy older than the wall.
+    staleTime: 0,
+  });
+
+export type DeviceDetail = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof deviceQueryOptions>["queryFn"]>>
+>;
