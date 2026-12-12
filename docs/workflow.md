@@ -70,3 +70,16 @@ These override the skills' generic defaults.
    (`main`), so after the PR merges into `development` each ticket is closed by
    hand with a comment naming the PR, which also clears the "blocked" marker on
    its dependents. The parent spec is closed last, after its last PR merges.
+
+## Parallel tickets in `/implement-spec`
+
+- **Reset onto the remote integration branch.** The local ref of a branch that
+  is checked out in one worktree cannot be updated from another, so it lags.
+  An implementer starts from `origin/<integration branch>` (after
+  `git fetch`), not the local name.
+- **Docs go under a heading of the ticket's own.** Tickets of one spec write
+  their `docs/prd.md` and `apps/web/docs/architecture.md` additions under a
+  new heading that names the ticket (`## #142 Account list`), so parallel
+  merges add sections side by side instead of editing the same lines.
+- **Migrations:** two tickets that each add one clash on the number; the fix
+  is in `apps/api/AGENTS.md`.
