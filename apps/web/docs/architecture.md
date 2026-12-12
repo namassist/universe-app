@@ -228,9 +228,9 @@ nowhere.
   `lib/walls-prefetch.ts` (`wallsQueryOptions(query)`, key
   `["devices", kind, "list", query]`, refetched every 30 s so Online/Offline
   stays true). A wall write invalidates `["devices", kind]`, so the list and the
-  next-ID suggestion refresh together. The add dialog reads
-  `nextWallIdQueryOptions(kind)` (`GET /v1/devices/next-id`, never from cache)
-  when it opens and fills the ID field only if the admin has not typed in it.
+  next-ID suggestion refresh together. The add page
+  reads `nextWallIdQueryOptions(kind)` (`GET /v1/devices/next-id`, prefetched by
+  its route) and opens with the ID field filled; see #164.
   Each module has a `bun test` beside it.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
@@ -299,14 +299,43 @@ onto Lingkup, in the API's words, because the core's 409 mapping says only
 
 ## #162 Display walls: one read, one save
 
-The Display Attendance and Display Fleet dialog (`components/menus/display-admin.tsx`)
+The Display Attendance and Display Fleet wall form (a dialog until #164, now `components/menus/wall-form.tsx`)
 reads a wall with its running texts in one request (`deviceQueryOptions` in
 `lib/queries/devices.ts`, `GET /v1/devices/:id`, never stale) and opens only
 once it has them, instead of opening on the list's row and fetching the texts
 after. Saving sends the wall and its `runTexts` in one `POST` or `PATCH`; the
 per-wall running-text queries and the `run-texts` calls are gone. The detail
-has its own query root (`["device", id]`), dropped after a save, so the list's
+has its own query root (`["device", id]`), marked stale after a save, so the list's
 keys never match it.
+
+## #164 The wall form on its own pages
+
+Adding and editing a wall (`components/menus/wall-form.tsx`) is a page on both
+menus: `app/(app)/display-{attendance,fleet}/new` and `[id]/edit`, each with its
+own `loading.tsx` (`wall-form-skeleton.tsx`). One component and one module set,
+parameterised by kind, as the list is:
+
+- `lib/walls-form-rules.ts` (pure, with a `bun test`) holds the field order
+  (`id`, `unitIds`, `fleetIds`, `rotateSeconds`, `name`), the validation, the
+  declaration for the shared form rules (`device_exists` on the ID;
+  `reserved_id`, `units_required`, `unit_not_in_fleet_setting`,
+  `fleet_not_found` as `refusals`), the create and edit bodies, the dirty check
+  (`wallFormChanged`, by value: a change reverted is clean) and the add, edit
+  and safe-return addresses per kind.
+- `lib/wall-form-prefetch.ts` fills the cache under the page's own query keys:
+  the wall (`deviceQueryOptions`) on edit, the next ID on add, and on Display
+  Fleet the formations and the unit options. The routes call it with the
+  server's client; an unknown id (404) or a wall of the other kind is
+  `notFound()` in the route, and the component repeats the check for a client
+  load. `deviceQueryOptions`, `fleetUnitOptionsQueryOptions` and
+  `fleetsQueryOptions` take the client as the list's options do.
+- The component is split in two for the same reason as the integration form:
+  `WallAdd` and `WallEdit` wait for the suggested ID or the wall, and only then
+  mount `WallFields`, which seeds its state once so a background refetch never
+  overwrites what is typed. Tambah and Edit on the list go through
+  `useNavigation()` and pass their state to `Button`'s `pending`.
+- The unit picker takes the `id` the form focuses and the error text it shows
+  (the API's own words when it refused).
 
 ## Related docs
 

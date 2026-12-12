@@ -2969,6 +2969,60 @@ its ID was now taken.
   one request before it opens, and saves in one request. Nothing is fetched
   after it opens.
 
+## #164 The wall form on its own pages
+
+Part of spec #158. Adding and editing a wall moves from the dialog to its own
+page on both menus, as ADR-0015 (amended 2026-12-12) allows for a form that has
+outgrown its dialog: `/display-attendance/new`, `/display-attendance/:id/edit`,
+`/display-fleet/new` and `/display-fleet/:id/edit`. The dialog form is gone;
+the pairing-link and delete dialogs stay dialogs on the list.
+
+- **Ready at first paint.** The route prefetches the wall with its running
+  texts (edit), or the suggested ID (add), and on Display Fleet the formations
+  and the unit options, so the page waits once, behind its own loading
+  skeleton. The suggested ID is still the admin's to change to match the tag on
+  the TV; it is fixed once the wall exists.
+- **Opening.** Tambah sits in the page title of each list; Tambah and the Edit
+  row action navigate (the button shows its pending state) and carry the list
+  as it stands (search, filters, page) as `returnTo`. An unknown id, a wall of
+  the other menu, and a holder of only `view` get the not-found page.
+- **Fields, in today's order and under today's rules.** ID, the locked note,
+  Tampilkan (subject), Tipe display (layout), Tampilan kartu, Baris per slide,
+  the unit picker or the formation picker, the dwell, the name, the running
+  texts, sound and Aktif. A built-in wall's form is locked (dwell, card layout,
+  slide grid, running texts, sound and Aktif; name and picks fixed, with the
+  note). Switching the subject starts the other mode's picks over; the
+  formation search, Pilih semua / Kosongkan and a monitor's order controls stay;
+  the dwell help still spells out how long one turn of the wall takes; a saved
+  unit pick Fleet Setting no longer offers shows by its saved code and is
+  dropped on save.
+- **Errors on their fields.** Pressing Save marks every wrong field and
+  focuses the first, in the order ID, units, dwell, name. The ID is required
+  when adding. A unit wall needs a unit Fleet Setting still offers. The dwell
+  is a whole number from 3 to 600 seconds, by the form as well as the API. The
+  name is required on Display Attendance; on Display Fleet an empty name is
+  filled as before ("Fleet X", "Fleet X +2", "Unit DT-01 +1"), and it is
+  required only when there is nothing to name the wall after (no pick on a
+  formation wall). A field's error clears when that field changes.
+- **The API's refusals on the field.** `device_exists` (409) and `reserved_id`
+  on the ID, `units_required` and `unit_not_in_fleet_setting` on the unit
+  picker, `fleet_not_found` on the formation picker, and a 422
+  `validation_failed` issue on the field it names (`id`, `name`,
+  `rotateSeconds`, `unitIds`). Everything else (403, 5xx, a network failure,
+  `device_locked`, `subject_mismatch`, `unit_wall_slideshow_only`,
+  `slide_grid_built_in_only`, which the form never causes) is a toast with
+  everything typed kept.
+- **Save never gets stuck.** The button is disabled and says Menyimpan only
+  while the request runs; a failed request re-enables it. The wall, its picks
+  and its running texts go in one request (see #162).
+- **Returns.** Save and Cancel return to the list as it was (replace, not
+  push). A new wall returns to the list too; pairing stays a row action. Cancel
+  with unsaved changes asks first, in a dialog.
+- **The guard.** While the form differs from what it opened on, the browser
+  asks before a refresh or a closed tab. A form changed and changed back is
+  clean, a clean form never prompts, and the listener is removed before the
+  post-save navigation.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV
