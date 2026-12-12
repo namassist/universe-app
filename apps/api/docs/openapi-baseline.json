@@ -5026,6 +5026,31 @@
                     "maximum": 600,
                     "minimum": 3
                   },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
                   "slideGrid": {
                     "enum": [
                       "6x2",
@@ -5121,6 +5146,31 @@
                     "maximum": 600,
                     "minimum": 3
                   },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
                   "slideGrid": {
                     "enum": [
                       "6x2",
@@ -5215,6 +5265,31 @@
                     ],
                     "maximum": 600,
                     "minimum": 3
+                  },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "slideGrid": {
                     "enum": [
@@ -5459,6 +5534,24 @@
                     "code": {
                       "type": "string"
                     },
+                    "issues": {
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
                       "type": "string"
                     }
@@ -5474,7 +5567,7 @@
             "description": "Response for status 422"
           }
         },
-        "summary": "Register a display device",
+        "summary": "Register a display device, with its running texts",
         "tags": [
           "devices"
         ]
@@ -5768,6 +5861,250 @@
           "devices"
         ]
       },
+      "get": {
+        "operationId": "getV1DevicesById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "cardLayout": {
+                      "enum": [
+                        "overlay",
+                        "identity"
+                      ],
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "fleetIds": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "default": "att",
+                      "enum": [
+                        "att",
+                        "fleet",
+                        "fitwork",
+                        "fingerprint"
+                      ],
+                      "type": "string"
+                    },
+                    "lastSeenAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "lastSeenLabel": {
+                      "type": "string"
+                    },
+                    "layout": {
+                      "enum": [
+                        "slideshow",
+                        "monitor-2",
+                        "monitor-4"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "online": {
+                      "type": "boolean"
+                    },
+                    "rotateSeconds": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "runTexts": {
+                      "items": {
+                        "properties": {
+                          "color": {
+                            "default": "Cyan",
+                            "enum": [
+                              "Cyan",
+                              "Oranye",
+                              "Putih",
+                              "Merah"
+                            ],
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "color"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "slideGrid": {
+                      "enum": [
+                        "6x2",
+                        "6x3"
+                      ],
+                      "type": "string"
+                    },
+                    "sound": {
+                      "type": "boolean"
+                    },
+                    "subject": {
+                      "enum": [
+                        "fleet",
+                        "unit"
+                      ],
+                      "type": "string"
+                    },
+                    "unitCodes": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "unitIds": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "active",
+                    "rotateSeconds",
+                    "layout",
+                    "cardLayout",
+                    "slideGrid",
+                    "sound",
+                    "fleetIds",
+                    "subject",
+                    "unitIds",
+                    "unitCodes",
+                    "online",
+                    "lastSeenAt",
+                    "lastSeenLabel",
+                    "createdAt",
+                    "runTexts"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 401"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 403"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 404"
+          }
+        },
+        "summary": "One display device with its own running texts",
+        "tags": [
+          "devices"
+        ]
+      },
       "patch": {
         "operationId": "patchV1DevicesById",
         "parameters": [
@@ -5830,6 +6167,31 @@
                     ],
                     "maximum": 600,
                     "minimum": 3
+                  },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "slideGrid": {
                     "enum": [
@@ -5907,6 +6269,31 @@
                     "maximum": 600,
                     "minimum": 3
                   },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
                   "slideGrid": {
                     "enum": [
                       "6x2",
@@ -5982,6 +6369,31 @@
                     ],
                     "maximum": 600,
                     "minimum": 3
+                  },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "slideGrid": {
                     "enum": [
@@ -6221,6 +6633,24 @@
                     "code": {
                       "type": "string"
                     },
+                    "issues": {
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
                       "type": "string"
                     }
@@ -6236,7 +6666,7 @@
             "description": "Response for status 422"
           }
         },
-        "summary": "Edit a device: name, state, rotation, fleets",
+        "summary": "Edit a device: name, state, rotation, fleets, texts",
         "tags": [
           "devices"
         ]
@@ -6356,354 +6786,6 @@
           }
         },
         "summary": "Mint a single-use, 15-minute pairing link",
-        "tags": [
-          "devices"
-        ]
-      }
-    },
-    "/v1/devices/{id}/run-texts": {
-      "get": {
-        "operationId": "getV1DevicesByIdRun-texts",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "properties": {
-                      "color": {
-                        "default": "Cyan",
-                        "enum": [
-                          "Cyan",
-                          "Oranye",
-                          "Putih",
-                          "Merah"
-                        ],
-                        "type": "string"
-                      },
-                      "text": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "text",
-                      "color"
-                    ],
-                    "type": "object"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Response for status 200"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 401"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 403"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 404"
-          }
-        },
-        "summary": "A device's own running texts",
-        "tags": [
-          "devices"
-        ]
-      },
-      "put": {
-        "operationId": "putV1DevicesByIdRun-texts",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "runTexts": {
-                    "items": {
-                      "properties": {
-                        "color": {
-                          "default": "Cyan",
-                          "enum": [
-                            "Cyan",
-                            "Oranye",
-                            "Putih",
-                            "Merah"
-                          ],
-                          "type": "string"
-                        },
-                        "text": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "text",
-                        "color"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "runTexts"
-                ],
-                "type": "object"
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "properties": {
-                  "runTexts": {
-                    "items": {
-                      "properties": {
-                        "color": {
-                          "default": "Cyan",
-                          "enum": [
-                            "Cyan",
-                            "Oranye",
-                            "Putih",
-                            "Merah"
-                          ],
-                          "type": "string"
-                        },
-                        "text": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "text",
-                        "color"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "runTexts"
-                ],
-                "type": "object"
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "runTexts": {
-                    "items": {
-                      "properties": {
-                        "color": {
-                          "default": "Cyan",
-                          "enum": [
-                            "Cyan",
-                            "Oranye",
-                            "Putih",
-                            "Merah"
-                          ],
-                          "type": "string"
-                        },
-                        "text": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "text",
-                        "color"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "runTexts"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "properties": {
-                      "color": {
-                        "default": "Cyan",
-                        "enum": [
-                          "Cyan",
-                          "Oranye",
-                          "Putih",
-                          "Merah"
-                        ],
-                        "type": "string"
-                      },
-                      "text": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "text",
-                      "color"
-                    ],
-                    "type": "object"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Response for status 200"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 401"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 403"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 404"
-          }
-        },
-        "summary": "Replace a device's own running texts",
         "tags": [
           "devices"
         ]

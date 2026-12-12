@@ -54,6 +54,7 @@ import { timelineRoutes } from "./modules/muster/index";
 import { unitStatusRoutes } from "./modules/fleet/unit-status";
 import { busSchedulesRoutes, unitsRoutes } from "./modules/fleet/units";
 import { usersRoutes } from "./modules/auth/users";
+import { validationIssues } from "./libs/validation-issues";
 
 /**
  * Everything mounts under /v1 from day one.
@@ -173,16 +174,7 @@ export const app = new Elysia()
     if (code === "VALIDATION") {
       // error.message is a giant TypeBox dump — unusable by a client. Flatten
       // it to per-field issues so web/mobile can highlight the right input.
-      const issues = error.all.flatMap((issue) =>
-        "path" in issue
-          ? [
-              {
-                field: issue.path.replace(/^\//, ""),
-                message: issue.summary ?? issue.message,
-              },
-            ]
-          : []
-      );
+      const issues = validationIssues(error);
       return status(422, {
         code: "validation_failed",
         message: "Request failed validation",

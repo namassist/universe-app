@@ -244,6 +244,20 @@ share one mapping instead of drifting copies.
 (`devices.updated_at`, stamped explicitly by each admin route and never by a
 hook, since the heartbeat updates the same row), latest creation, name, id.
 
+## #162 One request saves a wall and its texts
+
+`GET /v1/devices/:id` reads one wall with its own running texts (404
+`device_not_found` for an unknown id and for a kind the caller's grants do not
+cover). `POST` and `PATCH /v1/devices` take `runTexts` and write the wall, its
+picks and its texts in one transaction (`writeRunTexts`, beside
+`writeFleetPicks`); on a PATCH absent keeps the texts and `[]` returns the wall
+to the master list. The `/:id/run-texts` routes are gone. `devicesRoutes` has
+its own `onError` for validation failures: it names a failed list entry by its
+list (`unitIds/0` as `unitIds`) through `libs/validation-issues.ts`, which the
+app-wide handler shares, so a form with one control per list can place the
+refusal. The 422 of these two routes is `FieldRefusalSchema`: `issues` is
+present for a schema failure and absent for a route's own refusal.
+
 ## Related docs
 
 - `schema.md` — database entities and relationships
