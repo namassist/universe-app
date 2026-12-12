@@ -3400,6 +3400,25 @@ is its own business; Universe provides the read.
   new token for the same client with new dates — shown once, `no-store` — and
   the old one stops on the next request, with name, scopes and addresses
   kept.
+- **The client list** follows the list standards (ADR-0012, ADR-0013): paged
+  by the server (`GET /v1/integration-clients` answers `{ rows, total, page,
+pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
+  and page in the URL, its first page in the HTML, footer "x–y of N".
+  - **Order:** revoked last, then most recently updated, most recently
+    created, name, id. A client carries an updated timestamp, backfilled from
+    its creation and stamped by create, **Ubah masa berlaku**, token rotation
+    and revoke (edit joins them when clients become editable). A service's
+    own reads (`last_used_at`) never stamp it, so the list is not reshuffled
+    by traffic.
+  - **Search** matches the client's name.
+  - **Status filter** (any of / none of): _Aktif_, _Segera habis_,
+    _Terjadwal_, _Kedaluwarsa_, _Dicabut_, judged against the site date
+    (`localDate`, WITA) in the query: revoked when revoked, whatever its
+    dates; otherwise _Terjadwal_ before `valid_from`, _Kedaluwarsa_ after
+    `valid_until`, _Segera habis_ when `valid_until` is at most
+    `INTEGRATION_ENDING_WINDOW_DAYS` (14) days away, the last day included,
+    and _Aktif_ otherwise. The list's badge reads the same constant, so the
+    filter and the badge never disagree.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`
