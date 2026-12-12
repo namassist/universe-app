@@ -22,7 +22,9 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import {
   SPARE_DEVICE_ID,
+  SPARE_DEVICE_NAME,
   SUPPORT_DEVICE_ID,
+  SUPPORT_DEVICE_NAME,
   type ShiftKind,
 } from "@universe/contracts";
 
@@ -1590,6 +1592,30 @@ describe("previewing one screen from a browser", () => {
 });
 
 describe("the fleet wall endpoint", () => {
+  /* The two walls are created by the first read of the Display list
+     (`ensureSupportDevice`), not by the seed. On a database that has never
+     served that list, as a worktree's own is when it is made, they are absent
+     and these walls answer 404; so make them, as the list read would. */
+  beforeAll(async () => {
+    await db
+      .insert(schema.devices)
+      .values([
+        {
+          id: SUPPORT_DEVICE_ID,
+          name: SUPPORT_DEVICE_NAME,
+          kind: "fleet",
+          layout: "slideshow",
+        },
+        {
+          id: SPARE_DEVICE_ID,
+          name: SPARE_DEVICE_NAME,
+          kind: "fleet",
+          layout: "slideshow",
+        },
+      ])
+      .onConflictDoNothing();
+  });
+
   test("answers a holder of the allocation menu too, as the phone reads it", async () => {
     /* The mobile app's Papan ACTUAL is this wall, read by a Pengawas Lapangan
        or a Superadmin (docs/prd.md, Mobile app): the phone and the TV must
