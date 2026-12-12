@@ -13,8 +13,9 @@ import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 import {
   draftRaw,
   filterValueText,
+  PAGE_SIZES,
   parseFilter,
-  UNIT_PAGE_SIZES,
+  type PageSize,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
@@ -41,7 +42,6 @@ import {
   withPage,
   withPageSize,
   withSearch,
-  type UnitPageSize,
   type UnitRegisterState,
 } from "@/lib/units-url-state";
 import { useNavigation } from "@/lib/use-navigation";
@@ -608,9 +608,9 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
             pageCount={pageCount}
             onPage={(next) => update(withPage(state, next))}
             per={String(pageSize)}
-            perOptions={UNIT_PAGE_SIZES.map(String)}
+            perOptions={PAGE_SIZES.map(String)}
             onPer={(next) =>
-              update(withPageSize(state, Number(next) as UnitPageSize))
+              update(withPageSize(state, Number(next) as PageSize))
             }
           />
         </PanelFoot>

@@ -14,6 +14,7 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { masterRoutes } from "../index";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(masterRoutes);
 
@@ -98,7 +99,7 @@ async function upload(
   form.append(
     "file",
     new File([await wb.xlsx.writeBuffer()], "jabatan.xlsx", {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      type: XLSX_TYPE,
     })
   );
   return app.handle(

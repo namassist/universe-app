@@ -1,7 +1,7 @@
 import { asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 
-import { ACCOUNT_DEFAULT_PAGE_SIZE } from "@universe/contracts";
+import { DEFAULT_PAGE_SIZE } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { hashPassword } from "./password";
@@ -263,7 +263,7 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
     "/",
     async ({ query }) => {
       const page = query.page ?? 1;
-      const pageSize = query.pageSize ?? ACCOUNT_DEFAULT_PAGE_SIZE;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const where = accountWhere(query);
       const [rows, [totals]] = await Promise.all([
         baseQuery()

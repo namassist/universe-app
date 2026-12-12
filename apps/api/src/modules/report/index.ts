@@ -33,10 +33,9 @@ import {
   OptionalShiftQuerySchema,
   ShiftKindSchema,
 } from "../../libs/schemas";
+import { XLSX_TYPE } from "../../libs/mime";
 
 const DATE_PATTERN = "^\\d{4}-\\d{2}-\\d{2}$";
-const XLSX_TYPE =
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 const forbidden = { code: "forbidden", message: "Akses ditolak" };
 const unknownDepartment = {

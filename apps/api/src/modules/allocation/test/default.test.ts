@@ -33,6 +33,7 @@ import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { fleetAllocationRoutes } from "../index";
 import { clearPlanDefault, snapshotPlanDefault } from "../default-snapshot";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(fleetAllocationRoutes);
 
@@ -121,7 +122,7 @@ async function form(rows: string[][]): Promise<FormData> {
   fd.append(
     "file",
     new File([buffer], FIXTURE_FILE, {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      type: XLSX_TYPE,
     })
   );
   return fd;

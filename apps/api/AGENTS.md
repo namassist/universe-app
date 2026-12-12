@@ -28,6 +28,31 @@ Schema changes go through Drizzle: edit the schema, run `bun run db:generate`,
 and keep the generated DDL and `drizzle/meta/` as written (a backfill may be
 added: `docs/rules.md` #9).
 
+### Two branches add a migration with the same number
+
+Each ticket generates its migration from the integration branch as it stood
+when the ticket began, so tickets built in parallel claim the same `NNNN`. The
+one that merges second regenerates its migration on top of the merged schema:
+
+1. Keep the comments and data statements from its `.sql` (rule #9 above): they
+   go back in at step 5.
+2. Merge the integration branch into the ticket branch. Resolve
+   `drizzle/meta/_journal.json` to the integration branch's version, keep
+   `src/db/schema.ts` with both changes, and delete the ticket's own
+   `drizzle/NNNN_*.sql` and `drizzle/meta/NNNN_snapshot.json`.
+3. `bun run db:generate`. drizzle-kit diffs `schema.ts` against the newest
+   snapshot, now the integration branch's, so the new file holds the ticket's
+   change alone, under the next number.
+4. `bun run openapi:check`; refresh the baseline only if the merge changed the
+   contract.
+5. Paste the comments and backfill into the new `.sql`; the generated DDL stays.
+
+A database that already ran the dropped migration keeps its change, and
+`drizzle.__drizzle_migrations` records it by the old journal `when`. The
+migrator runs every migration newer than the newest row, so the regenerated one
+would apply a second time: undo the change by hand and delete that row before
+`bun run db:migrate`.
+
 Also non-negotiable: every route declares `body`, `params`, and `response`
 schemas; all routes live under `/v1`; TypeBox schemas stay in `apps/api` and
 never leak into `@universe/contracts` (the browser bundle).

@@ -23,7 +23,3 @@ export type RoleInUse = (typeof ROLE_IN_USE_VALUES)[number];
 export function isRoleInUse(value: string): value is RoleInUse {
   return (ROLE_IN_USE_VALUES as readonly string[]).includes(value);
 }
-
-/** The page sizes the role list offers; the default is 10. */
-export const ROLE_PAGE_SIZES = [5, 10, 25] as const;
-export const ROLE_DEFAULT_PAGE_SIZE = 10;

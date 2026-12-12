@@ -82,6 +82,7 @@ import {
   recordPlanChanges,
   skillNamesByEmployee,
 } from "./plan";
+import { XLSX_TYPE } from "../../libs/mime";
 
 const digger = alias(schema.units, "leader_unit");
 
@@ -1072,8 +1073,7 @@ export const fleetAllocationRoutes = new Elysia({
   .get(
     "/plan/import/template",
     async ({ set }) => {
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         'attachment; filename="template_plan.xlsx"';
       return new Response(new Uint8Array(await buildPlanTemplate()));
@@ -1088,8 +1088,7 @@ export const fleetAllocationRoutes = new Elysia({
           200: {
             description: "An .xlsx with the columns unit, nik",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },

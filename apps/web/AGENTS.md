@@ -51,7 +51,8 @@ Compound examples already in the system — follow this shape:
 3. **No hardcoded colors — tokens only.** Every color comes from a CSS
    variable defined in `app/globals.css`, consumed as `text-(--text-primary)`,
    `bg-(--fill-subtle)`, `border-(--divider)`, badge tokens, etc. Arbitrary
-   hex in className (`bg-[#fff]`) is already an ESLint error. If a color you
+   hex or `rgba()` in a string (`bg-[#fff]`, `shadow-[…rgba(…)]`) is an ESLint
+   error (`eslint/no-colour-literal.mjs`). If a color you
    need does not exist, **add a token to `globals.css` (both dark and light
    blocks)** — never inline it. Sole exception: the cyan brand-glow
    `rgba(0,212,255,…)` literals; reuse those exact values when matching that

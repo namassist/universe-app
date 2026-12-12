@@ -56,6 +56,7 @@ import {
   type Filter,
   type PendingMaster,
   type SessionPrincipal,
+  DEFAULT_PAGE_SIZE,
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
@@ -105,6 +106,8 @@ import {
   OptionalMcuResultSchema,
   ValidationIssuesSchema,
 } from "../../libs/schemas";
+import { isUuid } from "../../libs/uuid";
+import { XLSX_TYPE } from "../../libs/mime";
 
 /* Aliased so five joins onto five different catalogues stay readable. */
 const emp = schema.employees;
@@ -169,8 +172,6 @@ const listColumns = {
   inductionHold: employeeColumns.inductionHold,
   photoFileName: emp.photoFileName,
 };
-
-const DEFAULT_PAGE_SIZE = 10;
 
 /**
  * The joins the register's search reaches through: company, position and
@@ -765,8 +766,6 @@ function dateWhere(column: PgColumn, filter: Filter | undefined) {
   }
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /**
  * A choice filter as a where clause on `column`. Values `valid` refuses are
  * dropped, and a filter left with none is ignored like any malformed one, so
@@ -807,7 +806,7 @@ function simperCodeWhere(filter: Filter | undefined) {
       .from(skills)
       .where(and(eq(skills.employeeId, emp.id), ...extra));
   if (filter.operator === "empty") return notExists(mine());
-  if (!filter.values.every((v) => UUID.test(v))) return undefined;
+  if (!filter.values.every(isUuid)) return undefined;
   const listed = inArray(skills.simperCodeId, filter.values);
   switch (filter.operator) {
     case "any":
@@ -873,14 +872,9 @@ async function registerWhere(
     textWhere(emp.nik, listFilters.nik),
     dateWhere(emp.simperExp, listFilters.simperExp),
     simperCodeWhere(listFilters.simperCode),
-    choiceWhere(emp.departmentId, listFilters.department, (v) => UUID.test(v)),
-    choiceWhere(emp.positionId, listFilters.position, (v) => UUID.test(v)),
-    choiceWhere(
-      emp.simperTypeId,
-      listFilters.simperCategory,
-      (v) => UUID.test(v),
-      true
-    ),
+    choiceWhere(emp.departmentId, listFilters.department, isUuid),
+    choiceWhere(emp.positionId, listFilters.position, isUuid),
+    choiceWhere(emp.simperTypeId, listFilters.simperCategory, isUuid, true),
     choiceWhere(emp.status, listFilters.status, isEmployeeStatus),
     // Reaches the joined catalogue names as well as the person's own
     // columns, because that is what the operator sees in the table they are
@@ -975,8 +969,7 @@ export const employeesRoutes = new Elysia({
       const rows = await employeeQuery()
         .where(await registerWhere(principal, query))
         .orderBy(asc(emp.nik));
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         'attachment; filename="karyawan.xlsx"';
       return new Response(
@@ -996,8 +989,7 @@ export const employeesRoutes = new Elysia({
             description:
               "An .xlsx whose columns are exactly what the employee import accepts",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },
@@ -1050,8 +1042,7 @@ export const employeesRoutes = new Elysia({
   .get(
     "/import/template",
     async ({ set }) => {
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         'attachment; filename="template_karyawan.xlsx"';
       return new Response(new Uint8Array(await employeeTemplate()));
@@ -1065,8 +1056,7 @@ export const employeesRoutes = new Elysia({
             description:
               "An .xlsx with the employee import columns and one example row",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },

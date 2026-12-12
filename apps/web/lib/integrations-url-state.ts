@@ -1,7 +1,8 @@
 import {
-  INTEGRATION_DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
   INTEGRATION_FILTER_SPEC,
-  INTEGRATION_PAGE_SIZES,
+  PAGE_SIZES,
+  type PageSize,
 } from "@universe/contracts";
 
 import { createListState, type ListState } from "@/lib/list-state";
@@ -12,18 +13,17 @@ export type { SearchParamsInput } from "@/lib/list-state";
 /** The list's path; where its add and edit pages return to. */
 export const INTEGRATIONS_PATH = "/integrations";
 
-export type IntegrationsPageSize = (typeof INTEGRATION_PAGE_SIZES)[number];
-export type IntegrationsState = ListState<IntegrationsPageSize>;
+export type IntegrationsState = ListState<PageSize>;
 
 /**
  * The Integrasi API list's URL state: the shared list state configured with
  * its filter spec (ADR-0012). The screen and the route's prefetch both read
  * the URL through it, which is what keeps their query keys equal.
  */
-export const integrationsListState = createListState<IntegrationsPageSize>({
+export const integrationsListState = createListState<PageSize>({
   spec: INTEGRATION_FILTER_SPEC,
-  defaultPageSize: INTEGRATION_DEFAULT_PAGE_SIZE as IntegrationsPageSize,
-  pageSizes: INTEGRATION_PAGE_SIZES,
+  defaultPageSize: DEFAULT_PAGE_SIZE,
+  pageSizes: PAGE_SIZES,
 });
 
 /** The list query's filters. Both sides build their key from this. */

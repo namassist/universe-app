@@ -1,9 +1,10 @@
 import {
-  CATALOGUE_DEFAULT_PAGE_SIZE,
   CATALOGUE_FILTER_SPECS,
-  CATALOGUE_PAGE_SIZES,
+  DEFAULT_PAGE_SIZE,
   MASTER_KINDS,
+  PAGE_SIZES,
   type MasterKind,
+  type PageSize,
 } from "@universe/contracts";
 
 import { safeReturnPath } from "@/lib/form-rules";
@@ -11,8 +12,7 @@ import { createListState, type ListState } from "@/lib/list-state";
 
 export type { SearchParamsInput } from "@/lib/list-state";
 
-export type CataloguePageSize = (typeof CATALOGUE_PAGE_SIZES)[number];
-export type CatalogueState = ListState<CataloguePageSize>;
+export type CatalogueState = ListState<PageSize>;
 
 /**
  * Each catalogue's URL state is the shared list state configured with its
@@ -22,13 +22,13 @@ export type CatalogueState = ListState<CataloguePageSize>;
 const states = Object.fromEntries(
   MASTER_KINDS.map((kind) => [
     kind,
-    createListState<CataloguePageSize>({
+    createListState<PageSize>({
       spec: CATALOGUE_FILTER_SPECS[kind],
-      defaultPageSize: CATALOGUE_DEFAULT_PAGE_SIZE as CataloguePageSize,
-      pageSizes: CATALOGUE_PAGE_SIZES,
+      defaultPageSize: DEFAULT_PAGE_SIZE,
+      pageSizes: PAGE_SIZES,
     }),
   ])
-) as Record<MasterKind, ReturnType<typeof createListState<CataloguePageSize>>>;
+) as Record<MasterKind, ReturnType<typeof createListState<PageSize>>>;
 
 export const catalogueListState = (kind: MasterKind) => states[kind];
 

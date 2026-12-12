@@ -18,7 +18,7 @@ import {
   isRoleInUse,
   MENU_SLUGS,
   parseFilters,
-  ROLE_DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
   ROLE_FILTER_SPEC,
   SCOPES,
   type EffectivePermissions,
@@ -256,7 +256,7 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
     "/",
     async ({ query }) => {
       const page = query.page ?? 1;
-      const pageSize = query.pageSize ?? ROLE_DEFAULT_PAGE_SIZE;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const where = listWhere(query);
 
       const [rows, [totals]] = await Promise.all([

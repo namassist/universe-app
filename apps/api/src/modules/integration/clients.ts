@@ -31,7 +31,7 @@ import {
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
-  INTEGRATION_DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
   INTEGRATION_ENDING_WINDOW_DAYS,
   INTEGRATION_FILTER_SPEC,
   INTEGRATION_SCOPES,
@@ -47,6 +47,7 @@ import { requireAuth } from "../../plugins/auth";
 import { db, isUniqueViolation, schema } from "../../db/index";
 import { mintToken, normalizeIp } from "./service";
 import { localDate } from "../muster/service";
+import { pageOf } from "../../libs/page";
 import { literalPattern } from "../../libs/like";
 import { ErrorSchema } from "../../libs/schemas";
 
@@ -149,13 +150,7 @@ const CreatedSchema = t.Composite([
 ]);
 
 /** A page of clients, in the register's dialect (ADR-0012). */
-const ClientPageSchema = t.Object({
-  rows: t.Array(ClientSchema),
-  /** Everything matching the search and filters, not this page. */
-  total: t.Integer(),
-  page: t.Integer(),
-  pageSize: t.Integer(),
-});
+const ClientPageSchema = pageOf(ClientSchema);
 
 /** `today` plus `days`, both `YYYY-MM-DD` on the site calendar. */
 function addDays(date: string, days: number): string {
@@ -455,7 +450,7 @@ export const integrationClientRoutes = new Elysia({
     "/",
     async ({ query }) => {
       const page = query.page ?? 1;
-      const pageSize = query.pageSize ?? INTEGRATION_DEFAULT_PAGE_SIZE;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const where = clientWhere(query, localDate(new Date()));
       const [rows, [totals]] = await Promise.all([
         listed()

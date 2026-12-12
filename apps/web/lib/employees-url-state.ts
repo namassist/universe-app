@@ -1,20 +1,21 @@
-import { EMPLOYEE_FILTER_SPEC } from "@universe/contracts";
+import {
+  DEFAULT_PAGE_SIZE,
+  EMPLOYEE_FILTER_SPEC,
+  PAGE_SIZES,
+  type PageSize,
+} from "@universe/contracts";
 
 import { createListState, type ListState } from "@/lib/list-state";
 import type { EmployeeFilters } from "@/lib/queries/employees";
 
 export type { SearchParamsInput } from "@/lib/list-state";
 
-/** The page sizes the register offers. The API accepts 1-100; the UI does not. */
-export const PAGE_SIZES = [5, 10, 25] as const;
-export type PageSize = (typeof PAGE_SIZES)[number];
-
 export type RegisterState = ListState<PageSize>;
 
 /** The register is the shared list state configured with the employee spec. */
 const register = createListState<PageSize>({
   spec: EMPLOYEE_FILTER_SPEC,
-  defaultPageSize: 10,
+  defaultPageSize: DEFAULT_PAGE_SIZE,
   pageSizes: PAGE_SIZES,
 });
 

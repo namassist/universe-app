@@ -22,6 +22,7 @@ import { redis } from "../../../libs/redis";
 import { authRoutes } from "../index";
 import { rolesRoutes } from "../roles";
 import { usersRoutes } from "../users";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(usersRoutes).use(rolesRoutes).use(authRoutes);
 
@@ -374,7 +375,7 @@ describe("the import", () => {
     form.append(
       "file",
       new File([await wb.xlsx.writeBuffer()], "akun.xlsx", {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        type: XLSX_TYPE,
       })
     );
     return app.handle(

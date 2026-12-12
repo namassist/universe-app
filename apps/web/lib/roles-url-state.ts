@@ -1,7 +1,8 @@
 import {
-  ROLE_DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZES,
   ROLE_FILTER_SPEC,
-  ROLE_PAGE_SIZES,
+  type PageSize,
 } from "@universe/contracts";
 
 import { safeReturnPath } from "@/lib/form-rules";
@@ -13,14 +14,13 @@ export type { SearchParamsInput } from "@/lib/list-state";
 /** The role list's path; the return address of its add and edit form. */
 export const ROLE_LIST_PATH = "/roles";
 
-export type RolePageSize = (typeof ROLE_PAGE_SIZES)[number];
-export type RoleListState = ListState<RolePageSize>;
+export type RoleListState = ListState<PageSize>;
 
 /** The list is the shared list state configured with the role spec. */
-const list = createListState<RolePageSize>({
+const list = createListState<PageSize>({
   spec: ROLE_FILTER_SPEC,
-  defaultPageSize: ROLE_DEFAULT_PAGE_SIZE as RolePageSize,
-  pageSizes: ROLE_PAGE_SIZES,
+  defaultPageSize: DEFAULT_PAGE_SIZE,
+  pageSizes: PAGE_SIZES,
 });
 
 export const DEFAULT_STATE: RoleListState = list.defaults;

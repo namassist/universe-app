@@ -23,7 +23,10 @@ The full list. The sharpest ones are repeated in `AGENTS.md`.
 5. **No hardcoded colors — tokens only.** Every color is a CSS variable from
    `app/globals.css`, consumed as `text-(--text-primary)`,
    `bg-(--fill-subtle)`, `border-(--divider)`, badge tokens, etc. Arbitrary
-   hex in className is an ESLint error. A missing color means **adding a token
+   hex or `rgba()` in any string, a Tailwind arbitrary value included, is an
+   ESLint error (`eslint/no-colour-literal.mjs`); the few files that still
+   carry one are listed with their reason in `COLOUR_EXCEPTIONS` in the root
+   `eslint.config.mjs`, and a new colour there still fails. A missing color means **adding a token
    to `globals.css` (both dark and light blocks)** — never inlining it. Sole
    exception: the cyan brand-glow `rgba(0,212,255,…)` literals; reuse those
    exact values, introduce no other literal color.

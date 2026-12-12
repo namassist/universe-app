@@ -36,6 +36,7 @@ import {
   startListening,
   stopListening,
 } from "./live-listener";
+import { XLSX_TYPE } from "../../libs/mime";
 
 /** A page of taps, newest first — the end a supervisor reads. */
 const PAGE = 500;
@@ -412,8 +413,7 @@ export const monitoringTapRoutes = new Elysia({
       const rows = await tapsOn(date, query.q);
       return new Response(new Uint8Array(await tapWorkbook(rows)), {
         headers: {
-          "content-type":
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-type": XLSX_TYPE,
           "content-disposition": `attachment; filename="tap-${date}.xlsx"`,
         },
       });

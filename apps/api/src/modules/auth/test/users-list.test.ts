@@ -18,6 +18,7 @@ import { createSession, SESSION_COOKIE } from "../session";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { usersRoutes } from "../users";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(usersRoutes);
 
@@ -562,9 +563,7 @@ describe("the export", () => {
   async function sheet(query: string) {
     const res = await send(`/users/export?${query}`);
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe(
-      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    );
+    expect(res.headers.get("content-type")).toBe(XLSX_TYPE);
     const bytes = await res.arrayBuffer();
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(bytes);
@@ -636,7 +635,7 @@ describe("the export", () => {
     form.append(
       "file",
       new File([bytes], "akun.xlsx", {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        type: XLSX_TYPE,
       })
     );
     const res = await app.handle(

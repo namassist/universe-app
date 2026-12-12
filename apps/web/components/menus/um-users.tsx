@@ -20,10 +20,11 @@ import {
 } from "lucide-react";
 
 import {
-  ACCOUNT_PAGE_SIZES,
   draftRaw,
   filterValueText,
+  PAGE_SIZES,
   parseFilter,
+  type PageSize,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
@@ -45,7 +46,6 @@ import {
   withPageSize,
   withSearch,
   type AccountListState,
-  type AccountPageSize,
 } from "@/lib/accounts-url-state";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { menuSections, pillParts, pillText } from "@/lib/filters";
@@ -472,9 +472,9 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
             pageCount={pageCount}
             onPage={(next) => update(withPage(state, next))}
             per={String(pageSize)}
-            perOptions={ACCOUNT_PAGE_SIZES.map(String)}
+            perOptions={PAGE_SIZES.map(String)}
             onPer={(next) =>
-              update(withPageSize(state, Number(next) as AccountPageSize))
+              update(withPageSize(state, Number(next) as PageSize))
             }
           />
         </PanelFoot>

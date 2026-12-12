@@ -11,12 +11,13 @@ import {
 import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 
 import {
-  CATALOGUE_PAGE_SIZES,
   draftRaw,
   filterValueText,
+  PAGE_SIZES,
   parseFilter,
   UNIT_KIND_LABELS,
   type MasterKind,
+  type PageSize,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
@@ -27,7 +28,6 @@ import { fmt } from "@/lib/i18n/fmt";
 import { catalogueFilterFields } from "@/lib/master-filters";
 import {
   catalogueListState,
-  type CataloguePageSize,
   type CatalogueState,
 } from "@/lib/master-url-state";
 import { employeeQueryOptions } from "@/lib/queries/employees";
@@ -733,11 +733,9 @@ export function MasterMenu({
             pageCount={pageCount}
             onPage={(next) => update(list.withPage(state, next))}
             per={String(pageSize)}
-            perOptions={CATALOGUE_PAGE_SIZES.map(String)}
+            perOptions={PAGE_SIZES.map(String)}
             onPer={(next) =>
-              update(
-                list.withPageSize(state, Number(next) as CataloguePageSize)
-              )
+              update(list.withPageSize(state, Number(next) as PageSize))
             }
           />
         </PanelFoot>

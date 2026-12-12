@@ -58,6 +58,7 @@ import {
   positionDepartments,
   positionScopeRefusal,
 } from "./service";
+import { XLSX_TYPE } from "../../libs/mime";
 
 const forbidden = (kind: MasterKind) => ({
   code: "forbidden",
@@ -253,8 +254,7 @@ export const masterRoutes = new Elysia({
         config,
         catalogueWhere(params.kind, query)
       );
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         `attachment; filename="${params.kind}.xlsx"`;
       return new Response(
@@ -275,8 +275,7 @@ export const masterRoutes = new Elysia({
             description:
               "An .xlsx whose columns are exactly what this kind's import accepts",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },
@@ -298,8 +297,7 @@ export const masterRoutes = new Elysia({
     async ({ params, permissions, set, status }) => {
       if (!holds(permissions, params.kind, "manage"))
         return status(403, forbidden(params.kind));
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         `attachment; filename="template_${params.kind}.xlsx"`;
       return new Response(new Uint8Array(await catalogueTemplate(params.kind)));
@@ -316,8 +314,7 @@ export const masterRoutes = new Elysia({
             description:
               "An .xlsx with this kind's import columns and one example row",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },

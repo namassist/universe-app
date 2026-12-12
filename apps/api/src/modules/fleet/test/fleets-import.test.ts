@@ -21,6 +21,7 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { fleetsRoutes } from "../index";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(fleetsRoutes);
 
@@ -120,7 +121,7 @@ async function file(
   for (const r of rows) ws.addRow(r);
   const buffer = await wb.xlsx.writeBuffer();
   return new File([buffer], "fleet.xlsx", {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    type: XLSX_TYPE,
   });
 }
 
