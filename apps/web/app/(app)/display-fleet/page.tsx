@@ -3,7 +3,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 
 import { getQueryClient } from "@/lib/query-client";
 import { prefetchWalls } from "@/lib/walls-prefetch";
-import { wallListState, type SearchParamsInput } from "@/lib/walls-url-state";
+import { wallListStateOf, type SearchParamsInput } from "@/lib/walls-url-state";
 import { MenuPage } from "@/components/menus/registry";
 
 export const metadata = { title: "Display Fleet" };
@@ -18,7 +18,7 @@ export default async function Page({
   await prefetchWalls(
     queryClient,
     "fleet",
-    wallListState.parse(await searchParams)
+    wallListStateOf("fleet").parse(await searchParams)
   );
 
   return (

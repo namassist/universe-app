@@ -63,7 +63,7 @@ import { fleetsQueryOptions } from "@/lib/queries/fleets";
 import { cn } from "@/lib/utils";
 import { wallFilterFields } from "@/lib/walls-filters";
 import {
-  wallListState as list,
+  wallListStateOf,
   wallsQuery,
   type WallListState,
 } from "@/lib/walls-url-state";
@@ -143,6 +143,8 @@ export function DisplayAdminMenu({
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const canW = mode === "manage";
+  /* The filters this kind of wall offers: the state drops the others. */
+  const list = wallListStateOf(kind);
 
   /* The URL is the one source of truth for what the screen shows. It is read
      through the same parser the route's prefetch uses, so both build the same
@@ -626,7 +628,10 @@ export function DisplayAdminMenu({
     fitwork: t.dspSubFitwork,
     fingerprint: t.dspSubFinger,
   }[kind];
-  const filterFields = React.useMemo(() => wallFilterFields(t), [t]);
+  const filterFields = React.useMemo(
+    () => wallFilterFields(t, kind),
+    [t, kind]
+  );
   const filterItems = filterFields.flatMap((field): FilterItem[] => {
     const f = state.filters[field.key];
     return f

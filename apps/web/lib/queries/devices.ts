@@ -5,7 +5,7 @@ import type { DeviceKind } from "@universe/contracts";
 import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /**
- * The list query a wall screen asks for: its kind, search, Status and paging,
+ * The list query a wall screen asks for: its kind, search, filters and paging,
  * in the API's own parameter names (ADR-0012). Built from the parsed URL state
  * by `wallsQuery`, on the server and in the browser.
  */
@@ -13,6 +13,12 @@ export type WallsQuery = {
   kind: DeviceKind;
   q?: string;
   status?: string;
+  connection?: string;
+  sound?: string;
+  /** Display Fleet only. */
+  subject?: string;
+  layout?: string;
+  cardLayout?: string;
   page: number;
   pageSize: number;
 };
