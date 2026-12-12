@@ -21,6 +21,7 @@ import {
   OptionalScopeSchema,
   PermissionsInputSchema,
   RoleMatrixSchema,
+  RoleOptionSchema,
   RoleSchema,
   ScopeSchema,
 } from "../../libs/schemas";
@@ -190,6 +191,37 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
       },
       detail: {
         summary: "Every role with its scope and permissions, creation order",
+      },
+    }
+  )
+
+  /*
+   * The selection list, beside the list read. Open to the Users screen too, so
+   * an admin who manages accounts but holds no `roles` grant still sees role
+   * names. Declared before any `/:id` read.
+   */
+  .get(
+    "/options",
+    async () =>
+      db
+        .select({
+          id: schema.roles.id,
+          name: schema.roles.name,
+          scope: schema.roles.scope,
+        })
+        .from(schema.roles)
+        .orderBy(schema.roles.name, schema.roles.id),
+    {
+      auth: { menu: ["users", "roles"], mode: "view" },
+      response: {
+        200: t.Array(RoleOptionSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Selection list of roles",
+        description:
+          "Every role, slim, unbounded, ordered by name (ADR-0012). Readable with `view` on either the `users` or the `roles` menu.",
       },
     }
   )

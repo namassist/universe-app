@@ -2622,6 +2622,12 @@ both carry. Now the account holds both, and **a session acts as exactly one**:
   default highlighted. The CSV export writes them comma separated, the import's
   format. The list (`GET /v1/users`, the phone's Akun list too) puts active
   accounts first and switched-off ones last, oldest first within each.
+- **Role selection list:** `GET /v1/roles/options` answers every role slim
+  (`id`, `name`, `scope`), unbounded and ordered by name, to anyone holding
+  `view` on either the `users` or the `roles` menu (403 with neither). The
+  Users screen's role checklist and Role filter read it instead of the role
+  list, so an admin who holds `users:manage` without `roles` sees role names,
+  not an empty checklist and ids.
 - **Import:** the `role` column takes one name or several separated by commas
   (`Superadmin, Pengawas Lapangan`). The first is the default and together they
   are the account's whole role set, so a re-upload replaces the extras. The
