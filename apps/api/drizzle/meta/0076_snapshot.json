@@ -1,5 +1,5 @@
 {
-  "id": "f0f24c73-df11-4f47-9945-d1907cac050f",
+  "id": "fc04648e-5607-4893-abcb-cdcf1a525eee",
   "prevId": "2e6b49a4-1270-416c-a7b4-8704335da226",
   "version": "7",
   "dialect": "postgresql",
@@ -3220,13 +3220,6 @@
           "notNull": true,
           "default": "now()"
         },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
         "last_used_at": {
           "name": "last_used_at",
           "type": "timestamp with time zone",
@@ -4451,6 +4444,13 @@
         },
         "created_at": {
           "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": true,

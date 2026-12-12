@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
   isMenuSlug,
@@ -20,6 +20,8 @@ import {
   ErrorSchema,
   OptionalScopeSchema,
   PermissionsInputSchema,
+  RoleMatrixSchema,
+  RoleOptionSchema,
   RoleSchema,
   ScopeSchema,
 } from "../../libs/schemas";
@@ -134,7 +136,12 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
       const rows = await db
         .select()
         .from(schema.roles)
-        .orderBy(schema.roles.createdAt);
+        .orderBy(
+          desc(schema.roles.updatedAt),
+          desc(schema.roles.createdAt),
+          asc(schema.roles.name),
+          asc(schema.roles.id)
+        );
       const ids = rows.map((r) => r.id);
       const [perms, counts] = await Promise.all([
         permissionsOf(ids),
@@ -151,7 +158,71 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List roles with their permission matrix" },
+      detail: {
+        summary: "List roles with their permission matrix, latest change first",
+      },
+    }
+  )
+
+  // The RBAC matrix reads this and nothing else, so it shows every role
+  // whatever the list above it is searched, filtered or paged to. Its columns
+  // stay in creation order, as they always were.
+  .get(
+    "/matrix",
+    async () => {
+      const rows = await db
+        .select()
+        .from(schema.roles)
+        .orderBy(asc(schema.roles.createdAt), asc(schema.roles.id));
+      const perms = await permissionsOf(rows.map((r) => r.id));
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        scope: r.scope,
+        permissions: perms.get(r.id) ?? {},
+      }));
+    },
+    {
+      auth: { menu: "roles", mode: "view" },
+      response: {
+        200: t.Array(RoleMatrixSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Every role with its scope and permissions, creation order",
+      },
+    }
+  )
+
+  /*
+   * The selection list, beside the list read. Open to the Users screen too, so
+   * an admin who manages accounts but holds no `roles` grant still sees role
+   * names. Declared before any `/:id` read.
+   */
+  .get(
+    "/options",
+    async () =>
+      db
+        .select({
+          id: schema.roles.id,
+          name: schema.roles.name,
+          scope: schema.roles.scope,
+        })
+        .from(schema.roles)
+        .orderBy(schema.roles.name, schema.roles.id),
+    {
+      auth: { menu: ["users", "roles"], mode: "view" },
+      response: {
+        200: t.Array(RoleOptionSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Selection list of roles",
+        description:
+          "Every role, slim, unbounded, ordered by name (ADR-0012). Readable with `view` on either the `users` or the `roles` menu.",
+      },
     }
   )
 
@@ -254,25 +325,28 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
           });
       }
 
-      const changes = {
-        ...(body.name !== undefined ? { name: body.name.trim() } : {}),
-        ...(body.description !== undefined
-          ? { description: body.description }
-          : {}),
-        ...(body.scope !== undefined ? { scope: body.scope } : {}),
-      };
-
-      // Editing only the permission matrix leaves the role row itself
-      // untouched, and Drizzle rejects an UPDATE with nothing to set.
-      const updated = Object.keys(changes).length
-        ? (
-            await db
-              .update(schema.roles)
-              .set(changes)
-              .where(eq(schema.roles.id, params.id))
-              .returning()
-          )[0]!
-        : row;
+      // Any edit of the role stamps it, the permissions included, so the role
+      // moves to the top of the list. A body with none of the four fields
+      // changes nothing and stamps nothing.
+      const touched =
+        body.name !== undefined ||
+        body.description !== undefined ||
+        body.scope !== undefined ||
+        body.permissions !== undefined;
+      const [updated] = touched
+        ? await db
+            .update(schema.roles)
+            .set({
+              ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+              ...(body.description !== undefined
+                ? { description: body.description }
+                : {}),
+              ...(body.scope !== undefined ? { scope: body.scope } : {}),
+              updatedAt: new Date(),
+            })
+            .where(eq(schema.roles.id, params.id))
+            .returning()
+        : [row];
 
       if (body.permissions) await writePermissions(row.id, body.permissions);
 

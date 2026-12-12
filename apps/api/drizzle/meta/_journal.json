@@ -537,8 +537,15 @@
     {
       "idx": 76,
       "version": "7",
-      "when": 1797036903598,
-      "tag": "0076_dizzy_mandrill",
+      "when": 1797036896191,
+      "tag": "0076_silky_magdalene",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1797037394855,
+      "tag": "0077_narrow_mother_askani",
       "breakpoints": true
     }
   ]

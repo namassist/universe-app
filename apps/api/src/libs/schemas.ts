@@ -352,7 +352,7 @@ export const PermissionsSchema = t.Partial(
  */
 export const PermissionsInputSchema = t.Record(t.String(), AccessModeSchema);
 
-/** One role an account holds. */
+/** One role an account holds; also an entry of the role selection list. */
 export const RoleOptionSchema = t.Object({
   id: t.String(),
   name: t.String(),
@@ -430,6 +430,14 @@ export const RoleSchema = t.Object({
   userCount: t.Integer(),
   permissions: PermissionsSchema,
   createdAt: t.String(),
+});
+
+/** One column of the RBAC matrix: a role's scope and what it grants. */
+export const RoleMatrixSchema = t.Object({
+  id: t.String(),
+  name: t.String(),
+  scope: ScopeSchema,
+  permissions: PermissionsSchema,
 });
 
 /* ---------------------------------------------------------- account import */

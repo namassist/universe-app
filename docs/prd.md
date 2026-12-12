@@ -2622,6 +2622,12 @@ both carry. Now the account holds both, and **a session acts as exactly one**:
   default highlighted. The CSV export writes them comma separated, the import's
   format. The list (`GET /v1/users`, the phone's Akun list too) puts active
   accounts first and switched-off ones last, oldest first within each.
+- **Role selection list:** `GET /v1/roles/options` answers every role slim
+  (`id`, `name`, `scope`), unbounded and ordered by name, to anyone holding
+  `view` on either the `users` or the `roles` menu (403 with neither). The
+  Users screen's role checklist and Role filter read it instead of the role
+  list, so an admin who holds `users:manage` without `roles` sees role names,
+  not an empty checklist and ids.
 - **Import:** the `role` column takes one name or several separated by commas
   (`Superadmin, Pengawas Lapangan`). The first is the default and together they
   are the account's whole role set, so a re-upload replaces the extras. The
@@ -2643,6 +2649,22 @@ the principal with `roles` (every role held, default first). `roleId`,
 `roleIds` (the whole set, the default `roleId` among them; omitted on `PATCH`,
 the extras stay). Stored as `users.role_id` (the default) plus `user_roles`
 (the extras).
+
+### Role order and the RBAC matrix — shipped
+
+**The role list shows the role changed most recently first**, and the RBAC
+matrix below it reads its own list of every role, so the list is free to be
+searched, filtered and paged without the matrix losing a column.
+
+- **Order.** Roles carry `updated_at` (backfilled from `created_at`). The list
+  orders by latest change, then latest creation, then name, then id.
+- **What stamps a role.** Creating it, and an edit of its name, description,
+  scope or permissions. Accounts gaining or losing the role do not, so one
+  account change never reshuffles the roles.
+- **The matrix.** `GET /v1/roles/matrix` (`roles:view`) answers every role with
+  its `id`, `name`, `scope` and `permissions`, unbounded and in creation order
+  (the matrix's column order, unchanged). It ignores any query. The matrix
+  panel reads only this; the list above it reads `GET /v1/roles`.
 
 ### The account form suggests from the employee register — shipped
 
