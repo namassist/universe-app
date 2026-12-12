@@ -683,6 +683,11 @@ export const en: Dict = {
   dspToastAdd: "Display added",
   dspToastEdit: "Display updated",
   dspToastDel: "Display deleted",
+  dspErrId: "The device ID is required.",
+  dspErrIdTaken: "This ID is already used by another display.",
+  dspErrRotate: "The dwell must be a whole number from 3 to 600 seconds.",
+  dspSaveFail: "The display was not saved",
+  dspFormLoadFail: "The display could not be loaded",
   umSub:
     "Application login accounts: invite, link to an employee, and assign roles.",
   umRoleSub: "Per-module RBAC. Menus without permission are not rendered.",

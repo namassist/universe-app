@@ -679,6 +679,11 @@ export const id = {
   dspToastAdd: "Display ditambahkan",
   dspToastEdit: "Display diperbarui",
   dspToastDel: "Display dihapus",
+  dspErrId: "ID perangkat wajib diisi.",
+  dspErrIdTaken: "ID ini sudah dipakai display lain.",
+  dspErrRotate: "Durasi harus bilangan bulat 3 sampai 600 detik.",
+  dspSaveFail: "Display belum tersimpan",
+  dspFormLoadFail: "Display tidak bisa dimuat",
 
   umSub: "Akun login aplikasi: undang, tautkan ke karyawan, dan atur role-nya.",
   umRoleSub: "RBAC per modul. Menu tanpa permission tidak dirender.",

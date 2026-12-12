@@ -34,6 +34,8 @@ function DisplayUnitPicker({
   selected,
   onChange,
   error,
+  errorMessage,
+  id,
   knownCodes,
 }: {
   options: UnitOption[] | undefined;
@@ -41,6 +43,10 @@ function DisplayUnitPicker({
   selected: string[];
   onChange: (next: string[]) => void;
   error: boolean;
+  /** What the error says; the form's own words unless the API gave its own. */
+  errorMessage?: string;
+  /** The picker's focus target, so a form can bring the admin to it. */
+  id?: string;
   /** Codes the saved wall already named, so a stale pick still has one. */
   knownCodes: ReadonlyMap<string, string>;
 }) {
@@ -78,9 +84,9 @@ function DisplayUnitPicker({
       }
       helper={t.dspUnitHelp}
       error={error}
-      errorMessage={t.dspErrUnit}
+      errorMessage={errorMessage ?? t.dspErrUnit}
     >
-      <div className="flex flex-col gap-2">
+      <div id={id} tabIndex={-1} className="flex flex-col gap-2 outline-none">
         {selected.length ? (
           <ol
             aria-label={t.dspUnitOrder}
