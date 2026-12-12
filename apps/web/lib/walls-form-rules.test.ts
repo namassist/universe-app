@@ -396,7 +396,9 @@ describe("opening a saved wall", () => {
 
   test("a pick Fleet Setting no longer offers is dropped on save", () => {
     const form = formFromWall(saved);
-    expect(editWallBody(form, ctx({ editing: true })).unitIds).toEqual(["u1"]);
+    expect(editWallBody(form, ctx({ editing: true }))).toMatchObject({
+      unitIds: ["u1"],
+    });
   });
 });
 
