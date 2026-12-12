@@ -70,6 +70,36 @@ describe("apiFieldErrorsFor", () => {
     ).toEqual({ fieldErrors: {}, formError: { message: "nope" } });
   });
 
+  test("a 422 with a code the form names lands on that field, with the API's words", () => {
+    const withRefusals = {
+      ...declaration,
+      refusals: { bad_name: "name" as const },
+    };
+    expect(
+      apiFieldErrorsFor(withRefusals, {
+        status: 422,
+        value: { code: "bad_name", message: "Nama wajib diisi" },
+      })
+    ).toEqual({
+      fieldErrors: { name: { message: "Nama wajib diisi" } },
+      formError: null,
+    });
+  });
+
+  test("a 422 with an unnamed code, or a form without refusals, is a toast", () => {
+    const body = { status: 422, value: { code: "bad_name", message: "x" } };
+    expect(apiFieldErrorsFor(declaration, body)).toEqual({
+      fieldErrors: {},
+      formError: { message: "x" },
+    });
+    expect(
+      apiFieldErrorsFor(
+        { ...declaration, refusals: { other: "name" as const } },
+        body
+      ).formError
+    ).toEqual({ message: "x" });
+  });
+
   test("403, 5xx and a network failure become a toast", () => {
     expect(
       apiFieldErrorsFor(declaration, {

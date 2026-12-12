@@ -38,6 +38,26 @@ export const rolesQueryOptions = (
       unwrap(client.v1.roles.get({ query, fetch: { signal } })),
   });
 
+/**
+ * One role, for the edit page: prefetched by its route with the server's
+ * client. An unknown id (404) or a malformed one (422) will not change on a
+ * retry, so neither is retried.
+ */
+export const roleDetailKey = (id: string) =>
+  [...rolesKey, "detail", id] as const;
+
+export const roleQueryOptions = (id: string, client: ApiClient = api) =>
+  queryOptions({
+    queryKey: roleDetailKey(id),
+    queryFn: () => unwrap(client.v1.roles({ id }).get()),
+    retry: (failureCount, error) => {
+      const status = (error as { status?: number } | null)?.status;
+      if (status === 401 || status === 403 || status === 404 || status === 422)
+        return false;
+      return failureCount < 2;
+    },
+  });
+
 /** One row of the role list's table. */
 export type RoleRow = Awaited<
   ReturnType<NonNullable<ReturnType<typeof rolesQueryOptions>["queryFn"]>>

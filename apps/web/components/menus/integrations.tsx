@@ -11,8 +11,6 @@ import {
 import {
   Ban,
   CalendarClock,
-  Check,
-  Copy,
   KeyRound,
   Plus,
   RefreshCw,
@@ -24,7 +22,6 @@ import {
   filterValueText,
   INTEGRATION_PAGE_SIZES,
   INTEGRATION_SCOPE_ENDPOINTS,
-  INTEGRATION_SCOPES,
   parseFilter,
   type IntegrationScope,
 } from "@universe/contracts";
@@ -34,7 +31,9 @@ import { api, errorMessage } from "@/lib/api";
 import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
 import { integrationFilterFields } from "@/lib/integrations-filters";
+import { addIntegrationHref } from "@/lib/integrations-form-rules";
 import {
+  INTEGRATIONS_PATH,
   integrationsQuery,
   integrationsListState as list,
   type IntegrationsPageSize,
@@ -45,9 +44,9 @@ import {
   integrationClientsQueryOptions,
   type IntegrationClientRow,
 } from "@/lib/queries/integration-clients";
+import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
-import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogActions,
@@ -55,9 +54,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
 import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
@@ -73,6 +70,7 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
+import { TokenBox } from "./integration-token";
 import {
   defaultValidity,
   siteToday,
@@ -103,25 +101,19 @@ const day = (iso: string) =>
     year: "numeric",
   });
 
-/** "a, b  c" → ["a", "b", "c"]: commas or spaces, whichever was typed. */
-const splitIps = (raw: string) =>
-  raw
-    .split(/[\s,]+/)
-    .map((ip) => ip.trim())
-    .filter(Boolean);
-
 /**
  * Integrasi API — tokens for other services on the site network.
  *
  * A service is not a person: it holds no role and logs in to nothing, so it
  * is registered here and given a token with the reads it may make. The token
- * is shown once, in the dialog that follows creating it — only its hash is
- * kept — so losing it means revoking and issuing another.
+ * is shown once — on the add page after creating it, in a dialog after Ganti
+ * token — and only its hash is kept, so losing it means issuing another.
  */
 export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
+  const nav = useNavigation();
   const canW = mode === "manage";
 
   // The URL is the one source of truth for what the screen shows. It is read
@@ -232,6 +224,10 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
       closeLabel: t.btnClose,
     },
   };
+  /** The list as it stands, for the page that hands the admin back to it. */
+  const viewQs = list.serialize(state);
+  const here = viewQs ? `${INTEGRATIONS_PATH}?${viewQs}` : INTEGRATIONS_PATH;
+  const addHref = addIntegrationHref(here);
   const narrowed = state.q !== "" || filterItems.length > 0;
 
   function resetAll() {
@@ -240,53 +236,22 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
     update(list.resetView(state));
   }
 
-  const [adding, setAdding] = React.useState(false);
-  const [name, setName] = React.useState("");
-  const [scopes, setScopes] = React.useState<IntegrationScope[]>([
-    "employees:read",
-  ]);
-  const [ips, setIps] = React.useState("");
-  const [validity, setValidity] = React.useState<ValidityInput>(() =>
-    defaultValidity(siteToday())
-  );
   /** Ubah masa berlaku keeps the token; Ganti token issues a new one. */
   const [renew, setRenew] = React.useState<{
     action: "dates" | "rotate";
     row: IntegrationClientRow;
     validity: ValidityInput;
   } | null>(null);
+  /** The token Ganti token issued, shown once in a dialog. */
   const [issued, setIssued] = React.useState<{
     name: string;
     token: string;
   } | null>(null);
-  const [copied, setCopied] = React.useState(false);
-  const tokenInput = React.useRef<HTMLInputElement>(null);
-  const copiedTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const [revokeTarget, setRevokeTarget] =
     React.useState<IntegrationClientRow | null>(null);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: integrationClientsKey });
-
-  const create = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await api.v1["integration-clients"].post({
-        name: name.trim(),
-        scopes,
-        allowedIps: splitIps(ips),
-        ...validityBody(validity),
-      });
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: async (row) => {
-      await invalidate();
-      setAdding(false);
-      setIssued({ name: row.name, token: row.token });
-    },
-    onError: (error) =>
-      pushToast("error", t.igCreateFail, errorMessage(error, t.loginErr)),
-  });
 
   const redate = useMutation({
     mutationFn: async (input: {
@@ -355,68 +320,14 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
       pushToast("error", t.igRevokeFail, errorMessage(error, t.loginErr)),
   });
 
-  function openAdd() {
-    setName("");
-    setScopes(["employees:read"]);
-    setIps("");
-    setValidity(defaultValidity(siteToday()));
-    setAdding(true);
-  }
-
-  function toggleScope(scope: IntegrationScope, on: boolean) {
-    setScopes((held) =>
-      on ? [...held, scope] : held.filter((s) => s !== scope)
-    );
-  }
-
-  React.useEffect(
-    () => () => {
-      if (copiedTimer.current) clearTimeout(copiedTimer.current);
-    },
-    []
-  );
-
-  /*
-   * `navigator.clipboard` exists only on a secure origin, and the site is
-   * plain http on the LAN — so the selection fallback is the path that
-   * normally runs, and failing both says so rather than doing nothing.
-   */
-  async function copyToken() {
-    if (!issued) return;
-    let done = false;
-    try {
-      if (navigator.clipboard) {
-        await navigator.clipboard.writeText(issued.token);
-        done = true;
-      }
-    } catch {
-      done = false;
-    }
-    if (!done && tokenInput.current) {
-      tokenInput.current.select();
-      done = document.execCommand("copy");
-    }
-    if (!done) {
-      pushToast("error", t.igCopyFail, t.igCopyManual);
-      return;
-    }
-    setCopied(true);
-    if (copiedTimer.current) clearTimeout(copiedTimer.current);
-    copiedTimer.current = setTimeout(() => setCopied(false), 1600);
-  }
-
   /** Drops the token everywhere it is held — the mutation cache included. */
   function closeIssued() {
     setIssued(null);
-    setCopied(false);
-    create.reset();
     rotate.reset();
   }
 
   const renewPending = redate.isPending || rotate.isPending;
   const today = siteToday();
-  const addProblemKey = validityProblem(validity, today);
-  const addProblem = addProblemKey ? t[addProblemKey] : null;
   const renewProblemKey = renew ? validityProblem(renew.validity, today) : null;
   const renewProblem = renewProblemKey ? t[renewProblemKey] : null;
 
@@ -448,19 +359,14 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
     if (!renewPending) setRenew(null);
   }
 
-  /** Not mid-request: the token would then open a dialog nobody is waiting for. */
-  function closeAdd() {
-    if (!create.isPending) setAdding(false);
-  }
-
-  const canSubmit =
-    name.trim().length > 0 && scopes.length > 0 && addProblem === null;
-
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={menuLabel(t, "integrations")} sub={t.igSub}>
         {canW ? (
-          <Button onClick={openAdd}>
+          <Button
+            pending={nav.isPending(addHref)}
+            onClick={() => nav.push(addHref)}
+          >
             <Plus />
             {t.igAdd}
           </Button>
@@ -663,89 +569,7 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
         </PanelFoot>
       </Panel>
 
-      {/* tambah klien */}
-      <Dialog
-        open={adding}
-        onClose={closeAdd}
-        className="w-[min(520px,100%)]"
-        labelledBy="intadd-t"
-      >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (canSubmit) create.mutate();
-          }}
-        >
-          <DialogIcon variant="info">
-            <KeyRound />
-          </DialogIcon>
-          <DialogTitle id="intadd-t">{t.igAdd}</DialogTitle>
-          <div className="mt-4 flex flex-col gap-4">
-            <Field label={t.igName} htmlFor="intadd-name" required>
-              <Input
-                id="intadd-name"
-                value={name}
-                maxLength={100}
-                placeholder={t.igNamePh}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </Field>
-            <Field label={<span id="intadd-scopes">{t.igAccess}</span>}>
-              <div
-                role="group"
-                aria-labelledby="intadd-scopes"
-                className="flex flex-col gap-2"
-              >
-                {INTEGRATION_SCOPES.map((scope) => (
-                  <ToggleRow key={scope}>
-                    <Checkbox
-                      checked={scopes.includes(scope)}
-                      onChange={(e) => toggleScope(scope, e.target.checked)}
-                    />
-                    <span className="font-mono text-xs">
-                      {INTEGRATION_SCOPE_ENDPOINTS[scope].join(" · ")}
-                    </span>
-                  </ToggleRow>
-                ))}
-              </div>
-            </Field>
-            <Field
-              label={t.igIpsField}
-              htmlFor="intadd-ips"
-              helper={t.igIpsHelp}
-            >
-              <Input
-                id="intadd-ips"
-                value={ips}
-                className="font-mono"
-                placeholder="192.168.151.40"
-                onChange={(e) => setIps(e.target.value)}
-              />
-            </Field>
-            <ValidityFields
-              idPrefix="intadd"
-              value={validity}
-              problem={addProblem}
-              onChange={setValidity}
-            />
-          </div>
-          <DialogActions>
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={create.isPending}
-              onClick={closeAdd}
-            >
-              {t.btnCancel}
-            </Button>
-            <Button type="submit" disabled={!canSubmit || create.isPending}>
-              {t.igCreate}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
-
-      {/* token — tampil sekali */}
+      {/* token Ganti token — tampil sekali */}
       <Dialog
         open={issued !== null}
         onClose={closeIssued}
@@ -758,25 +582,7 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
         <DialogTitle id="inttok-t">
           {fmt(t.igTokenFor, { name: issued?.name ?? "" })}
         </DialogTitle>
-        <DialogBody>
-          {t.igShownOnceA} <b>{t.igShownOnceB}</b> {t.igShownOnceC}{" "}
-          <code className="font-mono">Authorization: Bearer &lt;token&gt;</code>
-          .
-        </DialogBody>
-        <div className="mt-4 flex items-center gap-2">
-          <Input
-            ref={tokenInput}
-            readOnly
-            aria-label={t.cmToken}
-            value={issued?.token ?? ""}
-            className="font-mono text-xs"
-            onFocus={(e) => e.target.select()}
-          />
-          <Button variant="secondary" onClick={copyToken}>
-            {copied ? <Check /> : <Copy />}
-            {copied ? t.cmCopied : t.cmCopy}
-          </Button>
-        </div>
+        {issued ? <TokenBox token={issued.token} /> : null}
         <DialogActions>
           <Button onClick={closeIssued}>{t.igCopiedDone}</Button>
         </DialogActions>

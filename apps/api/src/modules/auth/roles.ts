@@ -390,6 +390,44 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
     }
   )
 
+  // One role, for the edit page's prefetch. After the fixed reads above, so
+  // "matrix" and "options" are never taken for an id.
+  .get(
+    "/:id",
+    async ({ params, status }) => {
+      const [row] = await db
+        .select()
+        .from(schema.roles)
+        .where(eq(schema.roles.id, params.id))
+        .limit(1);
+      if (!row)
+        return status(404, {
+          code: "role_not_found",
+          message: "Role tidak ditemukan",
+        });
+      const [perms, counts] = await Promise.all([
+        permissionsOf([row.id]),
+        userCounts([row.id]),
+      ]);
+      return toRole(row, perms.get(row.id) ?? {}, counts.get(row.id) ?? 0);
+    },
+    {
+      auth: { menu: "roles", mode: "view" },
+      params: t.Object({ id: t.String({ format: "uuid" }) }),
+      response: {
+        200: RoleSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+      },
+      detail: {
+        summary: "One role with its permissions",
+        description:
+          "Serves the edit page's prefetch. A locked role is returned too: the page shows it read-only.",
+      },
+    }
+  )
+
   .post(
     "/",
     async ({ body, status }) => {

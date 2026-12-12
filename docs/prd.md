@@ -2684,7 +2684,8 @@ searched, filtered and paged without the matrix losing a column.
 ### Role list standards — shipped
 
 The Role screen follows the list standards of the employee register and the
-catalogues (ADR-0012, ADR-0013); its add and edit stay a dialog for now.
+catalogues (ADR-0012, ADR-0013); its add and edit are pages of their own
+(_The role form_ below).
 
 - **Paged by the server, state in the URL.** The first page arrives with the
   HTML, together with the RBAC matrix. The URL holds the search (`q`), the
@@ -2711,8 +2712,40 @@ catalogues (ADR-0012, ADR-0013); its add and edit stay a dialog for now.
   the columns `role`, `deskripsi`, `lingkup` and one column per menu holding
   `none`, `view` or `manage`. The CSV export is gone.
 - **Layout.** Tambah role in the page title; Export at the right end of the
-  search row. Hapus stays a row action with its confirmation, still refused for
-  a locked role or one that is held.
+  search row. Hapus stays a row action with its confirmation (its button reads
+  "Hapus role"), still refused for a locked role or one that is held.
+
+### The role form — shipped
+
+**Adding and editing a role happen on their own pages**, `/roles/new` and
+`/roles/[id]/edit`, because the permission matrix no longer fits a dialog
+without scrolling (ADR-0015, amended 2026-12-12). The add/edit dialog is gone.
+
+- **Fields:** Nama role, Deskripsi, Lingkup, then the permission matrix grouped
+  by section (Tidak ada / Lihat / Kelola per menu). A new role starts at Diri
+  sendiri with no menu granted.
+- **Errors land on their fields.** A missing name is marked on the name field
+  and focused when Save is pressed; the error clears when the name changes. A
+  comma in the name (422 `role_name_comma`) and a name already in use (409
+  `role_exists`) land on the name. Narrowing Lingkup past what a holder can meet
+  (409 `scope_unsatisfiable`, naming how many accounts lack a NIK) lands on
+  Lingkup. Everything else (an unknown menu, 403, 5xx, a request that never
+  arrived) is a toast, with every choice kept.
+- **Save never gets stuck.** It is disabled and reads "Menyimpan…" only while
+  the request runs, and is re-enabled after a failure.
+- **A locked role** (Superadmin) opens read-only: every field and the matrix
+  disabled, the note that it is locked, no Save, and a **Kembali** button.
+- **Return and guard.** The list passes its own address as `returnTo`; Save,
+  Cancel and Kembali go back to it (the filtered, paged list as it was), through
+  the one safe-return function that accepts only `/roles` with a query. While
+  the form has unsaved changes a refresh or a closed tab asks first; the guard
+  is off after a save. A dirty Cancel asks before leaving.
+- **Ready at first paint.** `GET /v1/roles/:id` (`roles:view`) answers one role
+  (permissions, scope, user count, locked) and is prefetched with the edit page.
+  An unknown or malformed id is the not-found page.
+- **Access.** The pages are for `roles:manage` only: a `view` holder sees no
+  Tambah or Edit buttons, the pages are the not-found page for them, and the RBAC
+  matrix on the list stays readable.
 
 ### The account form suggests from the employee register — shipped
 
@@ -3541,6 +3574,25 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
     `INTEGRATION_ENDING_WINDOW_DAYS` (14) days away, the last day included,
     and _Aktif_ otherwise. The list's badge reads the same constant, so the
     filter and the badge never disagree.
+- **Adding a client has its own page**, `/integrations/new` (ADR-0015, as
+  amended 2026-12-12), for `integrations:manage` only. The list's **Tambah
+  Klien** passes the list's address as `returnTo`; the page holds the name,
+  the access (one checkbox per scope, listing its endpoints, none ticked at
+  the start), the addresses and the dates (the rules above). **Buat is enabled
+  from the start**: pressed with something missing, it marks the name, the
+  access group or the dates on their own fields and focuses the first. The
+  API's refusals land on their field too: `name_taken` and `invalid_name` on
+  the name, `invalid_ip` on the addresses, `invalid_date`, `invalid_range`
+  and `already_ended` on the dates; a 403, a 5xx or a network failure is a
+  toast and nothing typed is lost. After creating, the page swaps to the
+  **token panel**: the token (shown once), Salin (with the selection fallback
+  for plain http) and the `Authorization: Bearer` usage. The browser asks
+  before a refresh or a closed tab while the token is on screen (and while
+  the form holds unsaved input); **Sudah saya salin** returns to the list as
+  it was, and the token is dropped from the page and the client's mutation
+  cache. Cancel returns there too, asking first when the form is dirty. The
+  add dialog and the token dialog for a new client are gone; **Ganti token**
+  keeps its own dialog and its own token dialog.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`
