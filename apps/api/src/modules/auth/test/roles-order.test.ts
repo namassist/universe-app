@@ -150,6 +150,50 @@ describe("role order", () => {
     }
   });
 
+  test("a save that changes nothing does not stamp the role", async () => {
+    const id = await makeRole("same");
+    const [row] = await db
+      .select()
+      .from(schema.roles)
+      .where(eq(schema.roles.id, id));
+    const before = await stampOf(id);
+    await pause();
+
+    // What the role form always sends: all four fields, as they are stored.
+    const res = await send("PATCH", `/roles/${id}`, {
+      name: ` ${row!.name} `,
+      description: row!.description,
+      scope: row!.scope,
+      permissions: { dashboard: "view" },
+    });
+    expect(res.status).toBe(200);
+    expect(await stampOf(id)).toBe(before);
+
+    // One real change among four otherwise unchanged fields still stamps.
+    const same = {
+      name: row!.name,
+      description: row!.description,
+      scope: row!.scope,
+      permissions: { dashboard: "view" },
+    };
+    for (const edit of [
+      { name: `${row!.name} again` },
+      { description: "now described" },
+      { scope: "self" },
+      { permissions: { dashboard: "view", users: "view" } },
+      { permissions: { dashboard: "manage" } },
+      { permissions: {} },
+    ]) {
+      const was = await stampOf(id);
+      await pause();
+      expect(
+        (await send("PATCH", `/roles/${id}`, { ...same, ...edit })).status
+      ).toBe(200);
+      expect(await stampOf(id)).toBeGreaterThan(was);
+      await send("PATCH", `/roles/${id}`, same);
+    }
+  });
+
   test("accounts gaining or losing the role do not stamp it", async () => {
     const held = await makeRole("held");
     const other = await makeRole("other");

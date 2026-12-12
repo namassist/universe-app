@@ -128,3 +128,16 @@ describe("GET /roles/options", () => {
     expect(mine.find((r) => r.name === `${tag} b`)!.scope).toBe("dept");
   });
 });
+
+describe("the roles reads that stay behind the roles grant", () => {
+  test("an account holding users:view only gets 403 on the matrix and the export", async () => {
+    for (const path of ["/roles/matrix", "/roles/export"]) {
+      const res = await app.handle(
+        new Request(`http://localhost${path}`, {
+          headers: { cookie: usersOnly },
+        })
+      );
+      expect(res.status).toBe(403);
+    }
+  });
+});

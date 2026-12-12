@@ -31,6 +31,7 @@ import { invalidateRoleHolders, roleHolderIds } from "./principal";
 import { scopeNeedsNik } from "./user-roles";
 import { choiceWhere, flagWhere } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
+import { XLSX_TYPE } from "../../libs/mime";
 import {
   db,
   isForeignKeyViolation,
@@ -135,6 +136,21 @@ function invalidSlugs(permissions: Record<string, string>): string[] {
   return Object.keys(permissions).filter((s) => !isMenuSlug(s));
 }
 
+/** Two permission maps hold the same menu/level pairs, whatever their order. */
+function samePermissions(
+  a: Record<string, string | undefined>,
+  b: Record<string, string | undefined>
+): boolean {
+  const pairs = (m: Record<string, string | undefined>) =>
+    Object.entries(m)
+      .filter(([, mode]) => mode !== undefined)
+      .map(([slug, mode]) => `${slug}:${mode}`)
+      .sort();
+  const x = pairs(a);
+  const y = pairs(b);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
 async function writePermissions(
   roleId: string,
   permissions: EffectivePermissions
@@ -209,9 +225,6 @@ const listOrder = [
   asc(schema.roles.name),
   asc(schema.roles.id),
 ];
-
-const XLSX_TYPE =
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /**
  * The export sheet: a role per row, its scope, then one column per menu with
@@ -527,30 +540,35 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
           });
       }
 
-      // Any edit of the role stamps it, the permissions included, so the role
-      // moves to the top of the list. A body with none of the four fields
-      // changes nothing and stamps nothing.
-      const touched =
-        body.name !== undefined ||
-        body.description !== undefined ||
-        body.scope !== undefined ||
-        body.permissions !== undefined;
-      const [updated] = touched
-        ? await db
-            .update(schema.roles)
-            .set({
-              ...(body.name !== undefined ? { name: body.name.trim() } : {}),
-              ...(body.description !== undefined
-                ? { description: body.description }
-                : {}),
-              ...(body.scope !== undefined ? { scope: body.scope } : {}),
-              updatedAt: new Date(),
-            })
-            .where(eq(schema.roles.id, params.id))
-            .returning()
-        : [row];
+      // Only a real change of the name, description, scope or permissions
+      // stamps the role, so it moves to the top of the list. A save that sends
+      // the stored values back (the role form always sends all four) changes
+      // nothing and stamps nothing.
+      const name = body.name?.trim();
+      const stored = (await permissionsOf([row.id])).get(row.id) ?? {};
+      const changed = {
+        ...(name !== undefined && name !== row.name ? { name } : {}),
+        ...(body.description !== undefined &&
+        body.description !== row.description
+          ? { description: body.description }
+          : {}),
+        ...(body.scope !== undefined && body.scope !== row.scope
+          ? { scope: body.scope }
+          : {}),
+      };
+      const permissionsChanged =
+        body.permissions !== undefined &&
+        !samePermissions(body.permissions, stored);
+      const [updated] =
+        Object.keys(changed).length || permissionsChanged
+          ? await db
+              .update(schema.roles)
+              .set({ ...changed, updatedAt: new Date() })
+              .where(eq(schema.roles.id, params.id))
+              .returning()
+          : [row];
 
-      if (body.permissions) await writePermissions(row.id, body.permissions);
+      if (permissionsChanged) await writePermissions(row.id, body.permissions!);
 
       // Immediate effect: the next request of every holder is evaluated against
       // the new grants, with no re-login.
