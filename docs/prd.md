@@ -2869,6 +2869,31 @@ password and Nonaktifkan / Aktifkan stay row actions with their dialogs.
   edit buttons and the pages are the not-found page for them (the API refuses
   the writes independently).
 
+## #160 Walls show the latest change first
+
+Part of spec #158 (Display Attendance and Display Fleet). The devices list
+(`GET /v1/devices`) puts the wall an admin created or changed most recently at
+the top and the switched-off walls at the bottom, so the wall just touched is
+where the admin looks. The screens keep the order the API returns.
+
+- **Order:** switched-off walls last, then `updated_at` descending, then
+  `created_at` descending, then name, then id as the final tie-breaker. The
+  built-in walls follow the same rule and are not pinned. Walls carry an
+  `updated_at`, backfilled from `created_at`, so before anyone changes anything
+  the order is by creation.
+- **What counts as a change** (stamps `updated_at`): creating the wall; any
+  admin edit (`PATCH /v1/devices/:id`), including one that changes only its
+  picks or sends nothing new; replacing its running texts
+  (`PUT /v1/devices/:id/run-texts`); switching it on or off; issuing a pairing
+  link.
+- **What does not:** a wall's own heartbeat (`last_seen_at`, written when its
+  TV reads its content); a TV consuming its pairing link; the support and spare
+  walls being created on demand; a formation disbanded or a unit switched off
+  in Fleet Setting that drops a wall's pick.
+- **Set by the routes, not by a hook.** Each admin act stamps `updated_at`
+  explicitly. There is no automatic on-update behaviour, because the heartbeat
+  updates the same row and a TV's own activity must never reorder the list.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV

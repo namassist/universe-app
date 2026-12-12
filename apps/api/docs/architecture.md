@@ -240,6 +240,10 @@ cookie and redirects to that kind's screen. `DISPLAY_ROUTE_OF_KIND` and
 `DEVICE_ID_PREFIX` live in `@universe/contracts` so the API and the web admin
 share one mapping instead of drifting copies.
 
+`GET /v1/devices` lists switched-off walls last, then by latest admin change
+(`devices.updated_at`, stamped explicitly by each admin route and never by a
+hook, since the heartbeat updates the same row), latest creation, name, id.
+
 ## Related docs
 
 - `schema.md` — database entities and relationships

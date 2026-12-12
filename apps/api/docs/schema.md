@@ -21,7 +21,10 @@ by hand to a generated migration is in `docs/rules.md` #9.
   (`user_id` cascade, `role_id` restrict; PK on the pair, index on `role_id`).
   An account's role set is `users.role_id` plus these rows; a session acts as
   one of them (design D16).
-- `devices` — kiosk displays (all four kinds) with their own auth.
+- `devices` — kiosk displays (all four kinds) with their own auth. `updated_at`
+  is the list order's key: an admin's create, edit, switch on or off, running-text
+  replace or pairing link stamps it; a TV's heartbeat (`last_seen_at`), consuming a
+  pairing link and Fleet Setting dropping a pick never do.
 - `integration_clients` — other services that read from Universe: name,
   sha256 of the token (never the token), its shown prefix, `scopes text[]`,
   `allowed_ips text[]` (empty = any), creator, `updated_at` (the list order's key: an admin's create, rotate, revoke or
