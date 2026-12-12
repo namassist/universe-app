@@ -152,7 +152,7 @@ describe("somebody else's account", () => {
 });
 
 describe("the list", () => {
-  test("puts every active account first and the switched-off ones last, oldest first within each", async () => {
+  test("puts every active account first and the switched-off ones last, the newest first within each", async () => {
     const offOld = await account(`${tag} off lama`);
     const onA = await account(`${tag} on a`);
     const offNew = await account(`${tag} off baru`);
@@ -174,6 +174,6 @@ describe("the list", () => {
     const ours = list
       .map((u) => u.id)
       .filter((id) => [offOld, onA, offNew, onB].includes(id));
-    expect(ours).toEqual([onA, onB, offOld, offNew]);
+    expect(ours).toEqual([onB, onA, offNew, offOld]);
   });
 });
