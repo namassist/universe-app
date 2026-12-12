@@ -2105,6 +2105,12 @@ export const en: Dict = {
   igShownOnceC:
     "If it is lost, use Replace Token to make a new one. Send it as the header",
   igCopiedDone: "I have copied it",
+  igAddSub:
+    "Register a service and choose its access and addresses. The token is shown once after it is created.",
+  igErrName: "Enter the service name.",
+  igErrNameTaken: "A live client already uses this name.",
+  igErrScopes: "Tick at least one access.",
+  igTokenSub: "The token is created. Copy it before you leave this page.",
   igRotateB1: "A new token is created and shown once.",
   igRotateB2: "The old token stops working at once.",
   igRotateB3:

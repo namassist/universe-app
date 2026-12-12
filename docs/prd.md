@@ -3455,6 +3455,25 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
     `INTEGRATION_ENDING_WINDOW_DAYS` (14) days away, the last day included,
     and _Aktif_ otherwise. The list's badge reads the same constant, so the
     filter and the badge never disagree.
+- **Adding a client has its own page**, `/integrations/new` (ADR-0015, as
+  amended 2026-12-12), for `integrations:manage` only. The list's **Tambah
+  Klien** passes the list's address as `returnTo`; the page holds the name,
+  the access (one checkbox per scope, listing its endpoints, none ticked at
+  the start), the addresses and the dates (the rules above). **Buat is enabled
+  from the start**: pressed with something missing, it marks the name, the
+  access group or the dates on their own fields and focuses the first. The
+  API's refusals land on their field too: `name_taken` and `invalid_name` on
+  the name, `invalid_ip` on the addresses, `invalid_date`, `invalid_range`
+  and `already_ended` on the dates; a 403, a 5xx or a network failure is a
+  toast and nothing typed is lost. After creating, the page swaps to the
+  **token panel**: the token (shown once), Salin (with the selection fallback
+  for plain http) and the `Authorization: Bearer` usage. The browser asks
+  before a refresh or a closed tab while the token is on screen (and while
+  the form holds unsaved input); **Sudah saya salin** returns to the list as
+  it was, and the token is dropped from the page and the client's mutation
+  cache. Cancel returns there too, asking first when the form is dirty. The
+  add dialog and the token dialog for a new client are gone; **Ganti token**
+  keeps its own dialog and its own token dialog.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`

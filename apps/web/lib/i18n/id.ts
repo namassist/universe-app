@@ -2101,7 +2101,13 @@ export const id = {
   igShownOnceB: "tidak akan ditampilkan lagi.",
   igShownOnceC:
     "Kalau hilang, pakai Ganti Token untuk membuat yang baru. Pakai sebagai header",
-  igCopiedDone: "Sudah Disalin",
+  igCopiedDone: "Sudah saya salin",
+  igAddSub:
+    "Daftarkan layanan, tentukan akses dan alamatnya. Token ditampilkan sekali setelah dibuat.",
+  igErrName: "Nama layanan wajib diisi.",
+  igErrNameTaken: "Nama ini sudah dipakai klien yang masih aktif.",
+  igErrScopes: "Pilih minimal satu akses.",
+  igTokenSub: "Token dibuat. Salin sebelum meninggalkan halaman ini.",
   igRotateB1: "Token baru dibuat dan ditampilkan sekali.",
   igRotateB2: "Token lama langsung tidak berlaku.",
   igRotateB3: "Pastikan pengelola layanan siap memasang token baru.",
