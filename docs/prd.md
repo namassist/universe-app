@@ -2883,9 +2883,9 @@ where the admin looks. The screens keep the order the API returns.
   the order is by creation.
 - **What counts as a change** (stamps `updated_at`): creating the wall; any
   admin edit (`PATCH /v1/devices/:id`), including one that changes only its
-  picks or sends nothing new; replacing its running texts
-  (`PUT /v1/devices/:id/run-texts`); switching it on or off; issuing a pairing
-  link.
+  picks or sends nothing new, and one that changes only its running texts
+  (they travel in that same request, see #162); switching it on or off;
+  issuing a pairing link.
 - **What does not:** a wall's own heartbeat (`last_seen_at`, written when its
   TV reads its content); a TV consuming its pairing link; the support and spare
   walls being created on demand; a formation disbanded or a unit switched off
@@ -2893,6 +2893,44 @@ where the admin looks. The screens keep the order the API returns.
 - **Set by the routes, not by a hook.** Each admin act stamps `updated_at`
   explicitly. There is no automatic on-update behaviour, because the heartbeat
   updates the same row and a TV's own activity must never reorder the list.
+
+## #162 A wall and its running texts in one request
+
+Part of spec #158 (Display Attendance and Display Fleet). A wall, its picks
+and its running texts are written together or not at all. Before, saving wrote
+the wall and then its running texts in a second request: if the second failed
+the wall existed without its texts, and retrying a new wall was refused because
+its ID was now taken.
+
+- **One read.** `GET /v1/devices/:id` returns the wall (the list's row shape)
+  with its own running texts in screen order, for the edit form. An empty list
+  means the wall follows the master texts. An unknown id and a wall of a kind
+  the caller's grants do not cover are the same 404 `device_not_found`, so the
+  route does not reveal which walls exist. It is a read: it never stamps the
+  wall.
+- **One save.** `POST /v1/devices` and `PATCH /v1/devices/:id` accept
+  `runTexts` (`{ text, color }` entries) and write the wall, its picks and its
+  texts in one transaction. On a POST, absent or empty means no texts of its
+  own. On a PATCH, absent keeps the texts and a list replaces them; `[]` hands
+  the wall back to the master texts. Blank lines are dropped. A create refused
+  for its ID (409 `device_exists`, 422 `reserved_id`) or its picks leaves no
+  wall and no texts, and an existing wall's texts are never touched by a
+  refused create, so the form can simply be sent again.
+- **An edit of the texts alone stamps the wall** (it is a PATCH, which always
+  stamps `updated_at`, see #160), so the wall moves up the list.
+- **Removed.** `GET` and `PUT /v1/devices/:id/run-texts` are gone (the form was
+  their only caller); they answer 404. The Running Text menu
+  (`/v1/run-texts`) and what a wall displays (`/v1/display`) are untouched.
+- **Refusals name their field.** A 422 `validation_failed` carries
+  `issues[].field`: `id`, `name`, `rotateSeconds` (the dwell outside 3-600) or
+  `unitIds` (a list's entries are named by the list: `unitIds/0` is
+  `unitIds`). An ID or a name of only spaces is refused on `id` / `name`.
+  Refusals of the route's own (`device_exists`, `reserved_id`,
+  `units_required`, `unit_not_in_fleet_setting`, `fleet_not_found`,
+  `device_locked`) carry their code and are placed on a field by the form.
+- **The dialog** (until its page, #164) reads the wall with its texts in that
+  one request before it opens, and saves in one request. Nothing is fetched
+  after it opens.
 
 ## Kiosk access
 
