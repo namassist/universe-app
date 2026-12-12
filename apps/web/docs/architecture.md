@@ -134,6 +134,14 @@ nowhere.
   unit write invalidating `["units"]` refreshes both. Its URL state is
   `lib/units-url-state.ts` (the shared list state with `UNIT_FILTER_SPEC`;
   `unitReturnTo` is the safe return address for the add, edit and import pages).
+- The account list (`menus/um-users.tsx`) is split the same way: the paged
+  list (`usersQueryOptions(query)`, key `["users", "list", query]`, so an
+  account write invalidating `["users"]` refreshes it), its URL state
+  `lib/accounts-url-state.ts` (the shared list state with `ACCOUNT_FILTER_SPEC`;
+  `accountReturnTo` is the safe return address of the import page), its filter
+  fields `lib/accounts-filters.ts` and its prefetch `lib/accounts-prefetch.ts`.
+  The route (`users/page.tsx`) is an async server component. The export is
+  `GET /v1/users/export` with the list's search and filters.
 - The add and edit unit pages (`database-unit/new`, `database-unit/[code]/edit`)
   are async server components like the employee form: `lib/unit-form-prefetch.ts`
   prefetches the six active catalogues (Kelas, Jenis, Model, Merk, Kode SIMPER,

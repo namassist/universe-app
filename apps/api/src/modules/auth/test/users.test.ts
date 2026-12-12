@@ -162,10 +162,9 @@ describe("the list", () => {
       .set({ active: false })
       .where(inArray(schema.users.id, [offOld, offNew]));
 
-    const list = (await (await send("GET", "")).json()) as {
-      id: string;
-      active: boolean;
-    }[];
+    const { rows: list } = (await (
+      await send("GET", `?q=${encodeURIComponent(tag)}&pageSize=100`)
+    ).json()) as { rows: { id: string; active: boolean }[] };
 
     // Once the first switched-off account appears, no active one follows.
     const firstOff = list.findIndex((u) => !u.active);
