@@ -278,9 +278,9 @@ describe("what stamps the update time", () => {
       await db.select({ updatedAt: ic.updatedAt }).from(ic).where(eq(ic.id, id))
     )[0]!.updatedAt;
   const longAgo = new Date("2026-01-01T00:00:00Z");
-  const post = (path: string, body?: unknown) =>
+  const post = (path: string, body?: unknown, method = "POST") =>
     send(
-      "POST",
+      method,
       `/integration-clients${path}`,
       { cookie: manager.cookie },
       body
@@ -332,12 +332,13 @@ describe("what stamps the update time", () => {
     );
   });
 
-  test("changing the dates stamps it", async () => {
+  test("editing it stamps it", async () => {
     const client = await made1();
-    const response = await post(`/${client.id}/validity`, {
-      validFrom: today(),
-      validUntil: inDays(90),
-    });
+    const response = await post(
+      `/${client.id}`,
+      { validFrom: today(), validUntil: inDays(90) },
+      "PATCH"
+    );
     expect(response.status).toBe(200);
     expect((await stampOf(client.id)).getTime()).toBeGreaterThan(
       longAgo.getTime()

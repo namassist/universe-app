@@ -8,14 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  Ban,
-  CalendarClock,
-  KeyRound,
-  Plus,
-  RefreshCw,
-  Search,
-} from "lucide-react";
+import { Ban, KeyRound, Pencil, Plus, RefreshCw, Search } from "lucide-react";
 
 import {
   draftRaw,
@@ -31,7 +24,10 @@ import { api, errorMessage } from "@/lib/api";
 import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
 import { integrationFilterFields } from "@/lib/integrations-filters";
-import { addIntegrationHref } from "@/lib/integrations-form-rules";
+import {
+  addIntegrationHref,
+  editIntegrationHref,
+} from "@/lib/integrations-form-rules";
 import {
   INTEGRATIONS_PATH,
   integrationsQuery,
@@ -108,6 +104,7 @@ const day = (iso: string) =>
  * is registered here and given a token with the reads it may make. The token
  * is shown once — on the add page after creating it, in a dialog after Ganti
  * token — and only its hash is kept, so losing it means issuing another.
+ * Editing a client (name, access, addresses, dates) has its own page.
  */
 export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
@@ -236,9 +233,8 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
     update(list.resetView(state));
   }
 
-  /** Ubah masa berlaku keeps the token; Ganti token issues a new one. */
+  /** Ganti token: a new token, with the dates it will work between. */
   const [renew, setRenew] = React.useState<{
-    action: "dates" | "rotate";
     row: IntegrationClientRow;
     validity: ValidityInput;
   } | null>(null);
@@ -252,36 +248,6 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: integrationClientsKey });
-
-  const redate = useMutation({
-    mutationFn: async (input: {
-      row: IntegrationClientRow;
-      validity: ValidityInput;
-    }) => {
-      const { data, error } = await api.v1["integration-clients"]({
-        id: input.row.id,
-      }).validity.post(validityBody(input.validity));
-      if (error) throw error;
-      return data;
-    },
-    onSuccess: async (row) => {
-      await invalidate();
-      pushToast(
-        "success",
-        t.igDatesSaved,
-        row.validUntil
-          ? fmt(t.igValidRange, {
-              name: row.name,
-              from: day(row.validFrom),
-              until: day(row.validUntil),
-            })
-          : fmt(t.igValidOpen, { name: row.name, from: day(row.validFrom) })
-      );
-      setRenew(null);
-    },
-    onError: (error) =>
-      pushToast("error", t.igDatesFail, errorMessage(error, t.loginErr)),
-  });
 
   const rotate = useMutation({
     mutationFn: async (input: {
@@ -326,33 +292,19 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
     rotate.reset();
   }
 
-  const renewPending = redate.isPending || rotate.isPending;
+  const renewPending = rotate.isPending;
   const today = siteToday();
   const renewProblemKey = renew ? validityProblem(renew.validity, today) : null;
   const renewProblem = renewProblemKey ? t[renewProblemKey] : null;
 
-  /** The dialog opens on the client's own dates for a change of dates, and on
-   *  today-to-a-year for a new token — a new token is a new start. */
-  function openRenew(action: "dates" | "rotate", row: IntegrationClientRow) {
-    setRenew({
-      action,
-      row,
-      validity:
-        action === "dates"
-          ? {
-              validFrom: row.validFrom,
-              validUntil: row.validUntil ?? "",
-              noEnd: row.validUntil === null,
-            }
-          : defaultValidity(today),
-    });
+  /** The dialog opens on today to a year on: a new token is a new start. */
+  function openRotate(row: IntegrationClientRow) {
+    setRenew({ row, validity: defaultValidity(today) });
   }
 
   function submitRenew() {
     if (!renew || renewProblem) return;
-    const input = { row: renew.row, validity: renew.validity };
-    if (renew.action === "dates") redate.mutate(input);
-    else rotate.mutate(input);
+    rotate.mutate({ row: renew.row, validity: renew.validity });
   }
 
   function closeRenew() {
@@ -496,16 +448,18 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
                         {r.revokedAt ? null : (
                           <div className="flex gap-1">
                             <IconButton
-                              aria-label={t.igRenewDates}
-                              title={t.igRenewDates}
-                              onClick={() => openRenew("dates", r)}
+                              aria-label={t.igEditAction}
+                              title={t.igEditAction}
+                              onClick={() =>
+                                nav.push(editIntegrationHref(r.id, here))
+                              }
                             >
-                              <CalendarClock />
+                              <Pencil />
                             </IconButton>
                             <IconButton
                               aria-label={t.igRotate}
                               title={t.igRotate}
-                              onClick={() => openRenew("rotate", r)}
+                              onClick={() => openRotate(r)}
                             >
                               <RefreshCw />
                             </IconButton>
@@ -588,7 +542,7 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
         </DialogActions>
       </Dialog>
 
-      {/* ubah masa berlaku / ganti token */}
+      {/* ganti token */}
       <Dialog
         open={renew !== null}
         onClose={closeRenew}
@@ -601,21 +555,14 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
             submitRenew();
           }}
         >
-          <DialogIcon variant={renew?.action === "rotate" ? "warning" : "info"}>
-            {renew?.action === "rotate" ? <RefreshCw /> : <CalendarClock />}
+          <DialogIcon variant="warning">
+            <RefreshCw />
           </DialogIcon>
           <DialogTitle id="intren-t">
-            {renew?.action === "rotate" ? t.igRotate : t.igRenewDates}{" "}
-            {renew?.row.name}
+            {t.igRotate} {renew?.row.name}
           </DialogTitle>
           <DialogBody>
-            {renew?.action === "rotate" ? (
-              <>
-                {t.igRotateB1} <b>{t.igRotateB2}</b> {t.igRotateB3}
-              </>
-            ) : (
-              <>{t.igDatesB}</>
-            )}
+            {t.igRotateB1} <b>{t.igRotateB2}</b> {t.igRotateB3}
           </DialogBody>
           <div className="mt-4">
             {renew ? (
@@ -644,7 +591,7 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
               type="submit"
               disabled={renewPending || renewProblem !== null}
             >
-              {renew?.action === "rotate" ? t.igRotateBtn : t.cmSave}
+              {t.igRotateBtn}
             </Button>
           </DialogActions>
         </form>

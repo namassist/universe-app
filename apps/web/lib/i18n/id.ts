@@ -2064,10 +2064,13 @@ export const id = {
   mtSeconds: "{n} dtk",
   /* --- API integrations menu --- */
   igCreateFail: "Gagal membuat token",
-  igDatesSaved: "Masa berlaku diperbarui",
-  igValidRange: "{name} berlaku {from} – {until}",
-  igValidOpen: "{name} berlaku mulai {from}, tanpa batas",
-  igDatesFail: "Gagal mengubah masa berlaku",
+  igEditAction: "Edit klien",
+  igEditTitle: "Edit Klien",
+  igEditSub:
+    "Ubah nama, akses, alamat atau masa berlaku. Tokennya tetap sama; akses dan alamat yang diubah berlaku sejak permintaan berikutnya.",
+  igEdited: "Klien diperbarui",
+  igEditFail: "Gagal menyimpan perubahan",
+  igEditGoneB: "Klien ini tidak ada atau sudah dicabut.",
   igRotateFail: "Gagal mengganti token",
   igRevoked: "Token dicabut",
   igRevokedB: "{name} tidak bisa masuk lagi",
@@ -2092,7 +2095,6 @@ export const id = {
   igStLastDay: "Hari terakhir",
   igStEndsIn: "Habis {n} hari lagi",
   igStActive: "Aktif",
-  igRenewDates: "Ubah masa berlaku",
   igRotate: "Ganti token",
   igRevoke: "Cabut token",
   igLoadFail: "Gagal memuat klien",
@@ -2121,8 +2123,6 @@ export const id = {
   igRotateB1: "Token baru dibuat dan ditampilkan sekali.",
   igRotateB2: "Token lama langsung tidak berlaku.",
   igRotateB3: "Pastikan pengelola layanan siap memasang token baru.",
-  igDatesB:
-    "Token tetap sama; hanya rentang tanggal berlakunya yang diubah. Token yang sudah kedaluwarsa aktif kembali.",
   igRotateBtn: "Ganti Token",
   igRevokeT: "Cabut token?",
   igRevokeB:

@@ -4,9 +4,12 @@ import {
   addIntegrationHref,
   apiFieldErrors,
   createBody,
+  editBody,
+  editIntegrationHref,
   emptyIntegrationForm,
   FIELD_ORDER,
   firstInvalidField,
+  formFromClient,
   safeReturnTo,
   splitIps,
   validateFields,
@@ -234,5 +237,177 @@ describe("returning to the list", () => {
     expect(addIntegrationHref(here)).toBe(
       `/integrations/new?returnTo=${encodeURIComponent(here)}`
     );
+  });
+});
+
+describe("editing a client", () => {
+  const record = {
+    name: "HRIS Site",
+    scopes: ["employees:read"],
+    allowedIps: ["10.0.0.1", "10.0.0.2"],
+    validFrom: "2026-11-01",
+    validUntil: "2027-01-31" as string | null,
+  };
+  const initial = formFromClient(record);
+
+  test("the form opens on the record's own values", () => {
+    expect(initial).toEqual({
+      name: "HRIS Site",
+      scopes: ["employees:read"],
+      ips: "10.0.0.1, 10.0.0.2",
+      validity: {
+        validFrom: "2026-11-01",
+        validUntil: "2027-01-31",
+        noEnd: false,
+      },
+    });
+  });
+
+  test("a client with no end opens with Tanpa batas ticked", () => {
+    expect(formFromClient({ ...record, validUntil: null }).validity).toEqual({
+      validFrom: "2026-11-01",
+      validUntil: "",
+      noEnd: true,
+    });
+  });
+
+  test("a scope this build does not know is not offered back", () => {
+    expect(
+      formFromClient({ ...record, scopes: ["employees:read", "roster:write"] })
+        .scopes
+    ).toEqual(["employees:read"]);
+  });
+
+  test("an untouched form sends nothing", () => {
+    expect(editBody(initial, initial)).toEqual({});
+  });
+
+  test("only what changed is sent", () => {
+    expect(editBody(initial, { ...initial, name: "  Baru " })).toEqual({
+      name: "Baru",
+    });
+    expect(editBody(initial, { ...initial, ips: "10.0.0.9" })).toEqual({
+      allowedIps: ["10.0.0.9"],
+    });
+    expect(editBody(initial, { ...initial, ips: "" })).toEqual({
+      allowedIps: [],
+    });
+    expect(
+      editBody(initial, {
+        ...initial,
+        validity: { ...initial.validity, validFrom: "2026-11-05" },
+      })
+    ).toEqual({ validFrom: "2026-11-05" });
+    expect(
+      editBody(initial, {
+        ...initial,
+        validity: { ...initial.validity, validUntil: "2027-06-30" },
+      })
+    ).toEqual({ validUntil: "2027-06-30" });
+  });
+
+  test("the same addresses in another order or spacing are no change", () => {
+    expect(editBody(initial, { ...initial, ips: "10.0.0.2 10.0.0.1" })).toEqual(
+      {}
+    );
+  });
+
+  test("ticking Tanpa batas sends a null end; with it ticked already, nothing", () => {
+    expect(
+      editBody(initial, {
+        ...initial,
+        validity: { ...initial.validity, noEnd: true },
+      })
+    ).toEqual({ validUntil: null });
+    const open = formFromClient({ ...record, validUntil: null });
+    expect(editBody(open, open)).toEqual({});
+    // A date typed into a disabled, ticked box is not an end.
+    expect(
+      editBody(open, {
+        ...open,
+        validity: { ...open.validity, validUntil: "2027-01-01" },
+      })
+    ).toEqual({});
+  });
+
+  test("access changes are sent as the list", () => {
+    expect(editBody(initial, { ...initial, scopes: [] })).toEqual({
+      scopes: [],
+    });
+  });
+
+  describe("the dates are judged only when changed", () => {
+    const expired = formFromClient({
+      ...record,
+      validFrom: "2026-11-01",
+      validUntil: "2026-12-01",
+    });
+
+    test("an expired client's other fields validate", () => {
+      expect(
+        validateFields({ ...expired, name: "Nama Baru" }, today, expired)
+      ).toEqual({});
+    });
+
+    test("without the initial values the same end is past", () => {
+      expect(validateFields(expired, today)).toEqual({
+        validUntil: { problem: "igvEndPast" },
+      });
+    });
+
+    test("a changed end is judged", () => {
+      expect(
+        validateFields(
+          {
+            ...expired,
+            validity: { ...expired.validity, validUntil: "2026-12-05" },
+          },
+          today,
+          expired
+        )
+      ).toEqual({ validUntil: { problem: "igvEndPast" } });
+    });
+
+    test("a changed start still has to precede the kept end", () => {
+      expect(
+        validateFields(
+          {
+            ...expired,
+            validity: { ...expired.validity, validFrom: "2026-12-05" },
+          },
+          today,
+          expired
+        )
+      ).toEqual({ validUntil: { problem: "igvEndBeforeStart" } });
+    });
+
+    test("the name and access are still required", () => {
+      expect(
+        validateFields({ ...expired, name: " ", scopes: [] }, today, expired)
+      ).toEqual({ name: "required", scopes: "required" });
+    });
+  });
+
+  test("the edit link carries the list view and the id", () => {
+    const here = "/integrations?status=in.ending";
+    expect(editIntegrationHref("abc-123", here)).toBe(
+      `/integrations/abc-123/edit?returnTo=${encodeURIComponent(here)}`
+    );
+  });
+
+  test("API refusals of an edit land where the add's do", () => {
+    expect(
+      apiFieldErrors({
+        status: 409,
+        value: { code: "name_taken", message: "x" },
+      }).fieldErrors
+    ).toEqual({ name: "taken" });
+    // A revoked client belongs to no field: a toast.
+    expect(
+      apiFieldErrors({
+        status: 409,
+        value: { code: "already_revoked", message: "Dicabut" },
+      })
+    ).toEqual({ fieldErrors: {}, formError: { message: "Dicabut" } });
   });
 });

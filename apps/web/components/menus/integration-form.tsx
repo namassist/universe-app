@@ -2,8 +2,8 @@
 
 import * as React from "react";
 import { notFound } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, TriangleAlert } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeft, KeyRound, Search, TriangleAlert } from "lucide-react";
 
 import {
   INTEGRATION_SCOPE_ENDPOINTS,
@@ -17,15 +17,22 @@ import { fmt } from "@/lib/i18n/fmt";
 import {
   apiFieldErrors,
   createBody,
+  editBody,
   emptyIntegrationForm,
   firstInvalidField,
+  formFromClient,
   validateFields,
   type FieldErrors,
   type FieldKey,
   type IntegrationFormValues,
 } from "@/lib/integrations-form-rules";
 import { INTEGRATIONS_PATH } from "@/lib/integrations-url-state";
-import { integrationClientsKey } from "@/lib/queries/integration-clients";
+import {
+  integrationClientKey,
+  integrationClientQueryOptions,
+  integrationClientsKey,
+  type IntegrationClientRecord,
+} from "@/lib/queries/integration-clients";
 import { useDirtyGuard } from "@/lib/use-dirty-guard";
 import { useNavigation } from "@/lib/use-navigation";
 import { useRole } from "@/components/providers/role-context";
@@ -41,8 +48,10 @@ import {
 import { Field, FormGrid } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { PageTitle, Panel, SectionTitle } from "@/components/ui/panel";
+import { StateBox } from "@/components/ui/state-box";
 import { useToast } from "@/components/ui/toast";
 
+import { IntegrationFormSkeleton } from "./integration-form-skeleton";
 import { TokenBox } from "./integration-token";
 import { siteToday, type ValidityInput } from "./integration-validity";
 import { ValidityFields } from "./integration-validity-fields";
@@ -50,32 +59,97 @@ import { ValidityFields } from "./integration-validity-fields";
 const controlId = (key: FieldKey) => `if-${key}`;
 
 /**
- * Add an integration client (ADR-0015, amended 2026-12-12).
+ * Add or edit an integration client (ADR-0015, amended 2026-12-12).
  *
- * The form is ready at first paint: it needs no data. After creating, the same
- * page swaps to the token panel, because the token is shown once, here, and
- * nowhere else. The `beforeunload` guard stays on while the token is on screen,
- * and the token is dropped from component state and the mutation cache on
- * leaving. The decisions (required fields, API errors to fields, the body) are
- * the pure `lib/integrations-form-rules.ts`.
+ * Adding needs no data, so the form is ready at first paint; after creating,
+ * the same page swaps to the token panel, because the token is shown once, here,
+ * and nowhere else. The `beforeunload` guard stays on while the token is on
+ * screen, and the token is dropped from component state and the mutation cache
+ * on leaving. Editing (`id` given) opens on the prefetched record, keeps the
+ * token and sends only the fields that changed. The decisions (required fields,
+ * API errors to fields, the bodies) are the pure `lib/integrations-form-rules.ts`.
  */
-export function IntegrationForm({ returnTo }: { returnTo?: string }) {
+export function IntegrationForm({
+  id,
+  returnTo,
+}: {
+  id?: string;
+  returnTo?: string;
+}) {
   const { access } = useRole();
   // Presentation, not protection: the API refuses a non-manager on its own.
   if (access("integrations") !== "manage") notFound();
-  return <IntegrationFields returnTo={returnTo} />;
+  return id ? (
+    <IntegrationEdit id={id} returnTo={returnTo} />
+  ) : (
+    <IntegrationFields returnTo={returnTo} />
+  );
 }
 
-function IntegrationFields({ returnTo }: { returnTo?: string }) {
+/**
+ * Two components rather than one, and the split is load-bearing: the editable
+ * state is seeded from the stored record in a `useState` initializer, so the
+ * record has to exist before the form mounts (a background refetch must never
+ * overwrite half-typed edits). A revoked client is not edited back to life: it
+ * shows the same state as an unknown one, and the API refuses it anyway.
+ */
+function IntegrationEdit({ id, returnTo }: { id: string; returnTo?: string }) {
+  const { t } = useI18n();
+  const nav = useNavigation();
+  const backTo = returnTo ?? INTEGRATIONS_PATH;
+  const clientQ = useQuery(integrationClientQueryOptions(id));
+
+  if (clientQ.isPending) return <IntegrationFormSkeleton />;
+
+  if (!clientQ.data || clientQ.data.revokedAt)
+    return (
+      <Panel>
+        <StateBox
+          icon={<Search className="text-(--color-primary-bright)" />}
+          title={t.noResTitle}
+          body={t.igEditGoneB}
+        >
+          <Button
+            variant="secondary"
+            className="mx-auto"
+            pending={nav.isPending(backTo)}
+            onClick={() => nav.push(backTo)}
+          >
+            <ArrowLeft />
+            {t.back}
+          </Button>
+        </StateBox>
+      </Panel>
+    );
+
+  return (
+    <IntegrationFields
+      key={clientQ.data.id}
+      record={clientQ.data}
+      returnTo={returnTo}
+    />
+  );
+}
+
+function IntegrationFields({
+  record,
+  returnTo,
+}: {
+  /** The client being edited; absent when adding. */
+  record?: IntegrationClientRecord;
+  returnTo?: string;
+}) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const nav = useNavigation();
   const backTo = returnTo ?? INTEGRATIONS_PATH;
 
-  const [f, setF] = React.useState<IntegrationFormValues>(() =>
-    emptyIntegrationForm(siteToday())
+  /** What the form opened on: the blank form, or the stored client. */
+  const [initial] = React.useState<IntegrationFormValues>(() =>
+    record ? formFromClient(record) : emptyIntegrationForm(siteToday())
   );
+  const [f, setF] = React.useState<IntegrationFormValues>(initial);
   const [errors, setErrors] = React.useState<FieldErrors>({});
   const [dirty, setDirty] = React.useState(false);
   const [dirtyDlg, setDirtyDlg] = React.useState(false);
@@ -162,6 +236,20 @@ function IntegrationFields({ returnTo }: { returnTo?: string }) {
     },
   });
 
+  /** Edit: the client's own PATCH, which answers the client and no token. */
+  const save = useMutation({
+    networkMode: "always",
+    mutationFn: async (body: ReturnType<typeof editBody>) => {
+      try {
+        return await api.v1["integration-clients"]({ id: record!.id }).patch(
+          body
+        );
+      } catch (thrown) {
+        return { data: null, error: thrown };
+      }
+    },
+  });
+
   // Whatever way the page is left, the token goes with it.
   const { reset: resetCreate } = create;
   React.useEffect(() => () => resetCreate(), [resetCreate]);
@@ -180,11 +268,17 @@ function IntegrationFields({ returnTo }: { returnTo?: string }) {
   }
 
   async function runSubmit() {
-    const found = validateFields(f, siteToday());
+    // Editing judges the dates only if they changed, as the API does.
+    const found = validateFields(f, siteToday(), record ? initial : undefined);
     setErrors(found);
     const first = firstInvalidField(found, canFocus);
     if (first) {
       focusField(first);
+      return;
+    }
+
+    if (record) {
+      await runSave(record);
       return;
     }
 
@@ -207,6 +301,31 @@ function IntegrationFields({ returnTo }: { returnTo?: string }) {
     setDirty(false);
     setIssued({ name: result.data.name, token: result.data.token });
     window.scrollTo({ top: 0 });
+  }
+
+  /** Edit: PATCH what changed, then back to the list as it was. */
+  async function runSave(client: IntegrationClientRecord) {
+    const result = await save.mutateAsync(editBody(initial, f));
+
+    if (result.error || !result.data) {
+      const { fieldErrors, formError } = apiFieldErrors(result.error);
+      setErrors(fieldErrors);
+      const refused = firstInvalidField(fieldErrors, canFocus);
+      if (refused) focusField(refused);
+      if (formError)
+        pushToast("error", t.igEditFail, formError.message ?? t.efNetworkErr);
+      return;
+    }
+
+    // The saved record replaces the cached one, so coming back to this page
+    // never opens on the old values; the list refetches when next shown.
+    queryClient.setQueryData(integrationClientKey(client.id), result.data);
+    void queryClient.invalidateQueries({ queryKey: integrationClientsKey });
+    unguard();
+    setDirty(false);
+    pushToast("success", t.igEdited, result.data.name);
+    setLeft("done");
+    nav.replace(backTo);
   }
 
   function cancel() {
@@ -257,14 +376,17 @@ function IntegrationFields({ returnTo }: { returnTo?: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle title={t.igAdd} sub={t.igAddSub} />
+      <PageTitle
+        title={record ? t.igEditTitle : t.igAdd}
+        sub={record ? t.igEditSub : t.igAddSub}
+      />
 
       <form onSubmit={submit} noValidate>
         <div className="flex flex-col gap-6">
           <Panel>
             <SectionTitle>
               <KeyRound />
-              {t.igAdd}
+              {record ? record.name : t.igAdd}
             </SectionTitle>
             <FormGrid>
               <Field
@@ -379,8 +501,12 @@ function IntegrationFields({ returnTo }: { returnTo?: string }) {
             >
               {t.btnCancel}
             </Button>
-            <Button type="submit" disabled={busy}>
-              {busy ? t.efSaving : t.igCreate}
+            <Button
+              type="submit"
+              disabled={busy}
+              pending={record ? leaving === "done" : false}
+            >
+              {busy ? t.efSaving : record ? t.efSaveEdit : t.igCreate}
             </Button>
           </div>
         </div>

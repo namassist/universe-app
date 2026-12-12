@@ -44,3 +44,23 @@ export type IntegrationClientRow = Awaited<
     NonNullable<ReturnType<typeof integrationClientsQueryOptions>["queryFn"]>
   >
 >["rows"][number];
+
+/** One client's key, under the shared prefix so a write refreshes it too. */
+export const integrationClientKey = (id: string) =>
+  [...integrationClientsKey, "one", id] as const;
+
+/** One client, for the edit page: never its token. */
+export const integrationClientQueryOptions = (
+  id: string,
+  client: ApiClient = api
+) =>
+  queryOptions({
+    queryKey: integrationClientKey(id),
+    queryFn: () => unwrap(client.v1["integration-clients"]({ id }).get()),
+  });
+
+export type IntegrationClientRecord = Awaited<
+  ReturnType<
+    NonNullable<ReturnType<typeof integrationClientQueryOptions>["queryFn"]>
+  >
+>;

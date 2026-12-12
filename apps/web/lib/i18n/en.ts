@@ -2066,10 +2066,13 @@ export const en: Dict = {
   mtSeconds: "{n} s",
   /* --- API integrations menu --- */
   igCreateFail: "Could not create the token",
-  igDatesSaved: "Validity updated",
-  igValidRange: "{name} is valid {from} – {until}",
-  igValidOpen: "{name} is valid from {from}, with no end date",
-  igDatesFail: "Could not change the validity",
+  igEditAction: "Edit client",
+  igEditTitle: "Edit Client",
+  igEditSub:
+    "Change the name, access, addresses or validity. The token stays the same; access and address changes apply from the service's next request.",
+  igEdited: "Client updated",
+  igEditFail: "Could not save the changes",
+  igEditGoneB: "This client does not exist or has been revoked.",
   igRotateFail: "Could not replace the token",
   igRevoked: "Token revoked",
   igRevokedB: "{name} can no longer sign in",
@@ -2094,7 +2097,6 @@ export const en: Dict = {
   igStLastDay: "Last day",
   igStEndsIn: "Ends in {n} days",
   igStActive: "Active",
-  igRenewDates: "Change validity",
   igRotate: "Replace token",
   igRevoke: "Revoke token",
   igLoadFail: "Could not load clients",
@@ -2125,8 +2127,6 @@ export const en: Dict = {
   igRotateB2: "The old token stops working at once.",
   igRotateB3:
     "Make sure whoever runs the service is ready to install the new one.",
-  igDatesB:
-    "The token stays the same; only its validity dates change. An expired token becomes active again.",
   igRotateBtn: "Replace Token",
   igRevokeT: "Revoke token?",
   igRevokeB:

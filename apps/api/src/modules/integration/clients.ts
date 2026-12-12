@@ -39,6 +39,7 @@ import {
   isIntegrationStatus,
   parseFilters,
   type Filter,
+  type IntegrationScope,
   type IntegrationStatus,
 } from "@universe/contracts";
 
@@ -99,9 +100,15 @@ const isRealDate = (value: string) =>
 /**
  * Why a range cannot be saved, or null when it can. An end already behind
  * today would issue a token that is dead on arrival, which is a mistake, not
- * a choice — a token meant to stop now is revoked.
+ * a choice — a token meant to stop now is revoked. An edit judges the end
+ * against today only when it sends one (`endSent`), so an expired client can
+ * be renamed without its past end being held against it.
  */
-function rangeRefusal(validFrom: string, validUntil: string | null) {
+function rangeRefusal(
+  validFrom: string,
+  validUntil: string | null,
+  endSent = true
+) {
   if (!isRealDate(validFrom) || (validUntil && !isRealDate(validUntil)))
     return { code: "invalid_date", message: "Tanggal tidak valid" };
   if (validUntil && validUntil < validFrom)
@@ -109,7 +116,7 @@ function rangeRefusal(validFrom: string, validUntil: string | null) {
       code: "invalid_range",
       message: "Tanggal akhir tidak boleh sebelum tanggal mulai",
     };
-  if (validUntil && validUntil < localDate(new Date()))
+  if (endSent && validUntil && validUntil < localDate(new Date()))
     return {
       code: "already_ended",
       message: "Tanggal akhir sudah lewat — cabut token kalau ingin dihentikan",
@@ -258,6 +265,159 @@ function cleanIps(raw: string[]): { ips: string[] } | { bad: string } {
   return { ips };
 }
 
+/** One field of an edit that changed: what it was and what it became. */
+type Change = { field: string; from: unknown; to: unknown };
+
+const sameSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((value) => b.includes(value));
+
+/**
+ * The one line an edit leaves in the server log. Values go through
+ * `JSON.stringify`, so a name holding a line break cannot forge a second line.
+ * The token and its prefix are not in anything this function is given.
+ */
+function changeLogLine(
+  client: { id: string; name: string },
+  actor: { id: string; name: string },
+  changes: Change[]
+) {
+  const what = changes
+    .map(
+      ({ field, from, to }) =>
+        `${field}: ${JSON.stringify(from)} → ${JSON.stringify(to)}`
+    )
+    .join("; ");
+  return `[integration] edited ${JSON.stringify(client.name)} (${client.id}) by ${JSON.stringify(actor.name)} (${actor.id}): ${what}`;
+}
+
+type EditBody = {
+  name?: string;
+  scopes?: IntegrationScope[];
+  allowedIps?: string[];
+  validFrom?: string;
+  validUntil?: string | null;
+};
+
+type Edit =
+  | {
+      refused: {
+        code: 404 | 409 | 422;
+        body: { code: string; message: string };
+      };
+    }
+  | { changes: Change[]; name: string };
+
+/**
+ * Applies an edit to a live client in one transaction, the row locked, so the
+ * old values that are logged are the ones that were really replaced. Only what
+ * differs is written; an edit that changes nothing writes and stamps nothing.
+ */
+async function applyEdit(id: string, body: EditBody): Promise<Edit> {
+  return db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({
+        name: ic.name,
+        scopes: ic.scopes,
+        allowedIps: ic.allowedIps,
+        validFrom: ic.validFrom,
+        validUntil: ic.validUntil,
+        revokedAt: ic.revokedAt,
+      })
+      .from(ic)
+      .where(eq(ic.id, id))
+      .for("update")
+      .limit(1);
+    if (!current) return { refused: { code: 404, body: notFound } };
+    if (current.revokedAt)
+      return { refused: { code: 409, body: alreadyRevoked } };
+
+    const set: Partial<typeof ic.$inferInsert> = {};
+    const changes: Change[] = [];
+
+    if (body.name !== undefined) {
+      const name = body.name.trim();
+      if (!name)
+        return {
+          refused: {
+            code: 422,
+            body: { code: "invalid_name", message: "Nama klien wajib diisi" },
+          },
+        };
+      if (name !== current.name) {
+        set.name = name;
+        changes.push({ field: "name", from: current.name, to: name });
+      }
+    }
+
+    if (body.scopes !== undefined) {
+      const scopes = [...new Set(body.scopes)];
+      if (!sameSet(scopes, current.scopes)) {
+        set.scopes = scopes;
+        changes.push({ field: "scopes", from: current.scopes, to: scopes });
+      }
+    }
+
+    if (body.allowedIps !== undefined) {
+      const cleaned = cleanIps(body.allowedIps);
+      if ("bad" in cleaned)
+        return {
+          refused: {
+            code: 422,
+            body: {
+              code: "invalid_ip",
+              message: `"${cleaned.bad}" bukan alamat IP`,
+            },
+          },
+        };
+      if (!sameSet(cleaned.ips, current.allowedIps)) {
+        set.allowedIps = cleaned.ips;
+        changes.push({
+          field: "allowedIps",
+          from: current.allowedIps,
+          to: cleaned.ips,
+        });
+      }
+    }
+
+    // The dates are judged only when one is sent, and the range as it will
+    // stand: a start sent alone still has to fall before the end kept.
+    if (body.validFrom !== undefined || body.validUntil !== undefined) {
+      const validFrom = body.validFrom ?? current.validFrom;
+      const validUntil =
+        body.validUntil !== undefined ? body.validUntil : current.validUntil;
+      const refusal = rangeRefusal(
+        validFrom,
+        validUntil,
+        body.validUntil !== undefined
+      );
+      if (refusal) return { refused: { code: 422, body: refusal } };
+      if (validFrom !== current.validFrom) {
+        set.validFrom = validFrom;
+        changes.push({
+          field: "validFrom",
+          from: current.validFrom,
+          to: validFrom,
+        });
+      }
+      if (validUntil !== current.validUntil) {
+        set.validUntil = validUntil;
+        changes.push({
+          field: "validUntil",
+          from: current.validUntil,
+          to: validUntil,
+        });
+      }
+    }
+
+    if (!changes.length) return { changes, name: current.name };
+    await tx
+      .update(ic)
+      .set({ ...set, updatedAt: sql`now()` })
+      .where(eq(ic.id, id));
+    return { changes, name: set.name ?? current.name };
+  });
+}
+
 export const integrationClientRoutes = new Elysia({
   prefix: "/integration-clients",
   detail: { tags: ["integrations"] },
@@ -384,34 +544,72 @@ export const integrationClientRoutes = new Elysia({
     }
   )
 
-  /* New dates, the same token: nothing to hand over again. Brings an
-     expired token back too, which is the point of it. */
-  .post(
-    "/:id/validity",
+  /* The edit page's prefetch. A revoked client is served too, as revoked: the
+     page decides what to show, and the PATCH refuses it. Never the token. */
+  .get(
+    "/:id",
+    async ({ params, status }) => {
+      const client = await clientById(params.id);
+      return client ? client : status(404, notFound);
+    },
+    {
+      auth: { menu: "integrations", mode: "view" },
+      params: t.Object({ id: t.String({ format: "uuid" }) }),
+      response: {
+        200: ClientSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+      },
+      detail: { summary: "One integration client (never its token)" },
+    }
+  )
+
+  /* Edits a live client and keeps its token. Access and address changes are
+     read from the row on the service's next request, so they apply at once.
+     The handler reads these five body fields by name and nothing else (the
+     schema also strips any other), so no privilege or credential column can
+     ride along in a body. */
+  .patch(
+    "/:id",
     async ({ params, body, principal, status }) => {
       if (principal.kind !== "user") return status(403, forbidden);
-      const refusal = rangeRefusal(body.validFrom, body.validUntil);
-      if (refusal) return status(422, refusal);
-
-      const [extended] = await db
-        .update(ic)
-        .set({
-          validFrom: body.validFrom,
-          validUntil: body.validUntil,
-          updatedAt: sql`now()`,
-        })
-        .where(and(eq(ic.id, params.id), isNull(ic.revokedAt)))
-        .returning({ id: ic.id });
-      if (!extended) {
-        const why = await whyNotLive(params.id);
-        return status(why.code, why.body);
+      let edit: Edit;
+      try {
+        edit = await applyEdit(params.id, body);
+      } catch (error) {
+        if (isUniqueViolation(error, LIVE_NAME_INDEX))
+          return status(409, nameTaken);
+        throw error;
       }
+      if ("refused" in edit)
+        return status(edit.refused.code, edit.refused.body);
+      if (edit.changes.length)
+        console.log(
+          changeLogLine(
+            { id: params.id, name: edit.name },
+            { id: principal.id, name: principal.name },
+            edit.changes
+          )
+        );
       return (await clientById(params.id))!;
     },
     {
       auth: { menu: "integrations", mode: "manage" },
       params: t.Object({ id: t.String({ format: "uuid" }) }),
-      body: ValidityBody,
+      body: t.Object(
+        {
+          name: t.Optional(t.String({ minLength: 1, maxLength: 100 })),
+          scopes: t.Optional(
+            t.Array(t.UnionEnum(INTEGRATION_SCOPES), { minItems: 1 })
+          ),
+          allowedIps: t.Optional(t.Array(t.String({ maxLength: 64 }))),
+          validFrom: t.Optional(SiteDate),
+          /** Null: the token never expires. */
+          validUntil: t.Optional(t.Nullable(SiteDate)),
+        },
+        { additionalProperties: false }
+      ),
       response: {
         200: ClientSchema,
         401: ErrorSchema,
@@ -420,7 +618,11 @@ export const integrationClientRoutes = new Elysia({
         409: ErrorSchema,
         422: ErrorSchema,
       },
-      detail: { summary: "Change a token's dates (the token stays)" },
+      detail: {
+        summary: "Edit a client: name, access, addresses, dates (token kept)",
+        description:
+          "Every field is optional; send only what changes. A revoked client is 409 `already_revoked`; a name a live client holds is 409 `name_taken`; 422 `invalid_name`, `invalid_ip`, and the date refusals, which are judged only when a date is sent. A change to access or addresses applies on the service's next request. Every edit that changes something is one `[integration]` server log line (never the token).",
+      },
     }
   )
 
