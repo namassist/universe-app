@@ -42,6 +42,25 @@ export type UserRow = Awaited<
   ReturnType<NonNullable<ReturnType<typeof usersQueryOptions>["queryFn"]>>
 >["rows"][number];
 
+/** One account's key, under `usersKey` so an account write refreshes it. */
+export const userKey = (id: string) => ["users", "detail", id] as const;
+
+/**
+ * One account, for the edit page. `client` is the browser's by default; the
+ * route passes the server's, so the prefetch and the form share one key and
+ * one `queryFn` (ADR-0012).
+ */
+export const userQueryOptions = (id: string, client: ApiClient = api) =>
+  queryOptions({
+    queryKey: userKey(id),
+    queryFn: () => unwrap(client.v1.users({ id }).get()),
+  });
+
+/** The account the form edits. */
+export type AccountRecord = Awaited<
+  ReturnType<NonNullable<ReturnType<typeof userQueryOptions>["queryFn"]>>
+>;
+
 /** Employees matching a typed NIK or email, for the account form (≤ 8). */
 export const loadEmployeeSuggestions = (q: string) =>
   unwrap(api.v1.users["employee-suggestions"].get({ query: { q } }));

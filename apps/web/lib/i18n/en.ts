@@ -691,19 +691,13 @@ export const en: Dict = {
   umToastExp: "CSV export downloaded",
   umUserAdd: "Add user",
   umUserEditT: "Edit user",
-  umUserSaveAdd: "Send invitation",
   umLinked: "Linked employee",
   umNoLink: "No link (external account)",
-  umUserDlgB:
-    "New users receive an email with a set-password link. There is no default password.",
-  umErrEmail: "Enter a valid email and pick at least one role.",
   umOf: "of",
   umOff: "Deactivate",
   umOn: "Activate",
   umOffB:
     "The user cannot sign in until reactivated. Active sessions are terminated. Their data & history are kept.",
-  umToastInvite: "Invitation sent",
-  umToastInviteD: "the set-password link is valid for 24 hours.",
   umToastUserEdit: "User updated",
   umToastOff: "User deactivated",
   umToastOffD: "sessions terminated; can be reactivated any time.",
@@ -1508,6 +1502,15 @@ export const en: Dict = {
   umDefaultRoleHelp:
     "Used when a login does not choose a role, such as from the phone app.",
   umErrRoles: "Select at least one role.",
+  umErrDefaultRole: "Pick the default role from the ticked roles.",
+  umErrEmailTaken: "This email is already registered.",
+  umErrNikTaken: "This NIK is already registered.",
+  umToastAdd: "User added",
+  umFormIdentity: "Identity",
+  umFormSaveAdd: "Save user",
+  umFormLoadFail: "The form could not be loaded",
+  umFormRetry: "Try again",
+  umFormSaveFail: "User was not saved",
 
   /* --- user management: accounts, reset, import --- */
   umErrRequired: "Name is required.",

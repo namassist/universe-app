@@ -59,10 +59,14 @@ export const roleMatrixQueryOptions = (client: ApiClient = api) =>
  */
 export const roleOptionsKey = [...rolesKey, "options"] as const;
 
-export const roleOptionsQueryOptions = queryOptions({
-  queryKey: roleOptionsKey,
-  queryFn: () => unwrap(api.v1.roles.options.get()),
-});
+export const roleOptionsQueryOptionsFor = (client: ApiClient = api) =>
+  queryOptions({
+    queryKey: roleOptionsKey,
+    queryFn: () => unwrap(client.v1.roles.options.get()),
+  });
+
+/** The browser's: what the screens read. The server's comes from the factory. */
+export const roleOptionsQueryOptions = roleOptionsQueryOptionsFor();
 
 export type RoleOption = Awaited<
   ReturnType<NonNullable<typeof roleOptionsQueryOptions.queryFn>>

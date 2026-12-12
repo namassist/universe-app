@@ -2787,6 +2787,43 @@ after an import, and on cancel, the import page returns to the list as it was
 left. A `returnTo` that is not the account list's own path falls back to the
 bare list.
 
+### Account form pages — shipped
+
+**Adding and editing an account have their own pages**, `/users/new` and
+`/users/[id]/edit`, because several roles plus the default picker outgrew the
+dialog (ADR-0015, amended 2026-12-12). The add/edit dialog is gone; Reset
+password and Nonaktifkan / Aktifkan stay row actions with their dialogs.
+
+- **Ready at first paint.** The account being edited and the role selection list
+  (`GET /v1/roles/options`) arrive with the page, and a loading skeleton covers
+  that one wait. An unknown (or malformed) id is the not-found page.
+- **Fields.** Nama; Email and NIK, both still suggesting employees from the
+  register (a pick fills NIK, Nama and Email); the role checklist; the
+  default-role picker once two or more roles are ticked, which follows when the
+  default is unticked; Aktif. **A new account starts with no role ticked**: the
+  form no longer ticks the first role by itself, so an account never gets a role
+  nobody chose.
+- **Errors on their fields** when Save is pressed, the first wrong field in the
+  order Nama, Email, NIK, roles, default role, Aktif focused and scrolled into
+  view; an error clears when its field changes. When both Email and NIK are
+  empty both are marked and Email is focused.
+- **The API's refusals land on the field too:** `email_taken` on Email;
+  `nik_taken`, `nik_not_registered` and `scope_requires_nik` on NIK;
+  `identifier_required` on Email and NIK; `last_roles_admin` and `role_not_found`
+  on the role group; `default_role_not_held` on the default picker;
+  `own_account` on Aktif; a 422 issue on the field it names. 403, 5xx and a
+  request that never arrived are a toast, with everything typed kept. An edit
+  sends Email and NIK only when they changed, so an account that predates the
+  register check stays editable while it keeps its NIK.
+- **Save** is disabled and says it is saving only while the request runs.
+- **Return and guard.** Tambah and Edit pass the list's address as `returnTo`;
+  Save and Cancel return there through safe return (only `/users` with a query
+  string). A dirty form asks before a refresh or a closed tab, and no longer
+  asks after a successful save; Cancel of a dirty form asks first.
+- **Access.** The pages are for `users:manage`. A `view` holder sees no add or
+  edit buttons and the pages are the not-found page for them (the API refuses
+  the writes independently).
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV

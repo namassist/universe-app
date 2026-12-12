@@ -151,6 +151,20 @@ nowhere.
   errors to fields with `unit_exists` onto Kode, first invalid field, the
   next-unit reset of Simpan & tambah lagi, safe return) are the pure
   `lib/units-form-rules.ts`, with a `bun test` beside it.
+- The add and edit account pages (`users/new`, `users/[id]/edit`) are async
+  server components like the unit form: `lib/account-form-prefetch.ts` prefetches
+  the role selection list (`roleOptionsQueryOptionsFor(client)`, key
+  `["roles", "options"]`) and the edited account (`userQueryOptions(id, client)`,
+  key `["users", "detail", id]`) through the form's own query options, with a
+  loading skeleton; an unknown id is `notFound()` on the server. The form
+  (`menus/account-form.tsx`) is closed to anyone without `users:manage`. Its
+  decisions (field order Nama, Email, NIK, roles, default role, Aktif; the
+  Email/NIK rule; API refusals to fields, including the 409 `own_account` and
+  `last_roles_admin` and the 422 `nik_not_registered` and `identifier_required`
+  that carry a code of their own; how ticking a role moves the default; safe
+  return; the add and edit links) are the pure `lib/accounts-form-rules.ts`,
+  with a `bun test` beside it. The employee suggestions still come from
+  `loadEmployeeSuggestions`, applied by `menus/um-user-suggest.ts`.
 - The role list (`menus/um-roles.tsx`) is the same shape: its URL state is
   `lib/roles-url-state.ts` (the shared list state with `ROLE_FILTER_SPEC`), its
   filter fields `lib/roles-filters.ts`, and `app/(app)/roles/page.tsx` prefetches
@@ -217,7 +231,8 @@ returns only a list's own path with at most a query string.
 `lib/use-dirty-guard.ts` is the `beforeunload` guard as a hook. A form supplies
 only a declaration (its field order, API field names and 409 codes) and its own
 validation; `lib/employees-form-rules.ts` is the employee form's and
-`lib/units-form-rules.ts` the unit form's.
+`lib/units-form-rules.ts` the unit form's and `lib/accounts-form-rules.ts` the
+account form's.
 
 ## Related docs
 

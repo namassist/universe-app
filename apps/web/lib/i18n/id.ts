@@ -687,19 +687,13 @@ export const id = {
   umToastExp: "Export CSV diunduh",
   umUserAdd: "Tambah user",
   umUserEditT: "Edit user",
-  umUserSaveAdd: "Kirim undangan",
   umLinked: "Karyawan tertaut",
   umNoLink: "Tanpa tautan (akun eksternal)",
-  umUserDlgB:
-    "User baru menerima email berisi tautan set password. Tidak ada password default.",
-  umErrEmail: "Masukkan email valid dan pilih minimal satu role.",
   umOf: "dari",
   umOff: "Nonaktifkan",
   umOn: "Aktifkan",
   umOffB:
     "User tidak bisa masuk sampai diaktifkan lagi. Sesi aktifnya diputus. Data & riwayatnya tetap tersimpan.",
-  umToastInvite: "Undangan terkirim",
-  umToastInviteD: "tautan set password berlaku 24 jam.",
   umToastUserEdit: "User diperbarui",
   umToastOff: "User dinonaktifkan",
   umToastOffD: "sesi diputus, bisa diaktifkan lagi kapan pun.",
@@ -1505,6 +1499,15 @@ export const id = {
   umDefaultRoleHelp:
     "Dipakai bila login tidak memilih role, misalnya dari aplikasi HP.",
   umErrRoles: "Pilih minimal satu role.",
+  umErrDefaultRole: "Pilih role default dari role yang dicentang.",
+  umErrEmailTaken: "Email ini sudah terdaftar.",
+  umErrNikTaken: "NIK ini sudah terdaftar.",
+  umToastAdd: "User ditambahkan",
+  umFormIdentity: "Identitas",
+  umFormSaveAdd: "Simpan user",
+  umFormLoadFail: "Form tidak bisa dimuat",
+  umFormRetry: "Coba lagi",
+  umFormSaveFail: "User tidak tersimpan",
 
   /* --- user management: accounts, reset, import --- */
   umErrRequired: "Nama wajib diisi.",

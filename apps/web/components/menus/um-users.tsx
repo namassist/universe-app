@@ -17,7 +17,6 @@ import {
   Plus,
   Search,
   Upload,
-  UserPlus,
 } from "lucide-react";
 
 import {
@@ -29,6 +28,7 @@ import {
 
 import type { AccessMode } from "@/lib/access";
 import { accountFilterFields } from "@/lib/accounts-filters";
+import { addAccountHref, editAccountHref } from "@/lib/accounts-form-rules";
 import {
   ACCOUNT_LIST_PATH,
   clampPage,
@@ -51,18 +51,10 @@ import { api, errorMessage, fetchBlob } from "@/lib/api";
 import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
-import { roleOptionsQueryOptions } from "@/lib/queries/roles";
-import {
-  loadEmployeeSuggestions,
-  usersKey,
-  usersQueryOptions,
-  type UserRow,
-} from "@/lib/queries/users";
+import { usersKey, usersQueryOptions, type UserRow } from "@/lib/queries/users";
 import { useNavigation } from "@/lib/use-navigation";
-import { AsyncSuggest, type AsyncOption } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
-import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogActions,
@@ -70,13 +62,10 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field } from "@/components/ui/field";
 import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -88,12 +77,6 @@ import {
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
-
-import {
-  applySuggestion,
-  suggestionOption,
-  type SuggestedEmployee,
-} from "./um-user-suggest";
 
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
@@ -155,16 +138,12 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
     ...usersQueryOptions(toFilters(state)),
     placeholderData: keepPreviousData,
   });
-  const roles = useQuery(roleOptionsQueryOptions);
   const rows = React.useMemo(() => users.data?.rows ?? [], [users.data]);
   const total = users.data?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const range = total
     ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
     : "0";
-
-  const roleName = (id: string) =>
-    roles.data?.find((r) => r.id === id)?.name ?? id;
 
   // A page past the end (a stale link, or a change that moved the page's last
   // row away) lands on the new last page; until it does, the skeleton stands
@@ -223,6 +202,7 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
   const viewQs = serializeAccountState(state);
   const here = viewQs ? `${ACCOUNT_LIST_PATH}?${viewQs}` : ACCOUNT_LIST_PATH;
   const importHref = `${ACCOUNT_LIST_PATH}/import?returnTo=${encodeURIComponent(here)}`;
+  const addHref = addAccountHref(here);
 
   function resetAll() {
     lastQ.current = "";
@@ -234,44 +214,6 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
      is scoped to the affected query instead of re-rendering the whole route. */
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: usersKey });
-
-  const save = useMutation({
-    mutationFn: async (input: {
-      id: string | null;
-      email: string | null;
-      nik: string | null;
-      name: string;
-      /** The default role. */
-      roleId: string;
-      /** Every role the account holds, the default among them. */
-      roleIds: string[];
-      active: boolean;
-    }) => {
-      const { id, ...body } = input;
-      const result = id
-        ? await api.v1.users({ id }).patch(body)
-        : await api.v1.users.post({
-            email: body.email ?? undefined,
-            nik: body.nik ?? undefined,
-            name: body.name,
-            roleId: body.roleId,
-            roleIds: body.roleIds,
-            active: body.active,
-          });
-      if (result.error) throw result.error;
-      return result.data;
-    },
-    onSuccess: async (_data, input) => {
-      await invalidate();
-      const label = input.email ?? input.nik ?? input.name;
-      if (input.id) pushToast("success", t.umToastUserEdit, label);
-      else
-        pushToast("success", t.umToastInvite, `${label} — ${t.umToastInviteD}`);
-      setDlgOpen(false);
-    },
-    onError: (error) =>
-      pushToast("error", t.umToastUserEdit, errorMessage(error, t.loginErr)),
-  });
 
   const setActiveM = useMutation({
     mutationFn: async (input: { user: UserRow; active: boolean }) => {
@@ -311,89 +253,8 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
       pushToast("error", t.umResetT, errorMessage(error, t.loginErr)),
   });
 
-  /* dialog tambah/edit */
-  const [dlgOpen, setDlgOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<UserRow | null>(null);
-  const [fEmail, setFEmail] = React.useState("");
-  const [fNik, setFNik] = React.useState("");
-  const [fName, setFName] = React.useState("");
-  /* Every role the account holds, in the order ticked; `fRole` is the
-     default among them. */
-  const [fRoles, setFRoles] = React.useState<string[]>([]);
-  const [fRole, setFRole] = React.useState("");
-  const [fActive, setFActive] = React.useState(true);
-  const [err, setErr] = React.useState<string | null>(null);
   const [offTarget, setOffTarget] = React.useState<UserRow | null>(null);
   const [resetTarget, setResetTarget] = React.useState<UserRow | null>(null);
-
-  function openAdd() {
-    setEditing(null);
-    setFEmail("");
-    setFNik("");
-    setFName("");
-    const first = roles.data?.[0]?.id;
-    setFRoles(first ? [first] : []);
-    setFRole(first ?? "");
-    setFActive(true);
-    setErr(null);
-    setDlgOpen(true);
-  }
-  function openEdit(u: UserRow) {
-    setEditing(u);
-    setFEmail(u.email ?? "");
-    setFNik(u.nik ?? "");
-    setFName(u.name);
-    setFRoles(u.roles.map((r) => r.id));
-    setFRole(u.roleId);
-    setFActive(u.active);
-    setErr(null);
-    setDlgOpen(true);
-  }
-  const suggest = async (q: string) =>
-    (await loadEmployeeSuggestions(q)).map((e) =>
-      suggestionOption(e, t.umSuggestHasAccount)
-    );
-  function pickSuggestion(opt: AsyncOption<SuggestedEmployee>) {
-    if (!opt.row) return;
-    const next = applySuggestion(
-      { nik: fNik, name: fName, email: fEmail },
-      opt.row
-    );
-    setFNik(next.nik);
-    setFName(next.name);
-    setFEmail(next.email);
-    setErr(null);
-  }
-
-  /** Tick or untick a role; the default follows when it is the one removed. */
-  function toggleRole(roleId: string, on: boolean) {
-    setErr(null);
-    const next = on
-      ? [...fRoles.filter((id) => id !== roleId), roleId]
-      : fRoles.filter((id) => id !== roleId);
-    setFRoles(next);
-    if (!next.includes(fRole)) setFRole(next[0] ?? "");
-  }
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const email = fEmail.trim();
-    const nik = fNik.trim();
-    if (!fName.trim()) return setErr(t.umErrRequired);
-    if (!fRoles.length || !fRole) return setErr(t.umErrRoles);
-    // An account is credentialed by email or NIK; the database enforces this
-    // too, but saying so here beats a 422 round trip.
-    if (!email && !nik) return setErr(t.umErrIdentifier);
-    save.mutate({
-      id: editing?.id ?? null,
-      email: email || null,
-      nik: nik || null,
-      name: fName.trim(),
-      roleId: fRole,
-      roleIds: fRoles,
-      active: fActive,
-    });
-  }
 
   async function exportSheet() {
     try {
@@ -435,7 +296,10 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
               <Upload />
               {t.cmImport}
             </Button>
-            <Button onClick={openAdd}>
+            <Button
+              pending={nav.isPending(addHref)}
+              onClick={() => nav.push(addHref)}
+            >
               <Plus />
               {t.umUserAdd}
             </Button>
@@ -542,7 +406,8 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
                       <div className="flex gap-2">
                         <IconButton
                           aria-label={t.udbEditT}
-                          onClick={() => openEdit(u)}
+                          pending={nav.isPending(editAccountHref(u.id, here))}
+                          onClick={() => nav.push(editAccountHref(u.id, here))}
                         >
                           <Pencil />
                         </IconButton>
@@ -605,171 +470,6 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
           />
         </PanelFoot>
       </Panel>
-
-      {/* dialog tambah/edit user */}
-      <Dialog
-        open={dlgOpen}
-        onClose={() => setDlgOpen(false)}
-        className="w-[min(520px,100%)]"
-        labelledBy="umu-t"
-      >
-        <DialogIcon variant="info">
-          <UserPlus />
-        </DialogIcon>
-        <DialogTitle id="umu-t">
-          {editing
-            ? `${t.umUserEditT} — ${editing.email ?? editing.nik}`
-            : t.umUserAdd}
-        </DialogTitle>
-        <DialogBody>{t.umUserDlgB}</DialogBody>
-        {/* The card caps itself at the viewport, but a flex item does not
-            shrink below its content unless told to: the form carries
-            `min-h-0` and owns the scroll area, or a tall form (several roles
-            ticked, the default picker shown) runs off a short screen with no
-            way to reach the buttons. Error and actions stay outside it. */}
-        <form
-          onSubmit={submit}
-          noValidate
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          {/* `pr-1` keeps the scrollbar off the inputs' focus rings. */}
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <Field className="mt-4" label={t.thNama} htmlFor="um-name" required>
-              <Input
-                id="um-name"
-                value={fName}
-                onChange={(e) => {
-                  setFName(e.target.value);
-                  setErr(null);
-                }}
-              />
-            </Field>
-            {/* Both offer the employee register as you type: a pick fills
-                NIK, Nama and Email at once (um-user-suggest.ts). */}
-            <Field
-              className="mt-4"
-              label={t.cmEmail}
-              htmlFor="um-email"
-              helper={t.umIdentHelp}
-            >
-              <AsyncSuggest
-                id="um-email"
-                type="email"
-                placeholder={t.umEmailPh}
-                value={fEmail}
-                onChange={(v) => {
-                  setFEmail(v);
-                  setErr(null);
-                }}
-                load={suggest}
-                onPick={pickSuggestion}
-              />
-            </Field>
-            <Field
-              className="mt-4"
-              label={t.cmNik}
-              htmlFor="um-nik"
-              helper={t.umSuggestHelp}
-            >
-              <AsyncSuggest
-                id="um-nik"
-                className="font-mono"
-                placeholder="503220421"
-                value={fNik}
-                onChange={(v) => {
-                  setFNik(v);
-                  setErr(null);
-                }}
-                load={suggest}
-                onPick={pickSuggestion}
-              />
-            </Field>
-            {/* Several roles, one session each: the person chooses at login
-              which role to act as, so two roles never answer one request. */}
-            <Field
-              className="mt-4"
-              label={t.umRoles}
-              required
-              helper={t.umRolesHelp}
-            >
-              <div
-                role="group"
-                aria-label={t.umRoles}
-                className="flex max-h-44 flex-col gap-2 overflow-y-auto rounded-control border border-(--glass-1-border) bg-(--fill-subtle) p-3"
-              >
-                {(roles.data ?? []).map((r) => (
-                  <ToggleRow key={r.id} htmlFor={`um-role-${r.id}`}>
-                    <Checkbox
-                      id={`um-role-${r.id}`}
-                      checked={fRoles.includes(r.id)}
-                      onChange={(e) => toggleRole(r.id, e.target.checked)}
-                    />
-                    <span>
-                      {r.name}{" "}
-                      <span className="font-mono text-[11px] text-(--text-tertiary)">
-                        · {r.scope}
-                      </span>
-                    </span>
-                  </ToggleRow>
-                ))}
-              </div>
-            </Field>
-            {fRoles.length > 1 ? (
-              <Field
-                className="mt-4"
-                label={t.umDefaultRole}
-                htmlFor="um-role-default"
-                helper={t.umDefaultRoleHelp}
-              >
-                <Select
-                  id="um-role-default"
-                  value={fRole}
-                  onChange={(e) => {
-                    setFRole(e.target.value);
-                    setErr(null);
-                  }}
-                >
-                  {fRoles.map((id) => (
-                    <option key={id} value={id}>
-                      {roleName(id)}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            ) : null}
-            <ToggleRow className="mt-4" htmlFor="um-active">
-              <Checkbox
-                id="um-active"
-                checked={fActive}
-                onChange={(e) => setFActive(e.target.checked)}
-              />
-              {t.stAktif}
-            </ToggleRow>
-            {!editing ? (
-              <p className="mt-3 text-xs text-(--text-tertiary)">
-                {t.umDefaultPwNote}
-              </p>
-            ) : null}
-          </div>
-          {err ? (
-            <p className="mt-3 flex-none text-xs text-(--color-danger-text)">
-              {err}
-            </p>
-          ) : null}
-          <DialogActions>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setDlgOpen(false)}
-            >
-              {t.btnCancel}
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {editing ? t.udbSaveEdit : t.umUserSaveAdd}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
 
       {/* dialog nonaktifkan user */}
       <Dialog
