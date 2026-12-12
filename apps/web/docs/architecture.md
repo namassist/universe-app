@@ -134,6 +134,14 @@ nowhere.
   unit write invalidating `["units"]` refreshes both. Its URL state is
   `lib/units-url-state.ts` (the shared list state with `UNIT_FILTER_SPEC`;
   `unitReturnTo` is the safe return address for the add, edit and import pages).
+- The account list (`menus/um-users.tsx`) is split the same way: the paged
+  list (`usersQueryOptions(query)`, key `["users", "list", query]`, so an
+  account write invalidating `["users"]` refreshes it), its URL state
+  `lib/accounts-url-state.ts` (the shared list state with `ACCOUNT_FILTER_SPEC`;
+  `accountReturnTo` is the safe return address of the import page), its filter
+  fields `lib/accounts-filters.ts` and its prefetch `lib/accounts-prefetch.ts`.
+  The route (`users/page.tsx`) is an async server component. The export is
+  `GET /v1/users/export` with the list's search and filters.
 - The add and edit unit pages (`database-unit/new`, `database-unit/[code]/edit`)
   are async server components like the employee form: `lib/unit-form-prefetch.ts`
   prefetches the six active catalogues (Kelas, Jenis, Model, Merk, Kode SIMPER,
@@ -163,6 +171,15 @@ nowhere.
   name and access, the dates' problems onto their fields, API codes to fields,
   the request body, safe return) are the pure `lib/integrations-form-rules.ts`,
   with a `bun test` beside it.
+- The role list (`menus/um-roles.tsx`) is the same shape: its URL state is
+  `lib/roles-url-state.ts` (the shared list state with `ROLE_FILTER_SPEC`), its
+  filter fields `lib/roles-filters.ts`, and `app/(app)/roles/page.tsx` prefetches
+  through `lib/roles-prefetch.ts` the requested page
+  (`rolesQueryOptions(query)`, key `["roles", "list", query]`) and the RBAC
+  matrix (`roleMatrixQueryOptions()`, key `["roles", "matrix"]`), which never
+  follows the list's view. A role write invalidates `["roles"]`, so the list,
+  the matrix and the selection list refresh together. Export is `fetchBlob` on
+  `/v1/roles/export` with the list's search and filters.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
   with each endpoint's declared fields beside it (`employee-filters.ts`); the

@@ -678,12 +678,10 @@ export const id = {
   umRoleSub: "RBAC per modul. Menu tanpa permission tidak dirender.",
   umUsersT: "User",
   umRolesT: "Role",
-  umSearchPh: "Cari email / nama / role…",
-  umRoleSearchPh: "Cari role…",
+  umSearchPh: "Cari email / nama / NIK…",
+  umRoleSearchPh: "Cari nama atau deskripsi…",
   umUserListT: "Daftar user",
   umRoleListT: "Daftar role",
-  umFAll: "Semua status",
-  umFAllRoles: "Semua role",
   umToastImp: "Import diproses",
   umToastImpD: "baris valid ditambahkan, duplikat dilewati.",
   umToastExp: "Export CSV diunduh",
@@ -696,7 +694,6 @@ export const id = {
     "User baru menerima email berisi tautan set password. Tidak ada password default.",
   umErrEmail: "Masukkan email valid dan pilih minimal satu role.",
   umOf: "dari",
-  umActiveSum: "aktif",
   umOff: "Nonaktifkan",
   umOn: "Aktifkan",
   umOffB:
@@ -1556,6 +1553,10 @@ export const id = {
     "Setiap baris diperiksa di server sebelum ada yang ditulis ke database.",
   umImpBlocked: "Perbaiki baris bermasalah sebelum melakukan import.",
   umRoleScopeNote: "Lingkup dept dan self mensyaratkan akun punya NIK.",
+  umRoleScopeF: "Lingkup",
+  umRoleInUseF: "Dipakai",
+  umRoleInUseYes: "Ya",
+  umRoleInUseNo: "Tidak",
 
   /* --- display devices: identity, pairing, heartbeat --- */
   dspId: "ID Perangkat",

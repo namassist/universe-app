@@ -2619,9 +2619,10 @@ both carry. Now the account holds both, and **a session acts as exactly one**:
   separates roles with commas.
 - **Users screen:** the dialog ticks every role the person holds and, when
   there is more than one, picks the default. The list shows every role, the
-  default highlighted. The CSV export writes them comma separated, the import's
-  format.
-- **The list's order** (`GET /v1/users`, the phone's Akun list too): switched-off
+  default highlighted. The export is an .xlsx in the import's own columns
+  (see "Accounts — list standards" below), roles comma separated, the default
+  first.
+- **The list's order** (`GET /v1/users`): switched-off
   accounts last, then the most recently updated, the most recently created,
   name, and id as the final tie-breaker. Accounts carry an `updated_at`,
   backfilled from their creation time, so before anyone edits them the order is
@@ -2680,6 +2681,39 @@ searched, filtered and paged without the matrix losing a column.
   (the matrix's column order, unchanged). It ignores any query. The matrix
   panel reads only this; the list above it reads `GET /v1/roles`.
 
+### Role list standards — shipped
+
+The Role screen follows the list standards of the employee register and the
+catalogues (ADR-0012, ADR-0013); its add and edit stay a dialog for now.
+
+- **Paged by the server, state in the URL.** The first page arrives with the
+  HTML, together with the RBAC matrix. The URL holds the search (`q`), the
+  filters, `page` and `pageSize` (5, 10 or 25; 10 by default); values at their
+  defaults are not written. A malformed or unknown parameter reads as its
+  default, a change of search or filter returns to page 1, and a page past the
+  last clamps to the last page, so deleting the last role of the last page does
+  not strand the admin on an empty page. Back and a refresh return to the same
+  view.
+- **`GET /v1/roles`** (`roles:view`) answers `{ rows, total, page, pageSize }`,
+  with no unbounded mode; a page past the end answers no rows and the true
+  total. Rows keep their shape: permissions, user count, locked. The footer
+  reads "x–y dari N role".
+- **Search** is a case-insensitive substring of the name or the description.
+- **Filters** are the shared pills, each at most once, combined with AND:
+  **Lingkup** (any of / none of Lintas divisi, Divisi sendiri, Diri sendiri;
+  `scope=in.dept`) and **Dipakai** (Ya / Tidak, `inUse=in.yes`). Dipakai counts
+  an account that holds the role as its default and one that holds it as an
+  extra, so Tidak finds the roles that can be deleted.
+- **The matrix ignores the list's view.** It shows every role whatever the
+  search, filters and page above it.
+- **Export** (`GET /v1/roles/export`, `roles:view`) downloads an .xlsx of the
+  roles the search and filters match, without paging, in the list's order, with
+  the columns `role`, `deskripsi`, `lingkup` and one column per menu holding
+  `none`, `view` or `manage`. The CSV export is gone.
+- **Layout.** Tambah role in the page title; Export at the right end of the
+  search row. Hapus stays a row action with its confirmation, still refused for
+  a locked role or one that is held.
+
 ### The account form suggests from the employee register — shipped
 
 **An admin creating an account for someone already in the register picks them
@@ -2712,6 +2746,46 @@ of `/users`. Fewer than two characters answers `[]`. `%` and `_` match
 themselves. The employee routes take and answer `email` (422 `validation_failed`
 on field `email` for another domain), and the employee list search reaches it.
 Stored as `employees.email` (nullable).
+
+## Accounts — list standards
+
+The account list (User menu) follows the catalogues' and the unit register's
+list standards (ADR-0012, ADR-0013). Only the Status filter is shipped so far;
+the other account filters follow.
+
+**Paged by the server, state in the URL.** `GET /v1/users` answers
+`{ rows, total, page, pageSize }`, page sizes 5, 10 or 25 (10 by default), with
+no unbounded mode; a page past the end answers no rows and the true total. Rows
+keep their shape (every role held, the default first). The URL holds `q`, the
+filters, `page` and `pageSize`; defaults are not written, so the default view is
+`/users`, and a malformed or unknown parameter reads as its default. A change
+of search or filter returns to page 1; a page past the last clamps, so
+switching off the only account on the last page leaves the admin on the new last
+page. The first page arrives with the HTML.
+
+**Search** (`q`) matches the email, the name and the NIK, case-insensitive,
+`%` and `_` as themselves.
+
+**Filters** are the shared pill builder, declared in contracts
+(`ACCOUNT_FILTER_SPEC`) and read by the browser, the prefetch and the API
+through one parser. **Status** is any of / none of Aktif and Nonaktif
+(`status=in.active`, `status=notin.inactive`).
+
+**Export** (`GET /v1/users/export`, `users:view`) writes the list's search and
+filters without paging as an .xlsx in exactly the import's columns and order:
+`nik`, `nama`, `email`, `role` (roles comma separated, default first). The file
+re-imports unchanged, which is why there is no status column: the import
+refuses unknown columns, and to export only active accounts one filters by
+Status first. An account with no NIK is written with an empty `nik`, which the
+import refuses on that row (the import requires a NIK). The CSV export is gone.
+
+**Layout.** Tambah User and Import sit in the page title, Export at the right
+end of the search row, and the footer reads only "x–y of N".
+
+**Import returns.** The Import button passes the list's address as `returnTo`;
+after an import, and on cancel, the import page returns to the list as it was
+left. A `returnTo` that is not the account list's own path falls back to the
+bare list.
 
 ## Kiosk access
 

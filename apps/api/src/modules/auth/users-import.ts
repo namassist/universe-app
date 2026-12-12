@@ -100,8 +100,8 @@ function danger(
   };
 }
 
-/** The template a caller downloads before filling it in. */
-export async function buildTemplate(): Promise<Buffer> {
+/** A sheet with the import's columns and header, shared by template and export. */
+function accountSheet() {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Akun");
   ws.columns = ACCOUNT_IMPORT_COLUMNS.map((key) => ({
@@ -110,6 +110,41 @@ export async function buildTemplate(): Promise<Buffer> {
     width: key === "email" ? 32 : 22,
   }));
   ws.getRow(HEADER_ROW).font = { bold: true };
+  return { wb, ws };
+}
+
+/** An account as the import's own row: what a re-import reads back. */
+export type ExportedAccount = {
+  nik: string | null;
+  name: string;
+  email: string | null;
+  /** Every role held, the default first. */
+  roleNames: string[];
+};
+
+/**
+ * The accounts as an .xlsx in exactly the import's columns, so the file can be
+ * edited and imported back unchanged. Roles are comma separated, the default
+ * first (`ROLE_SEPARATOR`); there is no status column, because the import
+ * refuses unknown columns.
+ */
+export async function accountsWorkbook(
+  accounts: ExportedAccount[]
+): Promise<Buffer> {
+  const { wb, ws } = accountSheet();
+  for (const a of accounts)
+    ws.addRow({
+      nik: a.nik ?? "",
+      nama: a.name,
+      email: a.email ?? "",
+      role: a.roleNames.join(`${ROLE_SEPARATOR} `),
+    });
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** The template a caller downloads before filling it in. */
+export async function buildTemplate(): Promise<Buffer> {
+  const { wb, ws } = accountSheet();
   // One example row, so the expected shape is obvious without a manual. There
   // is deliberately no password column: the initial password is configuration.
   ws.addRow({

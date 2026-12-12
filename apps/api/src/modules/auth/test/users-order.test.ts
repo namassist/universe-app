@@ -118,8 +118,11 @@ const isRecent = (ms: number) => Date.now() - ms < 60_000;
 
 /** The ids of this test's accounts, in the order the list returns them. */
 async function order() {
-  const res = await send("GET", "/users");
-  const rows = (await res.json()) as { id: string }[];
+  const res = await send(
+    "GET",
+    `/users?q=${encodeURIComponent(tag)}&pageSize=100`
+  );
+  const { rows } = (await res.json()) as { rows: { id: string }[] };
   return rows.map((r) => r.id).filter((id) => made.users.includes(id));
 }
 

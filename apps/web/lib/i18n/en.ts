@@ -682,12 +682,10 @@ export const en: Dict = {
   umRoleSub: "Per-module RBAC. Menus without permission are not rendered.",
   umUsersT: "Users",
   umRolesT: "Roles",
-  umSearchPh: "Search email / name / role…",
-  umRoleSearchPh: "Search roles…",
+  umSearchPh: "Search email / name / NIK…",
+  umRoleSearchPh: "Search name or description…",
   umUserListT: "User list",
   umRoleListT: "Role list",
-  umFAll: "All statuses",
-  umFAllRoles: "All roles",
   umToastImp: "Import processed",
   umToastImpD: "valid rows added, duplicates skipped.",
   umToastExp: "CSV export downloaded",
@@ -700,7 +698,6 @@ export const en: Dict = {
     "New users receive an email with a set-password link. There is no default password.",
   umErrEmail: "Enter a valid email and pick at least one role.",
   umOf: "of",
-  umActiveSum: "active",
   umOff: "Deactivate",
   umOn: "Activate",
   umOffB:
@@ -1560,6 +1557,10 @@ export const en: Dict = {
   umImpBlocked: "Fix the failing rows before importing.",
   umRoleScopeNote:
     "The dept and self scopes require the account to carry a NIK.",
+  umRoleScopeF: "Scope",
+  umRoleInUseF: "In use",
+  umRoleInUseYes: "Yes",
+  umRoleInUseNo: "No",
 
   /* --- display devices: identity, pairing, heartbeat --- */
   dspId: "Device ID",

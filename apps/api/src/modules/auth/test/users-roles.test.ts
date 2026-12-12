@@ -252,7 +252,9 @@ test("the list carries every account's roles", async () => {
   const user = (await (
     await create({ roleId: roleA, roleIds: [roleA, roleB] })
   ).json()) as UserBody;
-  const list = (await (await send("GET", "/users")).json()) as UserBody[];
+  const { rows: list } = (await (
+    await send("GET", `/users?q=${encodeURIComponent(tag)}&pageSize=100`)
+  ).json()) as { rows: UserBody[] };
   expect(ids(list.find((u) => u.id === user.id)!)).toEqual([roleA, roleB]);
 });
 
@@ -261,11 +263,10 @@ describe("a role held only as an extra", () => {
     const lone = await role("Lone", "all");
     await create({ roleId: roleA, roleIds: [roleA, lone] });
 
-    const roles = (await (await send("GET", "/roles")).json()) as {
-      id: string;
-      userCount: number;
-    }[];
-    expect(roles.find((r) => r.id === lone)!.userCount).toBe(1);
+    const page = (await (
+      await send("GET", `/roles?q=${encodeURIComponent(`${tag} Lone`)}`)
+    ).json()) as { rows: { id: string; userCount: number }[] };
+    expect(page.rows.find((r) => r.id === lone)!.userCount).toBe(1);
 
     const del = await send("DELETE", `/roles/${lone}`);
     expect(del.status).toBe(409);

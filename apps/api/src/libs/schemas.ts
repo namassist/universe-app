@@ -393,6 +393,15 @@ export const UserSchema = t.Object({
   updatedAt: t.String(),
 });
 
+/** A page of the account list, in the employee register's dialect. */
+export const UserPageSchema = t.Object({
+  rows: t.Array(UserSchema),
+  /** Everything matching the search and filters, not this page. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
+});
+
 /**
  * `roleId` / `roleName` / `scope` are the session's *active* role; `roles` is
  * every role the account holds, default first.
@@ -432,6 +441,15 @@ export const RoleSchema = t.Object({
   userCount: t.Integer(),
   permissions: PermissionsSchema,
   createdAt: t.String(),
+});
+
+/** A page of the role list (ADR-0012). */
+export const RolePageSchema = t.Object({
+  rows: t.Array(RoleSchema),
+  /** Everything matching the search and filters, not this page. */
+  total: t.Integer(),
+  page: t.Integer(),
+  pageSize: t.Integer(),
 });
 
 /** One column of the RBAC matrix: a role's scope and what it grants. */
