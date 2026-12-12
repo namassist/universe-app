@@ -1,5 +1,7 @@
-import { asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { asc, count, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
+
+import { ACCOUNT_DEFAULT_PAGE_SIZE } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { hashPassword } from "./password";
@@ -29,9 +31,13 @@ import {
   ErrorSchema,
   ImportPreviewSchema,
   ImportResultSchema,
+  UserPageSchema,
   UserSchema,
 } from "../../libs/schemas";
+import { XLSX_TYPE } from "../../libs/mime";
+import { accountQuery, AccountQuerySchema, accountWhere } from "./users-list";
 import {
+  accountsWorkbook,
   buildTemplate,
   MAX_IMPORT_BYTES,
   validateWorkbook,
@@ -41,9 +47,8 @@ import {
 /**
  * Resetting, switching off or deleting the account you are signed in with
  * locks you out, possibly mid-shift with nobody else on hand to let you back
- * in. The phone's Akun screen hides the buttons (docs/prd.md, Mobile app →
- * Superadmin); this is the same rule for every client. Your own password is
- * changed from your profile (`/auth/change-password`).
+ * in. The rule holds for every client. Your own password is changed from your
+ * profile (`/auth/change-password`).
  */
 const ownAccount = (action: string) => ({
   code: "own_account",
@@ -67,13 +72,21 @@ const userColumns = {
   active: schema.users.active,
   mustChangePassword: schema.users.mustChangePassword,
   createdAt: schema.users.createdAt,
+  updatedAt: schema.users.updatedAt,
 };
 
 /** Postgres returns Date; the wire contract is an ISO string. */
-function toUser<T extends { createdAt: Date }>(
+function toUser<T extends { createdAt: Date; updatedAt: Date }>(
   row: T
-): Omit<T, "createdAt"> & { createdAt: string } {
-  return { ...row, createdAt: row.createdAt.toISOString() };
+): Omit<T, "createdAt" | "updatedAt"> & {
+  createdAt: string;
+  updatedAt: string;
+} {
+  return {
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
 }
 
 const baseQuery = (ex: typeof db | Transaction = db) =>
@@ -230,31 +243,107 @@ async function employeeSuggestions(q: string) {
   }));
 }
 
+/**
+ * Switched-off accounts last, then the latest admin change, the latest
+ * creation, name and id, so ties never reorder between reads and pages never
+ * overlap.
+ */
+const listOrder = [
+  desc(schema.users.active),
+  desc(schema.users.updatedAt),
+  desc(schema.users.createdAt),
+  asc(schema.users.name),
+  asc(schema.users.id),
+] as const;
+
 export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
   .use(requireAuth)
 
   .get(
     "/",
-    async () =>
-      (
-        await withRoles(
-          // Active accounts first, the switched-off ones last, so the people
-          // an admin actually works with are on the first page; oldest first
-          // within each, as before.
-          await baseQuery().orderBy(
-            desc(schema.users.active),
-            asc(schema.users.createdAt)
-          )
-        )
-      ).map(toUser),
+    async ({ query }) => {
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? ACCOUNT_DEFAULT_PAGE_SIZE;
+      const where = accountWhere(query);
+      const [rows, [totals]] = await Promise.all([
+        baseQuery()
+          .where(where)
+          .orderBy(...listOrder)
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db.select({ total: count() }).from(schema.users).where(where),
+      ]);
+      return {
+        rows: (await withRoles(rows)).map(toUser),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
+    },
     {
       auth: { menu: "users", mode: "view" },
+      query: t.Object({
+        ...accountQuery,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
       response: {
-        200: t.Array(UserSchema),
+        200: UserPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List accounts" },
+      detail: { summary: "A page of the account list" },
+    }
+  )
+
+  /* ---------------------------------------------------------------- export
+     Declared before /:id so "export" is never parsed as an account id. */
+
+  .get(
+    "/export",
+    async ({ query, set }) => {
+      // The list's where clause and order, so the sheet is the list without
+      // its paging.
+      const rows = await withRoles(
+        await baseQuery()
+          .where(accountWhere(query))
+          .orderBy(...listOrder)
+      );
+      set.headers["content-type"] = XLSX_TYPE;
+      set.headers["content-disposition"] = 'attachment; filename="akun.xlsx"';
+      return new Response(
+        new Uint8Array(
+          await accountsWorkbook(
+            rows.map((r) => ({
+              nik: r.nik,
+              name: r.name,
+              email: r.email,
+              roleNames: r.roles.map((role) => role.name),
+            }))
+          )
+        )
+      );
+    },
+    {
+      auth: { menu: "users", mode: "view" },
+      query: AccountQuerySchema,
+      // Described by hand: the body is a binary workbook, and a TypeBox
+      // `response` schema would try to validate it as an object.
+      detail: {
+        summary:
+          "Export the accounts the list shows for this search and these filters, as a spreadsheet",
+        responses: {
+          200: {
+            description:
+              "An .xlsx whose columns are exactly what the account import accepts",
+            content: {
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
+            },
+          },
+          401: { description: "No session" },
+          403: { description: "Lacks view on the users menu" },
+        },
+      },
     }
   )
 
@@ -293,8 +382,7 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
   .get(
     "/import/template",
     async ({ set }) => {
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         'attachment; filename="template_akun.xlsx"';
       return new Response(new Uint8Array(await buildTemplate()));
@@ -310,8 +398,7 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
           200: {
             description: "An .xlsx with the columns nik, nama, email, role",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },
@@ -433,17 +520,25 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
               created++;
               continue;
             }
+            updated++;
+            // The preview names what each row would change; a row naming
+            // nothing is not a change, so it neither writes nor stamps.
+            if (!row.changes.length) continue;
             const account = existingByNik.get(row.nik)!;
             await tx
               .update(schema.users)
               // Password deliberately untouched: an update must not reset the
               // credential of someone already using the system.
-              .set({ name: row.nama, email: row.email, roleId: roleId! })
+              .set({
+                name: row.nama,
+                email: row.email,
+                roleId: roleId!,
+                updatedAt: sql`now()`,
+              })
               .where(eq(schema.users.id, account.id));
             // The file states the whole set, so the extras are replaced.
             await writeExtras(tx, account.id, extraIds);
             touched.push(account.id);
-            updated++;
           }
           if (adminBefore && !(await rolesAdminExists(tx)))
             throw lastRolesAdmin(
@@ -570,6 +665,7 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
               active: schema.users.active,
               mustChangePassword: schema.users.mustChangePassword,
               createdAt: schema.users.createdAt,
+              updatedAt: schema.users.updatedAt,
             });
           await writeExtras(
             tx,
@@ -687,14 +783,28 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
           if (isRoleSetFailure(set)) throw new Refusal(422, set);
 
           const adminBefore = await rolesAdminExists(tx);
+          // An admin's save stamps the account only when it changed
+          // something: the list's order says who was last worked on, and a
+          // save that sets what is stored is not work.
+          const name = body.name !== undefined ? body.name.trim() : null;
+          const wantedExtras = set.extras.map((r) => r.id);
+          const changed =
+            (name !== null && name !== current!.name) ||
+            email !== current!.email ||
+            nik !== current!.nik ||
+            set.defaultRole.id !== current!.roleId ||
+            (body.active !== undefined && body.active !== current!.active) ||
+            wantedExtras.length !== currentExtras.length ||
+            wantedExtras.some((id) => !currentExtras.some((r) => r.id === id));
           await tx
             .update(schema.users)
             .set({
               email,
               nik,
-              ...(body.name !== undefined ? { name: body.name.trim() } : {}),
+              ...(name !== null ? { name } : {}),
               roleId: set.defaultRole.id,
               ...(body.active !== undefined ? { active: body.active } : {}),
+              ...(changed ? { updatedAt: sql`now()` } : {}),
             })
             .where(eq(schema.users.id, params.id));
           await writeExtras(
@@ -829,6 +939,7 @@ export const usersRoutes = new Elysia({ prefix: "/users", tags: ["users"] })
           // Re-arms the gate: the account authenticates but is refused
           // everywhere else until it sets a new password.
           mustChangePassword: true,
+          updatedAt: sql`now()`,
         })
         .where(eq(schema.users.id, params.id));
       await invalidateUser(params.id);

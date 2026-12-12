@@ -152,7 +152,7 @@ describe("somebody else's account", () => {
 });
 
 describe("the list", () => {
-  test("puts every active account first and the switched-off ones last, oldest first within each", async () => {
+  test("puts every active account first and the switched-off ones last, the newest first within each", async () => {
     const offOld = await account(`${tag} off lama`);
     const onA = await account(`${tag} on a`);
     const offNew = await account(`${tag} off baru`);
@@ -162,10 +162,9 @@ describe("the list", () => {
       .set({ active: false })
       .where(inArray(schema.users.id, [offOld, offNew]));
 
-    const list = (await (await send("GET", "")).json()) as {
-      id: string;
-      active: boolean;
-    }[];
+    const { rows: list } = (await (
+      await send("GET", `?q=${encodeURIComponent(tag)}&pageSize=100`)
+    ).json()) as { rows: { id: string; active: boolean }[] };
 
     // Once the first switched-off account appears, no active one follows.
     const firstOff = list.findIndex((u) => !u.active);
@@ -174,6 +173,6 @@ describe("the list", () => {
     const ours = list
       .map((u) => u.id)
       .filter((id) => [offOld, onA, offNew, onB].includes(id));
-    expect(ours).toEqual([onA, onB, offOld, offNew]);
+    expect(ours).toEqual([onB, onA, offNew, offOld]);
   });
 });

@@ -40,8 +40,6 @@ import { useToast } from "@/components/ui/toast";
 
 type Stage = "idle" | "uploading" | "validating" | "results";
 
-const LIST_HREF = "/users";
-
 /**
  * Bulk account provisioning, following the shape `roster-upload.tsx` already
  * established: template → dropzone → server-side validation preview → explicit
@@ -68,12 +66,18 @@ const PREV_ORDER: Record<PrevKind, number> = {
   new: 1,
 };
 
-export function AccountImport() {
+export function AccountImport({
+  returnTo = "/users",
+}: {
+  /** Where an import and a cancel go back to, already made safe by the page. */
+  returnTo?: string;
+}) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const { access } = useRole();
   const nav = useNavigation();
+  const listHref = returnTo;
 
   const [stage, setStage] = React.useState<Stage>("idle");
 
@@ -156,7 +160,7 @@ export function AccountImport() {
     setStage("idle");
     setPreview(null);
     setFile(null);
-    nav.push(LIST_HREF);
+    nav.replace(listHref);
   }
 
   const prevRows = (preview?.rows ?? [])
@@ -226,8 +230,8 @@ export function AccountImport() {
         <div className="flex gap-2">
           <Button
             variant="ghost"
-            pending={nav.isPending(LIST_HREF)}
-            onClick={() => nav.push(LIST_HREF)}
+            pending={nav.isPending(listHref)}
+            onClick={() => nav.replace(listHref)}
           >
             <ArrowLeft />
             {t.umImpBack}

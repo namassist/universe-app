@@ -1,14 +1,37 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+} from "drizzle-orm";
 import { Elysia, t } from "elysia";
+import ExcelJS from "exceljs";
 import {
   isMenuSlug,
+  isRoleInUse,
+  MENU_SLUGS,
+  parseFilters,
+  ROLE_DEFAULT_PAGE_SIZE,
+  ROLE_FILTER_SPEC,
+  SCOPES,
   type EffectivePermissions,
   type MenuSlug,
+  type Scope,
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { invalidateRoleHolders, roleHolderIds } from "./principal";
 import { scopeNeedsNik } from "./user-roles";
+import { choiceWhere, flagWhere } from "../../libs/filter-where";
+import { literalPattern } from "../../libs/like";
+import { XLSX_TYPE } from "../../libs/mime";
 import {
   db,
   isForeignKeyViolation,
@@ -20,6 +43,9 @@ import {
   ErrorSchema,
   OptionalScopeSchema,
   PermissionsInputSchema,
+  RoleMatrixSchema,
+  RoleOptionSchema,
+  RolePageSchema,
   RoleSchema,
   ScopeSchema,
 } from "../../libs/schemas";
@@ -110,6 +136,21 @@ function invalidSlugs(permissions: Record<string, string>): string[] {
   return Object.keys(permissions).filter((s) => !isMenuSlug(s));
 }
 
+/** Two permission maps hold the same menu/level pairs, whatever their order. */
+function samePermissions(
+  a: Record<string, string | undefined>,
+  b: Record<string, string | undefined>
+): boolean {
+  const pairs = (m: Record<string, string | undefined>) =>
+    Object.entries(m)
+      .filter(([, mode]) => mode !== undefined)
+      .map(([slug, mode]) => `${slug}:${mode}`)
+      .sort();
+  const x = pairs(a);
+  const y = pairs(b);
+  return x.length === y.length && x.every((v, i) => v === y[i]);
+}
+
 async function writePermissions(
   roleId: string,
   permissions: EffectivePermissions
@@ -125,33 +166,278 @@ async function writePermissions(
   if (rows.length) await db.insert(schema.rolePermissions).values(rows);
 }
 
+/* ----------------------------------------------------- search and filters */
+
+/** What narrows the list: the search and the filters, never the paging. */
+const listQuery = {
+  q: t.Optional(t.String()),
+  // `operator.value` filters (ADR-0013): see `ROLE_FILTER_SPEC`.
+  scope: t.Optional(t.String()),
+  inUse: t.Optional(t.String()),
+};
+const ListQuerySchema = t.Object(listQuery);
+
+const isScope = (value: string): value is Scope =>
+  (SCOPES as readonly string[]).includes(value);
+
+/** Held by an account, as its default role or as an extra one. */
+const heldByAnAccount = or(
+  exists(
+    db
+      .select({ one: sql`1` })
+      .from(schema.users)
+      .where(eq(schema.users.roleId, schema.roles.id))
+  ),
+  exists(
+    db
+      .select({ one: sql`1` })
+      .from(schema.userRoles)
+      .where(eq(schema.userRoles.roleId, schema.roles.id))
+  )
+)!;
+
+/**
+ * The list's where clause: the one place the list, its count and the export
+ * decide which roles a search and filters mean. The search reaches the name
+ * and the description.
+ */
+function listWhere(query: typeof ListQuerySchema.static) {
+  const needle = query.q?.trim();
+  const pattern = needle ? literalPattern(needle) : "";
+  const filters = parseFilters(
+    ROLE_FILTER_SPEC,
+    (name) => (query as Record<string, string | undefined>)[name]
+  );
+  const r = schema.roles;
+  return and(
+    choiceWhere(r.scope, filters.scope, isScope),
+    flagWhere(heldByAnAccount, filters.inUse, isRoleInUse, (v) => v === "yes"),
+    needle
+      ? or(ilike(r.name, pattern), ilike(r.description, pattern))
+      : undefined
+  );
+}
+
+/** The list's order: the latest change first; `id` keeps pages from overlapping. */
+const listOrder = [
+  desc(schema.roles.updatedAt),
+  desc(schema.roles.createdAt),
+  asc(schema.roles.name),
+  asc(schema.roles.id),
+];
+
+/**
+ * The export sheet: a role per row, its scope, then one column per menu with
+ * what the role holds there (`none`, `view` or `manage`).
+ */
+async function roleWorkbook(
+  rows: { name: string; description: string; scope: string; id: string }[],
+  permissions: Map<string, EffectivePermissions>
+): Promise<Buffer> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("roles");
+  ws.addRow(["role", "deskripsi", "lingkup", ...MENU_SLUGS]);
+  for (const r of rows) {
+    const held = permissions.get(r.id) ?? {};
+    ws.addRow([
+      r.name,
+      r.description,
+      r.scope,
+      ...MENU_SLUGS.map((slug) => held[slug] ?? "none"),
+    ]);
+  }
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
 export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
   .use(requireAuth)
 
   .get(
     "/",
-    async () => {
-      const rows = await db
-        .select()
-        .from(schema.roles)
-        .orderBy(schema.roles.createdAt);
+    async ({ query }) => {
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? ROLE_DEFAULT_PAGE_SIZE;
+      const where = listWhere(query);
+
+      const [rows, [totals]] = await Promise.all([
+        db
+          .select()
+          .from(schema.roles)
+          .where(where)
+          .orderBy(...listOrder)
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db.select({ total: count() }).from(schema.roles).where(where),
+      ]);
       const ids = rows.map((r) => r.id);
       const [perms, counts] = await Promise.all([
         permissionsOf(ids),
         userCounts(ids),
       ]);
-      return rows.map((r) =>
-        toRole(r, perms.get(r.id) ?? {}, counts.get(r.id) ?? 0)
-      );
+      return {
+        rows: rows.map((r) =>
+          toRole(r, perms.get(r.id) ?? {}, counts.get(r.id) ?? 0)
+        ),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
+    },
+    {
+      auth: { menu: "roles", mode: "view" },
+      query: t.Object({
+        ...listQuery,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
+      response: {
+        200: RolePageSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "A page of the role list, latest change first",
+        description:
+          "Search (`q`) matches the name and the description. Filters: `scope` (any of / none of `all`, `dept`, `self`) and `inUse` (`yes` held by an account as its default or an extra role, `no` held by none). Paged by `page` and `pageSize` (default 10, no unbounded mode); a page past the end answers no rows with the true total (ADR-0012, ADR-0013).",
+      },
+    }
+  )
+
+  // Declared before any `/:id` read, so "export" is never parsed as an id.
+  .get(
+    "/export",
+    async ({ query, set }) => {
+      // The list's where clause, so the sheet is the list without its paging.
+      const rows = await db
+        .select()
+        .from(schema.roles)
+        .where(listWhere(query))
+        .orderBy(...listOrder);
+      const perms = await permissionsOf(rows.map((r) => r.id));
+      set.headers["content-type"] = XLSX_TYPE;
+      set.headers["content-disposition"] = 'attachment; filename="roles.xlsx"';
+      return new Response(new Uint8Array(await roleWorkbook(rows, perms)));
+    },
+    {
+      auth: { menu: "roles", mode: "view" },
+      query: ListQuerySchema,
+      // Described by hand: the body is a binary workbook, and a TypeBox
+      // `response` schema would try to validate it as an object.
+      detail: {
+        summary:
+          "Export the roles the list shows for this search and these filters, as a spreadsheet",
+        responses: {
+          200: {
+            description:
+              "An .xlsx with the columns role, deskripsi, lingkup, then one column per menu holding none, view or manage",
+            content: {
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
+            },
+          },
+          401: { description: "No session" },
+          403: { description: "Lacks view on roles" },
+        },
+      },
+    }
+  )
+
+  // The RBAC matrix reads this and nothing else, so it shows every role
+  // whatever the list above it is searched, filtered or paged to. Its columns
+  // stay in creation order, as they always were.
+  .get(
+    "/matrix",
+    async () => {
+      const rows = await db
+        .select()
+        .from(schema.roles)
+        .orderBy(asc(schema.roles.createdAt), asc(schema.roles.id));
+      const perms = await permissionsOf(rows.map((r) => r.id));
+      return rows.map((r) => ({
+        id: r.id,
+        name: r.name,
+        scope: r.scope,
+        permissions: perms.get(r.id) ?? {},
+      }));
     },
     {
       auth: { menu: "roles", mode: "view" },
       response: {
-        200: t.Array(RoleSchema),
+        200: t.Array(RoleMatrixSchema),
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List roles with their permission matrix" },
+      detail: {
+        summary: "Every role with its scope and permissions, creation order",
+      },
+    }
+  )
+
+  /*
+   * The selection list, beside the list read. Open to the Users screen too, so
+   * an admin who manages accounts but holds no `roles` grant still sees role
+   * names. Declared before any `/:id` read.
+   */
+  .get(
+    "/options",
+    async () =>
+      db
+        .select({
+          id: schema.roles.id,
+          name: schema.roles.name,
+          scope: schema.roles.scope,
+        })
+        .from(schema.roles)
+        .orderBy(schema.roles.name, schema.roles.id),
+    {
+      auth: { menu: ["users", "roles"], mode: "view" },
+      response: {
+        200: t.Array(RoleOptionSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Selection list of roles",
+        description:
+          "Every role, slim, unbounded, ordered by name (ADR-0012). Readable with `view` on either the `users` or the `roles` menu.",
+      },
+    }
+  )
+
+  // One role, for the edit page's prefetch. After the fixed reads above, so
+  // "matrix" and "options" are never taken for an id.
+  .get(
+    "/:id",
+    async ({ params, status }) => {
+      const [row] = await db
+        .select()
+        .from(schema.roles)
+        .where(eq(schema.roles.id, params.id))
+        .limit(1);
+      if (!row)
+        return status(404, {
+          code: "role_not_found",
+          message: "Role tidak ditemukan",
+        });
+      const [perms, counts] = await Promise.all([
+        permissionsOf([row.id]),
+        userCounts([row.id]),
+      ]);
+      return toRole(row, perms.get(row.id) ?? {}, counts.get(row.id) ?? 0);
+    },
+    {
+      auth: { menu: "roles", mode: "view" },
+      params: t.Object({ id: t.String({ format: "uuid" }) }),
+      response: {
+        200: RoleSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+      },
+      detail: {
+        summary: "One role with its permissions",
+        description:
+          "Serves the edit page's prefetch. A locked role is returned too: the page shows it read-only.",
+      },
     }
   )
 
@@ -254,27 +540,35 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
           });
       }
 
-      const changes = {
-        ...(body.name !== undefined ? { name: body.name.trim() } : {}),
-        ...(body.description !== undefined
+      // Only a real change of the name, description, scope or permissions
+      // stamps the role, so it moves to the top of the list. A save that sends
+      // the stored values back (the role form always sends all four) changes
+      // nothing and stamps nothing.
+      const name = body.name?.trim();
+      const stored = (await permissionsOf([row.id])).get(row.id) ?? {};
+      const changed = {
+        ...(name !== undefined && name !== row.name ? { name } : {}),
+        ...(body.description !== undefined &&
+        body.description !== row.description
           ? { description: body.description }
           : {}),
-        ...(body.scope !== undefined ? { scope: body.scope } : {}),
+        ...(body.scope !== undefined && body.scope !== row.scope
+          ? { scope: body.scope }
+          : {}),
       };
-
-      // Editing only the permission matrix leaves the role row itself
-      // untouched, and Drizzle rejects an UPDATE with nothing to set.
-      const updated = Object.keys(changes).length
-        ? (
-            await db
+      const permissionsChanged =
+        body.permissions !== undefined &&
+        !samePermissions(body.permissions, stored);
+      const [updated] =
+        Object.keys(changed).length || permissionsChanged
+          ? await db
               .update(schema.roles)
-              .set(changes)
+              .set({ ...changed, updatedAt: new Date() })
               .where(eq(schema.roles.id, params.id))
               .returning()
-          )[0]!
-        : row;
+          : [row];
 
-      if (body.permissions) await writePermissions(row.id, body.permissions);
+      if (permissionsChanged) await writePermissions(row.id, body.permissions!);
 
       // Immediate effect: the next request of every holder is evaluated against
       // the new grants, with no re-login.

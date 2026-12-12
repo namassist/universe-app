@@ -2619,9 +2619,30 @@ both carry. Now the account holds both, and **a session acts as exactly one**:
   separates roles with commas.
 - **Users screen:** the dialog ticks every role the person holds and, when
   there is more than one, picks the default. The list shows every role, the
-  default highlighted. The CSV export writes them comma separated, the import's
-  format. The list (`GET /v1/users`, the phone's Akun list too) puts active
-  accounts first and switched-off ones last, oldest first within each.
+  default highlighted. The export is an .xlsx in the import's own columns
+  (see "Accounts — list standards" below), roles comma separated, the default
+  first.
+- **The list's order** (`GET /v1/users`): switched-off
+  accounts last, then the most recently updated, the most recently created,
+  name, and id as the final tie-breaker. Accounts carry an `updated_at`,
+  backfilled from their creation time, so before anyone edits them the order is
+  by creation.
+  - **What counts as a change** (stamps `updated_at`): creating the account; an
+    admin's edit of the name, email, NIK, role set or default role, when the
+    save changes at least one of them (a save that sets the stored values does
+    not); switching it off or on; an admin's password reset; an import row that
+    creates or changes the account.
+  - **What does not:** the person's own password change, login and switching
+    the active role; any change to a role the account holds (its name, scope or
+    permissions); an import row the preview reports unchanged.
+  - **Set by the writers, not by a hook**, so none of the second kind can move
+    it by accident.
+- **Role selection list:** `GET /v1/roles/options` answers every role slim
+  (`id`, `name`, `scope`), unbounded and ordered by name, to anyone holding
+  `view` on either the `users` or the `roles` menu (403 with neither). The
+  Users screen's role checklist and Role filter read it instead of the role
+  list, so an admin who holds `users:manage` without `roles` sees role names,
+  not an empty checklist and ids.
 - **Import:** the `role` column takes one name or several separated by commas
   (`Superadmin, Pengawas Lapangan`). The first is the default and together they
   are the account's whole role set, so a re-upload replaces the extras. The
@@ -2643,6 +2664,88 @@ the principal with `roles` (every role held, default first). `roleId`,
 `roleIds` (the whole set, the default `roleId` among them; omitted on `PATCH`,
 the extras stay). Stored as `users.role_id` (the default) plus `user_roles`
 (the extras).
+
+### Role order and the RBAC matrix — shipped
+
+**The role list shows the role changed most recently first**, and the RBAC
+matrix below it reads its own list of every role, so the list is free to be
+searched, filtered and paged without the matrix losing a column.
+
+- **Order.** Roles carry `updated_at` (backfilled from `created_at`). The list
+  orders by latest change, then latest creation, then name, then id.
+- **What stamps a role.** Creating it, and an edit of its name, description,
+  scope or permissions. Accounts gaining or losing the role do not, so one
+  account change never reshuffles the roles.
+- **The matrix.** `GET /v1/roles/matrix` (`roles:view`) answers every role with
+  its `id`, `name`, `scope` and `permissions`, unbounded and in creation order
+  (the matrix's column order, unchanged). It ignores any query. The matrix
+  panel reads only this; the list above it reads `GET /v1/roles`.
+
+### Role list standards — shipped
+
+The Role screen follows the list standards of the employee register and the
+catalogues (ADR-0012, ADR-0013); its add and edit are pages of their own
+(_The role form_ below).
+
+- **Paged by the server, state in the URL.** The first page arrives with the
+  HTML, together with the RBAC matrix. The URL holds the search (`q`), the
+  filters, `page` and `pageSize` (5, 10 or 25; 10 by default); values at their
+  defaults are not written. A malformed or unknown parameter reads as its
+  default, a change of search or filter returns to page 1, and a page past the
+  last clamps to the last page, so deleting the last role of the last page does
+  not strand the admin on an empty page. Back and a refresh return to the same
+  view.
+- **`GET /v1/roles`** (`roles:view`) answers `{ rows, total, page, pageSize }`,
+  with no unbounded mode; a page past the end answers no rows and the true
+  total. Rows keep their shape: permissions, user count, locked. The footer
+  reads "x–y dari N role".
+- **Search** is a case-insensitive substring of the name or the description.
+- **Filters** are the shared pills, each at most once, combined with AND:
+  **Lingkup** (any of / none of Lintas divisi, Divisi sendiri, Diri sendiri;
+  `scope=in.dept`) and **Dipakai** (Ya / Tidak, `inUse=in.yes`). Dipakai counts
+  an account that holds the role as its default and one that holds it as an
+  extra, so Tidak finds the roles that can be deleted.
+- **The matrix ignores the list's view.** It shows every role whatever the
+  search, filters and page above it.
+- **Export** (`GET /v1/roles/export`, `roles:view`) downloads an .xlsx of the
+  roles the search and filters match, without paging, in the list's order, with
+  the columns `role`, `deskripsi`, `lingkup` and one column per menu holding
+  `none`, `view` or `manage`. The CSV export is gone.
+- **Layout.** Tambah role in the page title; Export at the right end of the
+  search row. Hapus stays a row action with its confirmation (its button reads
+  "Hapus role"), still refused for a locked role or one that is held.
+
+### The role form — shipped
+
+**Adding and editing a role happen on their own pages**, `/roles/new` and
+`/roles/[id]/edit`, because the permission matrix no longer fits a dialog
+without scrolling (ADR-0015, amended 2026-12-12). The add/edit dialog is gone.
+
+- **Fields:** Nama role, Deskripsi, Lingkup, then the permission matrix grouped
+  by section (Tidak ada / Lihat / Kelola per menu). A new role starts at Diri
+  sendiri with no menu granted.
+- **Errors land on their fields.** A missing name is marked on the name field
+  and focused when Save is pressed; the error clears when the name changes. A
+  comma in the name (422 `role_name_comma`) and a name already in use (409
+  `role_exists`) land on the name. Narrowing Lingkup past what a holder can meet
+  (409 `scope_unsatisfiable`, naming how many accounts lack a NIK) lands on
+  Lingkup. Everything else (an unknown menu, 403, 5xx, a request that never
+  arrived) is a toast, with every choice kept.
+- **Save never gets stuck.** It is disabled and reads "Menyimpan…" only while
+  the request runs, and is re-enabled after a failure.
+- **A locked role** (Superadmin) opens read-only: every field and the matrix
+  disabled, the note that it is locked, no Save, and a **Kembali** button.
+- **Return and guard.** The list passes its own address as `returnTo`; Save,
+  Cancel and Kembali go back to it (the filtered, paged list as it was), through
+  the one safe-return function that accepts only `/roles` with a query. While
+  the form has unsaved changes a refresh or a closed tab asks first; the guard
+  is off after a save. A dirty Cancel asks before leaving.
+- **Ready at first paint.** `GET /v1/roles/:id` (`roles:view`) answers one role
+  (permissions, scope, user count, locked) and is prefetched with the edit page.
+  An unknown or malformed id is the not-found page.
+- **Access.** The pages are for `roles:manage` only: a `view` holder sees no
+  Tambah or Edit buttons, the pages are the not-found page for them, and the RBAC
+  matrix on the list stays readable.
 
 ### The account form suggests from the employee register — shipped
 
@@ -2676,6 +2779,95 @@ of `/users`. Fewer than two characters answers `[]`. `%` and `_` match
 themselves. The employee routes take and answer `email` (422 `validation_failed`
 on field `email` for another domain), and the employee list search reaches it.
 Stored as `employees.email` (nullable).
+
+## Accounts — list standards
+
+The account list (User menu) follows the catalogues' and the unit register's
+list standards (ADR-0012, ADR-0013).
+
+**Paged by the server, state in the URL.** `GET /v1/users` answers
+`{ rows, total, page, pageSize }`, page sizes 5, 10 or 25 (10 by default), with
+no unbounded mode; a page past the end answers no rows and the true total. Rows
+keep their shape (every role held, the default first). The URL holds `q`, the
+filters, `page` and `pageSize`; defaults are not written, so the default view is
+`/users`, and a malformed or unknown parameter reads as its default. A change
+of search or filter returns to page 1; a page past the last clamps, so
+switching off the only account on the last page leaves the admin on the new last
+page. The first page arrives with the HTML.
+
+**Search** (`q`) matches the email, the name and the NIK, case-insensitive,
+`%` and `_` as themselves.
+
+**Filters** are the shared pill builder, declared in contracts
+(`ACCOUNT_FILTER_SPEC`) and read by the browser, the prefetch and the API
+through one parser. Four fields, in this order:
+
+- **Role** (`role`, a set): has any of, has all of, has none of, over every
+  role the account holds, its default and its extras
+  (`role=all.<id>,<id>`). "Has none" (`empty`) is not offered, since every
+  account holds a default role.
+- **Status** (`status`): any of / none of Aktif and Nonaktif
+  (`status=in.active`, `status=notin.inactive`).
+- **Password** (`password`): any of / none of Harus ganti (`mustChange`, the
+  issued password is still in use) and Sudah diganti (`changed`).
+- **Role default** (`defaultRole`), under Lainnya: any of / none of the role the
+  account's login lands on. Only the default counts, never an extra role.
+
+The Role and Role default choices are every role by name, from the role
+selection list (`GET /v1/roles/options`). Different fields combine with AND.
+
+**Export** (`GET /v1/users/export`, `users:view`) writes the list's search and
+filters without paging as an .xlsx in exactly the import's columns and order:
+`nik`, `nama`, `email`, `role` (roles comma separated, default first). The file
+re-imports unchanged, which is why there is no status column: the import
+refuses unknown columns, and to export only active accounts one filters by
+Status first. An account with no NIK is written with an empty `nik`, which the
+import refuses on that row (the import requires a NIK). The CSV export is gone.
+
+**Layout.** Tambah User and Import sit in the page title, Export at the right
+end of the search row, and the footer reads only "x–y of N".
+
+**Import returns.** The Import button passes the list's address as `returnTo`;
+after an import, and on cancel, the import page returns to the list as it was
+left. A `returnTo` that is not the account list's own path falls back to the
+bare list.
+
+### Account form pages — shipped
+
+**Adding and editing an account have their own pages**, `/users/new` and
+`/users/[id]/edit`, because several roles plus the default picker outgrew the
+dialog (ADR-0015, amended 2026-12-12). The add/edit dialog is gone; Reset
+password and Nonaktifkan / Aktifkan stay row actions with their dialogs.
+
+- **Ready at first paint.** The account being edited and the role selection list
+  (`GET /v1/roles/options`) arrive with the page, and a loading skeleton covers
+  that one wait. An unknown (or malformed) id is the not-found page.
+- **Fields.** Nama; Email and NIK, both still suggesting employees from the
+  register (a pick fills NIK, Nama and Email); the role checklist; the
+  default-role picker once two or more roles are ticked, which follows when the
+  default is unticked; Aktif. **A new account starts with no role ticked**: the
+  form no longer ticks the first role by itself, so an account never gets a role
+  nobody chose.
+- **Errors on their fields** when Save is pressed, the first wrong field in the
+  order Nama, Email, NIK, roles, default role, Aktif focused and scrolled into
+  view; an error clears when its field changes. When both Email and NIK are
+  empty both are marked and Email is focused.
+- **The API's refusals land on the field too:** `email_taken` on Email;
+  `nik_taken`, `nik_not_registered` and `scope_requires_nik` on NIK;
+  `identifier_required` on Email and NIK; `last_roles_admin` and `role_not_found`
+  on the role group; `default_role_not_held` on the default picker;
+  `own_account` on Aktif; a 422 issue on the field it names. 403, 5xx and a
+  request that never arrived are a toast, with everything typed kept. An edit
+  sends Email and NIK only when they changed, so an account that predates the
+  register check stays editable while it keeps its NIK.
+- **Save** is disabled and says it is saving only while the request runs.
+- **Return and guard.** Tambah and Edit pass the list's address as `returnTo`;
+  Save and Cancel return there through safe return (only `/users` with a query
+  string). A dirty form asks before a refresh or a closed tab, and no longer
+  asks after a successful save; Cancel of a dirty form asks first.
+- **Access.** The pages are for `users:manage`. A `view` holder sees no add or
+  edit buttons and the pages are the not-found page for them (the API refuses
+  the writes independently).
 
 ## Kiosk access
 
@@ -3395,17 +3587,85 @@ is its own business; Universe provides the read.
   "ask for an extension" from "not our token". An end before the start, or
   already past, is refused 422. The list shows the range and warns two weeks
   ahead (_Habis N hari lagi_, _Hari terakhir_), _Mulai N hari lagi_ before
-  the start, _Kedaluwarsa_ after. **Ubah masa berlaku** changes the dates and
-  keeps the token (bringing an expired one back); **Ganti token** issues a
-  new token for the same client with new dates — shown once, `no-store` — and
-  the old one stops on the next request, with name, scopes and addresses
-  kept.
+  the start, _Kedaluwarsa_ after. **Ganti token** issues a new token for the
+  same client with new dates — shown once, `no-store` — and the old one stops
+  on the next request, with name, scopes and addresses kept. Changing the
+  dates alone, and keeping the token, is an edit (below); new dates bring an
+  expired token back.
+- **The client list** follows the list standards (ADR-0012, ADR-0013): paged
+  by the server (`GET /v1/integration-clients` answers `{ rows, total, page,
+pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
+  and page in the URL, its first page in the HTML, footer "x–y of N".
+  - **Order:** revoked last, then most recently updated, most recently
+    created, name, id. A client carries an updated timestamp, backfilled from
+    its creation and stamped by create, edit, token rotation
+    edit and revoke. A service's
+    own reads (`last_used_at`) never stamp it, so the list is not reshuffled
+    by traffic.
+  - **Search** matches the client's name.
+  - **Status filter** (any of / none of): _Aktif_, _Segera habis_,
+    _Terjadwal_, _Kedaluwarsa_, _Dicabut_, judged against the site date
+    (`localDate`, WITA) in the query: revoked when revoked, whatever its
+    dates; otherwise _Terjadwal_ before `valid_from`, _Kedaluwarsa_ after
+    `valid_until`, _Segera habis_ when `valid_until` is at most
+    `INTEGRATION_ENDING_WINDOW_DAYS` (14) days away, the last day included,
+    and _Aktif_ otherwise. The list's badge reads the same constant, so the
+    filter and the badge never disagree.
+- **Adding a client has its own page**, `/integrations/new` (ADR-0015, as
+  amended 2026-12-12), for `integrations:manage` only. The list's **Tambah
+  Klien** passes the list's address as `returnTo`; the page holds the name,
+  the access (one checkbox per scope, listing its endpoints, none ticked at
+  the start), the addresses and the dates (the rules above). **Buat is enabled
+  from the start**: pressed with something missing, it marks the name, the
+  access group or the dates on their own fields and focuses the first. The
+  API's refusals land on their field too: `name_taken` and `invalid_name` on
+  the name, `invalid_ip` on the addresses, `invalid_date`, `invalid_range`
+  and `already_ended` on the dates; a 403, a 5xx or a network failure is a
+  toast and nothing typed is lost. After creating, the page swaps to the
+  **token panel**: the token (shown once), Salin (with the selection fallback
+  for plain http) and the `Authorization: Bearer` usage. The browser asks
+  before a refresh or a closed tab while the token is on screen (and while
+  the form holds unsaved input); **Sudah saya salin** returns to the list as
+  it was, and the token is dropped from the page and the client's mutation
+  cache. Cancel returns there too, asking first when the form is dirty. The
+  add dialog and the token dialog for a new client are gone; **Ganti token**
+  keeps its own dialog and its own token dialog.
+- **A client can be edited**, on its own page `/integrations/[id]/edit`
+  (ADR-0015; `integrations:manage` only, not-found for a `view` holder, an
+  unknown id or a revoked client). It replaces the former **Ubah masa
+  berlaku** dialog. The list's **Edit** row action (live clients only: a
+  revoked client has none) passes the list's address as `returnTo`; the page
+  is the add page's form, opened on the stored values, with the same field
+  errors, return and unsaved-changes guard, and the token kept: it is never
+  shown again and the page holds none. Saving returns to the list as it was.
+  - **API.** `GET /v1/integration-clients/:id` serves the record (never the
+    token or its hash) for the page's prefetch. `PATCH
+/v1/integration-clients/:id` takes any of `name`, `scopes`, `allowedIps`,
+    `validFrom`, `validUntil` (null = no end) and nothing else (any other body
+    field is dropped, never written); the page sends only the fields that
+    changed. Refused: 409 `already_revoked` (a revoked client stays dead),
+    409 `name_taken` (a live client holds the name, whatever its case),
+    422 `invalid_name`, 422 `invalid_ip`, no scope or an unknown one, and the
+    date refusals (`invalid_date`, `invalid_range`, `already_ended`) **only
+    when a date is sent** — so an expired client can be renamed without its
+    past end being held against it. A start sent alone must still fall before
+    the end the client keeps. An edit that changes nothing writes, stamps and
+    logs nothing.
+  - **Access applies at once.** The scopes and addresses are read from the row
+    on every integration request, so a widened or narrowed access, or a new
+    address list, acts from the service's next request; so do new dates.
+  - **Change log.** Every edit that changes something writes one
+    `[integration]` server log line: the client (name and id), the acting
+    account (name and id) and each changed field as `field: old → new` (the
+    names on a rename, old and new lists for scopes and addresses, the dates).
+    Values are written as JSON strings, so a name holding a line break cannot
+    forge a second line. Never the token or its prefix.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`
   (today only `employees:read`). A second service, or a second kind of read,
-  is a new client or a new scope — the same mechanism (owner: flexible for
-  services that come later).
+  is a new scope, given to an existing client or to a new one — the same
+  mechanism (owner: flexible for services that come later).
 - **Same network, optionally the same address.** A client may be limited to
   a list of IPs (empty = any). The address is read as the ops login reads it,
   so it relies on `TRUST_PROXY=true` behind the deploy's Caddy.

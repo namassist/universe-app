@@ -9,26 +9,36 @@ import type { ValidityInput } from "./integration-validity";
 
 /**
  * A token's dates — "Berlaku dari" / "Berlaku sampai" date pickers and a
- * "Tanpa batas" box — shared by the add, change-dates and rotate dialogs of
- * the Integrasi API menu. Both ends are inclusive site dates; the problem, if
- * any, is worked out by the caller (`validityProblem`) and shown here.
+ * "Tanpa batas" box — shared by the add and edit form and the rotate dialog
+ * of the Integrasi API menu. Both ends are inclusive site dates; the problem,
+ * if any, is worked out by the caller (`validityProblem`) and shown here.
  */
 function ValidityFields({
   idPrefix,
   value,
   problem,
+  fromProblem = null,
   onChange,
 }: {
   idPrefix: string;
   value: ValidityInput;
+  /** What is wrong with the end date, shown under it. */
   problem: string | null;
+  /** What is wrong with the start date, shown under it. */
+  fromProblem?: string | null;
   onChange: (next: ValidityInput) => void;
 }) {
   const { t } = useI18n();
   return (
     <div className="flex flex-col gap-2">
       <div className="grid grid-cols-2 gap-3">
-        <Field label={t.igvFrom} htmlFor={`${idPrefix}-from`} required>
+        <Field
+          label={t.igvFrom}
+          htmlFor={`${idPrefix}-from`}
+          required
+          error={fromProblem !== null}
+          errorMessage={fromProblem}
+        >
           <Input
             id={`${idPrefix}-from`}
             type="date"

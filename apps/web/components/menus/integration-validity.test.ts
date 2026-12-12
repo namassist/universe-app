@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
+import { INTEGRATION_ENDING_WINDOW_DAYS } from "@universe/contracts";
+
 import { id } from "@/lib/i18n/id";
 
 import {
@@ -17,6 +19,26 @@ const problemText = (...args: Parameters<typeof validityProblem>) => {
   const key = validityProblem(...args);
   return key ? id[key] : null;
 };
+
+describe("the warning window the badge shares with the API's Status filter", () => {
+  const endingIn = (days: number) =>
+    validityState(
+      "2026-10-01",
+      new Date(Date.parse(`${TODAY}T00:00:00Z`) + days * 86_400_000)
+        .toISOString()
+        .slice(0, 10),
+      TODAY
+    );
+
+  test("ending reaches exactly the window's last day, no further", () => {
+    expect(endingIn(INTEGRATION_ENDING_WINDOW_DAYS).kind).toBe("soon");
+    expect(endingIn(INTEGRATION_ENDING_WINDOW_DAYS + 1).kind).toBe("valid");
+  });
+
+  test("the window is the two weeks the owner named", () => {
+    expect(INTEGRATION_ENDING_WINDOW_DAYS).toBe(14);
+  });
+});
 
 describe("validityState", () => {
   test("a token with no end and a start already reached never expires", () => {
