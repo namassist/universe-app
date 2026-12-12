@@ -18,7 +18,7 @@ import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
 import { downloadCsv } from "@/lib/csv";
 import { useI18n } from "@/lib/i18n";
-import { rolesQueryOptions } from "@/lib/queries/roles";
+import { roleOptionsQueryOptions } from "@/lib/queries/roles";
 import {
   loadEmployeeSuggestions,
   usersKey,
@@ -77,7 +77,7 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
   const canW = mode === "manage";
 
   const users = useQuery(usersQueryOptions);
-  const roles = useQuery(rolesQueryOptions);
+  const roles = useQuery(roleOptionsQueryOptions);
 
   const [q, setQ] = React.useState("");
   const [statusF, setStatusF] = React.useState("all");
