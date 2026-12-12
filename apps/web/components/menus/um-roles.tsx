@@ -28,11 +28,13 @@ import {
   type RoleRow,
 } from "@/lib/queries/roles";
 import { roleFilterFields, scopeLabel } from "@/lib/roles-filters";
+import { addRoleHref, editRoleHref } from "@/lib/roles-form-rules";
 import {
   clampPage,
   isPastEnd,
   parseRoleState,
   resetView,
+  ROLE_LIST_PATH,
   serializeRoleState,
   toExportQuery,
   toFilters,
@@ -45,15 +47,8 @@ import {
   type RoleListState,
   type RolePageSize,
 } from "@/lib/roles-url-state";
-import {
-  emptyPerms,
-  pageSections,
-  permsFromApi,
-  permsToApi,
-  type MenuSlug,
-  type UmPerm,
-  type UmScope,
-} from "@/lib/um-data";
+import { pageSections } from "@/lib/um-data";
+import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -64,9 +59,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FormGrid } from "@/components/ui/field";
 import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -77,7 +70,6 @@ import {
   ToolbarTitle,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -107,6 +99,7 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const canW = mode === "manage";
+  const nav = useNavigation();
 
   const searchParams = useSearchParams();
   const state = React.useMemo(
@@ -215,47 +208,11 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
     },
   };
 
-  const [dlgOpen, setDlgOpen] = React.useState(false);
-  const [editing, setEditing] = React.useState<RoleRow | null>(null);
-  const [fName, setFName] = React.useState("");
-  const [fDesc, setFDesc] = React.useState("");
-  const [fScope, setFScope] = React.useState<UmScope>("self");
-  const [fPerms, setFPerms] =
-    React.useState<Record<MenuSlug, UmPerm>>(emptyPerms);
-  const [nameErr, setNameErr] = React.useState(false);
   const [delTarget, setDelTarget] = React.useState<RoleRow | null>(null);
   const [delError, setDelError] = React.useState<string | null>(null);
 
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: rolesKey });
-
-  const save = useMutation({
-    mutationFn: async (input: {
-      id: string | null;
-      name: string;
-      description: string;
-      scope: UmScope;
-      permissions: Partial<Record<MenuSlug, "view" | "manage">>;
-    }) => {
-      const { id, ...body } = input;
-      const result = id
-        ? await api.v1.roles({ id }).patch(body)
-        : await api.v1.roles.post(body);
-      if (result.error) throw result.error;
-      return result.data;
-    },
-    onSuccess: async (_d, input) => {
-      await invalidate();
-      pushToast(
-        "success",
-        input.id ? t.umToastRoleEdit : t.umToastRoleAdd,
-        input.name
-      );
-      setDlgOpen(false);
-    },
-    onError: (error) =>
-      pushToast("error", t.umRolesT, errorMessage(error, t.loginErr)),
-  });
 
   const del = useMutation({
     mutationFn: async (role: RoleRow) => {
@@ -273,7 +230,6 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
     onError: (error) => setDelError(errorMessage(error, t.loginErr)),
   });
 
-  const locked = !!editing?.locked;
   const sections = pageSections(t);
 
   const permStr = (r: RoleRow) => {
@@ -282,39 +238,6 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
     const v = vals.filter((p) => p === "view").length;
     return `${m} ${t.umPManage.toLowerCase()} · ${v} ${t.umPView.toLowerCase()}`;
   };
-
-  function openAdd() {
-    setEditing(null);
-    setFName("");
-    setFDesc("");
-    setFScope("self");
-    setFPerms(emptyPerms());
-    setNameErr(false);
-    setDlgOpen(true);
-  }
-  function openEdit(r: RoleRow) {
-    setEditing(r);
-    setFName(r.name);
-    setFDesc(r.description);
-    setFScope(r.scope);
-    setFPerms(permsFromApi(r.permissions));
-    setNameErr(false);
-    setDlgOpen(true);
-  }
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!fName.trim()) {
-      setNameErr(true);
-      return;
-    }
-    save.mutate({
-      id: editing?.id ?? null,
-      name: fName.trim(),
-      description: fDesc.trim(),
-      scope: fScope,
-      permissions: permsToApi(fPerms),
-    });
-  }
 
   async function exportSheet() {
     try {
@@ -341,6 +264,11 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
     }
   }
 
+  /** The list as it stands, for the pages that hand the admin back to it. */
+  const viewQs = serializeRoleState(state);
+  const here = viewQs ? `${ROLE_LIST_PATH}?${viewQs}` : ROLE_LIST_PATH;
+  const addHref = addRoleHref(here);
+
   function resetAll() {
     lastQ.current = "";
     setQInput("");
@@ -351,7 +279,10 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
     <div className="flex flex-col gap-6">
       <PageTitle title={t.umRolesT} sub={t.umRoleSub}>
         {canW ? (
-          <Button onClick={openAdd}>
+          <Button
+            pending={nav.isPending(addHref)}
+            onClick={() => nav.push(addHref)}
+          >
             <Plus />
             {t.umRoleAdd}
           </Button>
@@ -435,7 +366,8 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
                         <div className="flex gap-2">
                           <IconButton
                             aria-label={t.udbEditT}
-                            onClick={() => openEdit(r)}
+                            pending={nav.isPending(editRoleHref(r.id, here))}
+                            onClick={() => nav.push(editRoleHref(r.id, here))}
                           >
                             <Pencil />
                           </IconButton>
@@ -575,145 +507,6 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
         </Panel>
       </div>
 
-      {/* dialog tambah/edit role + matriks perms */}
-      <Dialog
-        open={dlgOpen}
-        onClose={() => setDlgOpen(false)}
-        className="w-[min(620px,100%)]"
-        labelledBy="umr-t"
-      >
-        <DialogIcon variant="info">
-          <Lock />
-        </DialogIcon>
-        <DialogTitle id="umr-t">
-          {editing ? `${t.umRoleEditT} — ${editing.name}` : t.umRoleAdd}
-        </DialogTitle>
-        <DialogBody>{t.umRoleDlgB}</DialogBody>
-        <form onSubmit={submit} noValidate>
-          <FormGrid className="mt-4">
-            <Field
-              label={t.umRoleName}
-              htmlFor="um-rname"
-              required
-              error={nameErr}
-              errorMessage={t.mdErrName}
-            >
-              <Input
-                id="um-rname"
-                placeholder={t.umRoleNamePh}
-                disabled={locked}
-                value={fName}
-                onChange={(e) => {
-                  setFName(e.target.value);
-                  if (e.target.value.trim()) setNameErr(false);
-                }}
-              />
-            </Field>
-            <Field label={t.umDesc} htmlFor="um-rdesc">
-              <Input
-                id="um-rdesc"
-                disabled={locked}
-                value={fDesc}
-                onChange={(e) => setFDesc(e.target.value)}
-              />
-            </Field>
-          </FormGrid>
-          <div className="mt-5">
-            <div className="mb-3 flex items-center gap-3">
-              <label className="flex-1 text-sm font-medium">{t.umScopeT}</label>
-              <Segmented role="group" aria-label={t.umScopeT}>
-                {(["all", "dept", "self"] as UmScope[]).map((s) => (
-                  <SegmentedButton
-                    key={s}
-                    type="button"
-                    active={fScope === s}
-                    disabled={locked}
-                    className="px-2.5 py-1 text-xs disabled:cursor-not-allowed"
-                    onClick={() => setFScope(s)}
-                  >
-                    {scopeLabel(t, s)}
-                  </SegmentedButton>
-                ))}
-              </Segmented>
-            </div>
-            <p className="mb-3 text-xs text-(--text-tertiary)">
-              {t.umRoleScopeNote}
-            </p>
-            <div className="mb-3 flex items-center justify-between">
-              <label className="text-sm font-medium">{t.umMatrixT}</label>
-              <span className="text-xs text-(--text-tertiary)">
-                {t.umMatrixHint}
-              </span>
-            </div>
-            <div className="flex max-h-80 flex-col gap-1 overflow-y-auto">
-              {sections.map((s) => (
-                <React.Fragment key={s.key}>
-                  {s.pages.length > 1 ? (
-                    <div className="mt-2 px-2.5 text-xs font-semibold tracking-wide text-(--text-tertiary) uppercase first:mt-0">
-                      {s.label}
-                    </div>
-                  ) : null}
-                  {s.pages.map(([m, label]) => (
-                    <div
-                      key={m}
-                      className={cn(
-                        "flex items-center gap-3 rounded-lg bg-(--fill-subtle) px-2.5 py-1.5",
-                        s.pages.length > 1 && "ml-2.5"
-                      )}
-                    >
-                      <span className="flex-1 text-sm font-medium">
-                        {label}
-                      </span>
-                      <Segmented role="group" aria-label={label}>
-                        {(
-                          [
-                            ["none", t.umPNone],
-                            ["view", t.umPView],
-                            ["manage", t.umPManage],
-                          ] as [UmPerm, string][]
-                        ).map(([p, plabel]) => (
-                          <SegmentedButton
-                            key={p}
-                            type="button"
-                            active={fPerms[m] === p}
-                            disabled={locked}
-                            className="px-2.5 py-1 text-xs disabled:cursor-not-allowed"
-                            onClick={() =>
-                              setFPerms((prev) => ({ ...prev, [m]: p }))
-                            }
-                          >
-                            {plabel}
-                          </SegmentedButton>
-                        ))}
-                      </Segmented>
-                    </div>
-                  ))}
-                </React.Fragment>
-              ))}
-            </div>
-            {locked ? (
-              <p className="mt-3 text-xs text-(--text-tertiary)">
-                {t.umLockedNote}
-              </p>
-            ) : null}
-          </div>
-          <DialogActions>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setDlgOpen(false)}
-            >
-              {t.btnCancel}
-            </Button>
-            {!locked ? (
-              <Button type="submit" disabled={save.isPending}>
-                {editing ? t.udbSaveEdit : t.umRoleSaveAdd}
-              </Button>
-            ) : null}
-          </DialogActions>
-        </form>
-      </Dialog>
-
       {/* dialog hapus role */}
       <Dialog
         open={delTarget !== null}
@@ -743,7 +536,7 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
               disabled={del.isPending}
               onClick={() => delTarget && del.mutate(delTarget)}
             >
-              {t.empDelDo}
+              {t.umRoleDelDo}
             </Button>
           ) : null}
         </DialogActions>

@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   roleListKey,
   roleMatrixQueryOptions,
+  roleQueryOptions,
   rolesKey,
   rolesQueryOptions,
 } from "@/lib/queries/roles";
@@ -38,5 +39,17 @@ describe("the role list's query keys", () => {
   test("the list and the matrix sit under the root a role write invalidates", () => {
     expect(roleListKey(toFilters(parseRoleState({})))[0]).toBe(rolesKey[0]);
     expect(roleMatrixQueryOptions().queryKey[0]).toBe(rolesKey[0]);
+  });
+});
+
+describe("the role form's query key", () => {
+  test("one role has one key, under the root a role write invalidates", () => {
+    expect(roleQueryOptions("a").queryKey).toEqual(
+      roleQueryOptions("a").queryKey
+    );
+    expect(roleQueryOptions("a").queryKey).not.toEqual(
+      roleQueryOptions("b").queryKey
+    );
+    expect(roleQueryOptions("a").queryKey[0]).toBe(rolesKey[0]);
   });
 });

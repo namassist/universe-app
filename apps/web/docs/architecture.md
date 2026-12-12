@@ -192,6 +192,18 @@ nowhere.
   follows the list's view. A role write invalidates `["roles"]`, so the list,
   the matrix and the selection list refresh together. Export is `fetchBlob` on
   `/v1/roles/export` with the list's search and filters.
+- The add and edit role pages (`roles/new`, `roles/[id]/edit`, with their own
+  `loading.tsx` skeleton) render `menus/role-form.tsx`. The edit route is an async
+  server component: `lib/role-form-prefetch.ts` prefetches the role
+  (`roleQueryOptions(id)`, key `["roles", "detail", id]`, no retry on 404/422) with
+  `serverApi()`; the add route prefetches nothing. The form's decisions (field
+  order name, description, Lingkup; the required name; `role_name_comma` and
+  `scope_unsatisfiable` onto their fields with the API's words, `role_exists` onto
+  the name; the request body; the add and edit hrefs; safe return through
+  `roleReturnTo`) are the pure `lib/roles-form-rules.ts`, with a `bun test` beside
+  it. The form opens only for `roles:manage` (`notFound()` otherwise, as for an
+  unknown id), a locked role renders read-only with Kembali, and a save
+  invalidates `["roles"]`.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
   with each endpoint's declared fields beside it (`employee-filters.ts`); the
@@ -250,8 +262,12 @@ returns only a list's own path with at most a query string.
 `lib/use-dirty-guard.ts` is the `beforeunload` guard as a hook. A form supplies
 only a declaration (its field order, API field names, 409 codes and, if it has
 any, 422 codes) and its own validation; `lib/employees-form-rules.ts` is the
-employee form's, `lib/units-form-rules.ts` the unit form's and
-`lib/integrations-form-rules.ts` the integration client form's.
+employee form's, `lib/units-form-rules.ts` the unit form's,
+`lib/integrations-form-rules.ts` the integration client form's and
+`lib/roles-form-rules.ts` the role form's (`role_name_comma` is one of its 422
+`refusals`; its 409 `scope_unsatisfiable` is the one coded refusal it maps itself
+onto Lingkup, in the API's words, because the core's 409 mapping says only
+"taken").
 
 ## Related docs
 
