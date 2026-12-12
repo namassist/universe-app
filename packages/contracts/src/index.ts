@@ -22,6 +22,7 @@ export * from "./report";
 export * from "./ops";
 export * from "./photo";
 export * from "./points";
+export * from "./role-filters";
 export * from "./roster";
 export * from "./session";
 export * from "./unit-filters";

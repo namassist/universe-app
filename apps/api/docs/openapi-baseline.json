@@ -36118,401 +36118,515 @@
     },
     "/v1/roles/": {
       "get": {
+        "description": "Search (`q`) matches the name and the description. Filters: `scope` (any of / none of `all`, `dept`, `self`) and `inUse` (`yes` held by an account as its default or an extra role, `no` held by none). Paged by `page` and `pageSize` (default 10, no unbounded mode); a page past the end answers no rows with the true total (ADR-0012, ADR-0013).",
         "operationId": "getV1Roles",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inUse",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "description": {
-                        "type": "string"
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "locked": {
-                        "type": "boolean"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "permissions": {
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
                         "properties": {
-                          "allocation-priority": {
-                            "default": "view",
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "locked": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "permissions": {
+                            "properties": {
+                              "allocation-priority": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "attendance": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "bus": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "dashboard": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "database-unit": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "departemen": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "display-attendance": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "display-fitwork": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "display-fleet": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "employees": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "fit-to-work": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "fleet-allocation": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "fleet-setting": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "integrations": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "jabatan": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "jenis-unit": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "kelas-unit": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "kode-simper": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "leaderboard": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "merk-unit": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "mesin-fingerprint": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "mesin-printer": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "mess": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "model-unit": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "monitoring-fingerprint": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "monitoring-tap": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "notifications": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "perusahaan": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "report": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "roles": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "roster-correction": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "roster-data": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "running-text": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "scan-id": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "setting": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "simper": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "sound": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "tiket": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "timeline": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "unit-status": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              },
+                              "users": {
+                                "default": "view",
+                                "enum": [
+                                  "view",
+                                  "manage"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "scope": {
+                            "default": "all",
                             "enum": [
-                              "view",
-                              "manage"
+                              "all",
+                              "dept",
+                              "self"
                             ],
                             "type": "string"
                           },
-                          "attendance": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
+                          "slug": {
                             "type": "string"
                           },
-                          "bus": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "dashboard": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "database-unit": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "departemen": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "display-attendance": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "display-fitwork": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "display-fleet": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "employees": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "fit-to-work": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "fleet-allocation": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "fleet-setting": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "integrations": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "jabatan": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "jenis-unit": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "kelas-unit": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "kode-simper": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "leaderboard": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "merk-unit": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "mesin-fingerprint": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "mesin-printer": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "mess": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "model-unit": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "monitoring-fingerprint": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "monitoring-tap": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "notifications": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "perusahaan": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "report": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "roles": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "roster-correction": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "roster-data": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "running-text": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "scan-id": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "setting": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "simper": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "sound": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "tiket": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "timeline": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "unit-status": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
-                          },
-                          "users": {
-                            "default": "view",
-                            "enum": [
-                              "view",
-                              "manage"
-                            ],
-                            "type": "string"
+                          "userCount": {
+                            "anyOf": [
+                              {
+                                "default": 0,
+                                "format": "integer",
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
                           }
                         },
+                        "required": [
+                          "id",
+                          "slug",
+                          "name",
+                          "description",
+                          "scope",
+                          "locked",
+                          "userCount",
+                          "permissions",
+                          "createdAt"
+                        ],
                         "type": "object"
                       },
-                      "scope": {
-                        "default": "all",
-                        "enum": [
-                          "all",
-                          "dept",
-                          "self"
-                        ],
-                        "type": "string"
-                      },
-                      "slug": {
-                        "type": "string"
-                      },
-                      "userCount": {
-                        "anyOf": [
-                          {
-                            "default": 0,
-                            "format": "integer",
-                            "type": "string"
-                          },
-                          {
-                            "type": "integer"
-                          }
-                        ]
-                      }
+                      "type": "array"
                     },
-                    "required": [
-                      "id",
-                      "slug",
-                      "name",
-                      "description",
-                      "scope",
-                      "locked",
-                      "userCount",
-                      "permissions",
-                      "createdAt"
-                    ],
-                    "type": "object"
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -36563,7 +36677,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "List roles with their permission matrix, latest change first",
+        "summary": "A page of the role list, latest change first",
         "tags": [
           "roles"
         ]
@@ -37184,6 +37298,60 @@
           }
         },
         "summary": "Create a role",
+        "tags": [
+          "roles"
+        ]
+      }
+    },
+    "/v1/roles/export": {
+      "get": {
+        "operationId": "getV1RolesExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inUse",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An .xlsx with the columns role, deskripsi, lingkup, then one column per menu holding none, view or manage"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Lacks view on roles"
+          }
+        },
+        "summary": "Export the roles the list shows for this search and these filters, as a spreadsheet",
         "tags": [
           "roles"
         ]
