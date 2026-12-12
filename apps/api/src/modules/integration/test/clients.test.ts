@@ -283,9 +283,19 @@ describe("validity dates", () => {
   test("a well-formed date that is no day of the calendar is refused", async () => {
     const response = await create(manager, { validUntil: "2027-02-31" });
     expect(response.status).toBe(422);
-    expect(((await response.json()) as { code: string }).code).toBe(
-      "invalid_date"
-    );
+    expect(await response.json()).toMatchObject({
+      code: "invalid_date",
+      field: "validUntil",
+    });
+  });
+
+  test("an invalid date names the start when the start is the one that is no day", async () => {
+    const response = await create(manager, { validFrom: "2027-02-31" });
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      code: "invalid_date",
+      field: "validFrom",
+    });
   });
 
   test("changing the dates keeps the token", async () => {

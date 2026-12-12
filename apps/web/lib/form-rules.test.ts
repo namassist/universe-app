@@ -177,3 +177,25 @@ describe.each(["/departments", "/positions"])("safeReturnPath %s", (path) => {
     expect(safeReturnPath(path, ["a", "b"])).toBe(path);
   });
 });
+
+describe("safeReturnPath with encoded or split input", () => {
+  test.each([
+    "/use%0Ars",
+    "/users%2F..%2F..",
+    "/users%2f..%2f..",
+    "/%75sers%0A?q=1",
+    "/\tusers",
+    "/users\t?q=1",
+    "/us ers",
+    " /users",
+    "/users ",
+    "/ users",
+    "//evil.com",
+    "//evil.com/users",
+    "/users-evil",
+    "/users%2Fchild",
+    "/users/%2e%2e/admin",
+  ])("falls back to the bare list for %j", (raw) => {
+    expect(safeReturnPath("/users", raw)).toBe("/users");
+  });
+});

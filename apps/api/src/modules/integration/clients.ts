@@ -57,6 +57,9 @@ const revoker = alias(schema.users, "integration_revoker");
 const LIVE_NAME_INDEX = "integration_clients_live_name_idx";
 
 const forbidden = { code: "forbidden", message: "Akses ditolak" };
+/** The most addresses one client may be limited to. */
+const MAX_IPS = 50;
+
 const notFound = { code: "not_found", message: "Klien tidak ditemukan" };
 const nameTaken = {
   code: "name_taken",
@@ -82,6 +85,14 @@ const ClientSchema = t.Object({
   validUntil: t.Nullable(t.String()),
   revokedAt: t.Nullable(t.String()),
   revokedByName: t.Nullable(t.String()),
+});
+
+/** A 422 of the date checks: `field` names the date an `invalid_date` is about. */
+const DateRefusalSchema = t.Object({
+  code: t.String(),
+  message: t.String(),
+  // A plain string: `UnionEnum` would fill in its first value when absent.
+  field: t.Optional(t.String()),
 });
 
 /** A site calendar date, as a date picker sends it. */
@@ -110,7 +121,12 @@ function rangeRefusal(
   endSent = true
 ) {
   if (!isRealDate(validFrom) || (validUntil && !isRealDate(validUntil)))
-    return { code: "invalid_date", message: "Tanggal tidak valid" };
+    return {
+      code: "invalid_date",
+      message: "Tanggal tidak valid",
+      // Which date is no day, so the form can mark the right one.
+      field: isRealDate(validFrom) ? "validUntil" : "validFrom",
+    };
   if (validUntil && validUntil < validFrom)
     return {
       code: "invalid_range",
@@ -272,9 +288,20 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((value) => b.includes(value));
 
 /**
+ * `JSON.stringify` for a log line: it escapes `\n` and `\r`, but leaves
+ * U+2028, U+2029 and U+0085 raw, and log viewers treat those as line breaks.
+ */
+const jsonForLog = (value: unknown) =>
+  JSON.stringify(value).replace(
+    /[\u0085\u2028\u2029]/g,
+    (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`
+  );
+
+/**
  * The one line an edit leaves in the server log. Values go through
- * `JSON.stringify`, so a name holding a line break cannot forge a second line.
- * The token and its prefix are not in anything this function is given.
+ * `jsonForLog`, so a name holding a line break of any kind cannot forge a
+ * second line. The token and its prefix are not in anything this function is
+ * given.
  */
 function changeLogLine(
   client: { id: string; name: string },
@@ -284,10 +311,10 @@ function changeLogLine(
   const what = changes
     .map(
       ({ field, from, to }) =>
-        `${field}: ${JSON.stringify(from)} → ${JSON.stringify(to)}`
+        `${field}: ${jsonForLog(from)} → ${jsonForLog(to)}`
     )
     .join("; ");
-  return `[integration] edited ${JSON.stringify(client.name)} (${client.id}) by ${JSON.stringify(actor.name)} (${actor.id}): ${what}`;
+  return `[integration] edited ${jsonForLog(client.name)} (${client.id}) by ${jsonForLog(actor.name)} (${actor.id}): ${what}`;
 }
 
 type EditBody = {
@@ -527,7 +554,9 @@ export const integrationClientRoutes = new Elysia({
       body: t.Object({
         name: t.String({ minLength: 1, maxLength: 100 }),
         scopes: t.Array(t.UnionEnum(INTEGRATION_SCOPES), { minItems: 1 }),
-        allowedIps: t.Optional(t.Array(t.String({ maxLength: 64 }))),
+        allowedIps: t.Optional(
+          t.Array(t.String({ maxLength: 64 }), { maxItems: MAX_IPS })
+        ),
         /** Absent: today. */
         validFrom: t.Optional(SiteDate),
         /** Absent or null: the token never expires. */
@@ -538,7 +567,7 @@ export const integrationClientRoutes = new Elysia({
         401: ErrorSchema,
         403: ErrorSchema,
         409: ErrorSchema,
-        422: ErrorSchema,
+        422: DateRefusalSchema,
       },
       detail: { summary: "Register a service and issue its token (once)" },
     }
@@ -603,7 +632,9 @@ export const integrationClientRoutes = new Elysia({
           scopes: t.Optional(
             t.Array(t.UnionEnum(INTEGRATION_SCOPES), { minItems: 1 })
           ),
-          allowedIps: t.Optional(t.Array(t.String({ maxLength: 64 }))),
+          allowedIps: t.Optional(
+            t.Array(t.String({ maxLength: 64 }), { maxItems: MAX_IPS })
+          ),
           validFrom: t.Optional(SiteDate),
           /** Null: the token never expires. */
           validUntil: t.Optional(t.Nullable(SiteDate)),
@@ -616,7 +647,7 @@ export const integrationClientRoutes = new Elysia({
         403: ErrorSchema,
         404: ErrorSchema,
         409: ErrorSchema,
-        422: ErrorSchema,
+        422: DateRefusalSchema,
       },
       detail: {
         summary: "Edit a client: name, access, addresses, dates (token kept)",
@@ -667,7 +698,7 @@ export const integrationClientRoutes = new Elysia({
         403: ErrorSchema,
         404: ErrorSchema,
         409: ErrorSchema,
-        422: ErrorSchema,
+        422: DateRefusalSchema,
       },
       detail: { summary: "Replace a client's token (shown once)" },
     }

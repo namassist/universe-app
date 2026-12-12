@@ -23129,6 +23129,7 @@
                       "maxLength": 64,
                       "type": "string"
                     },
+                    "maxItems": 50,
                     "type": "array"
                   },
                   "name": {
@@ -23179,6 +23180,7 @@
                       "maxLength": 64,
                       "type": "string"
                     },
+                    "maxItems": 50,
                     "type": "array"
                   },
                   "name": {
@@ -23229,6 +23231,7 @@
                       "maxLength": 64,
                       "type": "string"
                     },
+                    "maxItems": 50,
                     "type": "array"
                   },
                   "name": {
@@ -23451,6 +23454,9 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "type": "string"
+                    },
+                    "field": {
                       "type": "string"
                     },
                     "message": {
@@ -23686,6 +23692,7 @@
                       "maxLength": 64,
                       "type": "string"
                     },
+                    "maxItems": 50,
                     "type": "array"
                   },
                   "name": {
@@ -23733,6 +23740,7 @@
                       "maxLength": 64,
                       "type": "string"
                     },
+                    "maxItems": 50,
                     "type": "array"
                   },
                   "name": {
@@ -23780,6 +23788,7 @@
                       "maxLength": 64,
                       "type": "string"
                     },
+                    "maxItems": 50,
                     "type": "array"
                   },
                   "name": {
@@ -24016,6 +24025,9 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "type": "string"
+                    },
+                    "field": {
                       "type": "string"
                     },
                     "message": {
@@ -24548,6 +24560,9 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "type": "string"
+                    },
+                    "field": {
                       "type": "string"
                     },
                     "message": {

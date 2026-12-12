@@ -488,6 +488,33 @@ describe("refusals", () => {
     expect((await rowOf(created.id)).name).toBe(created.name);
   });
 
+  test("an address list is capped at 50 entries, on create and on edit", async () => {
+    const addresses = (n: number) =>
+      Array.from({ length: n }, (_, i) => `10.20.${Math.floor(i / 200)}.${i}`);
+    const created = await create({ allowedIps: addresses(50) });
+    expect((await rowOf(created.id)).allowedIps).toHaveLength(50);
+
+    const tooMany = await send(
+      "POST",
+      "/integration-clients",
+      { cookie: manager.cookie },
+      {
+        name: `${tag} ${uid()}`,
+        scopes: ["employees:read"],
+        allowedIps: addresses(51),
+      }
+    );
+    expect(tooMany.status).toBe(422);
+
+    expect(
+      (await patch(created.id, { allowedIps: addresses(51) })).status
+    ).toBe(422);
+    expect((await rowOf(created.id)).allowedIps).toHaveLength(50);
+    expect(
+      (await patch(created.id, { allowedIps: addresses(49) })).status
+    ).toBe(200);
+  });
+
   test("an address that is not one", async () => {
     const created = await create({ allowedIps: ["192.168.151.40"] });
     const response = await patch(created.id, {
@@ -795,5 +822,34 @@ describe("the change log", () => {
     expect(lines()).toHaveLength(1);
     expect(lines()[0]).not.toContain("\n");
     expect(lines()[0]).not.toContain("\r");
+  });
+
+  test("the Unicode line separators cannot split the line either", async () => {
+    const separators = "\u2028\u2029\u0085";
+    // Names with them go in the client and in the acting account.
+    const actor = await makeUser([{ menu: "integrations", mode: "manage" }]);
+    await db
+      .update(schema.users)
+      .set({ name: `${tag} act${separators}or` })
+      .where(eq(schema.users.id, actor.id));
+    const created = await create({ name: `${tag} a${separators}b` });
+    log.mockClear();
+
+    const response = await patch(
+      created.id,
+      { name: `${tag} c${separators}d`, allowedIps: ["192.168.151.40"] },
+      actor
+    );
+    expect(response.status).toBe(200);
+
+    expect(lines()).toHaveLength(1);
+    const line = lines()[0]!;
+    for (const separator of ["\n", "\r", "\u2028", "\u2029", "\u0085"])
+      expect(line).not.toContain(separator);
+    expect(line.startsWith("[integration] edited ")).toBe(true);
+    // Still readable: the separators are written out, not dropped.
+    expect(line).toContain("\\u2028");
+    expect(line).not.toContain(created.token);
+    expect(line).not.toContain(created.tokenPrefix);
   });
 });

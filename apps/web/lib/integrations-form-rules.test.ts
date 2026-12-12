@@ -155,6 +155,26 @@ describe("apiFieldErrors", () => {
     });
   });
 
+  test("invalid_date lands on the date the API names, the start when it names none", () => {
+    const withField = (field?: string) => ({
+      status: 422,
+      value: { code: "invalid_date", message: "Tanggal", field },
+    });
+    expect(apiFieldErrors(withField("validUntil")).fieldErrors).toEqual({
+      validUntil: { message: "Tanggal" },
+    });
+    expect(apiFieldErrors(withField("validFrom")).fieldErrors).toEqual({
+      validFrom: { message: "Tanggal" },
+    });
+    expect(apiFieldErrors(withField()).fieldErrors).toEqual({
+      validFrom: { message: "Tanggal" },
+    });
+    // A field the form does not have changes nothing.
+    expect(apiFieldErrors(withField("bogus")).fieldErrors).toEqual({
+      validFrom: { message: "Tanggal" },
+    });
+  });
+
   test("a 422 validation issue lands on the field it names", () => {
     const { fieldErrors, formError } = apiFieldErrors({
       status: 422,

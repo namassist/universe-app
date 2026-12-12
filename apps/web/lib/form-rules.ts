@@ -16,7 +16,8 @@ export type FormDeclaration<K extends string> = {
   conflicts: Record<string, K>;
   /**
    * 422 error codes of a route's own (not `validation_failed`) to the field
-   * they name; the field then shows the API's own words.
+   * they name; the field then shows the API's own words. A body that names its
+   * own `field` (an API body field the form has) overrides the mapped one.
    */
   refusals?: Record<string, K>;
 };
@@ -36,8 +37,8 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
  * - 422 `validation_failed`: each `issues[].field` the form renders lands on
  *   that field; any issue it does not render makes the form-level error.
  * - 409 with a code the form maps: that field is `"taken"`.
- * - 422 with a route's own code the form maps (`refusals`): that field, with
- *   the API's message.
+ * - 422 with a route's own code the form maps (`refusals`): that field (or the
+ *   one the body's `field` names), with the API's message.
  * - Anything else (403, 5xx, an unmapped 409, a request that never arrived):
  *   form-level.
  */
@@ -89,10 +90,18 @@ export function apiFieldErrorsFor<K extends string>(
   }
 
   if (e?.status === 422 && typeof value?.code === "string" && message) {
-    const field =
+    const mapped =
       form.refusals && Object.hasOwn(form.refusals, value.code)
         ? form.refusals[value.code]
         : undefined;
+    // A refusal may say which field it is about (`field`): that one wins when
+    // the form has it.
+    const named =
+      typeof value.field === "string" &&
+      Object.hasOwn(form.apiFields, value.field)
+        ? form.apiFields[value.field]
+        : undefined;
+    const field = mapped && (named ?? mapped);
     if (field)
       return {
         fieldErrors: { [field]: { message } } as never,
