@@ -735,6 +735,8 @@ export const en: Dict = {
   umToastRoleAdd: "Role added",
   umToastRoleEdit: "Role updated",
   umToastRoleDel: "Role deleted",
+  umRoleDelDo: "Delete role",
+  umRoleNameTaken: "This role name is already in use.",
   umRbacT: "Role effect on the UI",
   umRbacPageCol: "Page",
   umRbacNote:

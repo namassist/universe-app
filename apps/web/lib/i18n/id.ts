@@ -732,6 +732,8 @@ export const id = {
   umToastRoleAdd: "Role ditambahkan",
   umToastRoleEdit: "Role diperbarui",
   umToastRoleDel: "Role dihapus",
+  umRoleDelDo: "Hapus role",
+  umRoleNameTaken: "Nama role ini sudah dipakai.",
   umRbacT: "Efek role pada UI",
   umRbacPageCol: "Halaman",
   umRbacNote:
