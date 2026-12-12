@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
@@ -205,6 +205,13 @@ async function ensureSupportDevice(): Promise<void> {
     ])
     .onConflictDoNothing();
 }
+
+/**
+ * Mark a wall as changed by an admin: the key of the list order. Spelled out
+ * at each admin act rather than hung on the column as `$onUpdate`, because the
+ * heartbeat updates the same row and a TV's own activity must never move it.
+ */
+const stampedNow = () => ({ updatedAt: sql`now()` });
 
 async function fleetPicksOf(deviceIds: string[]) {
   const picks = new Map<string, string[]>();
@@ -477,12 +484,22 @@ export const devicesRoutes = new Elysia({
     "/",
     async ({ query, permissions }) => {
       await ensureSupportDevice();
+      /* Switched-off walls last, then the wall an admin changed most
+         recently, so the one just touched is where the admin looks. Built-in
+         walls are ordered by the same rule, not pinned. */
+      const ordered = db
+        .select()
+        .from(schema.devices)
+        .orderBy(
+          desc(schema.devices.active),
+          desc(schema.devices.updatedAt),
+          desc(schema.devices.createdAt),
+          asc(schema.devices.name),
+          asc(schema.devices.id)
+        );
       const rows = query.kind
-        ? await db
-            .select()
-            .from(schema.devices)
-            .where(eq(schema.devices.kind, query.kind))
-        : await db.select().from(schema.devices);
+        ? await ordered.where(eq(schema.devices.kind, query.kind))
+        : await ordered;
       // A caller sees the kinds its own display grants cover, and no others.
       const visible = rows.filter((r) => mayTouch(permissions, r.kind, "view"));
       const ids = visible.map((r) => r.id);
@@ -802,15 +819,14 @@ export const devicesRoutes = new Elysia({
           .from(schema.devices)
           .where(eq(schema.devices.id, params.id))
           .for("update");
-        // A request that changes only the picks touches no device column,
-        // and `set({})` is an error rather than a no-op.
-        const [updated] = Object.keys(patch).length
-          ? await tx
-              .update(schema.devices)
-              .set(patch)
-              .where(eq(schema.devices.id, params.id))
-              .returning()
-          : [current];
+        // Every admin edit stamps the wall, one that changes only its picks
+        // or nothing at all included — it is the act that counts, not the
+        // column.
+        const [updated] = await tx
+          .update(schema.devices)
+          .set({ ...patch, ...stampedNow() })
+          .where(eq(schema.devices.id, params.id))
+          .returning();
         if (!updated) return null;
         if (subject === "unit") {
           if (switched) await writeFleetPicks(tx, updated.id, []);
@@ -931,6 +947,11 @@ export const devicesRoutes = new Elysia({
       // The token lives only in Redis, so an unused link expires on its own and
       // a used one cannot be replayed.
       await redis.set(pairingKey(token), row.id, "EX", PAIRING_TTL_SECONDS);
+      // Issuing the link is an admin's act on the wall, so it moves up.
+      await db
+        .update(schema.devices)
+        .set(stampedNow())
+        .where(eq(schema.devices.id, row.id));
 
       const origin = new URL(request.url).origin;
       return {
@@ -1006,6 +1027,10 @@ export const devicesRoutes = new Elysia({
       if (denied) return status(denied.status, denied.body);
 
       await db.transaction(async (tx) => {
+        await tx
+          .update(schema.devices)
+          .set(stampedNow())
+          .where(eq(schema.devices.id, params.id));
         await tx
           .delete(schema.deviceRunTexts)
           .where(eq(schema.deviceRunTexts.deviceId, params.id));

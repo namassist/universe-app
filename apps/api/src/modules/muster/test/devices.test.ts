@@ -14,7 +14,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../../auth/service";
+import {
+  createSession,
+  DEVICE_COOKIE,
+  SESSION_COOKIE,
+} from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import {
   SPARE_DEVICE_ID,
@@ -23,10 +27,10 @@ import {
   SUPPORT_DEVICE_NAME,
 } from "@universe/contracts";
 import { redis } from "../../../libs/redis";
-import { devicesRoutes, effectiveRunTexts } from "../devices";
+import { devicesRoutes, displayRoutes, effectiveRunTexts } from "../devices";
 import { deviceUnitScope } from "../../allocation/actual";
 
-const app = new Elysia().use(devicesRoutes);
+const app = new Elysia().use(devicesRoutes).use(displayRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Display ${uid()}`;
 
@@ -1100,5 +1104,222 @@ describe("a wall pointed at units", () => {
 
   test("the picker needs the display-fleet menu", async () => {
     expect((await send("GET", "/devices/fleet-units")).status).toBe(401);
+  });
+});
+
+/*
+ * The list shows the wall an admin changed most recently first and the
+ * switched-off walls last (#160). Only an admin's act is a change: what a TV
+ * does on its own, and what happens to its picks in Fleet Setting, never
+ * reorders the list. Observed through the list's order alone.
+ */
+describe("which wall the list shows first", () => {
+  const mine: string[] = [];
+
+  /** This describe's own walls, in the order the list returns them. */
+  async function order() {
+    const res = await send("GET", "/devices?kind=fleet", admin.cookie);
+    expect(res.status).toBe(200);
+    const rows = (await res.json()) as { id: string }[];
+    return rows.map((r) => r.id).filter((id) => mine.includes(id));
+  }
+
+  async function make(body: Record<string, unknown> = {}) {
+    const id = newId();
+    mine.push(id);
+    const res = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: `${tag} urut`,
+      kind: "fleet",
+      ...body,
+    });
+    expect(res.status).toBe(201);
+    return id;
+  }
+
+  /** Walls placed straight in the table with the stamps they should carry. */
+  async function place(
+    values: { name: string; createdAt: Date; updatedAt: Date; id?: string },
+    active = true
+  ) {
+    const id = values.id ?? newId();
+    if (values.id) made.devices.push(id);
+    mine.push(id);
+    await db.insert(schema.devices).values({
+      id,
+      name: values.name,
+      kind: "fleet",
+      active,
+      createdAt: values.createdAt,
+      updatedAt: values.updatedAt,
+    });
+    return id;
+  }
+
+  const patch = (id: string, body: Record<string, unknown>) =>
+    send("PATCH", `/devices/${id}`, admin.cookie, body);
+
+  test("a wall just created comes first", async () => {
+    const a = await make();
+    const b = await make();
+    expect(await order()).toEqual([b, a]);
+  });
+
+  test("a wall just edited moves up, whatever the edit", async () => {
+    const a = await make();
+    const b = await make();
+    expect((await patch(a, { name: `${tag} diubah` })).status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([a, b]);
+    expect((await patch(b, { rotateSeconds: 44 })).status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("an edit of only the picks counts, and so does one that changes nothing", async () => {
+    const a = await make();
+    const b = await make();
+    expect((await patch(a, { fleetIds: [fixtureFleets[0]!] })).status).toBe(
+      200
+    );
+    expect((await order()).slice(0, 2)).toEqual([a, b]);
+    expect((await patch(b, {})).status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("an edit of only the running texts counts", async () => {
+    const a = await make();
+    const b = await make();
+    const res = await send("PUT", `/devices/${a}/run-texts`, admin.cookie, {
+      runTexts: [{ text: `${tag} teks`, color: "Oranye" }],
+    });
+    expect(res.status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([a, b]);
+  });
+
+  test("switched-off walls sit last, however recent", async () => {
+    const a = await make();
+    const b = await make();
+    expect((await patch(b, { active: false })).status).toBe(200);
+    const c = await make();
+    const inactiveFirst = await order();
+    expect(inactiveFirst.slice(-1)).toEqual([b]);
+    expect(inactiveFirst.indexOf(c)).toBeLessThan(inactiveFirst.indexOf(a));
+    // Switching it back on counts as a change: it returns at the very top.
+    expect((await patch(b, { active: true })).status).toBe(200);
+    expect((await order())[0]).toBe(b);
+  });
+
+  test("among the switched-off, the latest change comes first", async () => {
+    const a = await make({ active: false });
+    const b = await make({ active: false });
+    const off = async () => (await order()).filter((id) => [a, b].includes(id));
+    expect(await off()).toEqual([b, a]);
+    expect((await patch(a, { rotateSeconds: 33 })).status).toBe(200);
+    expect(await off()).toEqual([a, b]);
+  });
+
+  test("issuing a pairing link counts as a change", async () => {
+    const a = await make();
+    const b = await make();
+    const res = await send("POST", `/devices/${a}/pairing`, admin.cookie);
+    expect(res.status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([a, b]);
+  });
+
+  test("a wall's own heartbeat does not move it", async () => {
+    const a = await make();
+    const b = await make();
+    const session = await createSession("device", a, "cookie");
+    const read = await send(
+      "GET",
+      "/display/fleet",
+      `${DEVICE_COOKIE}=${session.id}`
+    );
+    expect(read.status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("a TV consuming its pairing link does not move its wall", async () => {
+    const a = await make();
+    const link = (await (
+      await send("POST", `/devices/${a}/pairing`, admin.cookie)
+    ).json()) as { url: string };
+    const b = await make();
+    const token = link.url.split("/").pop()!;
+    const used = await send("GET", `/devices/pair/${token}`);
+    expect(used.status).toBe(302);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("listing, which makes the built-in walls when missing, moves nothing", async () => {
+    const a = await make();
+    const built = [SUPPORT_DEVICE_ID, SPARE_DEVICE_ID];
+    const listed = async () =>
+      (
+        (await (
+          await send("GET", "/devices?kind=fleet", admin.cookie)
+        ).json()) as { id: string }[]
+      ).map((r) => r.id);
+    const before = await listed();
+    const after = await listed();
+    expect(after).toEqual(before);
+    // The wall made after them is above them, the built-ins unpinned.
+    for (const id of built)
+      expect(after.indexOf(a)).toBeLessThan(after.indexOf(id));
+  });
+
+  test("a formation gone in Fleet Setting does not move the wall that showed it", async () => {
+    /* The last of the suite's own formations; no later test reads it. */
+    const gone = fixtureFleets[4]!;
+    const a = await make({ fleetIds: [gone] });
+    const b = await make();
+    await db.delete(schema.fleets).where(eq(schema.fleets.id, gone));
+    const shown = (await (
+      await send("GET", "/devices?kind=fleet", admin.cookie)
+    ).json()) as { id: string; fleetIds: string[] }[];
+    expect(shown.find((r) => r.id === a)?.fleetIds).toEqual([]);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("equal updates fall back to the latest creation, then name, then id", async () => {
+    const at = new Date("2001-01-01T00:00:00Z");
+    const later = new Date("2001-01-02T00:00:00Z");
+    const old = await place({ name: "AAA", createdAt: at, updatedAt: at });
+    const young = await place({ name: "ZZZ", createdAt: later, updatedAt: at });
+    const beta = await place({ name: "BBB", createdAt: at, updatedAt: at });
+    const dupA = await place({
+      id: `ZZD0${uid().toUpperCase()}`,
+      name: "BBB",
+      createdAt: at,
+      updatedAt: at,
+    });
+    const dupB = await place({
+      id: `ZZD1${uid().toUpperCase()}`,
+      name: "BBB",
+      createdAt: at,
+      updatedAt: at,
+    });
+    const idsBBB = [beta, dupA, dupB].sort();
+    expect(
+      (await order()).filter((id) => [old, young, ...idsBBB].includes(id))
+    ).toEqual([young, old, ...idsBBB]);
+  });
+
+  test("a later update beats a later creation", async () => {
+    const early = new Date("2002-01-01T00:00:00Z");
+    const mid = new Date("2002-01-02T00:00:00Z");
+    const late = new Date("2002-01-03T00:00:00Z");
+    const edited = await place({
+      name: "X",
+      createdAt: early,
+      updatedAt: late,
+    });
+    const created = await place({ name: "X", createdAt: mid, updatedAt: mid });
+    const off = await place(
+      { name: "X", createdAt: late, updatedAt: late },
+      false
+    );
+    expect(
+      (await order()).filter((id) => [edited, created, off].includes(id))
+    ).toEqual([edited, created, off]);
   });
 });
