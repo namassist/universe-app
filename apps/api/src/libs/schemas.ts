@@ -352,7 +352,7 @@ export const PermissionsSchema = t.Partial(
  */
 export const PermissionsInputSchema = t.Record(t.String(), AccessModeSchema);
 
-/** One role an account holds. */
+/** One role an account holds; also an entry of the role selection list. */
 export const RoleOptionSchema = t.Object({
   id: t.String(),
   name: t.String(),
