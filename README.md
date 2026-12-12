@@ -292,6 +292,18 @@ account. It is off until `OPS_PASSWORD_HASH` is set (`bun run --cwd apps/api
 ops:hash` prints one); see `docs/prd.md` → _Operations Center_ and
 `docs/deploy.md`.
 
+## Mobile app
+
+The phone app is a separate repository, `universe-mobile`, and calls this API
+as a client. It keeps no list of the routes it calls: each is hard-coded in one
+`*Api.kt` file per area under `shared/src/commonMain/kotlin/com/example/universe/core/network/api/`,
+with the response shapes beside them in `network/dto/`. Its `docs/openapi.json`
+is a snapshot of this whole API, not the subset it uses. To learn whether a
+route is in use, search those `api/` files for its path.
+
+A change to the shape of a route the phone calls is a contract change: say so
+in the PR, because the phone breaks until its own repository follows.
+
 ## AI coding workflow
 
 Agent work follows [mattpocock/skills](https://github.com/mattpocock/skills),

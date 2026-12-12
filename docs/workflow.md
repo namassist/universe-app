@@ -60,6 +60,8 @@ These override the skills' generic defaults.
    in the same change.
 7. **Commit** small, conventional messages scoped by area, as in the history:
    `feat(reports): …`, `fix(api): …`, `docs(web): …`.
+   No `Co-Authored-By` or `Claude-Session` trailer, whatever the agent harness
+   suggests: `.husky/commit-msg` refuses the commit.
 8. **Open the PR as the review surface.** Work merges into `development`
    through a PR. The branch is pushed and the PR opened as a draft as soon as
    it carries a commit, so CI runs on it; once `/code-review` is answered it is
@@ -70,3 +72,16 @@ These override the skills' generic defaults.
    (`main`), so after the PR merges into `development` each ticket is closed by
    hand with a comment naming the PR, which also clears the "blocked" marker on
    its dependents. The parent spec is closed last, after its last PR merges.
+
+## Parallel tickets in `/implement-spec`
+
+- **Reset onto the remote integration branch.** The local ref of a branch that
+  is checked out in one worktree cannot be updated from another, so it lags.
+  An implementer starts from `origin/<integration branch>` (after
+  `git fetch`), not the local name.
+- **Docs go under a heading of the ticket's own.** Tickets of one spec write
+  their `docs/prd.md` and `apps/web/docs/architecture.md` additions under a
+  new heading that names the ticket (`## #142 Account list`), so parallel
+  merges add sections side by side instead of editing the same lines.
+- **Migrations:** two tickets that each add one clash on the number; the fix
+  is in `apps/api/AGENTS.md`.
