@@ -171,6 +171,18 @@ nowhere.
   name and access, the dates' problems onto their fields, API codes to fields,
   the request body, safe return) are the pure `lib/integrations-form-rules.ts`,
   with a `bun test` beside it.
+- The edit integration client page (`integrations/[id]/edit`) is the same form
+  (`IntegrationForm` with an `id`), replacing the Ubah masa berlaku dialog.
+  Its route prefetches the client (`prefetchIntegrationClient`, key
+  `["integration-clients", "one", id]`, `retry: false`) and has its own
+  `loading.tsx`; an unknown id or a revoked client shows the not-found state.
+  The record seeds the form's state in a `useState` initializer of a child
+  component (a refetch never overwrites typing). `editBody` sends only the
+  changed fields and `validateFields` takes the opening values, so an
+  untouched past end is not flagged. A save puts the answer into the one-client
+  cache, invalidates the `["integration-clients"]` prefix, takes the guard off,
+  toasts and returns by safe return. The list's Edit action (live clients) goes
+  through `editIntegrationHref`.
 - The role list (`menus/um-roles.tsx`) is the same shape: its URL state is
   `lib/roles-url-state.ts` (the shared list state with `ROLE_FILTER_SPEC`), its
   filter fields `lib/roles-filters.ts`, and `app/(app)/roles/page.tsx` prefetches

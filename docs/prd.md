@@ -3505,19 +3505,19 @@ is its own business; Universe provides the read.
   "ask for an extension" from "not our token". An end before the start, or
   already past, is refused 422. The list shows the range and warns two weeks
   ahead (_Habis N hari lagi_, _Hari terakhir_), _Mulai N hari lagi_ before
-  the start, _Kedaluwarsa_ after. **Ubah masa berlaku** changes the dates and
-  keeps the token (bringing an expired one back); **Ganti token** issues a
-  new token for the same client with new dates — shown once, `no-store` — and
-  the old one stops on the next request, with name, scopes and addresses
-  kept.
+  the start, _Kedaluwarsa_ after. **Ganti token** issues a new token for the
+  same client with new dates — shown once, `no-store` — and the old one stops
+  on the next request, with name, scopes and addresses kept. Changing the
+  dates alone, and keeping the token, is an edit (below); new dates bring an
+  expired token back.
 - **The client list** follows the list standards (ADR-0012, ADR-0013): paged
   by the server (`GET /v1/integration-clients` answers `{ rows, total, page,
 pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
   and page in the URL, its first page in the HTML, footer "x–y of N".
   - **Order:** revoked last, then most recently updated, most recently
     created, name, id. A client carries an updated timestamp, backfilled from
-    its creation and stamped by create, **Ubah masa berlaku**, token rotation
-    and revoke (edit joins them when clients become editable). A service's
+    its creation and stamped by create, edit, token rotation
+    edit and revoke. A service's
     own reads (`last_used_at`) never stamp it, so the list is not reshuffled
     by traffic.
   - **Search** matches the client's name.
@@ -3548,12 +3548,42 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
   cache. Cancel returns there too, asking first when the form is dirty. The
   add dialog and the token dialog for a new client are gone; **Ganti token**
   keeps its own dialog and its own token dialog.
+- **A client can be edited**, on its own page `/integrations/[id]/edit`
+  (ADR-0015; `integrations:manage` only, not-found for a `view` holder, an
+  unknown id or a revoked client). It replaces the former **Ubah masa
+  berlaku** dialog. The list's **Edit** row action (live clients only: a
+  revoked client has none) passes the list's address as `returnTo`; the page
+  is the add page's form, opened on the stored values, with the same field
+  errors, return and unsaved-changes guard, and the token kept: it is never
+  shown again and the page holds none. Saving returns to the list as it was.
+  - **API.** `GET /v1/integration-clients/:id` serves the record (never the
+    token or its hash) for the page's prefetch. `PATCH
+/v1/integration-clients/:id` takes any of `name`, `scopes`, `allowedIps`,
+    `validFrom`, `validUntil` (null = no end) and nothing else (any other body
+    field is dropped, never written); the page sends only the fields that
+    changed. Refused: 409 `already_revoked` (a revoked client stays dead),
+    409 `name_taken` (a live client holds the name, whatever its case),
+    422 `invalid_name`, 422 `invalid_ip`, no scope or an unknown one, and the
+    date refusals (`invalid_date`, `invalid_range`, `already_ended`) **only
+    when a date is sent** — so an expired client can be renamed without its
+    past end being held against it. A start sent alone must still fall before
+    the end the client keeps. An edit that changes nothing writes, stamps and
+    logs nothing.
+  - **Access applies at once.** The scopes and addresses are read from the row
+    on every integration request, so a widened or narrowed access, or a new
+    address list, acts from the service's next request; so do new dates.
+  - **Change log.** Every edit that changes something writes one
+    `[integration]` server log line: the client (name and id), the acting
+    account (name and id) and each changed field as `field: old → new` (the
+    names on a rename, old and new lists for scopes and addresses, the dates).
+    Values are written as JSON strings, so a name holding a line break cannot
+    forge a second line. Never the token or its prefix.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`
   (today only `employees:read`). A second service, or a second kind of read,
-  is a new client or a new scope — the same mechanism (owner: flexible for
-  services that come later).
+  is a new scope, given to an existing client or to a new one — the same
+  mechanism (owner: flexible for services that come later).
 - **Same network, optionally the same address.** A client may be limited to
   a list of IPs (empty = any). The address is read as the ops login reads it,
   so it relies on `TRUST_PROXY=true` behind the deploy's Caddy.
