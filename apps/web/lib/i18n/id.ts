@@ -671,6 +671,8 @@ export const id = {
   dspDlgB:
     "Perubahan diterapkan ke TV dalam ±60 detik lewat polling berikutnya.",
   dspSumB: "display",
+  dspLoadFail: "Gagal memuat display",
+  dspEmptyB: "Belum ada display terdaftar.",
   dspDelT: "Hapus display",
   dspDelB:
     "Display dihapus dari daftar. TV-nya menampilkan layar kosong sampai didaftarkan ulang.",

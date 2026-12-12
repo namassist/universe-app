@@ -675,6 +675,8 @@ export const en: Dict = {
     "At least one fleet is required. Create the formation in Fleet Setting first.",
   dspDlgB: "Changes reach the TV within ±60 seconds via the next poll.",
   dspSumB: "displays",
+  dspLoadFail: "Could not load displays",
+  dspEmptyB: "No displays registered yet.",
   dspDelT: "Delete display",
   dspDelB:
     "The display is removed. Its TV shows a blank screen until it is registered again.",

@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Check,
   ChevronDown,
@@ -12,16 +18,20 @@ import {
   Monitor,
   Pencil,
   Plus,
+  Search,
   Trash2,
 } from "lucide-react";
 
 import {
   BUILT_IN_FLEET_DEVICE_IDS,
   COLOR_VAL,
-  DEVICE_ID_PREFIX,
   DISPLAY_ROUTE_OF_KIND,
+  draftRaw,
+  filterValueText,
   FLEETS_PER_PAGE,
   isMonitorLayout,
+  PAGE_SIZES,
+  parseFilter,
   RUNTEXT_COLORS,
   SLIDE_COLS,
   SLIDE_ROWS_OF,
@@ -29,23 +39,32 @@ import {
   type DeviceKind,
   type DisplayLayout,
   type DisplaySubject,
+  type PageSize,
   type RunTextColor,
   type SlideGrid,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
+import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { fmt, useI18n, type Dict } from "@/lib/i18n";
 import { openDisplay } from "@/lib/open-display";
 import {
-  devicesKey,
-  devicesQueryOptions,
   fleetUnitOptionsQueryOptions,
+  nextWallIdQueryOptions,
+  wallsKey,
+  wallsQueryOptions,
   type DeviceRow,
 } from "@/lib/queries/devices";
 import { fleetsQueryOptions } from "@/lib/queries/fleets";
 import { deviceRunTextsKey } from "@/lib/queries/run-texts";
 import { cn } from "@/lib/utils";
+import { wallFilterFields } from "@/lib/walls-filters";
+import {
+  wallListState as list,
+  wallsQuery,
+  type WallListState,
+} from "@/lib/walls-url-state";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
@@ -57,19 +76,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
+import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
 import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { Pagination } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
+import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
   Table,
@@ -93,6 +106,8 @@ const DEFAULT_ROTATE = 30;
 /** The API's own bounds — kept here so the field refuses before the request. */
 const MIN_ROTATE = 3;
 const MAX_ROTATE = 600;
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
 
 /**
  * The display device registry, backed by `/v1/devices`.
@@ -127,8 +142,82 @@ export function DisplayAdminMenu({
   const queryClient = useQueryClient();
   const canW = mode === "manage";
 
-  const devicesQ = useQuery(devicesQueryOptions(kind));
-  const devices = React.useMemo(() => devicesQ.data ?? [], [devicesQ.data]);
+  /* The URL is the one source of truth for what the screen shows. It is read
+     through the same parser the route's prefetch uses, so both build the same
+     query key (ADR-0012). */
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { page, pageSize } = state;
+
+  /* Written with the native `history.replaceState`, which Next syncs into
+     `useSearchParams` without a server round trip; `router.replace` would
+     re-run the route's prefetch on every change. `replace`, not `push`: Back
+     leaves the screen, and coming back lands on the URL that holds the view. */
+  const update = React.useCallback((next: WallListState) => {
+    const qs = list.serialize(next);
+    // `null`, not `window.history.state`: Next's patched `replaceState` skips
+    // the sync into `useSearchParams` for a state carrying its own marker.
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  /* The search box keeps what is typed; only the debounced value reaches the
+     URL. `lastQ` tells our own write apart from Back or a link changing `q`. */
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  /* The previous page stays on screen while the next loads. The 30-second
+     refetch (in the query options) keeps Online/Offline true. */
+  const devicesQ = useQuery({
+    ...wallsQueryOptions(wallsQuery(kind, state)),
+    placeholderData: keepPreviousData,
+  });
+  const devices = React.useMemo(
+    () => devicesQ.data?.rows ?? [],
+    [devicesQ.data]
+  );
+  const total = devicesQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  /* A page past the end (a stale link, or a change that emptied the last
+     page) lands on the new last page; until it does, the skeleton stands in
+     for the empty state. */
+  const pastEnd =
+    !!devicesQ.data &&
+    !devicesQ.isPlaceholderData &&
+    list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  /* The next page is fetched ahead of the click that asks for it. */
+  React.useEffect(() => {
+    if (devicesQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      wallsQueryOptions(wallsQuery(kind, list.withPage(state, page + 1)))
+    );
+  }, [queryClient, kind, state, page, pageCount, devicesQ.isPlaceholderData]);
 
   /* The real formations, from Fleet Settings. Only a fleet wall has anything
      to point at, so the other three kinds never ask. */
@@ -152,22 +241,8 @@ export function DisplayAdminMenu({
     [unitOptionsQ.data]
   );
 
-  const [q, setQ] = React.useState("");
-  const [statusF, setStatusF] = React.useState("");
-
   const invalidate = () =>
-    queryClient.invalidateQueries({ queryKey: devicesKey(kind) });
-
-  const filtered = devices.filter((d) => {
-    const needle = q.trim().toLowerCase();
-    const okQ =
-      !needle ||
-      d.name.toLowerCase().includes(needle) ||
-      d.id.toLowerCase().includes(needle);
-    const okS = statusF === "" || d.active === (statusF === "1");
-    return okQ && okS;
-  });
-  const pg = usePagination(filtered, "5");
+    queryClient.invalidateQueries({ queryKey: wallsKey(kind) });
 
   /* ------------------------------------------------------------ mutations */
 
@@ -397,18 +472,9 @@ export function DisplayAdminMenu({
   const removeRT = (i: number) =>
     setFRuntexts((p) => p.filter((_, j) => j !== i));
 
-  const nextId = () => {
-    const prefix = DEVICE_ID_PREFIX[kind];
-    const taken = devices
-      .map((d) => Number(d.id.replace(prefix, "")))
-      .filter((n) => Number.isFinite(n));
-    const next = (taken.length ? Math.max(...taken) : 0) + 1;
-    return `${prefix}${String(next).padStart(2, "0")}`;
-  };
-
-  function openAdd() {
+  async function openAdd() {
     setEditing(null);
-    setFId(nextId());
+    setFId("");
     setFName("");
     setFSel([]);
     setFSubject("fleet");
@@ -424,6 +490,16 @@ export function DisplayAdminMenu({
     setFActive(true);
     setNameErr(false);
     setDlgOpen(true);
+    /* The suggestion comes from the server, which sees every wall of the kind
+       where this page holds one page of them. It never overwrites an ID the
+       admin has already started typing, and a failure leaves the field for
+       them to fill. */
+    try {
+      const { id } = await queryClient.fetchQuery(nextWallIdQueryOptions(kind));
+      setFId((typed) => (typed === "" ? id : typed));
+    } catch {
+      // The ID is typed by hand, as it always can be.
+    }
   }
   async function openEdit(d: DeviceRow) {
     setEditing(d);
@@ -542,6 +618,49 @@ export function DisplayAdminMenu({
     fitwork: t.dspSubFitwork,
     fingerprint: t.dspSubFinger,
   }[kind];
+  const filterFields = React.useMemo(() => wallFilterFields(t), [t]);
+  const filterItems = filterFields.flatMap((field): FilterItem[] => {
+    const f = state.filters[field.key];
+    return f
+      ? [
+          {
+            key: field.key,
+            operator: f.operator,
+            value: filterValueText(f),
+            text: pillText(field, f, Infinity),
+            parts: pillParts(field, f),
+          },
+        ]
+      : [];
+  });
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+  const narrowed = state.q !== "" || filterItems.length > 0;
+
+  function resetAll() {
+    lastQ.current = "";
+    setQInput("");
+    update(list.resetView(state));
+  }
+
   const addButton = canW ? (
     <Button onClick={openAdd}>
       <Plus />
@@ -556,32 +675,40 @@ export function DisplayAdminMenu({
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.dspListTitle}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            const next =
+              field &&
+              parseFilter(field.type, draftRaw(draft.operator, draft.value));
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-60"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.dspSearchPh}
               aria-label={t.dspSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-            <Select
-              wrapperClassName="w-[160px]"
-              aria-label={t.thStatus}
-              value={statusF}
-              onChange={(e) => setStatusF(e.target.value)}
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="1">{t.stAktif}</option>
-              <option value="0">{t.stNonaktif}</option>
-            </Select>
-          </ToolbarGroup>
-        </Toolbar>
+          }
+        />
 
-        {devicesQ.isPending ? (
+        {devicesQ.isPending || pastEnd ? (
           <TableSkeleton rows={5} />
-        ) : (
+        ) : devices.length ? (
           <Table>
             <TableHeader>
               <tr>
@@ -595,7 +722,7 @@ export function DisplayAdminMenu({
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((d) => (
+              {devices.map((d) => (
                 <TableRow key={d.id}>
                   <TableCell>
                     <NameCell name={d.name} sub={d.id} />
@@ -725,20 +852,43 @@ export function DisplayAdminMenu({
               ))}
             </TableBody>
           </Table>
+        ) : (
+          <StateBox
+            icon={<Search className="text-(--color-primary-bright)" />}
+            title={devicesQ.isError ? t.dspLoadFail : t.noResTitle}
+            body={
+              devicesQ.isError
+                ? errorMessage(devicesQ.error, t.loginErr)
+                : narrowed
+                  ? t.mdEmptyB
+                  : t.dspEmptyB
+            }
+          >
+            {narrowed && !devicesQ.isError ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={resetAll}
+              >
+                {t.empResetF}
+              </Button>
+            ) : null}
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.dspSumB}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.dspSumB}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["5", "10", "25"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(list.withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>
