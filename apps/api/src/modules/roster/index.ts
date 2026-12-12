@@ -182,7 +182,10 @@ const documentNotFound = {
 /* ------------------------------------------------------------------- grid */
 
 const MAX_PAGE_SIZE = 200;
-const DEFAULT_PAGE_SIZE = 25;
+// The roster grid's own page size, not the contracts' `DEFAULT_PAGE_SIZE` (10,
+// ADR-0012): the grid pages days, offers 10/25/50 and opens on 25
+// (`roster-detail.tsx`), so it keeps its own default.
+const GRID_DEFAULT_PAGE_SIZE = 25;
 
 export const rosterRoutes = new Elysia({
   prefix: "/roster",
@@ -481,7 +484,7 @@ export const rosterRoutes = new Elysia({
       const page = Math.max(1, query.page ?? 1);
       const pageSize = Math.min(
         MAX_PAGE_SIZE,
-        Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE)
+        Math.max(1, query.pageSize ?? GRID_DEFAULT_PAGE_SIZE)
       );
       const needle = query.q?.trim();
 
