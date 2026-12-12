@@ -4757,12 +4757,13 @@
     },
     "/v1/devices/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode. `kind` is required and the caller must hold the grant on that kind's menu (403 otherwise). A page past the end answers no rows and the true total. `q` searches the name and the ID; filters are `operator.value` (ADR-0013): `status` (active, inactive), `connection` (online, offline: the row's own `online` flag, one three-minute window), `sound` (yes, no) and, on `kind=fleet` only, `subject` (fleet, unit), `layout` (slideshow, monitor-2, monitor-4) and `cardLayout` (overlay, identity); fleet-only filters sent for another kind are ignored. Order: switched-off last, then most recently changed by an admin, created, name, id.",
         "operationId": "getV1Devices",
         "parameters": [
           {
             "in": "query",
             "name": "kind",
-            "required": false,
+            "required": true,
             "schema": {
               "enum": [
                 "att",
@@ -4772,6 +4773,102 @@
               ],
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "connection",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sound",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cardLayout",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
+            }
           }
         ],
         "responses": {
@@ -4779,132 +4876,179 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "active": {
-                        "type": "boolean"
-                      },
-                      "cardLayout": {
-                        "enum": [
-                          "overlay",
-                          "identity"
-                        ],
-                        "type": "string"
-                      },
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "fleetIds": {
-                        "items": {
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
                           "type": "string"
                         },
-                        "type": "array"
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "kind": {
-                        "default": "att",
-                        "enum": [
-                          "att",
-                          "fleet",
-                          "fitwork",
-                          "fingerprint"
-                        ],
-                        "type": "string"
-                      },
-                      "lastSeenAt": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "lastSeenLabel": {
-                        "type": "string"
-                      },
-                      "layout": {
-                        "enum": [
-                          "slideshow",
-                          "monitor-2",
-                          "monitor-4"
-                        ],
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "online": {
-                        "type": "boolean"
-                      },
-                      "rotateSeconds": {
-                        "anyOf": [
-                          {
-                            "default": 0,
-                            "format": "integer",
-                            "type": "string"
-                          },
-                          {
-                            "type": "integer"
-                          }
-                        ]
-                      },
-                      "slideGrid": {
-                        "enum": [
-                          "6x2",
-                          "6x3"
-                        ],
-                        "type": "string"
-                      },
-                      "sound": {
-                        "type": "boolean"
-                      },
-                      "subject": {
-                        "enum": [
-                          "fleet",
-                          "unit"
-                        ],
-                        "type": "string"
-                      },
-                      "unitCodes": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      "unitIds": {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      }
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     },
-                    "required": [
-                      "id",
-                      "name",
-                      "kind",
-                      "active",
-                      "rotateSeconds",
-                      "layout",
-                      "cardLayout",
-                      "slideGrid",
-                      "sound",
-                      "fleetIds",
-                      "subject",
-                      "unitIds",
-                      "unitCodes",
-                      "online",
-                      "lastSeenAt",
-                      "lastSeenLabel",
-                      "createdAt"
-                    ],
-                    "type": "object"
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "cardLayout": {
+                            "enum": [
+                              "overlay",
+                              "identity"
+                            ],
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "fleetIds": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "default": "att",
+                            "enum": [
+                              "att",
+                              "fleet",
+                              "fitwork",
+                              "fingerprint"
+                            ],
+                            "type": "string"
+                          },
+                          "lastSeenAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "lastSeenLabel": {
+                            "type": "string"
+                          },
+                          "layout": {
+                            "enum": [
+                              "slideshow",
+                              "monitor-2",
+                              "monitor-4"
+                            ],
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "online": {
+                            "type": "boolean"
+                          },
+                          "rotateSeconds": {
+                            "anyOf": [
+                              {
+                                "default": 0,
+                                "format": "integer",
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "slideGrid": {
+                            "enum": [
+                              "6x2",
+                              "6x3"
+                            ],
+                            "type": "string"
+                          },
+                          "sound": {
+                            "type": "boolean"
+                          },
+                          "subject": {
+                            "enum": [
+                              "fleet",
+                              "unit"
+                            ],
+                            "type": "string"
+                          },
+                          "unitCodes": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "unitIds": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "kind",
+                          "active",
+                          "rotateSeconds",
+                          "layout",
+                          "cardLayout",
+                          "slideGrid",
+                          "sound",
+                          "fleetIds",
+                          "subject",
+                          "unitIds",
+                          "unitCodes",
+                          "online",
+                          "lastSeenAt",
+                          "lastSeenLabel",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -4955,7 +5099,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "List display devices with their online state",
+        "summary": "A page of display walls of one kind with their online state",
         "tags": [
           "devices"
         ]
@@ -5025,6 +5169,31 @@
                     ],
                     "maximum": 600,
                     "minimum": 3
+                  },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "slideGrid": {
                     "enum": [
@@ -5121,6 +5290,31 @@
                     "maximum": 600,
                     "minimum": 3
                   },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
                   "slideGrid": {
                     "enum": [
                       "6x2",
@@ -5215,6 +5409,31 @@
                     ],
                     "maximum": 600,
                     "minimum": 3
+                  },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "slideGrid": {
                     "enum": [
@@ -5459,6 +5678,24 @@
                     "code": {
                       "type": "string"
                     },
+                    "issues": {
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
                       "type": "string"
                     }
@@ -5474,7 +5711,7 @@
             "description": "Response for status 422"
           }
         },
-        "summary": "Register a display device",
+        "summary": "Register a display device, with its running texts",
         "tags": [
           "devices"
         ]
@@ -5592,6 +5829,96 @@
           }
         },
         "summary": "Units a per-unit fleet wall may show",
+        "tags": [
+          "devices"
+        ]
+      }
+    },
+    "/v1/devices/next-id": {
+      "get": {
+        "description": "The kind's prefix plus the highest number in use plus one, two digits at least. A suggestion: the create refuses an ID already taken.",
+        "operationId": "getV1DevicesNext-id",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "att",
+                "fleet",
+                "fitwork",
+                "fingerprint"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 401"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 403"
+          }
+        },
+        "summary": "The next free wall ID for a kind",
         "tags": [
           "devices"
         ]
@@ -5768,6 +6095,250 @@
           "devices"
         ]
       },
+      "get": {
+        "operationId": "getV1DevicesById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "active": {
+                      "type": "boolean"
+                    },
+                    "cardLayout": {
+                      "enum": [
+                        "overlay",
+                        "identity"
+                      ],
+                      "type": "string"
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "fleetIds": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "default": "att",
+                      "enum": [
+                        "att",
+                        "fleet",
+                        "fitwork",
+                        "fingerprint"
+                      ],
+                      "type": "string"
+                    },
+                    "lastSeenAt": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "lastSeenLabel": {
+                      "type": "string"
+                    },
+                    "layout": {
+                      "enum": [
+                        "slideshow",
+                        "monitor-2",
+                        "monitor-4"
+                      ],
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "online": {
+                      "type": "boolean"
+                    },
+                    "rotateSeconds": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "runTexts": {
+                      "items": {
+                        "properties": {
+                          "color": {
+                            "default": "Cyan",
+                            "enum": [
+                              "Cyan",
+                              "Oranye",
+                              "Putih",
+                              "Merah"
+                            ],
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "color"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "slideGrid": {
+                      "enum": [
+                        "6x2",
+                        "6x3"
+                      ],
+                      "type": "string"
+                    },
+                    "sound": {
+                      "type": "boolean"
+                    },
+                    "subject": {
+                      "enum": [
+                        "fleet",
+                        "unit"
+                      ],
+                      "type": "string"
+                    },
+                    "unitCodes": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    },
+                    "unitIds": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "active",
+                    "rotateSeconds",
+                    "layout",
+                    "cardLayout",
+                    "slideGrid",
+                    "sound",
+                    "fleetIds",
+                    "subject",
+                    "unitIds",
+                    "unitCodes",
+                    "online",
+                    "lastSeenAt",
+                    "lastSeenLabel",
+                    "createdAt",
+                    "runTexts"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 401"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 403"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 404"
+          }
+        },
+        "summary": "One display device with its own running texts",
+        "tags": [
+          "devices"
+        ]
+      },
       "patch": {
         "operationId": "patchV1DevicesById",
         "parameters": [
@@ -5830,6 +6401,31 @@
                     ],
                     "maximum": 600,
                     "minimum": 3
+                  },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "slideGrid": {
                     "enum": [
@@ -5907,6 +6503,31 @@
                     "maximum": 600,
                     "minimum": 3
                   },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
                   "slideGrid": {
                     "enum": [
                       "6x2",
@@ -5982,6 +6603,31 @@
                     ],
                     "maximum": 600,
                     "minimum": 3
+                  },
+                  "runTexts": {
+                    "items": {
+                      "properties": {
+                        "color": {
+                          "default": "Cyan",
+                          "enum": [
+                            "Cyan",
+                            "Oranye",
+                            "Putih",
+                            "Merah"
+                          ],
+                          "type": "string"
+                        },
+                        "text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "color"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
                   },
                   "slideGrid": {
                     "enum": [
@@ -6221,6 +6867,24 @@
                     "code": {
                       "type": "string"
                     },
+                    "issues": {
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
                       "type": "string"
                     }
@@ -6236,7 +6900,7 @@
             "description": "Response for status 422"
           }
         },
-        "summary": "Edit a device: name, state, rotation, fleets",
+        "summary": "Edit a device: name, state, rotation, fleets, texts",
         "tags": [
           "devices"
         ]
@@ -6356,354 +7020,6 @@
           }
         },
         "summary": "Mint a single-use, 15-minute pairing link",
-        "tags": [
-          "devices"
-        ]
-      }
-    },
-    "/v1/devices/{id}/run-texts": {
-      "get": {
-        "operationId": "getV1DevicesByIdRun-texts",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "properties": {
-                      "color": {
-                        "default": "Cyan",
-                        "enum": [
-                          "Cyan",
-                          "Oranye",
-                          "Putih",
-                          "Merah"
-                        ],
-                        "type": "string"
-                      },
-                      "text": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "text",
-                      "color"
-                    ],
-                    "type": "object"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Response for status 200"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 401"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 403"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 404"
-          }
-        },
-        "summary": "A device's own running texts",
-        "tags": [
-          "devices"
-        ]
-      },
-      "put": {
-        "operationId": "putV1DevicesByIdRun-texts",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "runTexts": {
-                    "items": {
-                      "properties": {
-                        "color": {
-                          "default": "Cyan",
-                          "enum": [
-                            "Cyan",
-                            "Oranye",
-                            "Putih",
-                            "Merah"
-                          ],
-                          "type": "string"
-                        },
-                        "text": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "text",
-                        "color"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "runTexts"
-                ],
-                "type": "object"
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "properties": {
-                  "runTexts": {
-                    "items": {
-                      "properties": {
-                        "color": {
-                          "default": "Cyan",
-                          "enum": [
-                            "Cyan",
-                            "Oranye",
-                            "Putih",
-                            "Merah"
-                          ],
-                          "type": "string"
-                        },
-                        "text": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "text",
-                        "color"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "runTexts"
-                ],
-                "type": "object"
-              }
-            },
-            "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "runTexts": {
-                    "items": {
-                      "properties": {
-                        "color": {
-                          "default": "Cyan",
-                          "enum": [
-                            "Cyan",
-                            "Oranye",
-                            "Putih",
-                            "Merah"
-                          ],
-                          "type": "string"
-                        },
-                        "text": {
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "text",
-                        "color"
-                      ],
-                      "type": "object"
-                    },
-                    "type": "array"
-                  }
-                },
-                "required": [
-                  "runTexts"
-                ],
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "properties": {
-                      "color": {
-                        "default": "Cyan",
-                        "enum": [
-                          "Cyan",
-                          "Oranye",
-                          "Putih",
-                          "Merah"
-                        ],
-                        "type": "string"
-                      },
-                      "text": {
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "text",
-                      "color"
-                    ],
-                    "type": "object"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Response for status 200"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 401"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 403"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 404"
-          }
-        },
-        "summary": "Replace a device's own running texts",
         "tags": [
           "devices"
         ]

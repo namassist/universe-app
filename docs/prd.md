@@ -2869,6 +2869,189 @@ password and Nonaktifkan / Aktifkan stay row actions with their dialogs.
   edit buttons and the pages are the not-found page for them (the API refuses
   the writes independently).
 
+## #160 Walls show the latest change first
+
+Part of spec #158 (Display Attendance and Display Fleet). The devices list
+(`GET /v1/devices`) puts the wall an admin created or changed most recently at
+the top and the switched-off walls at the bottom, so the wall just touched is
+where the admin looks. The screens keep the order the API returns.
+
+- **Order:** switched-off walls last, then `updated_at` descending, then
+  `created_at` descending, then name, then id as the final tie-breaker. The
+  built-in walls follow the same rule and are not pinned. Walls carry an
+  `updated_at`, backfilled from `created_at`, so before anyone changes anything
+  the order is by creation.
+- **What counts as a change** (stamps `updated_at`): creating the wall; any
+  admin edit (`PATCH /v1/devices/:id`), including one that changes only its
+  picks or sends nothing new, and one that changes only its running texts
+  (they travel in that same request, see #162); switching it on or off;
+  issuing a pairing link.
+- **What does not:** a wall's own heartbeat (`last_seen_at`, written when its
+  TV reads its content); a TV consuming its pairing link; the support and spare
+  walls being created on demand; a formation disbanded or a unit switched off
+  in Fleet Setting that drops a wall's pick.
+- **Set by the routes, not by a hook.** Each admin act stamps `updated_at`
+  explicitly. There is no automatic on-update behaviour, because the heartbeat
+  updates the same row and a TV's own activity must never reorder the list.
+
+## #161 Wall lists paged by the server
+
+Part of spec #158. The Display Attendance and Display Fleet lists follow
+ADR-0012 and ADR-0013 like the catalogues, the unit register and the access
+screens. The add and edit dialog stays a dialog in this ticket (it moves to a
+page in a later one).
+
+- **Paged by the server.** `GET /v1/devices` answers
+  `{ rows, total, page, pageSize }`, never the whole table. `kind` is required
+  (`att` or `fleet` for these screens), and the caller must hold the grant on
+  that kind's menu (403 otherwise): a holder of only Display Attendance never
+  lists, or learns the IDs of, the fleet walls, and the reverse. A page past
+  the end answers no rows and the true total. The first page arrives with the
+  HTML, and the list still refreshes every 30 seconds so Online/Offline stays
+  true.
+- **URL state.** Search, filters, page and page size are in the URL of each
+  list: a refresh, Back or a shared link returns to the same view. Defaults
+  are omitted (the bare path is the default view), a malformed or unknown
+  value falls back to its default, a page past the last clamps to the last
+  page, and a change of search or filter returns to page 1. Page size is 5, 10
+  or 25, default 10 (it was 5).
+- **Search and Status.** The search matches a wall's name and its ID,
+  case-insensitive, with `%`, `_` and `\` meaning themselves. Status
+  (Aktif / Nonaktif) filters with "any of" and "none of" in the shared grammar
+  (`status=in.inactive`); the applied filter shows as a pill with Hapus semua
+  at the end of the row. The footer says which rows of how many are shown. The
+  filters on Koneksi, Suara, Subjek, Layout and Tampilan kartu come with their
+  own ticket.
+- **Next ID.** A new wall's ID is suggested by the server, because the browser
+  no longer holds the whole list: `GET /v1/devices/next-id?kind=` answers the
+  kind's prefix, the highest number in use plus one, two digits at least
+  (`DSP-F08`, `DSP-A100`), without filling gaps and `...01` when the kind has
+  no wall yet. It needs the manage grant on the kind. The add dialog opens at
+  once and fills the ID field from it; the admin can still change it to match
+  the tag on the TV, and the create still refuses an ID already taken.
+- **The add action** is in the page title, as on the other screens.
+
+## #162 A wall and its running texts in one request
+
+Part of spec #158 (Display Attendance and Display Fleet). A wall, its picks
+and its running texts are written together or not at all. Before, saving wrote
+the wall and then its running texts in a second request: if the second failed
+the wall existed without its texts, and retrying a new wall was refused because
+its ID was now taken.
+
+- **One read.** `GET /v1/devices/:id` returns the wall (the list's row shape)
+  with its own running texts in screen order, for the edit form. An empty list
+  means the wall follows the master texts. An unknown id and a wall of a kind
+  the caller's grants do not cover are the same 404 `device_not_found`, so the
+  route does not reveal which walls exist. It is a read: it never stamps the
+  wall.
+- **One save.** `POST /v1/devices` and `PATCH /v1/devices/:id` accept
+  `runTexts` (`{ text, color }` entries) and write the wall, its picks and its
+  texts in one transaction. On a POST, absent or empty means no texts of its
+  own. On a PATCH, absent keeps the texts and a list replaces them; `[]` hands
+  the wall back to the master texts. Blank lines are dropped. A create refused
+  for its ID (409 `device_exists`, 422 `reserved_id`) or its picks leaves no
+  wall and no texts, and an existing wall's texts are never touched by a
+  refused create, so the form can simply be sent again.
+- **An edit of the texts alone stamps the wall** (it is a PATCH, which always
+  stamps `updated_at`, see #160), so the wall moves up the list.
+- **Removed.** `GET` and `PUT /v1/devices/:id/run-texts` are gone (the form was
+  their only caller); they answer 404. The Running Text menu
+  (`/v1/run-texts`) and what a wall displays (`/v1/display`) are untouched.
+- **Refusals name their field.** A 422 `validation_failed` carries
+  `issues[].field`: `id`, `name`, `rotateSeconds` (the dwell outside 3-600) or
+  `unitIds` (a list's entries are named by the list: `unitIds/0` is
+  `unitIds`). An ID or a name of only spaces is refused on `id` / `name`.
+  Refusals of the route's own (`device_exists`, `reserved_id`,
+  `units_required`, `unit_not_in_fleet_setting`, `fleet_not_found`,
+  `device_locked`) carry their code and are placed on a field by the form.
+- **The dialog** (until its page, #164) reads the wall with its texts in that
+  one request before it opens, and saves in one request. Nothing is fetched
+  after it opens.
+
+## #163 Remaining wall filters
+
+Part of spec #158. Both wall lists filter by Koneksi and, under Lainnya, by
+Suara; Display Fleet adds Subjek and Layout (columns of its table) and Tampilan
+kartu (under Lainnya). Every one offers "any of" and "none of", combines with
+the others by AND, and is used at most once, like Status.
+
+- **Koneksi** (`connection=in.online`, `in.offline`, `notin.online`...) is
+  computed by the API, in the query, with the same three-minute window as the
+  row's `online` flag and the badge: one constant
+  (`DEVICE_ONLINE_WINDOW_SECONDS`) serves both. A wall is online when it is
+  switched on and its last heartbeat is less than three minutes old, so a
+  heartbeat of exactly three minutes ago is offline, and a switched-off wall or
+  one never seen is offline however recent its last sign. The window is judged
+  at each request, so the list's 30-second refresh drops a TV that went dark
+  from an Online result on its own.
+- **Suara** (`sound=in.yes`, `in.no`): whether the wall plays the timeline's
+  sounds (Ya / Tidak).
+- **Subjek** (`subject=in.fleet`, `in.unit`: Formasi / Unit), **Layout**
+  (`layout=in.slideshow`, `monitor-2`, `monitor-4`) and **Tampilan kartu**
+  (`cardLayout=in.overlay`, `identity`) are Display Fleet's own. They are
+  declared per kind (`DEVICE_FILTER_FIELDS_OF_KIND`): sent with `kind=att`
+  they fall back to absent, in the API and in the URL state, like any unknown
+  parameter, so a hand-written Attendance link cannot narrow by them.
+- The menu lists the table's columns first (Status, Koneksi, and on Fleet
+  Subjek and Layout) and then Lainnya (Suara, and on Fleet Tampilan kartu).
+  A malformed value, or an operator the field does not take, is ignored.
+
+## #164 The wall form on its own pages
+
+Part of spec #158. Adding and editing a wall moves from the dialog to its own
+page on both menus, as ADR-0015 (amended 2026-12-12) allows for a form that has
+outgrown its dialog: `/display-attendance/new`, `/display-attendance/:id/edit`,
+`/display-fleet/new` and `/display-fleet/:id/edit`. The dialog form is gone;
+the pairing-link and delete dialogs stay dialogs on the list.
+
+- **Ready at first paint.** The route prefetches the wall with its running
+  texts (edit), or the suggested ID (add), and on Display Fleet the formations
+  and the unit options, so the page waits once, behind its own loading
+  skeleton. The suggested ID is still the admin's to change to match the tag on
+  the TV; it is fixed once the wall exists.
+- **Opening.** Tambah sits in the page title of each list; Tambah and the Edit
+  row action navigate (the button shows its pending state) and carry the list
+  as it stands (search, filters, page) as `returnTo`. An unknown id, a wall of
+  the other menu, and a holder of only `view` get the not-found page.
+- **Fields, in today's order and under today's rules.** ID, the locked note,
+  Tampilkan (subject), Tipe display (layout), Tampilan kartu, Baris per slide,
+  the unit picker or the formation picker, the dwell, the name, the running
+  texts, sound and Aktif. A built-in wall's form is locked (dwell, card layout,
+  slide grid, running texts, sound and Aktif; name and picks fixed, with the
+  note). Switching the subject starts the other mode's picks over; the
+  formation search, Pilih semua / Kosongkan and a monitor's order controls stay;
+  the dwell help still spells out how long one turn of the wall takes; a saved
+  unit pick Fleet Setting no longer offers shows by its saved code and is
+  dropped on save.
+- **Errors on their fields.** Pressing Save marks every wrong field and
+  focuses the first, in the order ID, units, dwell, name. The ID is required
+  when adding. A unit wall needs a unit Fleet Setting still offers. The dwell
+  is a whole number from 3 to 600 seconds, by the form as well as the API. The
+  name is required on Display Attendance; on Display Fleet an empty name is
+  filled as before ("Fleet X", "Fleet X +2", "Unit DT-01 +1"), and it is
+  required only when there is nothing to name the wall after (no pick on a
+  formation wall). A field's error clears when that field changes.
+- **The API's refusals on the field.** `device_exists` (409) and `reserved_id`
+  on the ID, `units_required` and `unit_not_in_fleet_setting` on the unit
+  picker, `fleet_not_found` on the formation picker, and a 422
+  `validation_failed` issue on the field it names (`id`, `name`,
+  `rotateSeconds`, `unitIds`). Everything else (403, 5xx, a network failure,
+  `device_locked`, `subject_mismatch`, `unit_wall_slideshow_only`,
+  `slide_grid_built_in_only`, which the form never causes) is a toast with
+  everything typed kept.
+- **Save never gets stuck.** The button is disabled and says Menyimpan only
+  while the request runs; a failed request re-enables it. The wall, its picks
+  and its running texts go in one request (see #162).
+- **Returns.** Save and Cancel return to the list as it was (replace, not
+  push). A new wall returns to the list too; pairing stays a row action. Cancel
+  with unsaved changes asks first, in a dialog.
+- **The guard.** While the form differs from what it opened on, the browser
+  asks before a refresh or a closed tab. A form changed and changed back is
+  clean, a clean form never prompts, and the listener is removed before the
+  post-save navigation.
+  ||||||| 31028b1
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV
