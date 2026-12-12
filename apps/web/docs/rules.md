@@ -22,14 +22,14 @@ The full list. The sharpest ones are repeated in `AGENTS.md`.
 
 5. **No hardcoded colors — tokens only.** Every color is a CSS variable from
    `app/globals.css`, consumed as `text-(--text-primary)`,
-   `bg-(--fill-subtle)`, `border-(--divider)`, badge tokens, etc. Arbitrary
-   hex or `rgba()` in any string, a Tailwind arbitrary value included, is an
-   ESLint error (`eslint/no-colour-literal.mjs`); the few files that still
-   carry one are listed with their reason in `COLOUR_EXCEPTIONS` in the root
-   `eslint.config.mjs`, and a new colour there still fails. A missing color means **adding a token
-   to `globals.css` (both dark and light blocks)** — never inlining it. Sole
-   exception: the cyan brand-glow `rgba(0,212,255,…)` literals; reuse those
-   exact values, introduce no other literal color.
+   `bg-(--fill-subtle)`, `border-(--divider)`, badge tokens, etc. A missing
+   color means **adding a token to `globals.css` (both dark and light
+   blocks)**, never inlining it. The rule allows the cyan brand-glow
+   `rgba(0,212,255,…)` literals (reuse those exact values); any other hex,
+   `rgb()` or `rgba()` in a string, a Tailwind arbitrary value included, is an
+   ESLint error (`eslint/no-colour-literal.mjs`) unless the file and the exact
+   literal are on `COLOUR_EXCEPTIONS` in the root `eslint.config.mjs`. That
+   list only shrinks.
 6. **Radius/spacing come from the token scale** (`--radius-card`,
    `--radius-chip`, `--radius-control`, `--radius-icon`) — tailwind-merge is
    taught this scale, so use the token classes, not arbitrary values.
