@@ -62,17 +62,16 @@ const ROLE_FORM: FormDeclaration<FieldKey> = {
     FieldKey
   >,
   conflicts: { role_exists: "name" },
+  // A comma in the name is the route's own 422, shown in the API's words.
+  refusals: { role_name_comma: "name" },
 };
 
 /**
- * Refusals the API codes itself rather than as a validation issue, and the
- * field each belongs to. They keep the API's message: the comma one is a 422,
- * and the scope one names how many accounts hold the role without a NIK.
+ * The one coded refusal the core cannot place: a 409 `scope_unsatisfiable`
+ * belongs on Lingkup and keeps the API's message, which says how many accounts
+ * hold the role without a NIK (the core's 409 mapping says only "taken").
  */
-const CODED_FIELDS: Record<string, FieldKey> = {
-  role_name_comma: "name",
-  scope_unsatisfiable: "scope",
-};
+const SCOPE_REFUSED = "scope_unsatisfiable";
 
 export type { FormError };
 
@@ -81,16 +80,17 @@ export function apiFieldErrors(error: unknown): {
   fieldErrors: FieldErrors;
   formError: FormError | null;
 } {
-  const value = (error as { value?: { code?: unknown; message?: unknown } })
-    ?.value;
-  const code = typeof value?.code === "string" ? value.code : null;
+  const e = error as {
+    status?: unknown;
+    value?: { code?: unknown; message?: unknown };
+  } | null;
   if (
-    code &&
-    Object.hasOwn(CODED_FIELDS, code) &&
-    typeof value?.message === "string"
+    e?.status === 409 &&
+    e.value?.code === SCOPE_REFUSED &&
+    typeof e.value.message === "string"
   )
     return {
-      fieldErrors: { [CODED_FIELDS[code]!]: { message: value.message } },
+      fieldErrors: { scope: { message: e.value.message } },
       formError: null,
     };
   return apiFieldErrorsFor(ROLE_FORM, error);

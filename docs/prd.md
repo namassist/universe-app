@@ -2619,9 +2619,10 @@ both carry. Now the account holds both, and **a session acts as exactly one**:
   separates roles with commas.
 - **Users screen:** the dialog ticks every role the person holds and, when
   there is more than one, picks the default. The list shows every role, the
-  default highlighted. The CSV export writes them comma separated, the import's
-  format.
-- **The list's order** (`GET /v1/users`, the phone's Akun list too): switched-off
+  default highlighted. The export is an .xlsx in the import's own columns
+  (see "Accounts — list standards" below), roles comma separated, the default
+  first.
+- **The list's order** (`GET /v1/users`): switched-off
   accounts last, then the most recently updated, the most recently created,
   name, and id as the final tie-breaker. Accounts carry an `updated_at`,
   backfilled from their creation time, so before anyone edits them the order is
@@ -2778,6 +2779,46 @@ of `/users`. Fewer than two characters answers `[]`. `%` and `_` match
 themselves. The employee routes take and answer `email` (422 `validation_failed`
 on field `email` for another domain), and the employee list search reaches it.
 Stored as `employees.email` (nullable).
+
+## Accounts — list standards
+
+The account list (User menu) follows the catalogues' and the unit register's
+list standards (ADR-0012, ADR-0013). Only the Status filter is shipped so far;
+the other account filters follow.
+
+**Paged by the server, state in the URL.** `GET /v1/users` answers
+`{ rows, total, page, pageSize }`, page sizes 5, 10 or 25 (10 by default), with
+no unbounded mode; a page past the end answers no rows and the true total. Rows
+keep their shape (every role held, the default first). The URL holds `q`, the
+filters, `page` and `pageSize`; defaults are not written, so the default view is
+`/users`, and a malformed or unknown parameter reads as its default. A change
+of search or filter returns to page 1; a page past the last clamps, so
+switching off the only account on the last page leaves the admin on the new last
+page. The first page arrives with the HTML.
+
+**Search** (`q`) matches the email, the name and the NIK, case-insensitive,
+`%` and `_` as themselves.
+
+**Filters** are the shared pill builder, declared in contracts
+(`ACCOUNT_FILTER_SPEC`) and read by the browser, the prefetch and the API
+through one parser. **Status** is any of / none of Aktif and Nonaktif
+(`status=in.active`, `status=notin.inactive`).
+
+**Export** (`GET /v1/users/export`, `users:view`) writes the list's search and
+filters without paging as an .xlsx in exactly the import's columns and order:
+`nik`, `nama`, `email`, `role` (roles comma separated, default first). The file
+re-imports unchanged, which is why there is no status column: the import
+refuses unknown columns, and to export only active accounts one filters by
+Status first. An account with no NIK is written with an empty `nik`, which the
+import refuses on that row (the import requires a NIK). The CSV export is gone.
+
+**Layout.** Tambah User and Import sit in the page title, Export at the right
+end of the search row, and the footer reads only "x–y of N".
+
+**Import returns.** The Import button passes the list's address as `returnTo`;
+after an import, and on cancel, the import page returns to the list as it was
+left. A `returnTo` that is not the account list's own path falls back to the
+bare list.
 
 ## Kiosk access
 
@@ -3521,6 +3562,25 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
     `INTEGRATION_ENDING_WINDOW_DAYS` (14) days away, the last day included,
     and _Aktif_ otherwise. The list's badge reads the same constant, so the
     filter and the badge never disagree.
+- **Adding a client has its own page**, `/integrations/new` (ADR-0015, as
+  amended 2026-12-12), for `integrations:manage` only. The list's **Tambah
+  Klien** passes the list's address as `returnTo`; the page holds the name,
+  the access (one checkbox per scope, listing its endpoints, none ticked at
+  the start), the addresses and the dates (the rules above). **Buat is enabled
+  from the start**: pressed with something missing, it marks the name, the
+  access group or the dates on their own fields and focuses the first. The
+  API's refusals land on their field too: `name_taken` and `invalid_name` on
+  the name, `invalid_ip` on the addresses, `invalid_date`, `invalid_range`
+  and `already_ended` on the dates; a 403, a 5xx or a network failure is a
+  toast and nothing typed is lost. After creating, the page swaps to the
+  **token panel**: the token (shown once), Salin (with the selection fallback
+  for plain http) and the `Authorization: Bearer` usage. The browser asks
+  before a refresh or a closed tab while the token is on screen (and while
+  the form holds unsaved input); **Sudah saya salin** returns to the list as
+  it was, and the token is dropped from the page and the client's mutation
+  cache. Cancel returns there too, asking first when the form is dirty. The
+  add dialog and the token dialog for a new client are gone; **Ganti token**
+  keeps its own dialog and its own token dialog.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`

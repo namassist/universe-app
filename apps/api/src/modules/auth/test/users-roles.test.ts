@@ -252,7 +252,9 @@ test("the list carries every account's roles", async () => {
   const user = (await (
     await create({ roleId: roleA, roleIds: [roleA, roleB] })
   ).json()) as UserBody;
-  const list = (await (await send("GET", "/users")).json()) as UserBody[];
+  const { rows: list } = (await (
+    await send("GET", `/users?q=${encodeURIComponent(tag)}&pageSize=100`)
+  ).json()) as { rows: UserBody[] };
   expect(ids(list.find((u) => u.id === user.id)!)).toEqual([roleA, roleB]);
 });
 

@@ -409,8 +409,7 @@ matches `modules/readiness/model.ts`.
 `POST /users/:id/reset-password`, `PATCH /users/:id` with `active: false`
 and `DELETE /users/:id` answer 409 `own_account` when `:id` is the caller
 (screen audit, 2026-11-09). Each locks the caller out, possibly mid-shift
-with no other administrator on hand. The phone's Akun screen hid the
-buttons; the rule now holds for the web and any other client. Renaming
+with no other administrator on hand. The rule holds for every client. Renaming
 your own account still works, and your own password is changed through
 `/auth/change-password`. The last-roles-admin check stays as it was.
 

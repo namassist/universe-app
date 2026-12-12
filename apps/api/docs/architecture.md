@@ -59,7 +59,8 @@ src/
                   # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook; test/
     fleet/        # index.ts (/v1/fleets), units.ts (/v1/units, bus schedules), unit-status.ts;
                   # service.ts: a unit's status reading, category, identity; fleets-import.ts; test/
-    auth/         # index.ts (/v1/auth), users.ts, roles.ts, user-roles.ts, me.ts (the signed-in
+    auth/         # index.ts (/v1/auth), users.ts, users-list.ts (the list's search and Status filter), users-import.ts (import and
+                  # export workbooks), roles.ts, user-roles.ts, me.ts (the signed-in
                   # user's own endpoints); service.ts is what the API takes: session.ts
                   # (Redis sessions, httpOnly cookie), principal.ts (user or kiosk device),
                   # scope.ts (all / dept / self), password.ts (hashing; four verifications

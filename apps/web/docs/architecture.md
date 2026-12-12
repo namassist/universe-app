@@ -134,6 +134,14 @@ nowhere.
   unit write invalidating `["units"]` refreshes both. Its URL state is
   `lib/units-url-state.ts` (the shared list state with `UNIT_FILTER_SPEC`;
   `unitReturnTo` is the safe return address for the add, edit and import pages).
+- The account list (`menus/um-users.tsx`) is split the same way: the paged
+  list (`usersQueryOptions(query)`, key `["users", "list", query]`, so an
+  account write invalidating `["users"]` refreshes it), its URL state
+  `lib/accounts-url-state.ts` (the shared list state with `ACCOUNT_FILTER_SPEC`;
+  `accountReturnTo` is the safe return address of the import page), its filter
+  fields `lib/accounts-filters.ts` and its prefetch `lib/accounts-prefetch.ts`.
+  The route (`users/page.tsx`) is an async server component. The export is
+  `GET /v1/users/export` with the list's search and filters.
 - The add and edit unit pages (`database-unit/new`, `database-unit/[code]/edit`)
   are async server components like the employee form: `lib/unit-form-prefetch.ts`
   prefetches the six active catalogues (Kelas, Jenis, Model, Merk, Kode SIMPER,
@@ -143,6 +151,26 @@ nowhere.
   errors to fields with `unit_exists` onto Kode, first invalid field, the
   next-unit reset of Simpan & tambah lagi, safe return) are the pure
   `lib/units-form-rules.ts`, with a `bun test` beside it.
+- The add integration client page (`integrations/new`, menu `integrations`,
+  `manage` only: a `view` holder gets not-found) is an async server component
+  that reads `returnTo` through `safeReturnTo` and prefetches nothing, because
+  the form needs no data. Its route has its own `loading.tsx`
+  (`menus/integration-form-skeleton.tsx`). The list's Tambah passes the list's own
+  address as `returnTo` (`addIntegrationHref`). The form is
+  `menus/integration-form.tsx`: name, access (one checkbox per scope, listing
+  its endpoints, nothing ticked at the start), addresses and the dates
+  (`ValidityFields`). Buat is enabled from the start; pressing it marks a missing
+  name and an unticked access group and a date problem, each on its field, and
+  focuses the first. After creating, the same page swaps to the token panel
+  (`menus/integration-token.tsx`, shared with the Ganti token dialog): the token,
+  Salin (the selection fallback is the path that runs on plain http) and the
+  `Authorization: Bearer` usage. The `beforeunload` guard stays on while the
+  token shows, **Sudah saya salin** takes it off and returns through safe return,
+  and the create mutation has `gcTime: 0` and is reset on leaving, so the token
+  is not left in the mutation cache. The form's decisions (field order, required
+  name and access, the dates' problems onto their fields, API codes to fields,
+  the request body, safe return) are the pure `lib/integrations-form-rules.ts`,
+  with a `bun test` beside it.
 - The role list (`menus/um-roles.tsx`) is the same shape: its URL state is
   `lib/roles-url-state.ts` (the shared list state with `ROLE_FILTER_SPEC`), its
   filter fields `lib/roles-filters.ts`, and `app/(app)/roles/page.tsx` prefetches
@@ -215,16 +243,19 @@ Helpers beside the dictionaries, each with a `bun test`:
 Create and edit forms share the behaviour rules of ADR-0015 through one core,
 `lib/form-rules.ts` (pure, with a `bun test`): `apiFieldErrorsFor` maps an API
 refusal to a form's fields (a 422's `issues[].field` the form renders, a 409
-code the form names; everything else is a toast message), `firstInvalidFieldIn`
+code the form names, a route's own 422 code the form names (`refusals`, shown
+with the API's words); everything else is a toast message), `firstInvalidFieldIn`
 picks the first wrong field in the form's declared order, and `safeReturnPath`
 returns only a list's own path with at most a query string.
 `lib/use-dirty-guard.ts` is the `beforeunload` guard as a hook. A form supplies
-only a declaration (its field order, API field names and 409 codes) and its own
-validation; `lib/employees-form-rules.ts` is the employee form's and
-`lib/units-form-rules.ts` the unit form's. `lib/roles-form-rules.ts` is the role
-form's; it also maps the API's two coded refusals that are not validation issues
-(a 422 `role_name_comma`, a 409 `scope_unsatisfiable`) to their fields in the
-API's own words, before handing the rest to the core.
+only a declaration (its field order, API field names, 409 codes and, if it has
+any, 422 codes) and its own validation; `lib/employees-form-rules.ts` is the
+employee form's, `lib/units-form-rules.ts` the unit form's,
+`lib/integrations-form-rules.ts` the integration client form's and
+`lib/roles-form-rules.ts` the role form's (`role_name_comma` is one of its 422
+`refusals`; its 409 `scope_unsatisfiable` is the one coded refusal it maps itself
+onto Lingkup, in the API's words, because the core's 409 mapping says only
+"taken").
 
 ## Related docs
 

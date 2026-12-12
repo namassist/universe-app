@@ -48387,114 +48387,219 @@
     "/v1/users/": {
       "get": {
         "operationId": "getV1Users",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "active": {
-                        "type": "boolean"
-                      },
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "email": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "mustChangePassword": {
-                        "type": "boolean"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "nik": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "roleId": {
-                        "type": "string"
-                      },
-                      "roleName": {
-                        "type": "string"
-                      },
-                      "roles": {
-                        "items": {
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            },
-                            "scope": {
-                              "default": "all",
-                              "enum": [
-                                "all",
-                                "dept",
-                                "self"
-                              ],
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "name",
-                            "scope"
-                          ],
-                          "type": "object"
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
                         },
-                        "type": "array"
-                      },
-                      "scope": {
-                        "default": "all",
-                        "enum": [
-                          "all",
-                          "dept",
-                          "self"
-                        ],
-                        "type": "string"
-                      },
-                      "updatedAt": {
-                        "type": "string"
-                      }
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     },
-                    "required": [
-                      "id",
-                      "email",
-                      "nik",
-                      "name",
-                      "roleId",
-                      "roleName",
-                      "scope",
-                      "roles",
-                      "active",
-                      "mustChangePassword",
-                      "createdAt",
-                      "updatedAt"
-                    ],
-                    "type": "object"
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "mustChangePassword": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "nik": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "roleId": {
+                            "type": "string"
+                          },
+                          "roleName": {
+                            "type": "string"
+                          },
+                          "roles": {
+                            "items": {
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "scope": {
+                                  "default": "all",
+                                  "enum": [
+                                    "all",
+                                    "dept",
+                                    "self"
+                                  ],
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "scope"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "scope": {
+                            "default": "all",
+                            "enum": [
+                              "all",
+                              "dept",
+                              "self"
+                            ],
+                            "type": "string"
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "email",
+                          "nik",
+                          "name",
+                          "roleId",
+                          "roleName",
+                          "scope",
+                          "roles",
+                          "active",
+                          "mustChangePassword",
+                          "createdAt",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -48545,7 +48650,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "List accounts",
+        "summary": "A page of the account list",
         "tags": [
           "users"
         ]
@@ -48978,6 +49083,52 @@
           }
         },
         "summary": "Employees matching a typed NIK (from its start) or email (anywhere)",
+        "tags": [
+          "users"
+        ]
+      }
+    },
+    "/v1/users/export": {
+      "get": {
+        "operationId": "getV1UsersExport",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "An .xlsx whose columns are exactly what the account import accepts"
+          },
+          "401": {
+            "description": "No session"
+          },
+          "403": {
+            "description": "Lacks view on the users menu"
+          }
+        },
+        "summary": "Export the accounts the list shows for this search and these filters, as a spreadsheet",
         "tags": [
           "users"
         ]

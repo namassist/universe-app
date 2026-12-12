@@ -1,7 +1,13 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Ban,
   CheckCircle2,
@@ -14,10 +20,37 @@ import {
   UserPlus,
 } from "lucide-react";
 
+import {
+  ACCOUNT_PAGE_SIZES,
+  draftRaw,
+  filterValueText,
+  parseFilter,
+} from "@universe/contracts";
+
 import type { AccessMode } from "@/lib/access";
-import { api, errorMessage } from "@/lib/api";
-import { downloadCsv } from "@/lib/csv";
+import { accountFilterFields } from "@/lib/accounts-filters";
+import {
+  ACCOUNT_LIST_PATH,
+  clampPage,
+  isPastEnd,
+  parseAccountState,
+  resetView,
+  serializeAccountState,
+  toExportQuery,
+  toFilters,
+  withFilter,
+  withoutFilter,
+  withoutFilters,
+  withPage,
+  withPageSize,
+  withSearch,
+  type AccountListState,
+  type AccountPageSize,
+} from "@/lib/accounts-url-state";
+import { api, errorMessage, fetchBlob } from "@/lib/api";
+import { menuSections, pillParts, pillText } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
 import { roleOptionsQueryOptions } from "@/lib/queries/roles";
 import {
   loadEmployeeSuggestions,
@@ -38,17 +71,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field } from "@/components/ui/field";
+import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
 import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { Pagination } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
@@ -69,6 +95,17 @@ import {
   type SuggestedEmployee,
 } from "./um-user-suggest";
 
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
+
+/**
+ * The account list.
+ *
+ * The server pages, searches (email, name and NIK) and filters it; the URL
+ * holds the view, so Back, a refresh and a shared link return to it. It is
+ * written with the native `history.replaceState`, which Next syncs into
+ * `useSearchParams` without re-running the route's prefetch (ADR-0012).
+ */
 export function UmUsersMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
@@ -76,30 +113,122 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
   const nav = useNavigation();
   const canW = mode === "manage";
 
-  const users = useQuery(usersQueryOptions);
-  const roles = useQuery(roleOptionsQueryOptions);
+  const searchParams = useSearchParams();
+  const state = React.useMemo(
+    () => parseAccountState(searchParams),
+    [searchParams]
+  );
+  const { page, pageSize } = state;
 
-  const [q, setQ] = React.useState("");
-  const [statusF, setStatusF] = React.useState("all");
-  const [roleF, setRoleF] = React.useState("all");
+  const update = React.useCallback((next: AccountListState) => {
+    const qs = serializeAccountState(next);
+    // `null`, not `window.history.state`: Next's patched `replaceState` skips
+    // the sync into `useSearchParams` for a state carrying its own marker.
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  // The search box keeps what is typed; only the debounced value reaches the
+  // URL. `lastQ` tells our own write apart from Back or a link changing `q`.
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  const users = useQuery({
+    ...usersQueryOptions(toFilters(state)),
+    placeholderData: keepPreviousData,
+  });
+  const roles = useQuery(roleOptionsQueryOptions);
+  const rows = React.useMemo(() => users.data?.rows ?? [], [users.data]);
+  const total = users.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
 
   const roleName = (id: string) =>
     roles.data?.find((r) => r.id === id)?.name ?? id;
 
-  const rows = (users.data ?? []).filter((u) => {
-    if (statusF === "on" && !u.active) return false;
-    if (statusF === "off" && u.active) return false;
-    if (roleF !== "all" && !u.roles.some((r) => r.id === roleF)) return false;
-    const needle = q.trim().toLowerCase();
-    if (!needle) return true;
-    return (
-      (u.email ?? "").toLowerCase().includes(needle) ||
-      u.name.toLowerCase().includes(needle) ||
-      (u.nik ?? "").toLowerCase().includes(needle)
+  // A page past the end (a stale link, or a change that moved the page's last
+  // row away) lands on the new last page; until it does, the skeleton stands
+  // in for the empty state.
+  const pastEnd =
+    !!users.data && !users.isPlaceholderData && isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  // The next page is fetched ahead of the click that asks for it.
+  React.useEffect(() => {
+    if (users.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      usersQueryOptions(toFilters(withPage(state, page + 1)))
     );
+  }, [queryClient, state, page, pageCount, users.isPlaceholderData]);
+
+  const filterFields = React.useMemo(() => accountFilterFields(t), [t]);
+  const filterItems = filterFields.flatMap((field): FilterItem[] => {
+    const f = state.filters[field.key];
+    return f
+      ? [
+          {
+            key: field.key,
+            operator: f.operator,
+            value: filterValueText(f),
+            text: pillText(field, f, Infinity),
+            parts: pillParts(field, f),
+          },
+        ]
+      : [];
   });
-  const pg = usePagination(rows);
-  const activeN = (users.data ?? []).filter((u) => u.active).length;
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.udbFilterSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+
+  /** The list as it stands, for the page that hands the admin back to it. */
+  const viewQs = serializeAccountState(state);
+  const here = viewQs ? `${ACCOUNT_LIST_PATH}?${viewQs}` : ACCOUNT_LIST_PATH;
+  const importHref = `${ACCOUNT_LIST_PATH}/import?returnTo=${encodeURIComponent(here)}`;
+
+  function resetAll() {
+    lastQ.current = "";
+    setQInput("");
+    update(resetView(state));
+  }
 
   /* Mutations invalidate their key rather than router.refresh(): the refetch
      is scoped to the affected query instead of re-rendering the whole route. */
@@ -266,93 +395,95 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
     });
   }
 
-  function exportCsv() {
-    const head = "email;nik;nama;role;status";
-    const body = (users.data ?? [])
-      .map((u) =>
-        [
-          u.email ?? "",
-          u.nik ?? "",
-          u.name,
-          // The import's own format: several roles comma separated, the
-          // default first — so an export can be edited and re-imported.
-          u.roles.map((r) => r.name).join(", "),
-          u.active ? "aktif" : "nonaktif",
-        ].join(";")
-      )
-      .join("\n");
-    const name = `users_${new Date().toISOString().slice(0, 10)}.csv`;
-    downloadCsv(name, `${head}\n${body}`);
-    pushToast("success", t.umToastExp, name);
+  async function exportSheet() {
+    try {
+      // fetchBlob, not Eden: Treaty decodes an unrecognised body as text and
+      // mangles the workbook past recovery (lib/api.ts). What is on screen:
+      // the search and the filters, never the page.
+      const qs = toExportQuery(state);
+      const blob = await fetchBlob(
+        qs ? `/v1/users/export?${qs}` : "/v1/users/export"
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "akun.xlsx";
+      a.click();
+      URL.revokeObjectURL(url);
+      pushToast("success", t.toastExportT, "akun.xlsx");
+    } catch (error) {
+      pushToast(
+        "error",
+        t.toastExportT,
+        error instanceof Error ? error.message : t.loginErr
+      );
+    }
   }
 
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={t.umUsersT} sub={t.umSub}>
         {canW ? (
-          <Button onClick={openAdd}>
-            <Plus />
-            {t.umUserAdd}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* A page of its own: the import is a multi-step flow with two
+                tables, and it should not push this list off the screen. */}
+            <Button
+              variant="secondary"
+              pending={nav.isPending(importHref)}
+              onClick={() => nav.push(importHref)}
+            >
+              <Upload />
+              {t.cmImport}
+            </Button>
+            <Button onClick={openAdd}>
+              <Plus />
+              {t.umUserAdd}
+            </Button>
+          </div>
         ) : null}
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.umUserListT}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(query) => menuSections(filterFields, state.filters, query)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            const next =
+              field &&
+              parseFilter(field.type, draftRaw(draft.operator, draft.value));
+            if (next) update(withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(withoutFilter(state, key))}
+          onClear={() => update(withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-[240px]"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.umSearchPh}
               aria-label={t.umSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-            <Select
-              wrapperClassName="w-[150px]"
-              aria-label={t.thStatus}
-              value={statusF}
-              onChange={(e) => setStatusF(e.target.value)}
-            >
-              <option value="all">{t.umFAll}</option>
-              <option value="on">{t.stAktif}</option>
-              <option value="off">{t.stNonaktif}</option>
-            </Select>
-            <Select
-              wrapperClassName="w-[170px]"
-              aria-label={t.cmRole}
-              value={roleF}
-              onChange={(e) => setRoleF(e.target.value)}
-            >
-              <option value="all">{t.umFAllRoles}</option>
-              {(roles.data ?? []).map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </Select>
-            {/* A page of its own: the import is a multi-step flow with two
-                tables, and it should not push this list off the screen. */}
-            {canW ? (
-              <Button
-                variant="secondary"
-                pending={nav.isPending("/users/import")}
-                onClick={() => nav.push("/users/import")}
-              >
-                <Upload />
-                {t.cmImport}
-              </Button>
-            ) : null}
-            <Button variant="secondary" onClick={exportCsv}>
+          }
+          actions={
+            <Button variant="secondary" onClick={exportSheet}>
               <Download />
-              {t.cmExport}
+              {t.export}
             </Button>
-          </ToolbarGroup>
-        </Toolbar>
+          }
+        />
 
-        {users.isPending ? (
+        {users.isPending || pastEnd ? (
           <TableSkeleton rows={6} />
-        ) : pg.rows.length ? (
+        ) : rows.length ? (
           <Table>
             <TableHeader>
               <tr>
@@ -365,7 +496,7 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((u) => (
+              {rows.map((u) => (
                 <TableRow
                   key={u.id}
                   className={u.active ? undefined : "opacity-60"}
@@ -451,21 +582,26 @@ export function UmUsersMenu({ mode }: { mode: AccessMode }) {
             icon={<Search className="text-(--color-primary-bright)" />}
             title={t.noResTitle}
             body={t.empEmptyB}
-          />
+          >
+            <Button variant="secondary" className="mx-auto" onClick={resetAll}>
+              {t.udbResetFilters}
+            </Button>
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.umUserUnit} · <b>{activeN}</b> {t.umActiveSum}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.umUserUnit}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={ACCOUNT_PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(withPageSize(state, Number(next) as AccountPageSize))
+            }
           />
         </PanelFoot>
       </Panel>
