@@ -239,7 +239,7 @@ const setValidity = (
   id: string,
   cookie: string,
   body: { validFrom: string; validUntil: string | null }
-) => send("POST", `/integration-clients/${id}/validity`, as(cookie), body);
+) => send("PATCH", `/integration-clients/${id}`, as(cookie), body);
 
 describe("validity dates", () => {
   test("without dates a token starts today and never expires", async () => {
@@ -361,7 +361,7 @@ describe("rotating a token", () => {
     expect((await readWith(rotated.token)).status).toBe(403);
   });
 
-  test("a revoked client cannot be rotated or re-dated", async () => {
+  test("a revoked client cannot be rotated or edited", async () => {
     const created = (await (await create(manager)).json()) as Created;
     await send(
       "POST",
@@ -369,28 +369,22 @@ describe("rotating a token", () => {
       as(manager)
     );
 
-    for (const action of ["rotate", "validity"]) {
-      const response = await send(
-        "POST",
-        `/integration-clients/${created.id}/${action}`,
-        as(manager),
-        { validFrom: today(), validUntil: dayOffset(90) }
-      );
-      expect(response.status).toBe(409);
-    }
+    const dates = { validFrom: today(), validUntil: dayOffset(90) };
+    const path = `/integration-clients/${created.id}`;
+    expect(
+      (await send("POST", `${path}/rotate`, as(manager), dates)).status
+    ).toBe(409);
+    expect((await send("PATCH", path, as(manager), dates)).status).toBe(409);
   });
 
-  test("view may neither rotate nor re-date", async () => {
+  test("view may neither rotate nor edit", async () => {
     const created = (await (await create(manager)).json()) as Created;
-    for (const action of ["rotate", "validity"]) {
-      const response = await send(
-        "POST",
-        `/integration-clients/${created.id}/${action}`,
-        as(viewer),
-        { validFrom: today(), validUntil: dayOffset(90) }
-      );
-      expect(response.status).toBe(403);
-    }
+    const dates = { validFrom: today(), validUntil: dayOffset(90) };
+    const path = `/integration-clients/${created.id}`;
+    expect(
+      (await send("POST", `${path}/rotate`, as(viewer), dates)).status
+    ).toBe(403);
+    expect((await send("PATCH", path, as(viewer), dates)).status).toBe(403);
   });
 });
 
