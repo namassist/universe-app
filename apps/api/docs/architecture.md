@@ -244,6 +244,14 @@ share one mapping instead of drifting copies.
 (`devices.updated_at`, stamped explicitly by each admin route and never by a
 hook, since the heartbeat updates the same row), latest creation, name, id.
 
+`GET /v1/devices` is paged (ADR-0012: `{ rows, total, page, pageSize }`, no
+unbounded mode), requires `kind` and answers 403 when the caller lacks the grant
+on that kind's menu. `q` searches name and ID; `status` is the ADR-0013 filter
+declared in `DEVICE_FILTER_SPEC`. `GET /v1/devices/next-id?kind=` answers the
+kind's prefix plus the highest number in use plus one (`muster/device-id.ts`,
+pure and tested), is matched before the `/:id` routes and needs `manage` on the
+kind.
+
 ## Related docs
 
 - `schema.md` — database entities and relationships

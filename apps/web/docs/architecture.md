@@ -218,6 +218,20 @@ nowhere.
   it. The form opens only for `roles:manage` (`notFound()` otherwise, as for an
   unknown id), a locked role renders read-only with Kembali, and a save
   invalidates `["roles"]`.
+- The wall lists (`menus/display-admin.tsx`, one component for Display
+  Attendance and Display Fleet, parameterised by kind) are the same shape: URL
+  state `lib/walls-url-state.ts` (the shared list state with
+  `DEVICE_FILTER_SPEC`; `wallsQuery(kind, state)` adds the kind to the query),
+  filter fields `lib/walls-filters.ts`, and each route
+  (`app/(app)/display-attendance/page.tsx`, `display-fleet/page.tsx`) is an async
+  server component that prefetches the requested page through
+  `lib/walls-prefetch.ts` (`wallsQueryOptions(query)`, key
+  `["devices", kind, "list", query]`, refetched every 30 s so Online/Offline
+  stays true). A wall write invalidates `["devices", kind]`, so the list and the
+  next-ID suggestion refresh together. The add dialog reads
+  `nextWallIdQueryOptions(kind)` (`GET /v1/devices/next-id`, never from cache)
+  when it opens and fills the ID field only if the admin has not typed in it.
+  Each module has a `bun test` beside it.
 - List filters (ADR-0013) have three homes. The grammar (`field=operator.value`,
   field types, operators, parse and serialize) is `packages/contracts/src/filters.ts`,
   with each endpoint's declared fields beside it (`employee-filters.ts`); the

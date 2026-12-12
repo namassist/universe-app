@@ -2894,6 +2894,43 @@ where the admin looks. The screens keep the order the API returns.
   explicitly. There is no automatic on-update behaviour, because the heartbeat
   updates the same row and a TV's own activity must never reorder the list.
 
+## #161 Wall lists paged by the server
+
+Part of spec #158. The Display Attendance and Display Fleet lists follow
+ADR-0012 and ADR-0013 like the catalogues, the unit register and the access
+screens. The add and edit dialog stays a dialog in this ticket (it moves to a
+page in a later one).
+
+- **Paged by the server.** `GET /v1/devices` answers
+  `{ rows, total, page, pageSize }`, never the whole table. `kind` is required
+  (`att` or `fleet` for these screens), and the caller must hold the grant on
+  that kind's menu (403 otherwise): a holder of only Display Attendance never
+  lists, or learns the IDs of, the fleet walls, and the reverse. A page past
+  the end answers no rows and the true total. The first page arrives with the
+  HTML, and the list still refreshes every 30 seconds so Online/Offline stays
+  true.
+- **URL state.** Search, filters, page and page size are in the URL of each
+  list: a refresh, Back or a shared link returns to the same view. Defaults
+  are omitted (the bare path is the default view), a malformed or unknown
+  value falls back to its default, a page past the last clamps to the last
+  page, and a change of search or filter returns to page 1. Page size is 5, 10
+  or 25, default 10 (it was 5).
+- **Search and Status.** The search matches a wall's name and its ID,
+  case-insensitive, with `%`, `_` and `\` meaning themselves. Status
+  (Aktif / Nonaktif) filters with "any of" and "none of" in the shared grammar
+  (`status=in.inactive`); the applied filter shows as a pill with Hapus semua
+  at the end of the row. The footer says which rows of how many are shown. The
+  filters on Koneksi, Suara, Subjek, Layout and Tampilan kartu come with their
+  own ticket.
+- **Next ID.** A new wall's ID is suggested by the server, because the browser
+  no longer holds the whole list: `GET /v1/devices/next-id?kind=` answers the
+  kind's prefix, the highest number in use plus one, two digits at least
+  (`DSP-F08`, `DSP-A100`), without filling gaps and `...01` when the kind has
+  no wall yet. It needs the manage grant on the kind. The add dialog opens at
+  once and fills the ID field from it; the admin can still change it to match
+  the tag on the TV, and the create still refuses an ID already taken.
+- **The add action** is in the page title, as on the other screens.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV
