@@ -128,6 +128,26 @@ _Avoid_: Dashboard, screen
 Paper printed at a booth after a tap, proving attendance and naming the seat.
 _Avoid_: Receipt
 
+### Access
+
+**Account**:
+A person's login, credentialed by email or NIK, holding one or more roles.
+_Avoid_: User (also the name of the operator role)
+
+**Role**:
+A named set of grants on menus, with one scope: everything, one department, or oneself.
+_Avoid_: Group, permission set
+
+**Default role**:
+The role an account acts as when its login does not choose one.
+
+**Active role**:
+The one role a session acts as; its grants and scope are the session's, and no other role's.
+
+**Integration client**:
+Another service on the site network that reads from UNIVERSE with a token, holding scopes over reads rather than a role.
+_Avoid_: Service account, API key
+
 ### Operations
 
 **Operations Center**:

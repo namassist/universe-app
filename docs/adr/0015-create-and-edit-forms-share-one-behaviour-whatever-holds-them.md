@@ -21,3 +21,4 @@ Every form that creates or changes a record behaves the same way, so an admin wh
 ## Amendment
 
 - 2026-12-11 (spec #124, owner): this record first said the form opens with no skeleton. Every admin page now sits under a loading boundary, so a skeleton covers the wait for the prefetched data; the decision itself (prefetch, no second wait inside the form) is unchanged.
+- 2026-12-12 (rollout spec D, owner): a form that no longer fits a dialog without scrolling moves to its own page. The account form (several roles and the default among them) and the role form (the permission matrix) already make the admin scroll to see the whole record, and the integration client form will as scopes are added, each listing its endpoints. All three move to pages. Catalogue dialogs stay dialogs. "No existing dialog is moved to a page for the sake of the standard" still holds: these move because they outgrew the dialog, not to match the employee form.
