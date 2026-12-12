@@ -60,13 +60,43 @@ These override the skills' generic defaults.
    in the same change.
 7. **Commit** small, conventional messages scoped by area, as in the history:
    `feat(reports): …`, `fix(api): …`, `docs(web): …`.
+   No `Co-Authored-By` or `Claude-Session` trailer, whatever the agent harness
+   suggests: `.husky/commit-msg` refuses the commit.
 8. **Open the PR as the review surface.** Work merges into `development`
    through a PR. The branch is pushed and the PR opened as a draft as soon as
    it carries a commit, so CI runs on it; once `/code-review` is answered it is
    marked ready, and the user reviews it there before merging. The body lists
-   every ticket it finishes as `Closes #N`.
+   every ticket it finishes as `Closes #N`. A change to the shape of a route
+   the phone app calls is a contract change: say so in the PR, because the phone
+   breaks until its own repository follows.
 9. **Close the tickets after the merge.** Tickets stay open while their work
    sits on a branch. GitHub honours `Closes #N` only on the default branch
    (`main`), so after the PR merges into `development` each ticket is closed by
    hand with a comment naming the PR, which also clears the "blocked" marker on
    its dependents. The parent spec is closed last, after its last PR merges.
+
+## Parallel tickets in `/implement-spec`
+
+- **Reset onto the remote integration branch.** The local ref of a branch that
+  is checked out in one worktree cannot be updated from another, so it lags.
+  An implementer starts from `origin/<integration branch>` (after
+  `git fetch`), not the local name.
+- **Docs go under a heading of the ticket's own.** Tickets of one spec write
+  their `docs/prd.md` and `apps/web/docs/architecture.md` additions under a
+  new heading that names the ticket (`## #142 Account list`), so parallel
+  merges add sections side by side instead of editing the same lines.
+- **Migrations:** two tickets that each add one clash on the number; the fix
+  is in `apps/api/AGENTS.md`.
+
+## Worktrees and the database
+
+**The dev database stays shared.** It is a copy of production, too large to
+clone per worktree, and a dev server of the main checkout is always connected to
+it. Tests are what ran in parallel and wrote fixtures and migrations, so a
+worktree's tests get their own database and Redis index. In a worktree, run
+`db:migrate` and `db:seed` with `NODE_ENV=test`: that is what points them at
+that database. To see a migration in the browser, run the worktree's API with
+`NODE_ENV=test` too.
+
+How the database is made and removed: `scripts/worktree-setup.sh`,
+`scripts/worktree-teardown.sh` and the header of `apps/api/scripts/worktree-db.ts`.

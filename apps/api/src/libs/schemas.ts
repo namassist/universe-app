@@ -14,6 +14,7 @@
 import { BOOTH_HEALTH } from "../modules/fingerprint/model";
 import { NOT_ALLOCATED_REASONS } from "../modules/allocation/model";
 import { t } from "elysia";
+import { pageFields, pageOf } from "./page";
 import {
   ACCESS_MODES,
   ACCOUNT_IMPORT_FIELDS,
@@ -394,13 +395,7 @@ export const UserSchema = t.Object({
 });
 
 /** A page of the account list, in the employee register's dialect. */
-export const UserPageSchema = t.Object({
-  rows: t.Array(UserSchema),
-  /** Everything matching the search and filters, not this page. */
-  total: t.Integer(),
-  page: t.Integer(),
-  pageSize: t.Integer(),
-});
+export const UserPageSchema = pageOf(UserSchema);
 
 /**
  * `roleId` / `roleName` / `scope` are the session's *active* role; `roles` is
@@ -444,13 +439,7 @@ export const RoleSchema = t.Object({
 });
 
 /** A page of the role list (ADR-0012). */
-export const RolePageSchema = t.Object({
-  rows: t.Array(RoleSchema),
-  /** Everything matching the search and filters, not this page. */
-  total: t.Integer(),
-  page: t.Integer(),
-  pageSize: t.Integer(),
-});
+export const RolePageSchema = pageOf(RoleSchema);
 
 /** One column of the RBAC matrix: a role's scope and what it grants. */
 export const RoleMatrixSchema = t.Object({
@@ -1003,13 +992,7 @@ export const MasterListRecordSchema = t.Union([
 ]);
 
 /** A page of a catalogue, in the register's dialect. */
-export const MasterPageSchema = t.Object({
-  rows: t.Array(MasterListRecordSchema),
-  /** Everything matching the search and filters, not this page. */
-  total: t.Integer(),
-  page: t.Integer(),
-  pageSize: t.Integer(),
-});
+export const MasterPageSchema = pageOf(MasterListRecordSchema);
 
 /**
  * One choice in a selection list (ADR-0012): what a picker needs and nothing
@@ -1082,13 +1065,7 @@ export const UnitSchema = t.Object({
 });
 
 /** A page of the unit register, in the employee register's dialect. */
-export const UnitPageSchema = t.Object({
-  rows: t.Array(UnitSchema),
-  /** Everything matching the search and filters, not this page. */
-  total: t.Integer(),
-  page: t.Integer(),
-  pageSize: t.Integer(),
-});
+export const UnitPageSchema = pageOf(UnitSchema);
 
 /** The unit selection list: what Fleet Setting's pickers read, nothing more. */
 export const UnitOptionSchema = t.Object({
@@ -1304,13 +1281,7 @@ export const EmployeeListRowSchema = t.Object({
 });
 
 /** A page of the register, in the roster grid's dialect. */
-export const EmployeePageSchema = t.Object({
-  rows: t.Array(EmployeeListRowSchema),
-  /** Everything matching the filters and the caller's scope, not this page. */
-  total: t.Integer(),
-  page: t.Integer(),
-  pageSize: t.Integer(),
-});
+export const EmployeePageSchema = pageOf(EmployeeListRowSchema);
 
 /**
  * The shape a reference failure takes.
@@ -2032,9 +2003,7 @@ export const RosterGridSchema = t.Object({
   /** The document's dates in order — the grid's columns. */
   days: t.Array(t.String()),
   rows: t.Array(RosterGridRowSchema),
-  total: t.Integer(),
-  page: t.Integer(),
-  pageSize: t.Integer(),
+  ...pageFields(),
   /**
    * How many people carry each code, over the whole filtered set.
    *

@@ -6,6 +6,8 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 
+import noColourLiteral from "./apps/web/eslint/no-colour-literal.mjs";
+
 // Absolute path to the web app. The Next plugin resolves `rootDir` against the
 // current working directory, but this config runs from two of them — the repo
 // root (pre-commit hook) and apps/web (turbo per-package lint). A relative
@@ -116,6 +118,148 @@ const NO_DIRECT_ROUTER = {
     "Navigate through useNavigation() from @/lib/use-navigation (push/replace/back plus pending state), not the router directly (apps/web/AGENTS.md).",
 };
 
+// Files that still carry a colour literal the rule would refuse
+// (apps/web/eslint/no-colour-literal.mjs; apps/web/docs/rules.md #5). This list
+// is the one place a literal other than the cyan glow is allowed, and it only
+// shrinks. Each file is allowed exactly the literals it uses today, spelled out
+// whole (`rgba(252,60,59,.18)`, spaces removed): the same hue at a new alpha,
+// or any new colour, fails there. Replace an entry's literals with a token,
+// then delete the entry. A literal that fits no token needs a new one in
+// `globals.css`, in both the dark and light blocks, before it can leave here.
+// The rule matches a literal, not a count, so a second use of a listed literal
+// still passes; code review catches that one.
+const COLOUR_EXCEPTIONS = [
+  // The walls (`/display/*`) are fixed-theme screens on a TV, so their white
+  // and black washes, red alert glow and blue header gradient never switch
+  // with the light theme. The theme tokens do, which is why none is a swap.
+  {
+    files: ["apps/web/app/display/_components/display-table.tsx"],
+    allow: ["rgba(37,99,235,.4)", "rgba(0,84,199,.3)", "rgba(255,255,255,.08)"],
+    reason: "wall table header gradient and row divider, fixed dark",
+  },
+  {
+    files: ["apps/web/app/display/attendance/page-client.tsx"],
+    allow: ["rgba(0,0,0,.55)"],
+    reason: "wall scrim, fixed dark",
+  },
+  {
+    files: ["apps/web/app/display/fingerprint/page-client.tsx"],
+    allow: [
+      "rgba(252,60,59,.55)",
+      "rgba(252,60,59,.25)",
+      "rgba(0,0,0,.5)",
+      "rgba(255,255,255,.14)",
+    ],
+    reason: "wall alert glow and progress track, fixed dark",
+  },
+  {
+    files: ["apps/web/app/display/fleet/page-client.tsx"],
+    allow: [
+      "rgba(252,60,59,.55)",
+      "rgba(252,60,59,.25)",
+      "rgba(252,60,59,.45)",
+      "rgba(255,255,255,.015)",
+      "rgba(255,255,255,.02)",
+      "rgba(255,255,255,.14)",
+    ],
+    reason: "wall idle-fleet red border and empty-slot wash, fixed dark",
+  },
+  {
+    files: ["apps/web/app/layout.tsx"],
+    allow: ["#eaf3ff", "#010416"],
+    reason:
+      "viewport themeColor becomes a <meta> tag, so it is a literal copy of --color-bg (light, dark)",
+  },
+  {
+    files: ["apps/web/components/auth/login-form.tsx"],
+    allow: [
+      "rgba(1,19,46,.62)",
+      "rgba(1,19,46,.93)",
+      "rgba(255,255,255,.08)",
+      "rgba(1,4,22,.3)",
+    ],
+    reason: "login photo scrim and glass, on a fixed dark backdrop",
+  },
+  {
+    files: ["apps/web/components/menus/attendance.tsx"],
+    allow: ["rgba(255,159,10,.07)"],
+    reason: "mismatch row tint, no amber wash token",
+  },
+  {
+    files: ["apps/web/components/menus/dashboard-charts.tsx"],
+    allow: ["#ffffff"],
+    reason:
+      "SVG label drawn on the coloured treemap tile, white in both themes",
+  },
+  {
+    files: ["apps/web/components/menus/fit-to-work.tsx"],
+    allow: ["rgba(23,206,100,.75)", "rgba(233,155,42,.85)"],
+    reason: "heat-bar steps, an alpha of success and warning with no token",
+  },
+  {
+    files: [
+      "apps/web/components/menus/fleet-allocation/board.tsx",
+      "apps/web/components/menus/fleet-allocation/detail.tsx",
+    ],
+    allow: ["rgba(252,60,59,.45)", "rgba(252,60,59,.18)", "rgba(0,0,0,.5)"],
+    reason: "idle-fleet red border and glow, same literals in both files",
+  },
+  {
+    files: ["apps/web/components/menus/monitoring-tap.tsx"],
+    allow: [
+      "rgba(32,200,120,.12)",
+      "rgba(240,160,32,.12)",
+      "rgba(252,60,59,.12)",
+    ],
+    reason: "status chip tints at .12, below the .16 badge tokens",
+  },
+  {
+    files: ["apps/web/components/menus/scan-id.tsx"],
+    allow: ["rgba(0,0,0,.35)"],
+    reason: "camera viewfinder cut-out, a 9999px black shadow",
+  },
+  {
+    files: ["apps/web/components/menus/tickets.tsx"],
+    allow: ["rgba(32,200,120,.12)", "rgba(252,60,59,.12)"],
+    reason: "status chip tints at .12, below the .16 badge tokens",
+  },
+  {
+    files: ["apps/web/components/menus/timeline.tsx"],
+    allow: ["rgba(240,160,32,.35)", "rgba(240,160,32,.10)"],
+    reason: "warning note border and wash, no token at .35 and .10",
+  },
+  {
+    files: ["apps/web/components/ui/button.tsx"],
+    allow: [
+      "rgba(252,60,59,.6)",
+      "rgba(252,60,59,.28)",
+      "rgba(252,60,59,.15)",
+      "rgba(252,60,59,.06)",
+      "rgba(255,122,121,.4)",
+    ],
+    reason: "danger variant hover, focus and disabled tints, no token",
+  },
+  {
+    // The red ring `shadow-[0_0_0_3px_rgba(252,60,59,.18)]` that spec #139 put
+    // in the account form came from here. Kept, not fixed: the ring needs a
+    // `--ring-danger` token in both theme blocks and the three input slots
+    // repeat it, a change to the form look and not a swap.
+    files: ["apps/web/components/ui/field.tsx"],
+    allow: ["rgba(252,60,59,.18)"],
+    reason: "error ring on input, select and textarea, needs a ring token",
+  },
+  {
+    files: ["apps/web/components/ui/pagination.tsx"],
+    allow: ["rgba(255,255,255,.02)"],
+    reason: "inactive page wash at .02, below any fill token",
+  },
+  {
+    files: ["apps/web/components/ui/panel.tsx"],
+    allow: ["rgba(23,206,100,.8)"],
+    reason: "live-dot glow, an alpha of success with no token",
+  },
+];
+
 /**
  * One flat config for the whole monorepo. ESLint 9 walks up from each file to
  * find this, and every block is scoped with `files`, so `eslint --fix <path>`
@@ -168,20 +312,20 @@ export default defineConfig([
     // Monorepo: tell the Next plugin where the app actually lives so rules like
     // no-html-link-for-pages resolve against the right project.
     settings: { next: { rootDir: WEB_ROOT } },
+    plugins: { universe: { rules: { "no-colour-literal": noColourLiteral } } },
     rules: {
-      // Ban arbitrary hex colors in className (e.g. bg-[#fff], text-[#0054C7]).
-      // Use a design token from globals.css instead.
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector:
-            "JSXAttribute[name.name='className'] Literal[value=/\\[#[0-9a-fA-F]/]",
-          message:
-            "Do not use arbitrary hex colors (e.g. bg-[#fff]). Use a design token from globals.css.",
-        },
-      ],
+      // No colour literal but the cyan glow (apps/web/docs/rules.md #5). The
+      // rule reads string and template literals, so it also sees arbitrary
+      // Tailwind values such as bg-[#fff] and shadow-[0_0_0_3px_rgba(...)].
+      "universe/no-colour-literal": "error",
     },
   },
+
+  // Per-file allowances for the colour rule above (see COLOUR_EXCEPTIONS).
+  ...COLOUR_EXCEPTIONS.map(({ files, allow }) => ({
+    files,
+    rules: { "universe/no-colour-literal": ["error", { allow }] },
+  })),
 
   // Menus, the shell and the (app) routes never use the router directly. Out
   // of scope and not listed here: `components/auth` (login and change-password

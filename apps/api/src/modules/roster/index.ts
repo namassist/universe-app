@@ -63,6 +63,7 @@ import {
   RosterInForceSchema,
   RosterSyncResultSchema,
 } from "../../libs/schemas";
+import { XLSX_TYPE } from "../../libs/mime";
 
 const doc = schema.rosterDocuments;
 const day = schema.rosterDays;
@@ -181,7 +182,10 @@ const documentNotFound = {
 /* ------------------------------------------------------------------- grid */
 
 const MAX_PAGE_SIZE = 200;
-const DEFAULT_PAGE_SIZE = 25;
+// The roster grid's own page size, not the contracts' `DEFAULT_PAGE_SIZE` (10,
+// ADR-0012): the grid pages days, offers 10/25/50 and opens on 25
+// (`roster-detail.tsx`), so it keeps its own default.
+const GRID_DEFAULT_PAGE_SIZE = 25;
 
 export const rosterRoutes = new Elysia({
   prefix: "/roster",
@@ -366,8 +370,7 @@ export const rosterRoutes = new Elysia({
         row.codes.set(cell.date, cell.code as RosterCode);
       }
 
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         `attachment; filename="roster_${document.month.slice(0, 7)}.xlsx"`;
       return new Response(
@@ -397,8 +400,7 @@ export const rosterRoutes = new Elysia({
             description:
               "An .xlsx whose columns are exactly what the roster import accepts",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },
@@ -482,7 +484,7 @@ export const rosterRoutes = new Elysia({
       const page = Math.max(1, query.page ?? 1);
       const pageSize = Math.min(
         MAX_PAGE_SIZE,
-        Math.max(1, query.pageSize ?? DEFAULT_PAGE_SIZE)
+        Math.max(1, query.pageSize ?? GRID_DEFAULT_PAGE_SIZE)
       );
       const needle = query.q?.trim();
 

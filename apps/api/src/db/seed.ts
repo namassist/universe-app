@@ -258,12 +258,18 @@ const DEVICE_SEEDS: { id: string; name: string; kind: DeviceKind }[] = [
   { id: "DSP-P01", name: "TV Monitoring Fingerprint", kind: "fingerprint" },
 ];
 
-/** `none` is never stored — only the slugs a role actually holds. */
-function grantsOf(seed: RoleSeed): { menuSlug: MenuSlug; mode: AccessMode }[] {
-  return [
-    ...seed.view.map((menuSlug) => ({ menuSlug, mode: "view" as const })),
-    ...seed.manage.map((menuSlug) => ({ menuSlug, mode: "manage" as const })),
-  ];
+/**
+ * `none` is never stored — only the slugs a role actually holds. A slug listed
+ * under both view and manage is held once, as manage: one upsert cannot touch
+ * a row twice.
+ */
+export function grantsOf(
+  seed: RoleSeed
+): { menuSlug: MenuSlug; mode: AccessMode }[] {
+  const grants = new Map<MenuSlug, AccessMode>();
+  for (const menuSlug of seed.view) grants.set(menuSlug, "view");
+  for (const menuSlug of seed.manage) grants.set(menuSlug, "manage");
+  return [...grants].map(([menuSlug, mode]) => ({ menuSlug, mode }));
 }
 
 async function seedRole(seed: RoleSeed): Promise<string> {

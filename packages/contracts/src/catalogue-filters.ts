@@ -60,7 +60,3 @@ export const CATALOGUE_FILTER_SPECS: Record<MasterKind, FilterSpec> = {
   "kode-simper": { ...DESCRIPTION, ...STATUS },
   mess: STATUS,
 };
-
-/** The page sizes the catalogue screens offer; the default is the first-listed 10. */
-export const CATALOGUE_PAGE_SIZES = [5, 10, 25] as const;
-export const CATALOGUE_DEFAULT_PAGE_SIZE = 10;

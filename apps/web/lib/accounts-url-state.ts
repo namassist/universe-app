@@ -1,7 +1,8 @@
 import {
-  ACCOUNT_DEFAULT_PAGE_SIZE,
   ACCOUNT_FILTER_SPEC,
-  ACCOUNT_PAGE_SIZES,
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZES,
+  type PageSize,
 } from "@universe/contracts";
 
 import { safeReturnPath } from "@/lib/form-rules";
@@ -13,14 +14,13 @@ export type { SearchParamsInput } from "@/lib/list-state";
 /** The account list's path; the return address of its import page. */
 export const ACCOUNT_LIST_PATH = "/users";
 
-export type AccountPageSize = (typeof ACCOUNT_PAGE_SIZES)[number];
-export type AccountListState = ListState<AccountPageSize>;
+export type AccountListState = ListState<PageSize>;
 
 /** The list is the shared list state configured with the account spec. */
-const list = createListState<AccountPageSize>({
+const list = createListState<PageSize>({
   spec: ACCOUNT_FILTER_SPEC,
-  defaultPageSize: ACCOUNT_DEFAULT_PAGE_SIZE as AccountPageSize,
-  pageSizes: ACCOUNT_PAGE_SIZES,
+  defaultPageSize: DEFAULT_PAGE_SIZE,
+  pageSizes: PAGE_SIZES,
 });
 
 export const DEFAULT_STATE: AccountListState = list.defaults;

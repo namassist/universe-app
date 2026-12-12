@@ -25,4 +25,6 @@ jobs:
         working-directory: apps/api
       - run: bun test
         working-directory: apps/web
+      # Repo scripts: the commit-message check and the worktree database tools.
+      - run: bun run test:scripts
       - run: bun run build

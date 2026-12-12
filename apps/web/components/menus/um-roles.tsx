@@ -13,8 +13,9 @@ import { Download, Lock, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
   draftRaw,
   filterValueText,
+  PAGE_SIZES,
   parseFilter,
-  ROLE_PAGE_SIZES,
+  type PageSize,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
@@ -45,7 +46,6 @@ import {
   withPageSize,
   withSearch,
   type RoleListState,
-  type RolePageSize,
 } from "@/lib/roles-url-state";
 import { pageSections } from "@/lib/um-data";
 import { useNavigation } from "@/lib/use-navigation";
@@ -418,9 +418,9 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
               pageCount={pageCount}
               onPage={(next) => update(withPage(state, next))}
               per={String(pageSize)}
-              perOptions={ROLE_PAGE_SIZES.map(String)}
+              perOptions={PAGE_SIZES.map(String)}
               onPer={(next) =>
-                update(withPageSize(state, Number(next) as RolePageSize))
+                update(withPageSize(state, Number(next) as PageSize))
               }
             />
           </PanelFoot>

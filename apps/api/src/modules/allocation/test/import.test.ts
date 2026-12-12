@@ -22,6 +22,7 @@ import { localDate } from "../../muster/service";
 import { redis } from "../../../libs/redis";
 import { fleetAllocationRoutes } from "../index";
 import { snapshotPlanDefault } from "../default-snapshot";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(fleetAllocationRoutes);
 
@@ -116,7 +117,7 @@ async function file(
   for (const r of rows) ws.addRow(r);
   const buffer = await wb.xlsx.writeBuffer();
   return new File([buffer], "plan.xlsx", {
-    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    type: XLSX_TYPE,
   });
 }
 

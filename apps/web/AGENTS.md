@@ -50,12 +50,13 @@ Compound examples already in the system — follow this shape:
    live next to their menu component, not in `ui/`.
 3. **No hardcoded colors — tokens only.** Every color comes from a CSS
    variable defined in `app/globals.css`, consumed as `text-(--text-primary)`,
-   `bg-(--fill-subtle)`, `border-(--divider)`, badge tokens, etc. Arbitrary
-   hex in className (`bg-[#fff]`) is already an ESLint error. If a color you
-   need does not exist, **add a token to `globals.css` (both dark and light
-   blocks)** — never inline it. Sole exception: the cyan brand-glow
-   `rgba(0,212,255,…)` literals; reuse those exact values when matching that
-   accent, and never introduce any other literal color.
+   `bg-(--fill-subtle)`, `border-(--divider)`, badge tokens, etc. If a color
+   you need does not exist, **add a token to `globals.css` (both dark and light
+   blocks)** — never inline it. The rule allows the cyan brand-glow
+   `rgba(0,212,255,…)` literals; every other literal (`bg-[#fff]`,
+   `shadow-[…rgba(…)]`) is an ESLint error (`eslint/no-colour-literal.mjs`)
+   unless it is on the `COLOUR_EXCEPTIONS` list in `eslint.config.mjs`, which
+   only shrinks. Details: `docs/rules.md` #5.
 4. **Every page change gives feedback.** A route whose shape differs from a
    table adds its own `loading.tsx` beside its `page.tsx`; a button that
    changes page navigates through `useNavigation()` and passes its state to

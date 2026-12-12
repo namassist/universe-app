@@ -27,6 +27,7 @@ import { redis } from "../../../libs/redis";
 import { deletePhoto } from "../../../libs/storage";
 import { reconcileInductionHolds } from "../../allocation/induction-hold";
 import { employeesRoutes } from "../employees";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(employeesRoutes);
 
@@ -162,7 +163,7 @@ async function importSheet(wb: ExcelJS.Workbook) {
   form.append(
     "file",
     new File([await wb.xlsx.writeBuffer()], "karyawan.xlsx", {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      type: XLSX_TYPE,
     })
   );
   const res = await app.handle(

@@ -26,6 +26,7 @@ import {
 import { db, schema } from "../../db/index";
 import { choiceWhere, flagWhere } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
+import { isUuid } from "../../libs/uuid";
 
 /** What narrows the list: the search and the filters, never the paging. */
 export const accountQuery = {
@@ -39,8 +40,6 @@ export const accountQuery = {
 export const AccountQuerySchema = t.Object(accountQuery);
 
 type Parsed = ReturnType<typeof parseFilters>[string] | undefined;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * The Status filter over `users.active`. Listing both values narrows nothing,
@@ -68,7 +67,7 @@ const passwordWhere = (filter: Parsed) =>
  * default counts, never an extra, and the column is never null.
  */
 const defaultRoleWhere = (filter: Parsed) =>
-  choiceWhere(schema.users.roleId, filter, (v) => UUID.test(v));
+  choiceWhere(schema.users.roleId, filter, isUuid);
 
 /**
  * The Role filter over every role an account holds: its default
@@ -82,7 +81,7 @@ const defaultRoleWhere = (filter: Parsed) =>
  */
 function roleWhere(filter: Parsed): SQL | undefined {
   if (filter?.type !== "set" || filter.operator === "empty") return undefined;
-  if (!filter.values.every((v) => UUID.test(v))) return undefined;
+  if (!filter.values.every(isUuid)) return undefined;
   const extra = schema.userRoles;
   const holdsExtra = () =>
     db

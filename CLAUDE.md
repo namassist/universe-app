@@ -23,6 +23,7 @@ Before review and before every commit, from the repo root:
 ```bash
 bun run format:check && bun run lint && bun run typecheck
 (cd apps/api && bun test) && (cd apps/web && bun test)
+bun run test:scripts     # repo scripts, commit-msg check, worktree-db
 (cd apps/api && bun run openapi:check && bun run check:load-order)
 bun run build:check      # clean build in its own folder, safe beside next dev
 ```

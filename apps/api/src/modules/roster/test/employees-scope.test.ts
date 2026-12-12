@@ -18,6 +18,7 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { employeesRoutes } from "../employees";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(employeesRoutes);
 
@@ -309,7 +310,7 @@ describe("the sheet obeys the same scope as the single-record routes", () => {
     form.append(
       "file",
       new File([await sheet(rows)], "karyawan.xlsx", {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        type: XLSX_TYPE,
       })
     );
     const response = await app.handle(

@@ -7,7 +7,7 @@
 
 import { expect, test } from "bun:test";
 
-import { ROLE_SEEDS } from "./seed";
+import { ROLE_SEEDS, grantsOf } from "./seed";
 
 test("Pengawas Lapangan reads the muster across the site and changes nothing", () => {
   // Owner, 2026-10-17 (docs/prd.md, Mobile app → Pengawas Lapangan).
@@ -48,4 +48,21 @@ test("Admin reads the catalogues the employee form needs and manages positions",
   // Only positions are his to write; the other catalogues stay read-only.
   expect(manage).not.toContain("departemen");
   expect(manage).not.toContain("perusahaan");
+});
+
+test("no role is granted the same menu twice, so the seed runs on an empty database", () => {
+  // One INSERT … ON CONFLICT DO UPDATE per role cannot touch a row twice, and
+  // Manajer listed roster-data under both view and manage: the first seed of a
+  // fresh database failed on it. Where both are listed, manage wins.
+  for (const role of ROLE_SEEDS) {
+    const slugs = grantsOf(role).map((g) => g.menuSlug);
+    expect({ role: role.slug, slugs: slugs.length }).toEqual({
+      role: role.slug,
+      slugs: new Set(slugs).size,
+    });
+  }
+  const manajer = ROLE_SEEDS.find((r) => r.slug === "manajer")!;
+  expect(
+    grantsOf(manajer).find((g) => g.menuSlug === "roster-data")?.mode
+  ).toBe("manage");
 });

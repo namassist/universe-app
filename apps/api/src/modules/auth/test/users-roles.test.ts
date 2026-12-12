@@ -22,6 +22,7 @@ import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { rolesRoutes } from "../roles";
 import { usersRoutes } from "../users";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const probe = new Elysia()
   .use(requireAuth)
@@ -364,7 +365,7 @@ describe("the import commit", () => {
     form.append(
       "file",
       new File([await wb.xlsx.writeBuffer()], "akun.xlsx", {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        type: XLSX_TYPE,
       })
     );
     return app.handle(

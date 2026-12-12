@@ -292,6 +292,12 @@ account. It is off until `OPS_PASSWORD_HASH` is set (`bun run --cwd apps/api
 ops:hash` prints one); see `docs/prd.md` → _Operations Center_ and
 `docs/deploy.md`.
 
+## Mobile app
+
+The phone app is a separate repository, `universe-mobile`, and calls this API
+as a client. To learn whether a route is in use, search its network `api/`
+folder for the path.
+
 ## AI coding workflow
 
 Agent work follows [mattpocock/skills](https://github.com/mattpocock/skills),

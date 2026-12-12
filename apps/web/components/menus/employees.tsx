@@ -23,8 +23,10 @@ import {
   draftRaw,
   EXPIRING_SIMPER_DAYS,
   filterValueText,
+  PAGE_SIZES,
   parseFilter,
   type EmployeeStatus,
+  type PageSize,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
@@ -39,7 +41,6 @@ import {
 import {
   clampPage,
   isPastEnd,
-  PAGE_SIZES,
   parseRegisterState,
   resetView,
   serializeRegisterState,
@@ -51,7 +52,6 @@ import {
   withPage,
   withPageSize,
   withSearch,
-  type PageSize,
   type RegisterState,
 } from "@/lib/employees-url-state";
 import { menuSections, pillParts, pillText } from "@/lib/filters";
