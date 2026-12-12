@@ -63,6 +63,7 @@ import {
   RosterInForceSchema,
   RosterSyncResultSchema,
 } from "../../libs/schemas";
+import { XLSX_TYPE } from "../../libs/mime";
 
 const doc = schema.rosterDocuments;
 const day = schema.rosterDays;
@@ -366,8 +367,7 @@ export const rosterRoutes = new Elysia({
         row.codes.set(cell.date, cell.code as RosterCode);
       }
 
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         `attachment; filename="roster_${document.month.slice(0, 7)}.xlsx"`;
       return new Response(
@@ -397,8 +397,7 @@ export const rosterRoutes = new Elysia({
             description:
               "An .xlsx whose columns are exactly what the roster import accepts",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },

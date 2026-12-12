@@ -66,6 +66,7 @@ import {
   FleetSupportResultSchema,
   NoFleetSchema,
 } from "../../libs/schemas";
+import { XLSX_TYPE } from "../../libs/mime";
 
 const leader = alias(schema.units, "leader_unit");
 const leaderTransport = alias(schema.units, "leader_transport");
@@ -635,8 +636,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
   .get(
     "/import/template",
     async ({ set }) => {
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         'attachment; filename="template_fleet.xlsx"';
       return new Response(new Uint8Array(await buildTemplate()));
@@ -651,8 +651,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
           200: {
             description: "An .xlsx with the columns digger, area, bus, units",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },

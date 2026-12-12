@@ -1,7 +1,8 @@
 import {
-  UNIT_DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
+  PAGE_SIZES,
   UNIT_FILTER_SPEC,
-  UNIT_PAGE_SIZES,
+  type PageSize,
 } from "@universe/contracts";
 
 import { safeReturnPath } from "@/lib/form-rules";
@@ -13,14 +14,13 @@ export type { SearchParamsInput } from "@/lib/list-state";
 /** The register's path; the return address of its add, edit and import pages. */
 export const UNIT_REGISTER_PATH = "/database-unit";
 
-export type UnitPageSize = (typeof UNIT_PAGE_SIZES)[number];
-export type UnitRegisterState = ListState<UnitPageSize>;
+export type UnitRegisterState = ListState<PageSize>;
 
 /** The register is the shared list state configured with the unit spec. */
-const register = createListState<UnitPageSize>({
+const register = createListState<PageSize>({
   spec: UNIT_FILTER_SPEC,
-  defaultPageSize: UNIT_DEFAULT_PAGE_SIZE as UnitPageSize,
-  pageSizes: UNIT_PAGE_SIZES,
+  defaultPageSize: DEFAULT_PAGE_SIZE,
+  pageSizes: PAGE_SIZES,
 });
 
 export const DEFAULT_STATE: UnitRegisterState = register.defaults;

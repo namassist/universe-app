@@ -30,7 +30,3 @@ export function isIntegrationStatus(value: string): value is IntegrationStatus {
 export const INTEGRATION_FILTER_SPEC = {
   status: { type: "choice" },
 } as const satisfies FilterSpec;
-
-/** The page sizes the list offers; the default is 10. */
-export const INTEGRATION_PAGE_SIZES = [5, 10, 25] as const;
-export const INTEGRATION_DEFAULT_PAGE_SIZE = 10;

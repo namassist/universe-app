@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { Filter } from "@universe/contracts";
+import { PAGE_SIZES, type Filter } from "@universe/contracts";
 
 import {
   integrationsQuery,
@@ -39,7 +39,7 @@ describe("the Integrasi API list's URL state", () => {
   });
 
   test("the sizes offered are 5, 10 and 25", () => {
-    for (const size of [5, 10, 25] as const)
+    for (const size of PAGE_SIZES)
       expect(parse(`pageSize=${size}`).pageSize).toBe(size);
     expect(parse("pageSize=100").pageSize).toBe(10);
   });

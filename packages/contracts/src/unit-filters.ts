@@ -39,7 +39,3 @@ export type UnitFtw = (typeof UNIT_FTW_VALUES)[number];
 export function isUnitFtw(value: string): value is UnitFtw {
   return (UNIT_FTW_VALUES as readonly string[]).includes(value);
 }
-
-/** The page sizes the unit register offers; the default is 10. */
-export const UNIT_PAGE_SIZES = [5, 10, 25] as const;
-export const UNIT_DEFAULT_PAGE_SIZE = 10;

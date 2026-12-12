@@ -22,7 +22,7 @@ import {
 import { t } from "elysia";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
-  CATALOGUE_DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
   CATALOGUE_FILTER_SPEC,
   CATALOGUE_FILTER_SPECS,
   isCatalogueStatus,
@@ -51,6 +51,7 @@ import {
 import { MasterRecordSchema } from "../../libs/schemas";
 import { literalExact, literalPattern } from "../../libs/like";
 import { departmentIdOfNik } from "../auth/service";
+import { isUuid } from "../../libs/uuid";
 export const MENU_OF_KIND: Record<MasterKind, MenuSlug> = {
   "jenis-unit": "jenis-unit",
   "model-unit": "model-unit",
@@ -676,10 +677,6 @@ function statusWhere(
   return keep.length ? eq(table.active, keep[0]!) : sql`false`;
 }
 
-/** Ids are uuids; anything else cannot match and must not reach the cast. */
-const isUuid = (value: string) =>
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
-
 /** A text filter as a where clause on `column`: case-insensitive, literal. */
 function textWhere(column: AnyPgColumn, filter: Filter | undefined) {
   if (filter?.type !== "text") return undefined;
@@ -813,7 +810,7 @@ export async function cataloguePage(
 ) {
   const config = KIND_TABLES[kind];
   const page = query.page ?? 1;
-  const pageSize = query.pageSize ?? CATALOGUE_DEFAULT_PAGE_SIZE;
+  const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
   const where = catalogueWhere(kind, query);
   const table = config.table;
 

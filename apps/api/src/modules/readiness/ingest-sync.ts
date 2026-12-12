@@ -36,6 +36,7 @@ import {
   lastSyncedAt,
   type FtwListRow,
 } from "./rows";
+import { XLSX_TYPE } from "../../libs/mime";
 
 const sourceUnreachable = {
   code: "source_unreachable",
@@ -242,8 +243,7 @@ export const fitToWorkSyncRoutes = new Elysia({
       const name = `ftw-${from}${from === to ? "" : `-sd-${to}`}.xlsx`;
       return new Response(new Uint8Array(await ftwWorkbook(rows)), {
         headers: {
-          "content-type":
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-type": XLSX_TYPE,
           "content-disposition": `attachment; filename="${name}"`,
         },
       });
@@ -267,8 +267,7 @@ export const fitToWorkSyncRoutes = new Elysia({
           200: {
             description: "An .xlsx of exactly the rows the screen is showing",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },
@@ -450,8 +449,7 @@ export const attendanceSyncRoutes = new Elysia({
       const name = `absensi-${from}${from === to ? "" : `-sd-${to}`}.xlsx`;
       return new Response(new Uint8Array(await attendanceWorkbook(rows)), {
         headers: {
-          "content-type":
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          "content-type": XLSX_TYPE,
           "content-disposition": `attachment; filename="${name}"`,
         },
       });
@@ -474,8 +472,7 @@ export const attendanceSyncRoutes = new Elysia({
           200: {
             description: "An .xlsx of exactly the rows the screen is showing",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },

@@ -18,6 +18,7 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { masterRoutes } from "../index";
+import { XLSX_TYPE } from "../../../libs/mime";
 
 const app = new Elysia().use(masterRoutes);
 
@@ -424,7 +425,7 @@ describe("an export survives its own import", () => {
     form.append(
       "file",
       new File([bytes], `${kind}.xlsx`, {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        type: XLSX_TYPE,
       })
     );
     const preview = await app.handle(

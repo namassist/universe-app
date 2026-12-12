@@ -37,7 +37,3 @@ export const ACCOUNT_FILTER_SPEC = {
 } as const satisfies FilterSpec;
 
 export type AccountFilterField = keyof typeof ACCOUNT_FILTER_SPEC;
-
-/** The page sizes the account list offers; the default is 10. */
-export const ACCOUNT_PAGE_SIZES = [5, 10, 25] as const;
-export const ACCOUNT_DEFAULT_PAGE_SIZE = 10;

@@ -13,10 +13,11 @@ import { Ban, KeyRound, Pencil, Plus, RefreshCw, Search } from "lucide-react";
 import {
   draftRaw,
   filterValueText,
-  INTEGRATION_PAGE_SIZES,
   INTEGRATION_SCOPE_ENDPOINTS,
+  PAGE_SIZES,
   parseFilter,
   type IntegrationScope,
+  type PageSize,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
@@ -32,7 +33,6 @@ import {
   INTEGRATIONS_PATH,
   integrationsQuery,
   integrationsListState as list,
-  type IntegrationsPageSize,
   type IntegrationsState,
 } from "@/lib/integrations-url-state";
 import {
@@ -513,11 +513,9 @@ export function IntegrationsMenu({ mode }: { mode: AccessMode }) {
             pageCount={pageCount}
             onPage={(next) => update(list.withPage(state, next))}
             per={String(pageSize)}
-            perOptions={INTEGRATION_PAGE_SIZES.map(String)}
+            perOptions={PAGE_SIZES.map(String)}
             onPer={(next) =>
-              update(
-                list.withPageSize(state, Number(next) as IntegrationsPageSize)
-              )
+              update(list.withPageSize(state, Number(next) as PageSize))
             }
           />
         </PanelFoot>

@@ -33,7 +33,7 @@ import type { PgColumn } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 
 import {
-  UNIT_DEFAULT_PAGE_SIZE,
+  DEFAULT_PAGE_SIZE,
   UNIT_FILTER_SPEC,
   isUnitActivity,
   isUnitFtw,
@@ -75,6 +75,8 @@ import {
   UnitSchema,
 } from "../../libs/schemas";
 import { literalExact, literalPattern } from "../../libs/like";
+import { isUuid } from "../../libs/uuid";
+import { XLSX_TYPE } from "../../libs/mime";
 
 /** The type name a bus schedule requires of its unit (design D6). */
 const BUS_TYPE_NAME = "BUS";
@@ -449,8 +451,6 @@ const deleteBlockedBy = (error: unknown) =>
 
 /* ----------------------------------------------------- search and filters */
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** A text filter as a where clause on `column`: case-insensitive, literal. */
 function textWhere(column: PgColumn, filter: Filter | undefined) {
   if (filter?.type !== "text") return undefined;
@@ -538,7 +538,6 @@ function registerWhere(query: typeof RegisterQuerySchema.static) {
     (name) => (query as Record<string, string | undefined>)[name]
   );
   const u = schema.units;
-  const isUuid = (v: string) => UUID.test(v);
   return and(
     choiceWhere(u.classId, filters.class, isUuid),
     choiceWhere(u.typeId, filters.type, isUuid),
@@ -594,7 +593,7 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
     "/",
     async ({ query }) => {
       const page = query.page ?? 1;
-      const pageSize = query.pageSize ?? UNIT_DEFAULT_PAGE_SIZE;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const where = registerWhere(query);
 
       const [rows, [totals]] = await Promise.all([
@@ -646,8 +645,7 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
       const rows = await unitQuery()
         .where(registerWhere(query))
         .orderBy(asc(schema.units.code));
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         'attachment; filename="database_unit.xlsx"';
       return new Response(
@@ -667,8 +665,7 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
             description:
               "An .xlsx whose columns are exactly what the unit import accepts",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },
@@ -682,8 +679,7 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
   .get(
     "/import/template",
     async ({ set }) => {
-      set.headers["content-type"] =
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+      set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         'attachment; filename="template_database-unit.xlsx"';
       return new Response(new Uint8Array(await unitTemplate()));
@@ -697,8 +693,7 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
             description:
               "An .xlsx with the unit import columns and one example row",
             content: {
-              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
-                { schema: { type: "string", format: "binary" } },
+              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },
           },
           401: { description: "No session" },
