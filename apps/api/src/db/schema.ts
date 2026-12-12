@@ -126,6 +126,14 @@ export const roles = pgTable("roles", {
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
+  /**
+   * When an admin last changed the role itself: create, or an edit of its
+   * name, description, scope or permissions. Accounts gaining or losing the
+   * role do not count. The role list orders by it, newest first.
+   */
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
 });
 
 /**

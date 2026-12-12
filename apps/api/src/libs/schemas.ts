@@ -432,6 +432,14 @@ export const RoleSchema = t.Object({
   createdAt: t.String(),
 });
 
+/** One column of the RBAC matrix: a role's scope and what it grants. */
+export const RoleMatrixSchema = t.Object({
+  id: t.String(),
+  name: t.String(),
+  scope: ScopeSchema,
+  permissions: PermissionsSchema,
+});
+
 /* ---------------------------------------------------------- account import */
 
 const ImportChangeSchema = t.Object({

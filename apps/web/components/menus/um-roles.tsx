@@ -9,7 +9,12 @@ import { api, errorMessage } from "@/lib/api";
 import { downloadCsv } from "@/lib/csv";
 import { fmt, useI18n } from "@/lib/i18n";
 import type { Dict } from "@/lib/i18n/id";
-import { rolesKey, rolesQueryOptions, type RoleRow } from "@/lib/queries/roles";
+import {
+  roleMatrixQueryOptions,
+  rolesKey,
+  rolesQueryOptions,
+  type RoleRow,
+} from "@/lib/queries/roles";
 import {
   emptyPerms,
   MENU_SLUGS,
@@ -70,6 +75,10 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
 
   const rolesQ = useQuery(rolesQueryOptions);
   const roles = React.useMemo(() => rolesQ.data ?? [], [rolesQ.data]);
+  // The matrix below the list reads its own list of every role, so it never
+  // follows what the list is showing.
+  const matrixQ = useQuery(roleMatrixQueryOptions);
+  const matrixRoles = React.useMemo(() => matrixQ.data ?? [], [matrixQ.data]);
 
   const [q, setQ] = React.useState("");
   const [dlgOpen, setDlgOpen] = React.useState(false);
@@ -327,7 +336,7 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
               <TableHeader>
                 <tr>
                   <TableHead>{t.umRbacPageCol}</TableHead>
-                  {roles.map((r) => (
+                  {matrixRoles.map((r) => (
                     <TableHead key={r.id} className="text-center">
                       {r.name}
                     </TableHead>
@@ -337,7 +346,7 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
               <TableBody>
                 <TableRow>
                   <TableCell className="font-semibold">{t.umScopeT}</TableCell>
-                  {roles.map((r) => (
+                  {matrixRoles.map((r) => (
                     <TableCell key={r.id} className="text-center">
                       <Badge variant="info">
                         {t[SCOPE_LABEL_KEYS[r.scope]]}
@@ -350,7 +359,7 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
                     {s.pages.length > 1 ? (
                       <tr>
                         <td
-                          colSpan={roles.length + 1}
+                          colSpan={matrixRoles.length + 1}
                           className="px-4 pt-4 pb-1.5 text-xs font-semibold tracking-wide text-(--text-tertiary) uppercase"
                         >
                           {s.label}
@@ -367,7 +376,7 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
                         >
                           {label}
                         </TableCell>
-                        {roles.map((r) => {
+                        {matrixRoles.map((r) => {
                           const perm = r.permissions[m];
                           return (
                             <TableCell key={r.id} className="text-center">

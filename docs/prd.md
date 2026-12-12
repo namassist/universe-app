@@ -2644,6 +2644,22 @@ the principal with `roles` (every role held, default first). `roleId`,
 the extras stay). Stored as `users.role_id` (the default) plus `user_roles`
 (the extras).
 
+### Role order and the RBAC matrix — shipped
+
+**The role list shows the role changed most recently first**, and the RBAC
+matrix below it reads its own list of every role, so the list is free to be
+searched, filtered and paged without the matrix losing a column.
+
+- **Order.** Roles carry `updated_at` (backfilled from `created_at`). The list
+  orders by latest change, then latest creation, then name, then id.
+- **What stamps a role.** Creating it, and an edit of its name, description,
+  scope or permissions. Accounts gaining or losing the role do not, so one
+  account change never reshuffles the roles.
+- **The matrix.** `GET /v1/roles/matrix` (`roles:view`) answers every role with
+  its `id`, `name`, `scope` and `permissions`, unbounded and in creation order
+  (the matrix's column order, unchanged). It ignores any query. The matrix
+  panel reads only this; the list above it reads `GET /v1/roles`.
+
 ### The account form suggests from the employee register — shipped
 
 **An admin creating an account for someone already in the register picks them
