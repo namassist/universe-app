@@ -166,9 +166,13 @@ describe("creating a client", () => {
   test("the list never carries the token or its hash", async () => {
     const created = (await (await create(manager)).json()) as Created;
 
-    const response = await send("GET", "/integration-clients", as(manager));
+    const response = await send(
+      "GET",
+      `/integration-clients?q=${encodeURIComponent(tag)}&pageSize=25`,
+      as(manager)
+    );
     const raw = await response.text();
-    const list = JSON.parse(raw) as Client[];
+    const list = (JSON.parse(raw) as { rows: Client[] }).rows;
 
     expect(list.some((c) => c.id === created.id)).toBe(true);
     expect(raw).not.toContain(created.token);

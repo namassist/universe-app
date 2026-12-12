@@ -332,6 +332,14 @@ export const integrationClients = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /**
+     * When an admin last changed the client: create, token rotation, revoke
+     * (and edit). The list orders by it. A service's own reads
+     * (`last_used_at`) never stamp it.
+     */
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
     /**
      * The days the token works, inclusive, as site calendar dates (owner,
