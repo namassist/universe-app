@@ -42,7 +42,7 @@ src/
     operations-center/ # index.ts (/v1/ops): its own shared-password sessions (session.ts), request
                   # metrics (metrics.ts), the overview, the scheduler's stage log and the
                   # running muster's stages (D14); service.ts is what the rest takes; test/
-    ticket/       # index.ts (/v1/tickets), printers.ts, id-card.ts (/v1/id-card); service.ts:
+    ticket/       # index.ts (/v1/tickets), list.ts (its one paged query), printers.ts, id-card.ts (/v1/id-card); service.ts:
                   # issue.ts (a slip), rules.ts, escpos.ts + printer.ts (the print path),
                   # printer-check.ts; card.ts / cards.ts assemble an ID card; test/
     readiness/    # service.ts: ingest.ts (source → snapshot, ingest windows), derive-readings.ts

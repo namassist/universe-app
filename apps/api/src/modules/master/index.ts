@@ -101,6 +101,8 @@ const ATTENDANCE_OPTION_KINDS: readonly MasterKind[] = [
   "jabatan",
   "perusahaan",
 ];
+/** Tiket's Departemen filter, readable with `tiket` view. */
+const TIKET_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
 
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
@@ -168,11 +170,17 @@ export const masterRoutes = new Elysia({
       const forAttendanceFilter =
         ATTENDANCE_OPTION_KINDS.includes(params.kind) &&
         permissions.attendance !== undefined;
+      /* Tiket's Departemen filter (spec #183): `tiket` view opens that one
+         choice, nothing else. */
+      const forTiketFilter =
+        TIKET_OPTION_KINDS.includes(params.kind) &&
+        permissions["tiket"] !== undefined;
       if (
         !forFtwFilter &&
         !forCorrectionFilter &&
         !forRosterDataFilter &&
         !forAttendanceFilter &&
+        !forTiketFilter &&
         !holds(permissions, params.kind, "view")
       )
         return status(403, forbidden(params.kind));
@@ -186,6 +194,7 @@ export const masterRoutes = new Elysia({
           "roster-correction",
           "roster-data",
           "attendance",
+          "tiket",
         ],
         mode: "view",
       },

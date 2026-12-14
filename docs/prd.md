@@ -5058,3 +5058,93 @@ present, lastSyncedAt, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
   nor on time (the board refuses such a gate for the same reason).
 - Not changed: the phone's `GET /v1/me/attendance`, the attendance wall, how a
   tap is judged late, and the readings rebuild behind Sync.
+
+## #185 Tiket: paged by the server, scoped, with Tanggal, Status and their state in the URL
+
+Part of spec #183. Tiket (`/tiket`) is paged by the server (ADR-0012), filtered
+by field pills in the one grammar (ADR-0013), and keeps its view in the URL, as
+Monitoring FTW does. It answers one question: did this person's slip come out
+of the printer, and if not, print it again.
+
+- **Paging.** `GET /v1/tickets` answers `{ rows, total, page, pageSize,
+printed, failed, dry, printing }`: 5, 10 or 25 rows to a page in the screen
+  (the API takes up to 100), ten by default, no unbounded mode, a page past the
+  end empty with the true total. The 500-row cap is gone: every slip of a day
+  (about 1,150 on the production copy) can be reached.
+- **The three counts** cover the whole filtered set, not the page and not a
+  cut of it. The footer reads "Menampilkan 1-10 dari 1178 tiket · 842 tercetak
+  · 168 gagal · 168 kering". The `departments` list is gone (Departemen reads
+  the catalogue); each row gains `date`, shown under its time, for a range.
+- **Search** matches name and NIK, the characters `%` and `_` meaning
+  themselves.
+- **Tanggal** is always applied and defaults to Hari ini, resolved by the API
+  from the site's clock, not the browser's (the old screen sent the browser's
+  UTC date, which is yesterday before 07:00 on site). The presets are Hari ini,
+  Kemarin, 7 hari and 30 hari, plus one day or a range of at most 62 days;
+  relative values stay relative in a saved link. Its pill is always shown and
+  its x returns it to Hari ini. A reversed or over-long `between` range is 422
+  `invalid_range`; the browser never sends one.
+- **Pills**, each "any of" or "none of", combined with AND, each field once, a
+  malformed value ignored: **Departemen** (the catalogue, through the slip's
+  NIK), **Tipe** (Tetap, Spare, and "kosong" for slips printed before the line
+  existed; "none of Spare" keeps them), **Shift** (Siang, Malam; no default),
+  **Status** (Tercetak, Gagal, Cetak kering) and **Printer** (the printers a
+  reprint may go to; "none of" keeps a slip with no printer). The declaration is
+  `TICKET_FILTER_SPEC` in `packages/contracts`.
+- **Order.** Day newest first, then failed, dry, printed, then the tap time
+  newest first, then the slip's id as the stable key. **Jam absen** sorts
+  (`sort=at.desc` on the first click, `at.asc` on the second, the default order
+  on the third, never written), by tap time across days, ties on id.
+- **Scope: who sees what changes.** A department-scoped account now sees only
+  its department's slips, on the page, in the total and in the counts, by the
+  same fail-closed rule as Attendance and Monitoring FTW (`nikInScope` over the
+  slip's NIK): a slip whose NIK the register does not hold is visible only to an
+  `all` account, and a self-scoped account sees its own slips. Until now Tiket
+  answered every department to every account that held the menu. A scoped
+  account is never offered a Departemen pill, and a Departemen written into the
+  URL by hand cannot widen what it sees. This needed a security review of the
+  new scope.
+- **Choices.** Departemen reads the catalogue's selection list, which `tiket`
+  view now opens (that one catalogue, nothing else: Jabatan, Mess and the rest
+  still answer 403 to a Tiket-only account). Printer reads the existing
+  `GET /v1/tickets/printers`.
+- **Unchanged.** Lihat still opens the slip inline; Cetak ulang (needs
+  `tiket` manage, refused 403 without it) still defaults to the printer the slip
+  first went to; the notice that printing is switched off stays above the table.
+  There is no refetch interval (the list no longer reshuffles while it is read);
+  the app-wide refetch on returning to the tab stays.
+- **Indexes.** No index was added. On the production copy (2026-12-01, 39,754
+  slips) a day is read through the existing `tickets_date_shift_idx` in under
+  1 ms (page) and 0.2 ms (counts); the widest range Tanggal allows (62 days,
+  nearly the whole table) counts in about 10 ms, 20 ms with a search, and the
+  department-scoped page in 2 ms. The `fields->>'at'` sort over 62 days sorts
+  38,929 rows in about 13 ms.
+- **Tests.** The HTTP tests (`apps/api/src/modules/ticket/test/index.test.ts`,
+  explicit dates, 520 slips on one day) cover the paging past 500 with the true
+  total, the three counts over the filtered set, search, every pill and
+  operator, a range newest first, the default order, Jam both ways, the stable
+  tie-break, 401, 403, a department-scoped account on page, total and counts,
+  a self-scoped account, and reprint refused without manage. The Departemen
+  choice read is in `apps/api/src/modules/master/test/options.test.ts`; the URL
+  state, the filter fields, the declaration and the prefetch key are tested in
+  `apps/web/lib/ticket-*.test.ts`.
+- **Checked in headless Brave** (light and dark): Tanggal's x, a range, Status
+  and the counts, the Jam sort, search, Back and a refresh, a malformed URL, a
+  page past the end, the slip preview, the reprint dialog (its refusal with
+  printing off), and a department-scoped account whose menu offers Tipe, Shift,
+  Status and Printer but no Departemen.
+
+## #186 Tiket: searchable printer list in the reprint dialog
+
+Part of #183 (Tiket user story 56).
+
+- The reprint dialog's printer field is the shared `AsyncSelect` with its
+  options given in place: it filters in the browser and sends no request. Typing
+  narrows the list by the printer's name, its machine or its IP.
+- The first option is still the printer the slip first went to, with that
+  printer's name; leaving it untouched reprints there (no `printerId` is sent).
+  Picking another sends that printer's id, as before.
+- A printer shows as `Machine · Name` (the name alone when the machine carries
+  the same name) with its IP beside it.
+- Escape inside the open list closes the list only, not the dialog behind it.
+- No API shape changed, so the OpenAPI baseline is unchanged.

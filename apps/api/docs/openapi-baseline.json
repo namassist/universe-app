@@ -44525,11 +44525,12 @@
     },
     "/v1/tickets/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`), resolved against the site's clock. `department` and `printer` (ids), `role` (`standing`, `spare`; also `empty` and `notempty`), `shift` (`day`, `night`) and `status` (`printed`, `failed`, `dry`) are `in.<values>` or `notin.<values>`. Fields combine with AND; a malformed value is ignored. `q` matches name and NIK. `sort` is `at.asc` or `at.desc`; absent is the default order (day newest first, then failed, dry, printed, then the newest tap, then id). `printed`, `failed` and `dry` count the whole filtered set. The caller's scope narrows the page, the total and the counts, and fails closed.",
         "operationId": "getV1Tickets",
         "parameters": [
           {
             "in": "query",
-            "name": "date",
+            "name": "q",
             "required": false,
             "schema": {
               "type": "string"
@@ -44537,7 +44538,7 @@
           },
           {
             "in": "query",
-            "name": "q",
+            "name": "date",
             "required": false,
             "schema": {
               "type": "string"
@@ -44556,10 +44557,6 @@
             "name": "role",
             "required": false,
             "schema": {
-              "enum": [
-                "standing",
-                "spare"
-              ],
               "type": "string"
             }
           },
@@ -44568,10 +44565,6 @@
             "name": "shift",
             "required": false,
             "schema": {
-              "enum": [
-                "day",
-                "night"
-              ],
               "type": "string"
             }
           },
@@ -44580,12 +44573,63 @@
             "name": "status",
             "required": false,
             "schema": {
-              "enum": [
-                "printed",
-                "failed",
-                "dry"
-              ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "printer",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
@@ -44595,15 +44639,6 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "date": {
-                      "type": "string"
-                    },
-                    "departments": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    },
                     "dry": {
                       "anyOf": [
                         {
@@ -44617,6 +44652,30 @@
                       ]
                     },
                     "failed": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pageSize": {
                       "anyOf": [
                         {
                           "default": 0,
@@ -44660,6 +44719,9 @@
                                 "type": "integer"
                               }
                             ]
+                          },
+                          "date": {
+                            "type": "string"
                           },
                           "department": {
                             "anyOf": [
@@ -44766,6 +44828,7 @@
                         },
                         "required": [
                           "id",
+                          "date",
                           "nik",
                           "name",
                           "department",
@@ -44784,16 +44847,29 @@
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     }
                   },
                   "required": [
-                    "date",
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize",
                     "printed",
                     "failed",
                     "dry",
-                    "printing",
-                    "departments",
-                    "rows"
+                    "printing"
                   ],
                   "type": "object"
                 }
@@ -44844,9 +44920,31 @@
               }
             },
             "description": "Response for status 403"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 422"
           }
         },
-        "summary": "Tickets issued on one date",
+        "summary": "A page of issued tickets",
         "tags": [
           "tickets"
         ]

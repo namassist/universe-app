@@ -660,6 +660,8 @@ const LiveEventSchema = t.Object({
 /** One issued ticket, as the ticket tab lists it. */
 const TicketRowSchema = t.Object({
   id: t.String(),
+  /** The day of the muster the slip belongs to, `YYYY-MM-DD`: a list can span days. */
+  date: t.String(),
   nik: t.String(),
   name: t.Nullable(t.String()),
   department: t.Nullable(t.String()),
@@ -685,16 +687,18 @@ const TicketRowSchema = t.Object({
   issuedAt: t.String(),
 });
 
+/**
+ * One page of the ticket list (ADR-0012). `printed`, `failed` and `dry` count
+ * the whole filtered set, not this page, and not a cut of it.
+ */
 export const TicketListSchema = t.Object({
-  date: t.String(),
+  rows: t.Array(TicketRowSchema),
+  ...pageFields(),
   printed: t.Integer(),
   failed: t.Integer(),
   dry: t.Integer(),
   /** Whether tickets are actually sent to printers on this deployment. */
   printing: t.Boolean(),
-  /** Every department with a ticket today — the picker's options, unfiltered. */
-  departments: t.Array(t.String()),
-  rows: t.Array(TicketRowSchema),
 });
 
 export const LiveLogSchema = t.Object({

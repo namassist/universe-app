@@ -39,6 +39,7 @@ let noGrant: string;
 let correctionViewer: string;
 let rosterViewer: string;
 let attendanceViewer: string;
+let tiketViewer: string;
 
 async function makeUser(scope: "all" | "dept", grants: string[]) {
   const [role] = await db
@@ -135,6 +136,7 @@ beforeAll(async () => {
   correctionViewer = await makeUser("all", ["roster-correction"]);
   rosterViewer = await makeUser("all", ["roster-data"]);
   attendanceViewer = await makeUser("all", ["attendance"]);
+  tiketViewer = await makeUser("all", ["tiket"]);
 });
 
 afterAll(async () => {
@@ -291,5 +293,15 @@ describe("GET /master/:kind/options", () => {
     expect((await get("/master/departemen", attendanceViewer)).status).toBe(
       403
     );
+  });
+
+  test("tiket view alone opens Departemen, for the Tiket filter, and nothing else", async () => {
+    expect((await get("/master/departemen/options", tiketViewer)).status).toBe(
+      200
+    );
+    for (const kind of ["jabatan", "mess", "perusahaan"])
+      expect((await get(`/master/${kind}/options`, tiketViewer)).status).toBe(
+        403
+      );
   });
 });
