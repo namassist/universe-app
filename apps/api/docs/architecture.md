@@ -308,6 +308,15 @@ the same without paging and writes every matching row in the list's order.
 - The CORS config exposes `content-disposition` so the browser reads the
   export's file name.
 
+## #171 Monitoring FTW: column sort
+
+`GET /v1/fit-to-work` and its export take `sort=<column>.<asc|desc>`
+(`sleep`, `date`, `sentAt`; `FTW_SORT_SPEC`, parsed with `parseSort`, malformed
+is no sort). `orderOf` in `ftw-list.ts` replaces the colour order with the
+column; rows with no send time (or, under `sleep`, no reading) come last either
+way, and `lower(name), nik, date` break every tie. The page and the export share
+it, so the file follows the list.
+
 ## Related docs
 
 - `schema.md` — database entities and relationships

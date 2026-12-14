@@ -246,7 +246,7 @@ nowhere.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never
-  add one. The fit-to-work menu, its history sub-page, and the attendance
+  add one. The fit-to-work menu and the attendance
   menu read the readiness snapshots via `lib/queries/readiness.ts` —
   date-range queries plus a manage-mode manual sync, with `lastSyncedAt`
   shown as the page's freshness stamp.
@@ -381,6 +381,18 @@ same parser and `ftwQuery`, so the two build one query key
 - `/fit-to-work/history` is a redirect (`lib/ftw-history-redirect.ts`); the
   history component and its breadcrumb are gone.
 - The category grouping is `ftwCategoryOf` from `@universe/contracts`.
+
+## #171 Monitoring FTW: column sort
+
+`createListState` takes an optional `sorts` spec (`FTW_SORT_SPEC`: `sleep`,
+`date`, `sentAt`, each with its first-click direction). A list with `sorts`
+carries `sort` in its state (`null` is the default order), parses and writes
+`sort=<column>.<asc|desc>` through `parseSort`/`serializeSort`
+(`@universe/contracts`) and gets `withSort`, which cycles first direction,
+reverse, default through `nextSort` and returns to page 1. `toFilters` (so the
+query key and the export) carries it; Hapus semua and the empty state's reset
+keep it. A list without `sorts` has no `sort` key at all. The screen's
+`SortHead` writes `aria-sort` and the arrow.
 
 ## Related docs
 

@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import type { BadgeVariant } from "@/components/ui/badge";
 
 /**
- * Display vocabulary shared by the FTW list and its history page.
+ * Display vocabulary shared by the FTW list.
  *
  * savera's verdict is grouped for tone and filtering; the badge always shows
  * the source's own words — their rules are operator-configurable, so the

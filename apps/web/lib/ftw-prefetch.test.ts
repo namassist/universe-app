@@ -30,6 +30,8 @@ describe("Monitoring FTW's query keys", () => {
   test("another view is another key; relative values stay unresolved in it", () => {
     expect(keyOf("shift=all")).not.toEqual(keyOf(""));
     expect(keyOf("q=a")).not.toEqual(keyOf(""));
+    expect(keyOf("sort=sleep.asc")).not.toEqual(keyOf(""));
+    expect(keyOf("sort=bogus")).toEqual(keyOf(""));
     expect([...keyOf("date=yesterday")]).toEqual([
       "fit-to-work",
       "list",

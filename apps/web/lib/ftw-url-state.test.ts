@@ -15,6 +15,7 @@ describe("Monitoring FTW's URL state", () => {
       filters: { shift: shiftNow, date: today },
       page: 1,
       pageSize: 10,
+      sort: null,
     });
     expect(list.serialize(list.defaults)).toBe("");
     expect(list.serialize(parse(""))).toBe("");
@@ -83,6 +84,62 @@ describe("Monitoring FTW's URL state", () => {
     expect(list.toExportQuery(parse("q=a&shift=all&page=2&pageSize=5"))).toBe(
       "q=a&shift=all"
     );
+  });
+
+  test("reads sort; the default order is never written", () => {
+    expect(parse("sort=sleep.asc").sort).toEqual({
+      column: "sleep",
+      direction: "asc",
+    });
+    expect(list.serialize(parse("sort=sentAt.desc&shift=all"))).toBe(
+      "shift=all&sort=sentAt.desc"
+    );
+    expect(
+      list.serialize(list.withSort(parse("sort=sleep.desc"), "sleep"))
+    ).toBe("");
+    expect(ftwQuery(parse("sort=date.asc"))).toEqual({
+      sort: "date.asc",
+      page: 1,
+      pageSize: 10,
+    });
+  });
+
+  test("a malformed or unknown sort reads as the default order", () => {
+    for (const q of [
+      "sort=sleep",
+      "sort=sleep.up",
+      "sort=name.asc",
+      "sort=sleep.asc.desc",
+      "sort=",
+    ])
+      expect(parse(q).sort).toBeNull();
+  });
+
+  test("clicking a header cycles first direction, reverse, default; each returns to page 1", () => {
+    let state = parse("page=3");
+    const clicks = ["sleep", "sleep", "sleep", "date", "date", "sentAt"];
+    const seen = clicks.map((column) => {
+      state = list.withSort({ ...state, page: 3 }, column);
+      expect(state.page).toBe(1);
+      return list.serialize(state);
+    });
+    expect(seen).toEqual([
+      "sort=sleep.asc",
+      "sort=sleep.desc",
+      "",
+      "sort=date.desc",
+      "sort=date.asc",
+      "sort=sentAt.desc",
+    ]);
+  });
+
+  test("the sort survives Hapus semua and the empty state's reset, and rides the export", () => {
+    const state = parse("sort=sleep.asc&shift=all&q=a&page=2");
+    expect(list.serialize(list.withoutFilters(state))).toBe(
+      "q=a&sort=sleep.asc"
+    );
+    expect(list.serialize(list.resetView(state))).toBe("sort=sleep.asc");
+    expect(list.toExportQuery(state)).toBe("q=a&shift=all&sort=sleep.asc");
   });
 });
 

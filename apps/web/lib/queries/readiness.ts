@@ -25,6 +25,7 @@ export type FtwQuery = {
   ftw?: string;
   late?: string;
   date?: string;
+  sort?: string;
   page: number;
   pageSize: number;
 };

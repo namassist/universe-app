@@ -19,7 +19,9 @@ import {
   DEFAULT_PAGE_SIZE,
   FTW_FILTER_SPEC,
   type FtwFilterField,
+  FTW_SORT_SPEC,
   parseFilters,
+  parseSort,
   type SessionPrincipal,
 } from "@universe/contracts";
 import ExcelJS from "exceljs";
@@ -170,7 +172,9 @@ const filterQuery = {
 
 /** The list's and the export's request as a filter, relative values resolved at `now`. */
 function ftwFilterOf(
-  query: { q?: string } & Partial<Record<FtwFilterField, string>>,
+  query: { q?: string; sort?: string } & Partial<
+    Record<FtwFilterField, string>
+  >,
   now: Date
 ): FtwListFilter {
   const filters = parseFilters(
@@ -182,6 +186,7 @@ function ftwFilterOf(
     halves: resolveFtwHalves(filters.shift, now),
     q: query.q,
     filters,
+    sort: parseSort(FTW_SORT_SPEC, query.sort),
   };
 }
 
@@ -232,6 +237,7 @@ export const fitToWorkSyncRoutes = new Elysia({
       auth: { menu: "fit-to-work", mode: "view" },
       query: t.Object({
         ...filterQuery,
+        sort: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
@@ -244,14 +250,14 @@ export const fitToWorkSyncRoutes = new Elysia({
       detail: {
         summary: "A page of FTW readings and unfiled FTWs",
         description:
-          "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. `department`, `position` and `mess` (register ids), `employeeStatus` (`aktif`, `standby`, `induction`, `nonaktif`), `roster` (`D`, `N`, `other`), `ftw` (`tidak`, `istirahat`, `fit`, `belum`) and `late` (`yes`, `no`) are `in.<values>` or `notin.<values>`; `mess` and `roster` also `empty` and `notempty`. Fields combine with AND; a malformed value is ignored. Both are resolved against the site's clock. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
+          "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. `department`, `position` and `mess` (register ids), `employeeStatus` (`aktif`, `standby`, `induction`, `nonaktif`), `roster` (`D`, `N`, `other`), `ftw` (`tidak`, `istirahat`, `fit`, `belum`) and `late` (`yes`, `no`) are `in.<values>` or `notin.<values>`; `mess` and `roster` also `empty` and `notempty`. Fields combine with AND; a malformed value is ignored. Both are resolved against the site's clock. `sort` is `sleep`, `date` or `sentAt` with `.asc` or `.desc` (rows with no send time stay last); malformed or absent is the default colour order. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
       },
     }
   )
 
   /**
    * The same rows as the list, unpaged and in its order, as a spreadsheet.
-   * Search, Tanggal and Shift travel with it; people columns come from the
+   * Search, Tanggal, Shift and the sort travel with it; people columns come from the
    * register.
    */
   .get(
@@ -271,7 +277,7 @@ export const fitToWorkSyncRoutes = new Elysia({
     },
     {
       auth: { menu: "fit-to-work", mode: "view" },
-      query: t.Object(filterQuery),
+      query: t.Object({ ...filterQuery, sort: t.Optional(t.String()) }),
       detail: {
         summary: "Export the matching FTW readings as a spreadsheet",
         responses: {

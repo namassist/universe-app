@@ -508,7 +508,7 @@ fill the gap from the spare pool.
   upload is an upload, flagged late, not a missing one. Such a row carries
   `rosterShift`, and is placed in Shift 1 or 2 by it, since it has no send
   time. These rows are what the fit-to-work wall counts as "Belum lapor", so
-  the two screens agree (2026-09-17 day: 12 on both). The FTW history page
+  the two screens agree (2026-09-17 day: 12 on both). The operator's trail in the FTW list
   shows them too, as the days an operator did not file.
 - **Attendance** comes from Nakula's raw tap log (`tbl_absen_all`), reduced to
   first IN / first OUT per person per day with device IPs — deliberately not
@@ -3108,6 +3108,25 @@ cleanup follow in their own tickets.
 - **Options.** `GET /v1/master/:kind/options` for `departemen`, `jabatan` and
   `mess` also opens with `fit-to-work` view, for the filters that follow.
 
+## #171 Monitoring FTW: column sort
+
+Part of spec #166. Tidur, Tanggal and Jam kirim sort the whole result on the
+server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
+`sort=<column>.<asc|desc>` with the columns `sleep`, `date` and `sentAt`.
+
+- **First click:** Tidur shortest first (`sleep.asc`); Tanggal and Jam kirim
+  latest first (`date.desc`, `sentAt.desc`). A second click reverses, a third
+  returns to the colour order, which is never written to the URL. A click on
+  another column starts that column at its own first direction.
+- **Gaps and ties.** Rows with no send time sit at the end whichever way
+  Jam kirim points; unfiled FTWs, which have no sleep reading, sit at the end
+  of a Tidur sort the same way. Name (then NIK and date) breaks every tie.
+- **Paging.** A sort change returns to page 1; the sort applies to the whole
+  result, so the shortest sleeper on page 4 is found.
+- **Export** follows the sort, in the list's order.
+- **Malformed.** An unknown column or direction falls back to the colour order.
+- The headers show the active direction with `aria-sort` and an arrow.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV
@@ -4719,3 +4738,13 @@ with AND, each field is used once, and a malformed or unknown value is ignored.
 - The empty state's "Tampilkan semua shift (n)" counts with the other filters
   kept, and the "no results" message offers to reset when any filter is
   applied.
+
+## #172 The history page folds into the list
+
+Part of spec #166. `/fit-to-work/history` keeps only a redirect
+(`lib/ftw-history-redirect.ts`, a pure function with tests): `?nik=X` goes to
+`/fit-to-work?q=X&date=last.30&shift=all`; a bare path, or an empty `nik`, goes
+to the same without `q`. A row's Lihat semua opens that URL for its operator
+without carrying the other filters. The history component, its breadcrumb and
+its strings are gone, and nothing links to the old page except bookmarks,
+which the redirect covers.

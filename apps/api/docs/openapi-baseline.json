@@ -14102,7 +14102,7 @@
     },
     "/v1/fit-to-work/": {
       "get": {
-        "description": "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. `department`, `position` and `mess` (register ids), `employeeStatus` (`aktif`, `standby`, `induction`, `nonaktif`), `roster` (`D`, `N`, `other`), `ftw` (`tidak`, `istirahat`, `fit`, `belum`) and `late` (`yes`, `no`) are `in.<values>` or `notin.<values>`; `mess` and `roster` also `empty` and `notempty`. Fields combine with AND; a malformed value is ignored. Both are resolved against the site's clock. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
+        "description": "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. `department`, `position` and `mess` (register ids), `employeeStatus` (`aktif`, `standby`, `induction`, `nonaktif`), `roster` (`D`, `N`, `other`), `ftw` (`tidak`, `istirahat`, `fit`, `belum`) and `late` (`yes`, `no`) are `in.<values>` or `notin.<values>`; `mess` and `roster` also `empty` and `notempty`. Fields combine with AND; a malformed value is ignored. Both are resolved against the site's clock. `sort` is `sleep`, `date` or `sentAt` with `.asc` or `.desc` (rows with no send time stay last); malformed or absent is the default colour order. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
         "operationId": "getV1Fit-to-work",
         "parameters": [
           {
@@ -14180,6 +14180,14 @@
           {
             "in": "query",
             "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
             "required": false,
             "schema": {
               "type": "string"
@@ -15042,6 +15050,14 @@
           {
             "in": "query",
             "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
             "required": false,
             "schema": {
               "type": "string"
