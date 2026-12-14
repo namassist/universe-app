@@ -410,3 +410,15 @@ selection lists (`masterOptionsQueryOptions` for `departemen`, `jabatan`,
 `mess`): the route prefetches them (`FTW_CATALOGUES` in `lib/ftw-prefetch.ts`)
 and the screen reads the same keys. Only Mess and Roster offer empty and not
 empty, read from the spec's `nullable`.
+
+## #175 Roster Data list
+
+`/roster-data` is an async server component: it parses the URL with
+`rosterDataListState` (`lib/roster-data-url-state.ts`, the shared list state
+over `ROSTER_FILTER_SPEC`, no search, no sort) and `prefetchRosterData`
+(`lib/roster-data-prefetch.ts`) prefetches the page, the periods read and the
+Departemen selection list. `rosterDataQuery` builds the query on both sides, so
+the keys meet. `rosterDataFilterFields` (`lib/roster-data-filters.ts`) declares
+the pills; Status has a default and is always shown, Departemen is hidden for a
+department-scoped caller. `rosterDetailHref` carries the list's URL to the
+grid as `returnTo`.

@@ -1,48 +1,51 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { RosterCode, RosterDocumentStatus } from "@universe/contracts";
+import type { RosterCode } from "@universe/contracts";
 
 import { api, API_URL, unwrap, type ApiClient } from "@/lib/api";
 
 /* --------------------------------------------------------------- documents */
 
-export type RosterFilters = {
-  q?: string;
-  /** A department id. */
-  departmentId?: string;
-  /** `YYYY-MM`. */
-  month?: string;
-  status?: RosterDocumentStatus;
+/**
+ * The list query Roster Data asks for: the filters and paging in the API's own
+ * parameter names (ADR-0012, ADR-0013), built from the parsed URL state by
+ * `rosterDataQuery` on the server and in the browser. Status stays unwritten
+ * at its default; the API applies it.
+ */
+export type RosterDataQuery = {
+  department?: string;
+  period?: string;
+  status?: string;
+  page: number;
+  pageSize: number;
 };
 
-export const rosterDocumentsKey = (filters: RosterFilters = {}) =>
-  ["roster-documents", filters] as const;
+export const rosterDocumentsKey = ["roster-documents"] as const;
+
+export const rosterDocumentsListKey = (query: RosterDataQuery) =>
+  [...rosterDocumentsKey, "list", query] as const;
 
 /**
- * Search and every filter are served by the API, never applied to a full list
- * in the browser.
- *
- * The same reasoning as the employee register, one size larger: the search has
- * to reach the joined department and uploader names, which the client holds
- * only as rendered text — and a year of uploads across a dozen departments is
- * not a list worth shipping whole to filter three rows out of.
+ * One page of Roster Data, never the whole list. The route passes the server's
+ * client, so the prefetch and the screen share one key and one `queryFn`.
  */
-export const rosterDocumentsQueryOptions = (filters: RosterFilters = {}) =>
+export const rosterDocumentsQueryOptions = (
+  query: RosterDataQuery,
+  client: ApiClient = api
+) =>
   queryOptions({
-    queryKey: rosterDocumentsKey(filters),
-    queryFn: () =>
-      unwrap(
-        api.v1.roster.get({
-          query: {
-            ...(filters.q ? { q: filters.q } : {}),
-            ...(filters.departmentId
-              ? { departmentId: filters.departmentId }
-              : {}),
-            ...(filters.month ? { month: filters.month } : {}),
-            ...(filters.status ? { status: filters.status } : {}),
-          },
-        })
-      ),
+    queryKey: rosterDocumentsListKey(query),
+    queryFn: ({ signal }) =>
+      unwrap(client.v1.roster.get({ query, fetch: { signal } })),
+  });
+
+export const rosterPeriodsKey = ["roster-periods"] as const;
+
+/** The months that have a document in the caller's scope: Periode's choices. */
+export const rosterPeriodsQueryOptions = (client: ApiClient = api) =>
+  queryOptions({
+    queryKey: rosterPeriodsKey,
+    queryFn: () => unwrap(client.v1.roster.periods.get()),
   });
 
 export const rosterDocumentKey = (id: string) =>
@@ -130,7 +133,7 @@ export type RosterDocumentRow = Awaited<
   ReturnType<
     NonNullable<ReturnType<typeof rosterDocumentsQueryOptions>["queryFn"]>
   >
->[number];
+>["rows"][number];
 
 export type RosterGridResult = Awaited<
   ReturnType<NonNullable<ReturnType<typeof rosterDaysQueryOptions>["queryFn"]>>

@@ -86,6 +86,9 @@ const FTW_OPTION_KINDS: readonly MasterKind[] = [
   "mess",
 ];
 
+/** Roster Data's Departemen filter, readable with `roster-data` view. */
+const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
+
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
 const duplicate = (name: string) => ({
@@ -137,12 +140,24 @@ export const masterRoutes = new Elysia({
       const forFtwFilter =
         FTW_OPTION_KINDS.includes(params.kind) &&
         permissions["fit-to-work"] !== undefined;
-      if (!forFtwFilter && !holds(permissions, params.kind, "view"))
+      /* Roster Data's Departemen filter (spec #174): `roster-data` view opens
+         that one choice, nothing else. */
+      const forRosterDataFilter =
+        ROSTER_DATA_OPTION_KINDS.includes(params.kind) &&
+        permissions["roster-data"] !== undefined;
+      if (
+        !forFtwFilter &&
+        !forRosterDataFilter &&
+        !holds(permissions, params.kind, "view")
+      )
         return status(403, forbidden(params.kind));
       return catalogueOptions(params.kind);
     },
     {
-      auth: { menu: [...MASTER_MENUS, "fit-to-work"], mode: "view" },
+      auth: {
+        menu: [...MASTER_MENUS, "fit-to-work", "roster-data"],
+        mode: "view",
+      },
       params: t.Object({ kind: MasterKindSchema }),
       response: {
         200: t.Array(MasterOptionSchema),

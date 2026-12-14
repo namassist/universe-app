@@ -63,6 +63,22 @@ A spare's best Prioritas Alokasi rank among the units whose SIMPER code they hol
 **Roster code**:
 A person's code for a day. `D` is day shift, `N` is night shift; anything else (`CR`, `OFF`, `A`, `TGS`…) means not working.
 
+**Roster document**:
+One department's roster codes for one calendar month, mirrored from unggul_att. It is either active or archived; a department has at most one active document per month.
+_Avoid_: Roster upload, roster file
+
+**Roster in force** (_Roster berlaku_):
+The codes of the active roster documents. It is the only roster the board, the slip and the walls read.
+_Avoid_: Current roster, live roster
+
+**Roster correction** (_Koreksi Roster_):
+One person's code for one day, set by hand over unggul_att. It takes effect at once and outlives every later pull.
+_Avoid_: Roster revision, override
+
+**Withdrawn correction** (_Dibatalkan_):
+A roster correction taken back, so that the day reads what unggul_att says again. It stays on record.
+_Avoid_: Revoked, deleted correction
+
 **FTW (Fit To Work)**:
 The sleep-based verdict on whether an operator is fit to start.
 _Avoid_: Fatigue check

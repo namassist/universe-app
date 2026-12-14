@@ -1324,8 +1324,9 @@ export const id = {
   navRD: "Data Roster",
   rdSub: "Roster dari unggul_att, dikelompokkan per bulan. Hanya-baca.",
   rdListTitle: "Roster per bulan",
-  rdSearchPh: "Cari periode / departemen / sumber…",
-  rdEmptyB: "Coba kata kunci atau tanggal lain.",
+  rdEmptyB:
+    "Tidak ada dokumen roster dengan filter ini. Ubah atau hapus filternya.",
+  rdStatusAll: "Semua",
   thPeriod: "Periode",
   thUploaded: "Sumber",
   thEmpN: "Karyawan",
