@@ -37,3 +37,15 @@ describe("Monitoring FTW's query keys", () => {
     ]);
   });
 });
+
+describe("Monitoring FTW's catalogue choices", () => {
+  test("the prefetch reads the selection lists the screen reads", async () => {
+    const { FTW_CATALOGUES } = await import("@/lib/ftw-prefetch");
+    const { masterOptionsKey } = await import("@/lib/queries/master");
+    expect(FTW_CATALOGUES.map(masterOptionsKey)).toEqual([
+      ["master", "departemen", "options"],
+      ["master", "jabatan", "options"],
+      ["master", "mess", "options"],
+    ]);
+  });
+});

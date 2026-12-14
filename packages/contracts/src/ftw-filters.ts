@@ -45,13 +45,41 @@ export type FtwStripDay = "ok" | "bad" | "na";
 export const FTW_STRIP_DAYS = 7;
 
 /**
- * The filter fields of `GET /v1/fit-to-work`, by query parameter. Tanggal is
- * always applied (default today, at most 62 days); Shift defaults to the
- * current upload half, which the API resolves, and `all` is the explicit
- * "every half". The remaining filters join this spec in the filters ticket.
+ * Status karyawan as the badge reads it: `standby` excludes those held for
+ * induction, which are `induction`.
+ */
+export const FTW_EMPLOYEE_STATUSES = [
+  "aktif",
+  "standby",
+  "induction",
+  "nonaktif",
+] as const;
+export type FtwEmployeeStatusFilter = (typeof FTW_EMPLOYEE_STATUSES)[number];
+
+/** Roster: the two working codes, or any other code. Empty is no roster day. */
+export const FTW_ROSTER_FILTERS = ["D", "N", "other"] as const;
+export type FtwRosterFilter = (typeof FTW_ROSTER_FILTERS)[number];
+
+/** Jam kirim: an unfiled FTW is neither. */
+export const FTW_LATE_FILTERS = ["yes", "no"] as const;
+export type FtwLateFilter = (typeof FTW_LATE_FILTERS)[number];
+
+/**
+ * The filter fields of `GET /v1/fit-to-work`, by query parameter, in the order
+ * the menu lists them. Departemen, Jabatan and Mess are register ids; Mess and
+ * Roster can be empty. Tanggal is always applied (default today, at most 62
+ * days); Shift defaults to the current upload half, which the API resolves, and
+ * `all` is the explicit "every half".
  */
 export const FTW_FILTER_SPEC = {
+  department: { type: "choice" },
+  position: { type: "choice" },
+  mess: { type: "choice", nullable: true },
+  employeeStatus: { type: "choice" },
+  roster: { type: "choice", nullable: true },
   shift: { type: "choice", default: "in.now" },
+  ftw: { type: "choice" },
+  late: { type: "choice" },
   date: {
     type: "date",
     presets: ["today", "yesterday", "last.7", "last.30"],

@@ -387,3 +387,14 @@ same parser and `ftwQuery`, so the two build one query key
 - `schema.md` — the data shapes web consumes and where they come from
 - `rules.md` — mandatory conventions (read before writing components)
 - `design.md` — the design system itself
+
+## #170 Monitoring FTW: the remaining filters
+
+`ftwFilterFields` (`lib/ftw-filters.ts`) now declares all nine fields in
+`FTW_FILTER_SPEC`'s order; `FtwQuery` carries each by its parameter name, so
+`ftwQuery` and `toExportQuery` pass them through with no further work.
+Departemen, Jabatan and Mess take their options from the catalogues'
+selection lists (`masterOptionsQueryOptions` for `departemen`, `jabatan`,
+`mess`): the route prefetches them (`FTW_CATALOGUES` in `lib/ftw-prefetch.ts`)
+and the screen reads the same keys. Only Mess and Roster offer empty and not
+empty, read from the spec's `nullable`.

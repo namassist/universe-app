@@ -9,15 +9,22 @@ import { api, unwrap, type ApiClient } from "@/lib/api";
  */
 
 /**
- * The list query Monitoring FTW asks for: search, Tanggal, Shift and paging in
+ * The list query Monitoring FTW asks for: search, the filters and paging in
  * the API's own parameter names (ADR-0012). Tanggal and Shift stay relative
  * (`today`, `in.now`): the API resolves them against the site's clock. Built
  * from the parsed URL state by `ftwQuery`, on the server and in the browser.
  */
 export type FtwQuery = {
   q?: string;
-  date?: string;
+  department?: string;
+  position?: string;
+  mess?: string;
+  employeeStatus?: string;
+  roster?: string;
   shift?: string;
+  ftw?: string;
+  late?: string;
+  date?: string;
   page: number;
   pageSize: number;
 };

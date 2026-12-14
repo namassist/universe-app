@@ -4690,3 +4690,32 @@ import, and on cancel, the page returns there with a history replace, through
 the shared safe-return function bound to that catalogue's own list path: only
 that path with at most a query string is accepted; another path, an absolute
 URL or a missing `returnTo` fall back to the bare list.
+
+## #170 Monitoring FTW: the remaining filters
+
+Part of spec #166. The filter pills of Monitoring FTW beside Shift and Tanggal,
+each "any of" or "none of", applied by the server and followed by the export
+(the file holds exactly the filtered rows). Filters on different fields combine
+with AND, each field is used once, and a malformed or unknown value is ignored.
+
+- **Departemen** and **Jabatan** choose from the catalogues and match the
+  register's ids. A reading of someone the register never knew is held by no
+  department or position, so "none of" keeps it.
+- **Mess** chooses from the catalogue, plus "kosong" and "tidak kosong". Empty
+  follows what the column shows: a reading of someone outside the register
+  that carries savera's mess text is not empty.
+- **Status karyawan**: Aktif, Standby, Standby induksi, Nonaktif. Standby
+  excludes those held for induction, as the badge does.
+- **Roster**: D, N, "Kode lain" (any other code) and "kosong" (no roster day).
+- **Status**: Tidak Boleh Bekerja, Istirahat, Dapat Bekerja, Belum lapor,
+  the same groups as the badge's colour.
+- **Jam kirim**: Telat and Tepat waktu, separate from Status, so "red and
+  late" can be asked. An unfiled FTW has no send time and is neither, so
+  "none of Telat" keeps it.
+- **Choices need only `fit-to-work` view.** The Departemen, Jabatan and Mess
+  selection lists open with that grant; no catalogue grant is widened (the
+  other catalogues still answer 403). Status karyawan, Roster, Status and Jam
+  kirim are closed lists and need no read.
+- The empty state's "Tampilkan semua shift (n)" counts with the other filters
+  kept, and the "no results" message offers to reset when any filter is
+  applied.

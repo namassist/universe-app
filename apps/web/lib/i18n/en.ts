@@ -1870,6 +1870,13 @@ export const en: Dict = {
   fltResetOne: "Reset filter {field}",
   ftwShiftAll: "Every shift",
   ftwShiftNow: "Shift {n} · now",
+  ftwFltTidak: "Not Fit to Work",
+  ftwFltIstirahat: "Rest",
+  ftwFltFit: "Fit to Work",
+  ftwFltLate: "Late",
+  ftwFltOnTime: "On time",
+  ftwFltSent: "Sent at",
+  ftwFltRosterOther: "Other code",
   ftwNoShiftT: "No Shift {n} uploads yet",
   /* --- unit status --- */
   usFilter: "Filter status",

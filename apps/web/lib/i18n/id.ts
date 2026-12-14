@@ -1867,6 +1867,13 @@ export const id = {
   fltResetOne: "Setel ulang filter {field}",
   ftwShiftAll: "Semua shift",
   ftwShiftNow: "Shift {n} · sekarang",
+  ftwFltTidak: "Tidak Boleh Bekerja",
+  ftwFltIstirahat: "Istirahat",
+  ftwFltFit: "Dapat Bekerja",
+  ftwFltLate: "Telat",
+  ftwFltOnTime: "Tepat waktu",
+  ftwFltSent: "Jam kirim",
+  ftwFltRosterOther: "Kode lain",
   ftwNoShiftT: "Belum ada upload Shift {n}",
   /* --- unit status --- */
   usFilter: "Filter status",

@@ -32,6 +32,7 @@ import {
   type FtwListState,
 } from "@/lib/ftw-url-state";
 import { fmt, useI18n } from "@/lib/i18n";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
   ftwKey,
   ftwQueryOptions,
@@ -247,14 +248,28 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
   /* The browser's calendar marks today in the picker and bounds it; the API
      decides what "today" and "now" are for the list. */
   const today = localToday();
+  /* The register's catalogues: selection lists the `fit-to-work` grant reads. */
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
+  const positions = useQuery(masterOptionsQueryOptions("jabatan"));
+  const messes = useQuery(masterOptionsQueryOptions("mess"));
+  const catalogues = React.useMemo(() => {
+    const opts = (data?: readonly { id: string; name: string }[]) =>
+      (data ?? []).map((o) => ({ value: o.id, label: o.name }));
+    return {
+      department: opts(departments.data),
+      position: opts(positions.data),
+      mess: opts(messes.data),
+    };
+  }, [departments.data, positions.data, messes.data]);
   const filterFields = React.useMemo(
-    () => ftwFilterFields(t, { today }),
-    [t, today]
+    () => ftwFilterFields(t, { today, catalogues }),
+    [t, today, catalogues]
   );
   /* The pills name Shift's default as the half now. */
   const pillFields = React.useMemo(
-    () => ftwFilterFields(t, { today, withNow: true, now: halfNow() }),
-    [t, today]
+    () =>
+      ftwFilterFields(t, { today, catalogues, withNow: true, now: halfNow() }),
+    [t, today, catalogues]
   );
   const filterItems = pillItems(pillFields, state.filters);
   const filterLabels = {
@@ -287,6 +302,7 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
   const narrowed =
     state.q !== "" ||
     state.page > 1 ||
+    Object.keys(state.filters).some((k) => k !== "shift" && k !== "date") ||
     (shiftHalf?.type === "choice" && !(shiftHalf.values[0] === "now"));
 
   return (

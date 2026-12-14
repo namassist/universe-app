@@ -16,9 +16,15 @@
 
 import { and, inArray, sql, type SQL } from "drizzle-orm";
 import {
+  type Filter,
+  type Filters,
   type EmployeeStatus,
   type RosterCode,
+  FTW_CATEGORIES,
   FTW_CATEGORY_RANK,
+  FTW_EMPLOYEE_STATUSES,
+  FTW_LATE_FILTERS,
+  FTW_ROSTER_FILTERS,
   FTW_FIT_PREFIX,
   FTW_HALF_SPLIT,
   FTW_STRIP_DAYS,
@@ -37,12 +43,14 @@ import { ftwDeadline } from "./model";
 /** The caller's scope over a reading's NIK and over the register's. */
 export type FtwScope = { readings: SQL; register: SQL };
 
-/** What narrows the list: the days, the halves, the search. */
+/** What narrows the list: the days, the halves, the search and the pills. */
 export type FtwListFilter = {
   range: FtwRange;
   /** The upload halves kept, or null for both. */
   halves: FtwHalf[] | null;
   q?: string;
+  /** The parsed pills (`FTW_FILTER_SPEC`); Tanggal and Shift are in `range` and `halves`. */
+  filters?: Filters;
 };
 
 /** One row of the list, as the API answers it. */
@@ -100,6 +108,9 @@ function readingsSource(
     coalesce(${schema.departments.name}, ${f.department}) as department,
     coalesce(${schema.positions.name}, ${f.position}) as position,
     coalesce(${schema.mess.name}, ${f.mess}) as mess,
+    ${e.departmentId}::text as department_id,
+    ${e.positionId}::text as position_id,
+    ${e.messId}::text as mess_id,
     ${f.shift} as shift,
     ${f.sleepMinutes} as sleep_minutes,
     ${f.sleepCategory} as sleep_category,
@@ -137,6 +148,9 @@ function unfiledSource(
     ${schema.departments.name} as department,
     ${schema.positions.name} as position,
     ${schema.mess.name} as mess,
+    ${e.departmentId}::text as department_id,
+    ${e.positionId}::text as position_id,
+    ${e.messId}::text as mess_id,
     null::text as shift,
     0 as sleep_minutes,
     null::text as sleep_category,
@@ -215,6 +229,76 @@ async function gates() {
   return { day, night };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const oneOf =
+  <T extends string>(list: readonly T[]) =>
+  (v: string): v is T =>
+    (list as readonly string[]).includes(v);
+
+/**
+ * A choice pill as any of / none of its values (ADR-0013). Values `valid`
+ * refuses are dropped and a pill left with none is ignored. `none of` keeps the
+ * rows the predicate cannot answer for (a person the register does not hold),
+ * and `empty` / `notempty` read `isEmpty` on a nullable field.
+ */
+function choiceClause(
+  filter: Filter | undefined,
+  valid: (value: string) => boolean,
+  predicate: (value: string) => SQL,
+  isEmpty?: SQL
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  if (isEmpty && filter.operator === "empty") return isEmpty;
+  if (isEmpty && filter.operator === "notempty") return sql`not (${isEmpty})`;
+  if (filter.operator !== "in" && filter.operator !== "notin") return undefined;
+  const values = filter.values.filter(valid);
+  if (!values.length) return undefined;
+  const any = sql`(${sql.join(values.map(predicate), sql` or `)})`;
+  return filter.operator === "in" ? any : sql`not coalesce(${any}, false)`;
+}
+
+/** A register id column of the union, matched as text. */
+const idIn = (column: string) => (value: string) =>
+  sql`${sql.raw(column)} = ${value}`;
+
+function pillsOf(filters: Filters = {}): (SQL | undefined)[] {
+  return [
+    choiceClause(
+      filters.department,
+      (v) => UUID.test(v),
+      idIn("v.department_id")
+    ),
+    choiceClause(filters.position, (v) => UUID.test(v), idIn("v.position_id")),
+    choiceClause(
+      filters.mess,
+      (v) => UUID.test(v),
+      idIn("v.mess_id"),
+      sql`v.mess is null`
+    ),
+    choiceClause(filters.employeeStatus, oneOf(FTW_EMPLOYEE_STATUSES), (v) =>
+      v === "standby"
+        ? sql`(v.employee_status = 'standby' and not v.induction_hold)`
+        : v === "induction"
+          ? sql`(v.employee_status = 'standby' and v.induction_hold)`
+          : sql`v.employee_status = ${v}`
+    ),
+    choiceClause(
+      filters.roster,
+      oneOf(FTW_ROSTER_FILTERS),
+      (v) =>
+        v === "other"
+          ? sql`(v.roster_code is not null and v.roster_code not in ('D', 'N'))`
+          : sql`v.roster_code = ${v}`,
+      sql`v.roster_code is null`
+    ),
+    choiceClause(filters.ftw, oneOf(FTW_CATEGORIES), (v) => sql`v.cat = ${v}`),
+    choiceClause(filters.late, oneOf(FTW_LATE_FILTERS), (v) =>
+      // An unfiled FTW has no send time: it is neither late nor on time.
+      v === "yes" ? sql`v.late` : sql`(v.sent_at is not null and not v.late)`
+    ),
+  ];
+}
+
 function whereOf(filter: FtwListFilter): SQL {
   const needle = filter.q?.trim();
   const pattern = needle ? literalPattern(needle) : null;
@@ -223,7 +307,8 @@ function whereOf(filter: FtwListFilter): SQL {
       filter.halves ? sql`v.half in ${filter.halves}` : undefined,
       pattern
         ? sql`(v.name ilike ${pattern} or v.nik ilike ${pattern})`
-        : undefined
+        : undefined,
+      ...pillsOf(filter.filters)
     ) ?? sql`true`
   );
 }

@@ -313,3 +313,18 @@ the same without paging and writes every matching row in the list's order.
 - `schema.md` — database entities and relationships
 - `rules.md` — mandatory conventions (read before writing a route)
 - `design.md` — why it is built this way
+
+## #170 Monitoring FTW: the remaining filters
+
+`GET /v1/fit-to-work` and its export also take `department`, `position`,
+`mess`, `employeeStatus`, `roster`, `ftw` and `late` (the rest of
+`FTW_FILTER_SPEC`), parsed by the shared `parseFilters` in `ftwFilterOf`.
+`ftw-list.ts` adds the register ids (`department_id`, `position_id`,
+`mess_id`, as text) to both sources and one `and` per field in `whereOf`
+(`pillsOf`/`choiceClause`): values outside the field's closed list or not a
+uuid are dropped, and a pill left with none is ignored. "None of" is
+`not coalesce(any, false)`, so a row the predicate cannot answer for (no
+register person) stays. `late` reads `sent_at is not null and not late` for
+"on time", so an unfiled FTW is neither. `mess` empty reads the shown column.
+Catalogue choices use the existing `fit-to-work` carve-out on
+`GET /v1/master/:kind/options` (`FTW_OPTION_KINDS`); no grant was widened.

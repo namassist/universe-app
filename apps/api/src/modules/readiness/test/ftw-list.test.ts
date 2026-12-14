@@ -200,11 +200,12 @@ beforeAll(async () => {
     departmentId: departments[dept]!.id,
     positionId: positions[pos]!.id,
   });
-  const people: [string, string, 0 | 1, 0 | 1 | 2, string?][] = [
-    [N.alfa, "Alfa", 0, 0, "aktif"],
-    [N.bravo, "Bravo", 0, 0],
-    [N.charlie, "Charlie", 1, 1],
-    [N.delta, "Delta", 1, 1],
+  type Status = "aktif" | "standby" | "nonaktif";
+  const people: [string, string, 0 | 1, 0 | 1 | 2, Status?][] = [
+    [N.alfa, "Alfa", 0, 0],
+    [N.bravo, "Bravo", 0, 0, "standby"],
+    [N.charlie, "Charlie", 1, 1, "standby"], // held for induction
+    [N.delta, "Delta", 1, 1, "nonaktif"],
     [N.echo, "Echo", 0, 0],
     [N.foxtrot, "Foxtrot", 1, 1],
     [N.golf, "Golf", 0, 2],
@@ -214,10 +215,10 @@ beforeAll(async () => {
   const employees = await db
     .insert(schema.employees)
     .values(
-      people.map(([nik, name, dept, pos]) => ({
+      people.map(([nik, name, dept, pos, status]) => ({
         nik,
         name: `${tag} ${name}`,
-        status: "aktif" as const,
+        status: status ?? ("aktif" as const),
         messId: nik === N.alfa ? mess!.id : null,
         ...place(dept, pos),
       }))
@@ -225,6 +226,9 @@ beforeAll(async () => {
     .returning({ id: schema.employees.id, nik: schema.employees.nik });
   made.employees.push(...employees.map((e) => e.id));
   const idOf = (nik: string) => employees.find((e) => e.nik === nik)!.id;
+  await db
+    .insert(schema.inductionHolds)
+    .values({ employeeId: idOf(N.charlie), date: DAY });
 
   /* Obliged: a SIMPER code that an FTW unit wants (`ftw-obliged.ts`). */
   const master = async (
@@ -272,7 +276,7 @@ beforeAll(async () => {
     )
     .returning({ id: schema.rosterDocuments.id });
   made.documents.push(...documents.map((d) => d.id));
-  const rostered = (nik: string, date: string, code: "D" | "N") => ({
+  const rostered = (nik: string, date: string, code: "D" | "N" | "OBC") => ({
     documentId: documents[DEPT_A.includes(nik) || nik === N.admin ? 0 : 1]!.id,
     employeeId: idOf(nik),
     date,
@@ -287,7 +291,7 @@ beforeAll(async () => {
     rostered(N.echo, TWO_DAYS_AGO, "D"), // unfiled on an earlier day
     rostered(N.foxtrot, DAY, "N"), // unfiled, night
     rostered(N.golf, DAY, "D"), // not obliged: never unfiled
-    rostered(N.hotel, DAY, "D"), // filed late: not unfiled
+    rostered(N.hotel, DAY, "OBC"), // filed late: not unfiled; another code
   ]);
 
   const reading = (
@@ -688,6 +692,162 @@ describe("grants and scope", () => {
     expect(page.total).toBe(1);
     const nobody = await caller("self", null);
     expect((await list(ON_DAY, nobody)).rows).toEqual([]);
+  });
+});
+
+describe("the remaining filters", () => {
+  const dept = (i: 0 | 1) => made.departments[i]!;
+  const pos = (i: 0 | 1 | 2) => made.positions[i]!;
+  const on = (filter: string) => list(`${ON_DAY}&${filter}`);
+  const sorted = (page: Page) => niks(page).sort();
+  const these = (...n: string[]) => n.sort();
+
+  test("Departemen and Jabatan: any of and none of, matched against the register", async () => {
+    const a = await on(`department=in.${dept(0)}`);
+    expect(sorted(a)).toEqual(these(N.alfa, N.bravo, N.echo));
+    expect(a.total).toBe(3);
+    // Zulu is not in the register, so no department holds her; none of keeps her.
+    expect(sorted(await on(`department=notin.${dept(0)}`))).toEqual(
+      these(N.charlie, N.delta, N.foxtrot, N.hotel, N.zulu)
+    );
+    expect(sorted(await on(`department=in.${dept(0)},${dept(1)}`))).toEqual(
+      these(N.alfa, N.bravo, N.charlie, N.delta, N.echo, N.foxtrot, N.hotel)
+    );
+    expect(sorted(await on(`position=in.${pos(1)}`))).toEqual(
+      these(N.charlie, N.delta, N.foxtrot, N.hotel)
+    );
+    expect(sorted(await on(`position=notin.${pos(1)}`))).toEqual(
+      these(N.alfa, N.bravo, N.echo, N.zulu)
+    );
+  });
+
+  test("Mess: a choice, empty and not empty by what the column shows", async () => {
+    const mess = made.mess[0]!;
+    expect(niks(await on(`mess=in.${mess}`))).toEqual([N.alfa]);
+    expect((await on(`mess=notin.${mess}`)).total).toBe(7);
+    // Zulu shows savera's mess text, so her column is not empty.
+    expect(sorted(await on("mess=notempty"))).toEqual(these(N.alfa, N.zulu));
+    const empty = await on("mess=empty");
+    expect(empty.total).toBe(6);
+    expect(niks(empty)).not.toContain(N.alfa);
+    expect(niks(empty)).not.toContain(N.zulu);
+  });
+
+  test("Status karyawan: standby leaves out those held for induction", async () => {
+    expect(sorted(await on("employeeStatus=in.aktif"))).toEqual(
+      these(N.alfa, N.echo, N.foxtrot, N.hotel)
+    );
+    expect(niks(await on("employeeStatus=in.standby"))).toEqual([N.bravo]);
+    expect(niks(await on("employeeStatus=in.induction"))).toEqual([N.charlie]);
+    expect(niks(await on("employeeStatus=in.nonaktif"))).toEqual([N.delta]);
+    expect(sorted(await on("employeeStatus=in.standby,induction"))).toEqual(
+      these(N.bravo, N.charlie)
+    );
+    const notStandby = await on("employeeStatus=notin.standby");
+    expect(niks(notStandby)).not.toContain(N.bravo);
+    expect(niks(notStandby)).toContain(N.charlie);
+    expect(notStandby.total).toBe(7);
+  });
+
+  test("Roster: D, N, any other code, and none", async () => {
+    expect(sorted(await on("roster=in.D"))).toEqual(
+      these(N.alfa, N.bravo, N.charlie, N.delta, N.echo)
+    );
+    expect(niks(await on("roster=in.N"))).toEqual([N.foxtrot]);
+    expect(niks(await on("roster=in.other"))).toEqual([N.hotel]);
+    expect(niks(await on("roster=empty"))).toEqual([N.zulu]);
+    expect((await on("roster=notempty")).total).toBe(7);
+    expect(sorted(await on("roster=in.D,N"))).toHaveLength(6);
+    expect(sorted(await on("roster=notin.D"))).toEqual(
+      these(N.foxtrot, N.hotel, N.zulu)
+    );
+  });
+
+  test("Status: the verdict's colour group, readings and unfiled alike", async () => {
+    expect(niks(await on("ftw=in.tidak"))).toEqual([N.alfa]);
+    expect(niks(await on("ftw=in.istirahat"))).toEqual([N.bravo]);
+    expect(sorted(await on("ftw=in.fit"))).toEqual(
+      these(N.charlie, N.delta, N.hotel, N.zulu)
+    );
+    expect(sorted(await on("ftw=in.belum"))).toEqual(these(N.echo, N.foxtrot));
+    expect(sorted(await on("ftw=in.tidak,istirahat"))).toEqual(
+      these(N.alfa, N.bravo)
+    );
+    expect((await on("ftw=notin.belum")).total).toBe(6);
+  });
+
+  test("Jam kirim: an unfiled FTW is neither late nor on time", async () => {
+    expect(sorted(await on("late=in.yes"))).toEqual(these(N.bravo, N.hotel));
+    expect(sorted(await on("late=in.no"))).toEqual(
+      these(N.alfa, N.charlie, N.delta, N.zulu)
+    );
+    const unfiled = await on("late=in.yes,no");
+    expect(niks(unfiled)).not.toContain(N.echo);
+    expect(niks(unfiled)).not.toContain(N.foxtrot);
+    // None of "late" keeps the unfiled, who are not late.
+    const notLate = await on("late=notin.yes");
+    expect(niks(notLate)).toContain(N.echo);
+    expect(niks(notLate)).not.toContain(N.bravo);
+  });
+
+  test("filters on different fields combine with AND, and the total follows", async () => {
+    const both = await on(`department=in.${dept(0)}&ftw=in.belum`);
+    expect(niks(both)).toEqual([N.echo]);
+    expect(both.total).toBe(1);
+    const three = await on(
+      `department=in.${dept(0)}&ftw=in.fit,tidak&late=in.no`
+    );
+    expect(niks(three)).toEqual([N.alfa]);
+    const withSearch = await list(
+      `date=on.${DAY}&shift=in.1&roster=in.D&employeeStatus=in.aktif&q=Alfa`
+    );
+    expect(niks(withSearch)).toEqual([N.alfa]);
+    expect((await on(`mess=empty&roster=in.N`)).total).toBe(1);
+  });
+
+  test("malformed or unknown values are ignored", async () => {
+    for (const bad of [
+      "department=in.not-an-id",
+      "department=nonsense",
+      "position=in.",
+      "mess=in.nope",
+      "employeeStatus=in.bogus",
+      "roster=in.X",
+      "ftw=empty",
+      "late=in.maybe",
+      "unknown=in.1",
+    ])
+      expect((await on(bad)).total).toBe(8);
+    // One good value among bad ones still filters.
+    expect(niks(await on("employeeStatus=in.bogus,nonaktif"))).toEqual([
+      N.delta,
+    ]);
+  });
+
+  test("the export holds exactly the filtered rows, in the list's order", async () => {
+    const query = `${ON_DAY}&department=in.${dept(1)}&ftw=in.fit,belum`;
+    const page = await list(query);
+    const { rows } = await workbookRows(
+      `/fit-to-work/export?${query}`,
+      await manpower()
+    );
+    expect(page.total).toBe(4);
+    expect(rows).toHaveLength(page.total);
+    expect(rows.map((r) => r["nik"])).toEqual(niks(page));
+  });
+
+  test("a department-scoped account is still limited under a filter", async () => {
+    const cookie = await caller("dept", N.admin);
+    const own = await list(`${ON_DAY}&department=in.${dept(0)}`, cookie);
+    expect(sorted(own)).toEqual(these(N.alfa, N.bravo, N.echo));
+    const other = await list(`${ON_DAY}&department=in.${dept(1)}`, cookie);
+    expect(other.rows).toEqual([]);
+    expect(other.total).toBe(0);
+    const { rows } = await workbookRows(
+      `/fit-to-work/export?${ON_DAY}&department=in.${dept(1)}`,
+      cookie
+    );
+    expect(rows).toEqual([]);
   });
 });
 

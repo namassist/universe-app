@@ -1,7 +1,11 @@
 import {
+  FTW_CATEGORIES,
+  FTW_EMPLOYEE_STATUSES,
   FTW_FILTER_SPEC,
   FTW_HALVES,
+  FTW_LATE_FILTERS,
   FTW_MAX_RANGE_DAYS,
+  FTW_ROSTER_FILTERS,
   PAST_DATE_PRESETS,
   type FtwFilterField,
   type FtwHalf,
@@ -12,6 +16,7 @@ import {
   datePresetOptions,
   operatorsFor,
   type FilterFieldDef,
+  type FilterOption,
 } from "@/lib/filters";
 import { fmt } from "@/lib/i18n/fmt";
 import type { Dict } from "@/lib/i18n/id";
@@ -27,19 +32,33 @@ export const shiftRaw = (operator: string, value: string): string => {
   return operator === "in" && both ? "all" : `${operator}.${value}`;
 };
 
+/** The register's catalogues the choice pills pick from (their selection lists). */
+export type FtwFilterCatalogues = Partial<
+  Record<"department" | "position" | "mess", readonly FilterOption[]>
+>;
+
 /**
- * Monitoring FTW's filter fields (ADR-0013): Shift and Tanggal, both with a
- * default and so always shown. `withNow` adds the option that names Shift's
- * default as the half "now", for the pill only; the editor never offers it.
+ * Monitoring FTW's filter fields (ADR-0013), in the order the menu lists them.
+ * Shift and Tanggal have a default and so are always shown. `withNow` adds the
+ * option that names Shift's default as the half "now", for the pill only; the
+ * editor never offers it. Departemen, Jabatan and Mess take their choices from
+ * the catalogues' selection lists.
  */
 export function ftwFilterFields(
   t: Dict,
-  opts: { today?: string; now?: FtwHalf; withNow?: boolean } = {}
+  opts: {
+    today?: string;
+    now?: FtwHalf;
+    withNow?: boolean;
+    catalogues?: FtwFilterCatalogues;
+  } = {}
 ): FilterFieldDef[] {
   const label = (op: string) =>
     ({
       in: t.fltOpIn,
       notin: t.fltOpNotIn,
+      empty: t.fltOpEmpty,
+      notempty: t.fltOpNotEmpty,
       on: t.fltOpOn,
       between: t.fltOpBetween,
       today: t.fltPrToday,
@@ -49,7 +68,59 @@ export function ftwFilterFields(
     })[op] ?? op;
   const key = (k: FtwFilterField) => k;
   const now = opts.now ?? halfNow();
+  const choice = (
+    k: FtwFilterField,
+    name: string,
+    options: readonly FilterOption[]
+  ): FilterFieldDef => {
+    const nullable = "nullable" in FTW_FILTER_SPEC[k];
+    return {
+      key: k,
+      label: name,
+      type: "choice",
+      section: "column",
+      operators: operatorsFor("choice", label, (op) =>
+        op === "empty" || op === "notempty" ? nullable : true
+      ),
+      options: [...options],
+    };
+  };
+  const cat = opts.catalogues ?? {};
+  const statusLabel: Record<(typeof FTW_EMPLOYEE_STATUSES)[number], string> = {
+    aktif: t.stAktif,
+    standby: t.stStandby,
+    induction: t.stStandbyInduction,
+    nonaktif: t.stNonaktif,
+  };
+  const categoryLabel: Record<(typeof FTW_CATEGORIES)[number], string> = {
+    tidak: t.ftwFltTidak,
+    istirahat: t.ftwFltIstirahat,
+    fit: t.ftwFltFit,
+    belum: t.ftwStatBelum,
+  };
+  const rosterLabel: Record<(typeof FTW_ROSTER_FILTERS)[number], string> = {
+    D: "D",
+    N: "N",
+    other: t.ftwFltRosterOther,
+  };
+  const lateLabel: Record<(typeof FTW_LATE_FILTERS)[number], string> = {
+    yes: t.ftwFltLate,
+    no: t.ftwFltOnTime,
+  };
   return [
+    choice("department", t.thDept, cat.department ?? []),
+    choice("position", t.fltPosition, cat.position ?? []),
+    choice("mess", t.cmMess, cat.mess ?? []),
+    choice(
+      "employeeStatus",
+      t.thEmpStatus,
+      FTW_EMPLOYEE_STATUSES.map((v) => ({ value: v, label: statusLabel[v] }))
+    ),
+    choice(
+      "roster",
+      t.thRoster,
+      FTW_ROSTER_FILTERS.map((v) => ({ value: v, label: rosterLabel[v] }))
+    ),
     {
       key: key("shift"),
       label: t.thShift,
@@ -70,6 +141,16 @@ export function ftwFilterFields(
       default: { operator: "in", value: "now" },
       allLabel: t.ftwShiftAll,
     },
+    choice(
+      "ftw",
+      t.thStatus,
+      FTW_CATEGORIES.map((v) => ({ value: v, label: categoryLabel[v] }))
+    ),
+    choice(
+      "late",
+      t.ftwFltSent,
+      FTW_LATE_FILTERS.map((v) => ({ value: v, label: lateLabel[v] }))
+    ),
     {
       key: key("date"),
       label: t.lblDate,

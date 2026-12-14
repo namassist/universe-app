@@ -85,3 +85,41 @@ describe("Monitoring FTW's URL state", () => {
     );
   });
 });
+
+describe("the remaining filters in the URL", () => {
+  test("each filter reaches the query and the export, and returns to page 1", () => {
+    const state = list.parse(
+      new URLSearchParams(
+        "department=in.a&mess=empty&roster=in.D,other&employeeStatus=notin.induction&ftw=in.tidak&late=in.yes&page=3"
+      )
+    );
+    expect(ftwQuery(state)).toMatchObject({
+      department: "in.a",
+      mess: "empty",
+      roster: "in.D,other",
+      employeeStatus: "notin.induction",
+      ftw: "in.tidak",
+      late: "in.yes",
+      page: 3,
+    });
+    const exported = new URLSearchParams(list.toExportQuery(state));
+    expect(exported.get("department")).toBe("in.a");
+    expect(exported.get("late")).toBe("in.yes");
+    expect(exported.has("page")).toBe(false);
+    const next = list.withFilter(state, "ftw", {
+      type: "choice",
+      operator: "in",
+      values: ["fit"],
+    });
+    expect(next.page).toBe(1);
+  });
+
+  test("a malformed value falls back to no filter", () => {
+    const state = list.parse(
+      new URLSearchParams("department=nonsense&roster=empty&ftw=empty")
+    );
+    expect(ftwQuery(state).department).toBeUndefined();
+    expect(ftwQuery(state).ftw).toBeUndefined();
+    expect(ftwQuery(state).roster).toBe("empty");
+  });
+});

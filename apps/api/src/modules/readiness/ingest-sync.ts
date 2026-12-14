@@ -18,6 +18,7 @@ import type { SQL } from "drizzle-orm";
 import {
   DEFAULT_PAGE_SIZE,
   FTW_FILTER_SPEC,
+  type FtwFilterField,
   parseFilters,
   type SessionPrincipal,
 } from "@universe/contracts";
@@ -153,18 +154,34 @@ function rangeDays(from: string, to: string): number {
   return ms / (24 * 60 * 60 * 1000) + 1;
 }
 
+/** The search and every pill (`FTW_FILTER_SPEC`), as the list and the export read them. */
+const filterQuery = {
+  q: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  position: t.Optional(t.String()),
+  mess: t.Optional(t.String()),
+  employeeStatus: t.Optional(t.String()),
+  roster: t.Optional(t.String()),
+  shift: t.Optional(t.String()),
+  ftw: t.Optional(t.String()),
+  late: t.Optional(t.String()),
+  date: t.Optional(t.String()),
+};
+
 /** The list's and the export's request as a filter, relative values resolved at `now`. */
 function ftwFilterOf(
-  query: { q?: string; date?: string; shift?: string },
+  query: { q?: string } & Partial<Record<FtwFilterField, string>>,
   now: Date
 ): FtwListFilter {
-  const filters = parseFilters(FTW_FILTER_SPEC, (name) =>
-    name === "date" ? query.date : name === "shift" ? query.shift : undefined
+  const filters = parseFilters(
+    FTW_FILTER_SPEC,
+    (name) => query[name as FtwFilterField]
   );
   return {
     range: resolveFtwRange(filters.date, now),
     halves: resolveFtwHalves(filters.shift, now),
     q: query.q,
+    filters,
   };
 }
 
@@ -214,9 +231,7 @@ export const fitToWorkSyncRoutes = new Elysia({
     {
       auth: { menu: "fit-to-work", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
-        date: t.Optional(t.String()),
-        shift: t.Optional(t.String()),
+        ...filterQuery,
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
@@ -229,7 +244,7 @@ export const fitToWorkSyncRoutes = new Elysia({
       detail: {
         summary: "A page of FTW readings and unfiled FTWs",
         description:
-          "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. Both are resolved against the site's clock. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
+          "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. `department`, `position` and `mess` (register ids), `employeeStatus` (`aktif`, `standby`, `induction`, `nonaktif`), `roster` (`D`, `N`, `other`), `ftw` (`tidak`, `istirahat`, `fit`, `belum`) and `late` (`yes`, `no`) are `in.<values>` or `notin.<values>`; `mess` and `roster` also `empty` and `notempty`. Fields combine with AND; a malformed value is ignored. Both are resolved against the site's clock. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
       },
     }
   )
@@ -256,11 +271,7 @@ export const fitToWorkSyncRoutes = new Elysia({
     },
     {
       auth: { menu: "fit-to-work", mode: "view" },
-      query: t.Object({
-        q: t.Optional(t.String()),
-        date: t.Optional(t.String()),
-        shift: t.Optional(t.String()),
-      }),
+      query: t.Object(filterQuery),
       detail: {
         summary: "Export the matching FTW readings as a spreadsheet",
         responses: {

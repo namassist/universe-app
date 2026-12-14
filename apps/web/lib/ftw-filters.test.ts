@@ -38,11 +38,15 @@ describe("Monitoring FTW's pills", () => {
   });
 
   test("the editor never offers the now option", () => {
-    expect(fields(false)[0]!.options!.map((o) => o.value)).toEqual(["1", "2"]);
+    expect(
+      fields(false)
+        .find((f) => f.key === "shift")!
+        .options!.map((o) => o.value)
+    ).toEqual(["1", "2"]);
   });
 
   test("a range over 62 days is refused in the editor, with the field's message", () => {
-    const date = fields()[1]!;
+    const date = fields().find((f) => f.key === "date")!;
     expect(
       dateRangeError(date, {
         operator: "between",
@@ -58,12 +62,11 @@ describe("Monitoring FTW's pills", () => {
   });
 
   test("Tanggal offers exactly its four presets", () => {
-    expect(fields()[1]!.date!.presets.map((p) => p.value)).toEqual([
-      "today",
-      "yesterday",
-      "last.7",
-      "last.30",
-    ]);
+    expect(
+      fields()
+        .find((f) => f.key === "date")!
+        .date!.presets.map((p) => p.value)
+    ).toEqual(["today", "yesterday", "last.7", "last.30"]);
   });
 });
 
@@ -86,5 +89,81 @@ describe("the category grouping", () => {
     expect(ftwCategoryOf("Tidak Boleh Bekerja")).toBe("tidak");
     expect(ftwCategoryOf("Istirahat 30 Menit")).toBe("istirahat");
     expect(ftwCategoryOf(null)).toBe("belum");
+  });
+});
+
+describe("the remaining pills", () => {
+  const catalogues = {
+    department: [{ value: "d1", label: "Produksi" }],
+    position: [{ value: "p1", label: "Operator" }],
+    mess: [{ value: "m1", label: "Mess 7" }],
+  };
+  const all = () =>
+    ftwFilterFields(id, { today: "2026-12-14", now: "1", catalogues });
+  const field = (key: string) => all().find((f) => f.key === key)!;
+  const pill = (query: string) =>
+    pillItems(all(), ftwListState.parse(new URLSearchParams(query)).filters);
+
+  test("the menu lists the fields in the declaration's order", () => {
+    expect(all().map((f) => f.key)).toEqual([
+      "department",
+      "position",
+      "mess",
+      "employeeStatus",
+      "roster",
+      "shift",
+      "ftw",
+      "late",
+      "date",
+    ]);
+  });
+
+  test("Departemen, Jabatan and Mess read their choices from the catalogues", () => {
+    expect(field("department").options).toEqual(catalogues.department);
+    expect(field("position").options).toEqual(catalogues.position);
+    expect(field("mess").options).toEqual(catalogues.mess);
+  });
+
+  test("only Mess and Roster offer empty and not empty", () => {
+    const ops = (key: string) => field(key).operators.map((o) => o.value);
+    expect(ops("mess")).toEqual(["in", "notin", "empty", "notempty"]);
+    expect(ops("roster")).toEqual(["in", "notin", "empty", "notempty"]);
+    for (const key of [
+      "department",
+      "position",
+      "employeeStatus",
+      "ftw",
+      "late",
+    ])
+      expect(ops(key)).toEqual(["in", "notin"]);
+  });
+
+  test("the closed lists carry the reader's words", () => {
+    const labels = (key: string) => field(key).options!.map((o) => o.label);
+    expect(labels("employeeStatus")).toEqual([
+      "Aktif",
+      "Standby",
+      "Standby · Induksi",
+      "Nonaktif",
+    ]);
+    expect(labels("roster")).toEqual(["D", "N", "Kode lain"]);
+    expect(labels("ftw")).toEqual([
+      "Tidak Boleh Bekerja",
+      "Istirahat",
+      "Dapat Bekerja",
+      "Belum lapor",
+    ]);
+    expect(labels("late")).toEqual(["Telat", "Tepat waktu"]);
+  });
+
+  test("an applied pill names its values", () => {
+    expect(
+      pill("department=in.d1&ftw=notin.belum&mess=empty").map((p) => p.text)
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Produksi"),
+        expect.stringContaining("Belum lapor"),
+      ])
+    );
   });
 });
