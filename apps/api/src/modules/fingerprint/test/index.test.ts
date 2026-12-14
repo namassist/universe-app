@@ -59,7 +59,10 @@ type Machine = {
 
 async function makeUser(
   mode: "view" | "manage",
-  menuSlug: "mesin-fingerprint" | "monitoring-fingerprint" = "mesin-fingerprint"
+  menuSlug:
+    | "mesin-fingerprint"
+    | "monitoring-fingerprint"
+    | "attendance" = "mesin-fingerprint"
 ) {
   const [role] = await db
     .insert(schema.roles)
@@ -135,6 +138,36 @@ afterAll(async () => {
 });
 
 /* ------------------------------------------------------------------ CRUD */
+
+describe("the selection list", () => {
+  test("the Attendance and registry grants both read it; slim, in name order", async () => {
+    const created = await create({ name: `${tag} PILIHAN`, ip: ipOf(31) });
+    const row = (await created.json()) as Machine;
+    const attendance = await makeUser("view", "attendance");
+
+    for (const cookie of [attendance.cookie, viewer.cookie]) {
+      const res = await send("GET", "/fingerprint-machines/options", cookie);
+      expect(res.status).toBe(200);
+      const options = (await res.json()) as { id: string; name: string }[];
+      expect(options.find((o) => o.id === row.id)).toEqual({
+        id: row.id,
+        name: `${tag} PILIHAN`,
+      });
+      const names = options.map((o) => o.name);
+      expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+    }
+  });
+
+  test("another grant is 403, no session is 401", async () => {
+    expect(
+      (await send("GET", "/fingerprint-machines/options", tvViewer.cookie))
+        .status
+    ).toBe(403);
+    expect((await send("GET", "/fingerprint-machines/options")).status).toBe(
+      401
+    );
+  });
+});
 
 describe("registry CRUD", () => {
   test("creates a machine and lists it back", async () => {

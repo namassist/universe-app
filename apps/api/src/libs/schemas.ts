@@ -18,6 +18,7 @@ import { pageFields, pageOf } from "./page";
 import {
   ACCESS_MODES,
   ACCOUNT_IMPORT_FIELDS,
+  ATTENDANCE_STATUSES,
   BLOOD_TYPES,
   CARD_LAYOUTS,
   DEVICE_KINDS,
@@ -2219,6 +2220,23 @@ export const AttendanceReadingSchema = t.Object({
 export const AttendanceListSchema = t.Object({
   rows: t.Array(AttendanceReadingSchema),
   lastSyncedAt: t.Nullable(t.String()),
+});
+
+/** A row of the Attendance screen: the reading plus how it classifies (`ATTENDANCE_STATUSES`). */
+export const AttendanceRowSchema = t.Object({
+  ...AttendanceReadingSchema.properties,
+  status: t.UnionEnum([...ATTENDANCE_STATUSES]),
+});
+
+/** A page of Attendance (ADR-0012): `present` and the empty state's count beside the paging fields. */
+export const AttendancePageSchema = t.Object({
+  rows: t.Array(AttendanceRowSchema),
+  ...pageFields(),
+  /** The rows with a tap, over the whole filtered set. */
+  present: t.Integer(),
+  lastSyncedAt: t.Nullable(t.String()),
+  /** Only when `rows` is empty and Roster narrows the result: the total of the same request across every shift. */
+  totalAllShifts: t.Optional(t.Integer()),
 });
 
 /* ------------------------------------------------- the readiness walls */
