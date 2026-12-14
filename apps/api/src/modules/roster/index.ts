@@ -34,14 +34,22 @@ import {
 } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
+  DEFAULT_PAGE_SIZE,
+  isRosterDocumentStatus,
+  parseFilters,
   ROSTER_CODE_KIND,
+  ROSTER_FILTER_SPEC,
+  type Filter,
   type RosterCode,
+  type RosterFilterField,
   type SessionPrincipal,
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
 import { db, schema } from "../../db/index";
+import { choiceWhere } from "../../libs/filter-where";
+import { isUuid } from "../../libs/uuid";
 import { monthDays, monthToFirstDay } from "./month";
 import { rosterWorkbook } from "./export";
 import { syncRoster } from "./sync";
@@ -56,14 +64,24 @@ const sourceUnreachable = {
 import {
   ErrorSchema,
   OptionalRosterCodeSchema,
-  OptionalRosterDocumentStatusSchema,
+  RosterDocumentPageSchema,
   RosterDocumentSchema,
+  RosterPeriodSchema,
   RosterGridRowSchema,
   RosterGridSchema,
   RosterInForceSchema,
   RosterSyncResultSchema,
 } from "../../libs/schemas";
 import { XLSX_TYPE } from "../../libs/mime";
+
+/** A choice filter with its values mapped; those `map` refuses become empty. */
+function mapChoice(
+  filter: Filter | undefined,
+  map: (value: string) => string | null
+): Filter | undefined {
+  if (filter?.type !== "choice") return filter;
+  return { ...filter, values: filter.values.map((v) => map(v) ?? "") };
+}
 
 const doc = schema.rosterDocuments;
 const day = schema.rosterDays;
@@ -196,49 +214,88 @@ export const rosterRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
-      const month = query.month ? monthToFirstDay(query.month) : null;
-      const filters = [
+      const filters = parseFilters(
+        ROSTER_FILTER_SPEC,
+        (name) => query[name as RosterFilterField]
+      );
+      const where = and(
         await documentScope(principal),
-        query.departmentId
-          ? eq(doc.departmentId, query.departmentId)
-          : undefined,
-        // A month that does not parse filters to nothing rather than being
-        // ignored: silently widening a filter is how an archived document from
-        // another month ends up looking current.
-        query.month ? eq(doc.month, month ?? "") : undefined,
-        query.status ? eq(doc.status, query.status) : undefined,
-        needle
-          ? or(
-              ilike(doc.fileName, `%${needle}%`),
-              ilike(dpt.name, `%${needle}%`),
-              ilike(usr.name, `%${needle}%`)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
+        choiceWhere(doc.departmentId, filters.department, isUuid),
+        // A period reads as the first day of its month, which is how the
+        // column is stored; a value that is not a month is dropped.
+        choiceWhere(
+          doc.month,
+          mapChoice(filters.period, monthToFirstDay),
+          (v) => v !== ""
+        ),
+        choiceWhere(doc.status, filters.status, isRosterDocumentStatus)
+      );
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
-      const rows = await documentQuery()
-        .where(and(...filters))
-        // Newest month first, and within a month the newest upload — which is
-        // the active one, since re-uploading archives what came before.
-        .orderBy(desc(doc.month), desc(doc.createdAt));
-      return toDocuments(rows);
+      const [rows, [count]] = await Promise.all([
+        documentQuery()
+          .where(where)
+          .orderBy(desc(doc.month), asc(dpt.name), asc(doc.id))
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(doc)
+          .where(where),
+      ]);
+      return {
+        rows: await toDocuments(rows),
+        total: Number(count?.total ?? 0),
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "roster-data", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
-        /** `YYYY-MM`. */
-        month: t.Optional(t.String()),
-        status: OptionalRosterDocumentStatusSchema,
+        department: t.Optional(t.String()),
+        period: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
       response: {
-        200: t.Array(RosterDocumentSchema),
+        200: RosterDocumentPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List roster documents, newest month first" },
+      detail: {
+        summary: "A page of roster documents, newest month first",
+        description:
+          "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. Filters are `operator.value` (ADR-0013); Status defaults to `in.aktif` and `all` is both. Order: month newest first, department A-Z, id.",
+      },
+    }
+  )
+
+  /* Declared before /:id so "periods" is never parsed as a document id. */
+  .get(
+    "/periods",
+    async ({ principal }) => {
+      const rows = await db
+        .selectDistinct({ month: doc.month })
+        .from(doc)
+        .where(await documentScope(principal))
+        .orderBy(desc(doc.month));
+      return rows.map((r) => ({ month: r.month.slice(0, 7) }));
+    },
+    {
+      auth: { menu: "roster-data", mode: "view" },
+      response: {
+        200: t.Array(RosterPeriodSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "The months that have a roster document in scope",
+        description:
+          "Any status, archived included, newest first. Roster Data's Periode choices.",
+      },
     }
   )
 
