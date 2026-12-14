@@ -4896,3 +4896,25 @@ tests) on top of the shared form-rules module.
   (the server's local clock, as the FTW list's `today`), not by the browser's
   clock.
 - `POST /v1/roster-corrections` and its tests are unchanged.
+
+## #181 Koreksi Roster column sort
+
+Part of spec #174. Tanggal and Dibuat sort the whole correction list on the
+server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
+`sort=<column>.<asc|desc>` with the columns `date` and `createdAt`. The
+declaration is `ROSTER_CORRECTION_SORT_SPEC` in `packages/contracts`; the API
+and the URL state read it through `parseSort`.
+
+- **Clicks.** The first click on either column is newest first (`date.desc`,
+  `createdAt.desc`), a second reverses it, a third returns to the default order
+  (corrected day, then time made, both newest first), which is never written to
+  the URL. A click on the other column starts it at its own first direction.
+- **Paging.** A sort change returns to page 1, whatever page the reader was on.
+- **Ties** break on the other default key and finally the id, so equal rows
+  never swap places between refreshes.
+- **Malformed.** An unknown column or direction, or a value without a dot,
+  falls back to the default order, never an error.
+- The two headers are buttons that show the active direction with `aria-sort`
+  and an arrow; the other columns do not sort. The header is the shared
+  `SortHead` (`components/ui/sort-head.tsx`), also used by Monitoring FTW.
+- No API shape changed, so the OpenAPI baseline is unchanged.
