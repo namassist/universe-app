@@ -1459,6 +1459,7 @@ export const id = {
   allStatus: "Semua status",
   lblDateTo: "Sampai tanggal",
   toastExportT: "Export dimulai",
+  ftwExportDone: "{name} · {count} baris",
   toastExportD: "attendance_2026-07-11.xlsx sedang disiapkan.",
 
   /* --- profil saya --- */

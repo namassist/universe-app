@@ -3,7 +3,7 @@ import { parseFilters, FTW_FILTER_SPEC } from "@universe/contracts";
 
 import {
   currentHalf,
-  rangeProblem,
+  isRangeInvalid,
   resolveFtwHalves,
   resolveFtwRange,
   siteToday,
@@ -110,11 +110,11 @@ describe("the grammar of the two fields", () => {
   });
 
   test("a range problem is told apart from a malformed value", () => {
-    expect(rangeProblem("between.2026-12-14,2026-12-01")).toBe(true);
-    expect(rangeProblem("between.2026-01-01,2026-12-01")).toBe(true);
-    expect(rangeProblem("between.2026-11-01,2027-01-01")).toBe(false); // 62 days
-    expect(rangeProblem("between.2026-11-01,2027-01-02")).toBe(true); // 63 days
-    expect(rangeProblem("last.7")).toBe(false);
-    expect(rangeProblem(undefined)).toBe(false);
+    expect(isRangeInvalid("between.2026-12-14,2026-12-01")).toBe(true);
+    expect(isRangeInvalid("between.2026-01-01,2026-12-01")).toBe(true);
+    expect(isRangeInvalid("between.2026-11-01,2027-01-01")).toBe(false); // 62 days
+    expect(isRangeInvalid("between.2026-11-01,2027-01-02")).toBe(true); // 63 days
+    expect(isRangeInvalid("last.7")).toBe(false);
+    expect(isRangeInvalid(undefined)).toBe(false);
   });
 });

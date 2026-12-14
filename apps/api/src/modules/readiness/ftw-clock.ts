@@ -9,7 +9,7 @@
  */
 
 import {
-  FTW_HALF_SPLIT,
+  ftwHalfAt,
   FTW_MAX_RANGE_DAYS,
   inclusiveDays,
   isFtwHalf,
@@ -37,7 +37,7 @@ export function daysBefore(iso: string, days: number): string {
 /** The upload half the site is in at `now`: 1 before noon, 2 from noon. */
 export function currentHalf(now: Date): FtwHalf {
   const at = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
-  return at < FTW_HALF_SPLIT ? "1" : "2";
+  return ftwHalfAt(at);
 }
 
 /** The days Tanggal covers, inclusive. */
@@ -106,7 +106,7 @@ export function resolveFtwHalves(
  * grammar reads a reversed or over-long range as malformed and falls back to
  * the default; the API tells the caller instead.
  */
-export function rangeProblem(raw: string | undefined): boolean {
+export function isRangeInvalid(raw: string | undefined): boolean {
   if (!raw?.startsWith("between.")) return false;
   const [from, to, ...rest] = raw.slice("between.".length).split(",");
   if (rest.length || !from || !to || !isIsoDate(from) || !isIsoDate(to))

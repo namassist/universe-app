@@ -6,6 +6,7 @@ import {
   FTW_LATE_FILTERS,
   FTW_MAX_RANGE_DAYS,
   FTW_ROSTER_FILTERS,
+  ftwHalfAt,
   PAST_DATE_PRESETS,
   type FtwFilterField,
   type FtwHalf,
@@ -23,7 +24,11 @@ import type { Dict } from "@/lib/i18n/id";
 
 /** The upload half the browser's clock is in: what Shift's default means to a reader. */
 export const halfNow = (now = new Date()): FtwHalf =>
-  now.getHours() < 12 ? "1" : "2";
+  ftwHalfAt(
+    [now.getHours(), now.getMinutes(), now.getSeconds()]
+      .map((n) => String(n).padStart(2, "0"))
+      .join(":")
+  );
 
 /** `all` when both halves are chosen: the explicit "every shift", never `in.1,2`. */
 export const shiftRaw = (operator: string, value: string): string => {

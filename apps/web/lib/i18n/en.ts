@@ -1462,6 +1462,7 @@ export const en: Dict = {
   allStatus: "All statuses",
   lblDateTo: "To date",
   toastExportT: "Export started",
+  ftwExportDone: "{name} · {count} rows",
   toastExportD: "attendance_2026-07-11.xlsx is being prepared.",
 
   /* --- my profile --- */

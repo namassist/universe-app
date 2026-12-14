@@ -267,7 +267,11 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
       a.download = name;
       a.click();
       URL.revokeObjectURL(url);
-      pushToast("success", t.toastExportT, `${name} · ${total} baris`);
+      pushToast(
+        "success",
+        t.toastExportT,
+        fmt(t.ftwExportDone, { name, count: total })
+      );
     } catch (error) {
       pushToast(
         "error",

@@ -288,7 +288,7 @@ the same without paging and writes every matching row in the list's order.
 `GET /v1/me/fit-to-work` is unchanged and still reads `ftwListRows`.
 
 - `readiness/ftw-clock.ts` is the pure clock seam: `resolveFtwRange`,
-  `resolveFtwHalves`, `currentHalf` and `rangeProblem` are functions of `now`
+  `resolveFtwHalves`, `currentHalf` and `isRangeInvalid` are functions of `now`
   in the server's local time (the clock `localDate` uses), tested across
   midnight and noon in `test/ftw-clock.test.ts`. `in.now` means the current
   half; a reversed or over-62-day `between` is `422 invalid_range` (the

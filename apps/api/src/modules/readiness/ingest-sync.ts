@@ -46,7 +46,7 @@ import {
   type FtwListFilter,
   type FtwListItem,
 } from "./ftw-list";
-import { rangeProblem, resolveFtwHalves, resolveFtwRange } from "./ftw-clock";
+import { isRangeInvalid, resolveFtwHalves, resolveFtwRange } from "./ftw-clock";
 import { XLSX_TYPE } from "../../libs/mime";
 
 const sourceUnreachable = {
@@ -209,7 +209,7 @@ export const fitToWorkSyncRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal, status }) => {
-      if (rangeProblem(query.date)) return status(422, invalidRange);
+      if (isRangeInvalid(query.date)) return status(422, invalidRange);
       const now = new Date();
       const filter = ftwFilterOf(query, now);
       const scope = await ftwScope(principal);
@@ -263,7 +263,7 @@ export const fitToWorkSyncRoutes = new Elysia({
   .get(
     "/export",
     async ({ query, principal, status }) => {
-      if (rangeProblem(query.date)) return status(422, invalidRange);
+      if (isRangeInvalid(query.date)) return status(422, invalidRange);
       const filter = ftwFilterOf(query, new Date());
       const rows = await ftwAllRows(filter, await ftwScope(principal));
       const { from, to } = filter.range;

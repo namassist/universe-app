@@ -38,6 +38,10 @@ export const isFtwHalf = (value: string): value is FtwHalf =>
 /** Where the upload day divides. */
 export const FTW_HALF_SPLIT = "12:00:00";
 
+/** The half a zero-padded `HH:MM:SS` clock time falls in. */
+export const ftwHalfAt = (time: string): FtwHalf =>
+  time < FTW_HALF_SPLIT ? "1" : "2";
+
 /** The longest range Tanggal accepts, both ends counted. */
 export const FTW_MAX_RANGE_DAYS = 62;
 
