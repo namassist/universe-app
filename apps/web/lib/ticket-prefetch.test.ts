@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 
-import { ticketsQueryOptions } from "@/lib/queries/tickets";
+import {
+  ticketPrinterOptionsQueryOptions,
+  ticketPrintersQueryOptions,
+  ticketsQueryOptions,
+} from "@/lib/queries/tickets";
 import { ticketListState, ticketQuery } from "@/lib/ticket-url-state";
 
 /* The route prefetches under the key the screen reads (ADR-0012). */
@@ -44,5 +48,14 @@ describe("Tiket's first-paint choices", () => {
     expect(TICKET_CATALOGUES.map(masterOptionsKey)).toEqual([
       ["master", "departemen", "options"],
     ]);
+  });
+
+  /* The Printer pill lists every printer (a slip may sit on one switched off);
+     the reprint dialog only the active ones: two reads, two keys. */
+  test("the Printer pill and the reprint dialog read different printer lists", () => {
+    expect(ticketPrinterOptionsQueryOptions().queryKey).not.toEqual(
+      ticketPrintersQueryOptions().queryKey
+    );
+    expect(ticketPrinterOptionsQueryOptions().queryKey[0]).toBe("tickets");
   });
 });

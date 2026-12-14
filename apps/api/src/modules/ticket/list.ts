@@ -17,7 +17,6 @@ import {
   TICKET_SHIFTS,
   TICKET_STATUSES,
   TICKET_STATUS_RANK,
-  type Filter,
   type Filters,
   type Sort,
   type TicketRole,
@@ -26,7 +25,9 @@ import {
 } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
+import { choiceClause, oneOf } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
+import { isUuid } from "../../libs/uuid";
 
 /** The days Tanggal covers, inclusive. */
 export type TicketRange = { from: string; to: string };
@@ -71,35 +72,6 @@ const atOf = sql<string>`${tk.fields}->>'at'`;
 /** `role` lives in the stored fields too; a slip printed before the line existed has none. */
 const roleOf = sql<string | null>`${tk.fields}->>'role'`;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const oneOf =
-  <T extends string>(list: readonly T[]) =>
-  (v: string): v is T =>
-    (list as readonly string[]).includes(v);
-
-/**
- * A choice pill as any of / none of its values (ADR-0013). Values `valid`
- * refuses are dropped, and a pill left with none is ignored. `none of` keeps
- * the rows the predicate cannot answer for (a slip with no printer, a person
- * the register does not hold), and `empty` / `notempty` read `isEmpty` on a
- * nullable field.
- */
-function choiceClause(
-  filter: Filter | undefined,
-  valid: (value: string) => boolean,
-  predicate: (value: string) => SQL,
-  isEmpty?: SQL
-): SQL | undefined {
-  if (filter?.type !== "choice") return undefined;
-  if (isEmpty && filter.operator === "empty") return isEmpty;
-  if (isEmpty && filter.operator === "notempty") return sql`not (${isEmpty})`;
-  if (filter.operator !== "in" && filter.operator !== "notin") return undefined;
-  const values = filter.values.filter(valid);
-  if (!values.length) return undefined;
-  const any = sql`(${sql.join(values.map(predicate), sql` or `)})`;
-  return filter.operator === "in" ? any : sql`not coalesce(${any}, false)`;
-}
-
 function whereOf(filter: TicketListFilter, scope: SQL): SQL {
   const { filters = {}, range } = filter;
   const needle = filter.q?.trim();
@@ -113,7 +85,7 @@ function whereOf(filter: TicketListFilter, scope: SQL): SQL {
         : undefined,
       choiceClause(
         filters.department,
-        (v) => UUID.test(v),
+        isUuid,
         (v) => sql`${emp.departmentId} = ${v}`
       ),
       choiceClause(
@@ -132,11 +104,7 @@ function whereOf(filter: TicketListFilter, scope: SQL): SQL {
         oneOf(TICKET_STATUSES),
         (v) => sql`${tk.status} = ${v}`
       ),
-      choiceClause(
-        filters.printer,
-        (v) => UUID.test(v),
-        (v) => sql`${tk.printerId} = ${v}`
-      )
+      choiceClause(filters.printer, isUuid, (v) => sql`${tk.printerId} = ${v}`)
     ) ?? sql`true`
   );
 }
@@ -201,6 +169,7 @@ export async function ticketPage(
       .offset((paging.page - 1) * paging.pageSize),
     db
       .select({
+        total: sql<number>`count(*)::int`,
         printed: sql<number>`count(*) filter (where ${tk.status} = 'printed')::int`,
         failed: sql<number>`count(*) filter (where ${tk.status} = 'failed')::int`,
         dry: sql<number>`count(*) filter (where ${tk.status} = 'dry')::int`,
@@ -241,7 +210,7 @@ export async function ticketPage(
         issuedAt: r.issuedAt.toISOString(),
       };
     }),
-    total: printed + failed + dry,
+    total: counts?.total ?? 0,
     printed,
     failed,
     dry,

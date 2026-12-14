@@ -26,6 +26,7 @@ import { menuSections, pillItems } from "@/lib/filters";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
+  ticketPrinterOptionsQueryOptions,
   ticketPrintersQueryOptions,
   ticketsKey,
   ticketsQueryOptions,
@@ -159,11 +160,13 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
     );
   }, [queryClient, state, page, pageCount, ticketsQ.isPlaceholderData]);
 
-  /* The filters' choices: the Departemen catalogue's selection list and the
-     printers a reprint may go to (a Tiket user can read both). A
+  /* The filters' choices: the Departemen catalogue's selection list and every
+     printer, switched off or not (a slip may sit on one), while the reprint
+     dialog reads the active ones (a Tiket user can read all three). A
      department-scoped caller is not offered Departemen. */
   const departmentsQ = useQuery(masterOptionsQueryOptions("departemen"));
   const printersQ = useQuery(ticketPrintersQueryOptions());
+  const printerChoicesQ = useQuery(ticketPrinterOptionsQueryOptions());
   const scoped = scope !== "all";
   const filterFields = React.useMemo(
     () =>
@@ -175,13 +178,13 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             value: d.id,
             label: d.name,
           })),
-          printer: (printersQ.data ?? []).map((p) => ({
+          printer: (printerChoicesQ.data ?? []).map((p) => ({
             value: p.id,
             label: p.name,
           })),
         },
       }),
-    [t, scoped, departmentsQ.data, printersQ.data]
+    [t, scoped, departmentsQ.data, printerChoicesQ.data]
   );
   /* A scoped account never sees a Departemen pill, even from a hand-edited
      link; the API narrows to its own department regardless. */

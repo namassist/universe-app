@@ -29,7 +29,8 @@ export type TicketFilterChoices = Partial<
  * has a default and so is always shown. Departemen is left out of the menu for
  * a department-scoped caller (`scoped`): it can only ever be their own.
  * Departemen takes its choices from the catalogue's selection list and Printer
- * from the reprint dialog's printer list.
+ * from the list of every printer (a slip may sit on one switched off), not the
+ * reprint dialog's active-only one.
  */
 export function ticketFilterFields(
   t: Dict,

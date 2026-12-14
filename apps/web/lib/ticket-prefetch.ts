@@ -3,6 +3,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { prefetchList } from "@/lib/list-prefetch";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
+  ticketPrinterOptionsQueryOptions,
   ticketPrintersQueryOptions,
   ticketsQueryOptions,
 } from "@/lib/queries/tickets";
@@ -19,6 +20,7 @@ export const prefetchTickets = (
   prefetchList((client) => [
     queryClient.prefetchQuery(ticketsQueryOptions(ticketQuery(state), client)),
     queryClient.prefetchQuery(ticketPrintersQueryOptions(client)),
+    queryClient.prefetchQuery(ticketPrinterOptionsQueryOptions(client)),
     ...TICKET_CATALOGUES.map((kind) =>
       queryClient.prefetchQuery(masterOptionsQueryOptions(kind, client))
     ),

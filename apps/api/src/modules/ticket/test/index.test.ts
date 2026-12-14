@@ -416,6 +416,17 @@ describe("the shape and the paging", () => {
     expect(body.page).toBe(999);
   });
 
+  /* `?page=1e15` is a whole number to the validator but an OFFSET the database
+     cannot take: it used to be a 500. */
+  test("an absurd page is an empty page with the true total, not a 500", async () => {
+    for (const absurd of ["1e15", "1e17", "1e300", "9007199254740991"]) {
+      const body = await list({ date: `on.${BIG_DAY}`, page: absurd });
+      expect(body.rows).toEqual([]);
+      expect(body.total).toBe(520);
+      expect([body.printed, body.failed, body.dry]).toEqual([260, 130, 130]);
+    }
+  });
+
   test("there is no unbounded mode: ten rows by default, a hundred at most", async () => {
     expect((await list({ date: `on.${BIG_DAY}` })).rows).toHaveLength(10);
     expect(
@@ -752,6 +763,59 @@ describe("scope", () => {
       new Request("http://localhost/tickets/printers", { headers: { cookie } })
     );
     expect(response.status).toBe(403);
+  });
+
+  /* The Printer pill filters `tickets.printer_id` for any slip, so its choices
+     include a printer switched off since: the reprint list stays active-only. */
+  test("the printer filter's choices include a switched-off printer, for Tiket view only", async () => {
+    const [off] = await db
+      .insert(schema.printers)
+      .values({ name: `${tag} PILL MATI`, ip: "203.0.113.180", active: false })
+      .returning({ id: schema.printers.id });
+    made.printers.push(off!.id);
+    const cookie = await makeUser({ mode: "view" });
+    const options = async () => {
+      const response = await app.handle(
+        new Request("http://localhost/tickets/printers/options", {
+          headers: { cookie },
+        })
+      );
+      expect(response.status).toBe(200);
+      return (await response.json()) as { id: string; name: string }[];
+    };
+    const choices = await options();
+    expect(choices.map((p) => p.id)).toEqual(
+      expect.arrayContaining([off!.id, printerIds.P1, printerIds.P2])
+    );
+    expect(choices.find((p) => p.id === off!.id)).toEqual({
+      id: off!.id,
+      name: `${tag} PILL MATI`,
+    });
+    expect(choices.map((p) => p.name)).toEqual(
+      [...choices.map((p) => p.name)].sort((a, b) => a.localeCompare(b))
+    );
+
+    // The reprint dialog's list is still the active ones.
+    const active = await app.handle(
+      new Request("http://localhost/tickets/printers", { headers: { cookie } })
+    );
+    expect(
+      ((await active.json()) as { id: string }[]).map((p) => p.id)
+    ).not.toContain(off!.id);
+  });
+
+  test("an account with no grant on Tiket is refused the printer filter's choices", async () => {
+    const cookie = await makeUser({ mode: null });
+    const response = await app.handle(
+      new Request("http://localhost/tickets/printers/options", {
+        headers: { cookie },
+      })
+    );
+    expect(response.status).toBe(403);
+    const anonymous = await app.handle(
+      new Request("http://localhost/tickets/printers/options")
+    );
+    expect(anonymous.status).toBe(401);
   });
 
   test("a department-scoped account sees its department's slips on the page, the total and the counts", async () => {

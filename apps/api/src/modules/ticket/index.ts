@@ -16,6 +16,7 @@ import { Elysia, t } from "elysia";
 
 import {
   DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
   parseFilters,
   parseSort,
   TICKET_FILTER_SPEC,
@@ -59,7 +60,7 @@ export const ticketRoutes = new Elysia({
         TICKET_FILTER_SPEC,
         (name) => query[name as TicketFilterField]
       );
-      const page = query.page ?? 1;
+      const page = Math.min(query.page ?? 1, MAX_PAGE);
       const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const result = await ticketPage(
         {
@@ -151,6 +152,36 @@ export const ticketRoutes = new Elysia({
         403: ErrorSchema,
       },
       detail: { summary: "Active printers a reprint may be sent to" },
+    }
+  )
+
+  /**
+   * The choices of Tiket's Printer filter: every printer, switched off or not.
+   * The filter matches `tickets.printer_id` for any slip, and a slip printed on
+   * a printer since switched off must still be findable and named. The reprint
+   * dialog keeps `/printers`, which is active-only. Same grant as `/printers`
+   * (`tiket` view); nothing on the printer registry is widened. Declared
+   * before any `/:id` route.
+   */
+  .get(
+    "/printers/options",
+    () =>
+      db
+        .select({ id: schema.printers.id, name: schema.printers.name })
+        .from(schema.printers)
+        .orderBy(schema.printers.name),
+    {
+      auth: { menu: "tiket", mode: "view" },
+      response: {
+        200: t.Array(t.Object({ id: t.String(), name: t.String() })),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Selection list of every printer, for the Printer filter",
+        description:
+          "Slim (`id`, `name`), every printer, active or not: a slip may sit on one that is switched off. A reprint chooses from `GET /v1/tickets/printers`, which is active-only.",
+      },
     }
   )
 
