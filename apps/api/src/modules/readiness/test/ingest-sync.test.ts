@@ -171,7 +171,7 @@ describe("the FTW list", () => {
 });
 
 /*
- * "Belum lapor" (owner, 2026-09-17): savera reports only what was sent, so the
+ * "Belum upload" (owner, 2026-09-17): savera reports only what was sent, so the
  * list builds the unsent from the roster, with the fit-to-work wall's rules.
  */
 describe("the FTW list names who owed an upload and sent none", () => {
@@ -284,7 +284,7 @@ describe("the FTW list names who owed an upload and sent none", () => {
       { documentId: doc!.id, employeeId: offDuty, date: D3, code: "OFF" },
       { documentId: doc!.id, employeeId: standby, date: D3, code: "D" },
     ]);
-    /* Sent late, and still an upload: lateness is not "belum lapor". */
+    /* Sent late, and still an upload: lateness is not "belum upload". */
     await db.insert(schema.ftwReadings).values({
       nik: "90000033",
       date: D3,

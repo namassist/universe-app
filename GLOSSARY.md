@@ -67,9 +67,9 @@ A person's code for a day. `D` is day shift, `N` is night shift; anything else (
 The sleep-based verdict on whether an operator is fit to start.
 _Avoid_: Fatigue check
 
-**Unfiled FTW** (_Belum lapor_):
+**Unfiled FTW** (_Belum upload_):
 A person who owes an FTW, is rostered `D` or `N` on a day, and has no upload for that date at any hour.
-_Avoid_: Belum upload, missing FTW
+_Avoid_: Belum lapor, missing FTW
 
 **Late upload** (_Telat_):
 An FTW sent at or after the deadline of its upload half. It is still an upload, never an unfiled FTW, but the board refuses it.

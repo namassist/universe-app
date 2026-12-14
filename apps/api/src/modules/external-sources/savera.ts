@@ -89,7 +89,7 @@ function sql() {
  * upload stayed invisible here for up to five minutes after it landed: three
  * operators who uploaded at 05:17, 05:18 and 05:20 on 2026-09-22 had their
  * insight rows written at 05:21:00–05:21:04, after the last pass before the
- * 05:22 deadline, and read "Belum lapor" all muster. Everything this reads is
+ * 05:22 deadline, and read "Belum upload" all muster. Everything this reads is
  * on `summaries` itself — sleep, the answers, the send time — and the category
  * is worked out from savera's rules (`modules/readiness/ftw-rules.ts`), so the insight row is
  * joined only for savera's own category, which is null until its job has run.

@@ -151,7 +151,7 @@ describe("the remaining pills", () => {
       "Tidak Boleh Bekerja",
       "Istirahat",
       "Dapat Bekerja",
-      "Belum lapor",
+      "Belum upload",
     ]);
     expect(labels("late")).toEqual(["Telat", "Tepat waktu"]);
   });
@@ -162,7 +162,7 @@ describe("the remaining pills", () => {
     ).toEqual(
       expect.arrayContaining([
         expect.stringContaining("Produksi"),
-        expect.stringContaining("Belum lapor"),
+        expect.stringContaining("Belum upload"),
       ])
     );
   });

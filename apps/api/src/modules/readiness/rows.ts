@@ -76,13 +76,13 @@ export type FtwListRow = {
 /**
  * Everybody who owed an FTW upload on a day in the range and has none.
  *
- * The "Belum lapor" rows (owner, 2026-09-17). savera reports only what was
+ * The "Belum upload" rows (owner, 2026-09-17). savera reports only what was
  * sent, so until now the category could never hold anyone: the filter that
  * offered it always came back empty. The question is answered the way the
  * fit-to-work wall answers it, with the same two rules — rostered `D` or `N`
  * on that date in the document in force, and obliged by `ftwObliged` (active,
  * allocated position, a licence for a unit that asks for FTW). Two
- * definitions of "belum lapor" would be two answers to the same question on
+ * definitions of "belum upload" would be two answers to the same question on
  * two screens.
  *
  * "Has none" is any upload for that NIK and date, at any hour — the wall's

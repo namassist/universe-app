@@ -286,7 +286,7 @@ type FtwGroup = (typeof FTW_ORDER)[number];
 
 /** What each group is called where a person can read it. */
 export const FTW_GROUP_LABEL: Record<FtwGroup, string> = {
-  none: "Belum lapor FTW",
+  none: "Belum upload FTW",
   /* Both refusals read "Tidak Lolos FTW" on the badge. The groups stay apart
      so the clinic's answer still sorts above our own bookkeeping, and the
      line under the badge names which it was. */
@@ -456,7 +456,7 @@ export const fitWorkDisplayRoutes = new Elysia({
        * The wall counts who *owes* a filing, not who is on the roster.
        *
        * An excavator operator is never asked for one, so counting him as
-       * "belum lapor" put a red row on the glass that nobody could act on —
+       * "belum upload" put a red row on the glass that nobody could act on —
        * and, because missing sorts first, pushed the people who had actually
        * failed to file off the bottom of a forty-row screen.
        */

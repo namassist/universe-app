@@ -42,7 +42,7 @@ export const REPORT_DESCRIPTIONS: Record<ReportKind, string> = {
   "operator-no-equipment":
     "Operator yang sudah finger dan FTW-nya oke, tetapi tidak mendapat unit",
   "operator-no-ftw":
-    "Operator terjadwal yang sudah finger, tetapi FTW-nya tidak lolos atau belum lapor",
+    "Operator terjadwal yang sudah finger, tetapi FTW-nya tidak lolos atau belum upload",
   "operator-no-finger": "Operator terjadwal yang tidak tap atau terlambat tap",
   "final-validation": "Hasil akhir alokasi: setiap operator dan unitnya",
   "induction-operators":

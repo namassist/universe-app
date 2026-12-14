@@ -51,7 +51,7 @@ windows carry on under the old one.
 17:40 so late operators can still file. The rule follows — an upload at 17:30
 now counts as on time — but the FTW pull still stops at 17:20, so nothing sent
 between 17:20 and 17:40 reaches `ftw_readings` before the board is built.
-People the rule passes read as "belum lapor" unless someone presses the
+People the rule passes read as "belum upload" unless someone presses the
 manual sync. Moving `bus-depart` mid-muster likewise neither extends nor
 shortens listening that day.
 

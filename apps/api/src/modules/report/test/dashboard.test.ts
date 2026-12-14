@@ -472,7 +472,7 @@ describe("what counts as a filing that passed", () => {
 describe("who the FTW figures are about", () => {
   test("the denominator is who owes a filing, not who is on shift", async () => {
     /* An excavator operator files; a payroll clerk on the same roster never
-       does. Counting the clerk put 84 on the "belum lapor" card on 2026-09-18
+       does. Counting the clerk put 84 on the "belum upload" card on 2026-09-18
        where 10 was the answer — 74 people who had failed at nothing. The wall
        has always narrowed this way; the dashboard now narrows with it. */
     await rosteredWithoutAccount(1, CODE, false);

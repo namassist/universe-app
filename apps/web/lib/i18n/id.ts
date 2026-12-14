@@ -142,7 +142,7 @@ export const id = {
   statAllocGap: "Unit tidak terisi",
   dUnits: "unit",
   dbAbsenSelf: "Absensi Anda hari ini",
-  statFtwBelum: "Belum lapor FTW",
+  statFtwBelum: "Belum upload FTW",
   dOps: "operator",
   statAllocNow: "Unit terisi shift ini",
   dbFtwSelf: "Fit To Work Anda",
@@ -362,7 +362,7 @@ export const id = {
   tabToday: "Hari ini",
   tabHistory: "Riwayat",
   ftwStatKurang: "Kurang tidur",
-  ftwStatBelum: "Belum lapor",
+  ftwStatBelum: "Belum upload",
   ftwStatLate: "Upload telat",
   thOperator: "Operator",
   thSleep: "Jam tidur",
@@ -1906,7 +1906,7 @@ export const id = {
   rpdOpNoEquip:
     "Operator yang sudah finger dan FTW-nya oke, tetapi tidak mendapat unit",
   rpdOpNoFtw:
-    "Operator terjadwal yang sudah finger, tetapi FTW-nya tidak lolos atau belum lapor",
+    "Operator terjadwal yang sudah finger, tetapi FTW-nya tidak lolos atau belum upload",
   rpdOpNoFinger: "Operator terjadwal yang tidak tap atau terlambat tap",
   rpdFinal: "Hasil akhir alokasi: setiap operator dan unitnya",
   rpdInduction:
@@ -1944,7 +1944,7 @@ export const id = {
   wlaOut: "Keluar",
   wlaAwait: "Menunggu scan",
   /* --- display wall: fit to work --- */
-  wlwNone: "Belum lapor FTW",
+  wlwNone: "Belum upload FTW",
   wlwFail: "Tidak Lolos FTW",
   wlwRest: "Istirahat",
   wlwFit: "Lolos FTW",
@@ -1959,7 +1959,7 @@ export const id = {
     "{shown} dari {need} yang perlu dilihat, dari {total} orang wajib FTW",
   wlwNeed: "{need} perlu dilihat dari {total} orang wajib FTW",
   wlwAllocFail: "Tidak Lolos Alokasi",
-  wlwNoUpload: "Belum lapor",
+  wlwNoUpload: "Belum upload",
   wlwOperator: "Operator",
   wlwOrg: "Perusahaan / Posisi / Dept",
   wlwCall: "Keputusan",

@@ -1908,7 +1908,7 @@ export const en: Dict = {
   rpdEquipNoOp: "Units on the board that got no operator",
   rpdOpNoEquip: "Operators who tapped in and passed FTW but got no unit",
   rpdOpNoFtw:
-    "Scheduled operators who tapped in but failed or have not filed FTW",
+    "Scheduled operators who tapped in but failed or have not uploaded FTW",
   rpdOpNoFinger: "Scheduled operators who did not tap in or tapped in late",
   rpdFinal: "The final allocation: every operator and their unit",
   rpdInduction:
@@ -1946,7 +1946,7 @@ export const en: Dict = {
   wlaOut: "Out",
   wlaAwait: "Waiting for a scan",
   /* --- display wall: fit to work --- */
-  wlwNone: "FTW not filed",
+  wlwNone: "FTW not uploaded",
   wlwFail: "Failed FTW",
   wlwRest: "Rest",
   wlwFit: "Passed FTW",
@@ -1961,7 +1961,7 @@ export const en: Dict = {
     "{shown} of {need} to look at, out of {total} people required to file FTW",
   wlwNeed: "{need} to look at out of {total} people required to file FTW",
   wlwAllocFail: "Failed Allocation",
-  wlwNoUpload: "Not filed",
+  wlwNoUpload: "Not uploaded",
   wlwOperator: "Operator",
   wlwOrg: "Company / Position / Dept",
   wlwCall: "Decision",

@@ -99,7 +99,7 @@ export const ftwUploadShiftNow = (now = new Date()): 1 | 2 =>
 /**
  * The half of the day a list row belongs to.
  *
- * An upload by when it was sent, as above. A "Belum lapor" row has nothing
+ * An upload by when it was sent, as above. A "Belum upload" row has nothing
  * sent, so it is placed by the shift the roster owed the upload for — the day
  * shift uploads in Shift 1 and the night shift in Shift 2, which is exactly
  * where the row would have landed had it been sent on time (2026-09-17).
