@@ -202,7 +202,7 @@ async function slip(input: {
       },
     })
     .returning({ id: schema.tickets.id });
-  return ticket.id;
+  return ticket!.id;
 }
 
 const ids: Record<string, string> = {};
@@ -609,13 +609,14 @@ describe("search and filters", () => {
 
   test("a malformed or unknown value is ignored, not an error", async () => {
     const all = await list({ date: BOTH });
-    for (const query of [
+    const queries: Record<string, string>[] = [
       { status: "in.bogus" },
       { department: "in.not-a-uuid" },
       { shift: "nonsense" },
       { printer: "empty" },
       { role: "in." },
-    ])
+    ];
+    for (const query of queries)
       expect((await list({ date: BOTH, ...query })).total).toBe(all.total);
   });
 
@@ -669,7 +670,12 @@ describe("the order", () => {
 
   test("equal slips come in the same order every time, by id", async () => {
     const expected = [ids.T1!, ids.T2!].sort();
-    for (const sort of [{}, { sort: "at.desc" }, { sort: "at.asc" }])
+    const sorts: Record<string, string>[] = [
+      {},
+      { sort: "at.desc" },
+      { sort: "at.asc" },
+    ];
+    for (const sort of sorts)
       for (let i = 0; i < 2; i++)
         expect(
           (await list({ date: `on.${TIE_DAY}`, ...sort })).rows.map((r) => r.id)

@@ -1,52 +1,63 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api";
+import { api, unwrap, type ApiClient } from "@/lib/api";
 
-/** What the list is narrowed to. Every field optional; absent means "all". */
-export type TicketFilters = {
+/**
+ * The list query Tiket asks for: search, the filters, the sort and paging in
+ * the API's own parameter names (ADR-0012). Tanggal stays relative (`today`):
+ * the API resolves it against the site's clock. Built from the parsed URL state
+ * by `ticketQuery`, on the server and in the browser.
+ */
+export type TicketQuery = {
   q?: string;
+  date?: string;
   department?: string;
-  role?: "standing" | "spare";
-  shift?: "day" | "night";
-  status?: "printed" | "failed" | "dry";
+  role?: string;
+  shift?: string;
+  status?: string;
+  printer?: string;
+  sort?: string;
+  page: number;
+  pageSize: number;
 };
 
-export const ticketsKey = (date: string, filters: TicketFilters = {}) =>
-  ["tickets", date, filters] as const;
+/** The root of every ticket read, for a reprint to invalidate. */
+export const ticketsKey = ["tickets"] as const;
+
+export const ticketsListKey = (query: TicketQuery) =>
+  [...ticketsKey, "list", query] as const;
 
 /**
- * Tickets issued on one date, narrowed by whatever the toolbar holds.
+ * One page of the ticket list, never the day. The route passes the server's
+ * client, so the prefetch and the screen share one key and one `queryFn`.
  *
- * The filters go to the server rather than being applied to the rows here: the
- * list is cut at five hundred, and narrowing after the cut would show a
- * different set than the counts underneath describe.
- *
- * Slower than the live log on purpose: a ticket is a thing that already
- * happened, and the only reason to watch it is a failure waiting for a
- * reprint.
+ * No refetch interval: the list does not reshuffle while it is read. The
+ * app-wide refetch on returning to the tab stays.
  */
 export const ticketsQueryOptions = (
-  date: string,
-  filters: TicketFilters = {}
+  query: TicketQuery,
+  client: ApiClient = api
 ) =>
   queryOptions({
-    queryKey: ticketsKey(date, filters),
-    queryFn: () => unwrap(api.v1.tickets.get({ query: { date, ...filters } })),
-    refetchInterval: 10_000,
+    queryKey: ticketsListKey(query),
+    queryFn: ({ signal }) =>
+      unwrap(client.v1.tickets.get({ query, fetch: { signal } })),
   });
 
-export type TicketRow = Awaited<
+export type TicketList = Awaited<
   ReturnType<NonNullable<ReturnType<typeof ticketsQueryOptions>["queryFn"]>>
->["rows"][number];
+>;
+export type TicketRow = TicketList["rows"][number];
 
 /**
- * Active printers a reprint may be sent to, each with the machine beside it.
- * Read from the Tiket menu's own endpoint, so no printer-registry grant is
- * needed to choose one (owner, 2026-10-10).
+ * Active printers a reprint may be sent to, each with the machine beside it,
+ * and the choices of Tiket's Printer filter. Read from the Tiket menu's own
+ * endpoint, so no printer-registry grant is needed (owner, 2026-10-10).
  */
-export const ticketPrintersQueryOptions = () =>
+export const ticketPrintersQueryOptions = (client: ApiClient = api) =>
   queryOptions({
-    queryKey: ["tickets", "printers"] as const,
-    queryFn: () => unwrap(api.v1.tickets.printers.get()),
+    queryKey: [...ticketsKey, "printers"] as const,
+    queryFn: ({ signal }) =>
+      unwrap(client.v1.tickets.printers.get({ fetch: { signal } })),
     staleTime: 60_000,
   });
