@@ -5056,3 +5056,18 @@ printed, failed, dry, printing }`: 5, 10 or 25 rows to a page in the screen
   page past the end, the slip preview, the reprint dialog (its refusal with
   printing off), and a department-scoped account whose menu offers Tipe, Shift,
   Status and Printer but no Departemen.
+
+## #186 Tiket: searchable printer list in the reprint dialog
+
+Part of #183 (Tiket user story 56).
+
+- The reprint dialog's printer field is the shared `AsyncSelect` with its
+  options given in place: it filters in the browser and sends no request. Typing
+  narrows the list by the printer's name, its machine or its IP.
+- The first option is still the printer the slip first went to, with that
+  printer's name; leaving it untouched reprints there (no `printerId` is sent).
+  Picking another sends that printer's id, as before.
+- A printer shows as `Machine · Name` (the name alone when the machine carries
+  the same name) with its IP beside it.
+- Escape inside the open list closes the list only, not the dialog behind it.
+- No API shape changed, so the OpenAPI baseline is unchanged.
