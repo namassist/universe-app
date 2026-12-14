@@ -148,3 +148,31 @@ describe("the link Roster Data opens a document with", () => {
     );
   });
 });
+
+describe("Roster Detail's choice filters in the URL", () => {
+  test("Jabatan, Kode roster and Dikoreksi round-trip beside p", () => {
+    const place = { id: "doc", returnTo: "/roster-data" };
+    const url =
+      "p=doc&position=notin.a%2Cb&code=in.N&corrected=in.yes&date=on.2026-12-15";
+    const { state } = parseRosterDetail(new URLSearchParams(url));
+    expect(rosterDetailQuery(state)).toMatchObject({
+      position: "notin.a,b",
+      code: "in.N",
+      corrected: "in.yes",
+      date: "on.2026-12-15",
+    });
+    expect(
+      new URLSearchParams(serializeRosterDetail(place, state)).get("code")
+    ).toBe("in.N");
+  });
+
+  test("a change of filter returns to page 1", () => {
+    const { state } = parseRosterDetail(new URLSearchParams("page=3"));
+    const next = list.withFilter(state, "code", {
+      type: "choice",
+      operator: "in",
+      values: ["N"],
+    });
+    expect(next.page).toBe(1);
+  });
+});

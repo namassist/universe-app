@@ -137,12 +137,23 @@ export const masterRoutes = new Elysia({
       const forFtwFilter =
         FTW_OPTION_KINDS.includes(params.kind) &&
         permissions["fit-to-work"] !== undefined;
-      if (!forFtwFilter && !holds(permissions, params.kind, "view"))
+      /* Roster Detail's Jabatan filter (spec #174): the `roster-data` view
+         grant opens that one choice list. */
+      const forRosterFilter =
+        params.kind === "jabatan" && permissions["roster-data"] !== undefined;
+      if (
+        !forFtwFilter &&
+        !forRosterFilter &&
+        !holds(permissions, params.kind, "view")
+      )
         return status(403, forbidden(params.kind));
       return catalogueOptions(params.kind);
     },
     {
-      auth: { menu: [...MASTER_MENUS, "fit-to-work"], mode: "view" },
+      auth: {
+        menu: [...MASTER_MENUS, "fit-to-work", "roster-data"],
+        mode: "view",
+      },
       params: t.Object({ kind: MasterKindSchema }),
       response: {
         200: t.Array(MasterOptionSchema),

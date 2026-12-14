@@ -2249,6 +2249,10 @@ export const en: Dict = {
   pfHide: "Hide",
   pfShow: "Show",
   rdCorrected: "Corrected {from} → {to} by {by}: {reason}",
+  rdFltCode: "Roster code",
+  rdFltCorrected: "Corrected",
+  rdFltYes: "Yes",
+  rdFltNo: "No",
   scanAccessCard: "ACCESS CARD",
   /* --- user management --- */
   umUserUnit: "users",
