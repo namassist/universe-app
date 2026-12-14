@@ -18,6 +18,7 @@ export type FtwQuery = {
   q?: string;
   date?: string;
   shift?: string;
+  sort?: string;
   page: number;
   pageSize: number;
 };

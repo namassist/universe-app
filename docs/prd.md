@@ -3108,6 +3108,25 @@ cleanup follow in their own tickets.
 - **Options.** `GET /v1/master/:kind/options` for `departemen`, `jabatan` and
   `mess` also opens with `fit-to-work` view, for the filters that follow.
 
+## #171 Monitoring FTW: column sort
+
+Part of spec #166. Tidur, Tanggal and Jam kirim sort the whole result on the
+server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
+`sort=<column>.<asc|desc>` with the columns `sleep`, `date` and `sentAt`.
+
+- **First click:** Tidur shortest first (`sleep.asc`); Tanggal and Jam kirim
+  latest first (`date.desc`, `sentAt.desc`). A second click reverses, a third
+  returns to the colour order, which is never written to the URL. A click on
+  another column starts that column at its own first direction.
+- **Gaps and ties.** Rows with no send time sit at the end whichever way
+  Jam kirim points; unfiled FTWs, which have no sleep reading, sit at the end
+  of a Tidur sort the same way. Name (then NIK and date) breaks every tie.
+- **Paging.** A sort change returns to page 1; the sort applies to the whole
+  result, so the shortest sleeper on page 4 is found.
+- **Export** follows the sort, in the list's order.
+- **Malformed.** An unknown column or direction falls back to the colour order.
+- The headers show the active direction with `aria-sort` and an arrow.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV

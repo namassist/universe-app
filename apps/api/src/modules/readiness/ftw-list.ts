@@ -25,6 +25,7 @@ import {
   FTW_TIDAK_PREFIX,
   type FtwHalf,
   type FtwStripDay,
+  type Sort,
 } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
@@ -43,6 +44,8 @@ export type FtwListFilter = {
   /** The upload halves kept, or null for both. */
   halves: FtwHalf[] | null;
   q?: string;
+  /** The column sort, or null for the default colour order. */
+  sort?: Sort | null;
 };
 
 /** One row of the list, as the API answers it. */
@@ -252,7 +255,27 @@ const toItem = (r: Raw): FtwListItem => ({
   strip: [],
 });
 
-const ORDER = sql`order by v.cat_rank, v.sent_at desc nulls last, lower(v.name), v.nik, v.date`;
+/** Name, then NIK and date, break every tie so equal rows never swap places. */
+const TIE_BREAK = sql`lower(v.name), v.nik, v.date`;
+
+/**
+ * The list's order: the colour order by default, or the column the reader
+ * sorted by. Rows with nothing to compare (no send time, no reading's sleep)
+ * sit at the end whichever way the column points.
+ */
+function orderOf(sort: Sort | null | undefined): SQL {
+  const dir = sort?.direction === "desc" ? sql`desc` : sql`asc`;
+  switch (sort?.column) {
+    case "sleep":
+      return sql`order by (v.sleep_category is null), v.sleep_minutes ${dir}, ${TIE_BREAK}`;
+    case "date":
+      return sql`order by v.date ${dir}, ${TIE_BREAK}`;
+    case "sentAt":
+      return sql`order by v.sent_at ${dir} nulls last, ${TIE_BREAK}`;
+    default:
+      return sql`order by v.cat_rank, v.sent_at desc nulls last, ${TIE_BREAK}`;
+  }
+}
 
 /** One page, in the default order, with each row's strip. */
 export async function ftwPage(
@@ -265,7 +288,7 @@ export async function ftwPage(
   const where = whereOf(filter);
   const [rows, [counted]] = await Promise.all([
     db.execute<Raw>(sql`
-      select v.* from (${view}) v where ${where} ${ORDER}
+      select v.* from (${view}) v where ${where} ${orderOf(filter.sort)}
       limit ${paging.pageSize} offset ${(paging.page - 1) * paging.pageSize}`),
     db.execute<Raw>(
       sql`select count(*)::int as n from (${view}) v where ${where}`
@@ -283,7 +306,7 @@ export async function ftwAllRows(
 ): Promise<FtwListItem[]> {
   const view = derived(filter.range, scope, null, await gates());
   const rows = await db.execute<Raw>(
-    sql`select v.* from (${view}) v where ${whereOf(filter)} ${ORDER}`
+    sql`select v.* from (${view}) v where ${whereOf(filter)} ${orderOf(filter.sort)}`
   );
   return [...rows].map(toItem);
 }

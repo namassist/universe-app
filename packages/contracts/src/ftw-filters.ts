@@ -1,4 +1,5 @@
 import type { FilterSpec } from "./filters";
+import type { SortSpec } from "./sort";
 
 /**
  * The FTW verdict grouped for colour and filtering (spec #166). The badge
@@ -61,3 +62,17 @@ export const FTW_FILTER_SPEC = {
 } as const satisfies FilterSpec;
 
 export type FtwFilterField = keyof typeof FTW_FILTER_SPEC;
+
+/**
+ * The sortable columns of `GET /v1/fit-to-work` (ADR-0012, column sort), by
+ * `sort` value, each with its first-click direction: shortest sleep first,
+ * latest day and latest upload first. The default is the colour order and is
+ * never written.
+ */
+export const FTW_SORT_SPEC = {
+  sleep: { first: "asc" },
+  date: { first: "desc" },
+  sentAt: { first: "desc" },
+} as const satisfies SortSpec;
+
+export type FtwSortColumn = keyof typeof FTW_SORT_SPEC;

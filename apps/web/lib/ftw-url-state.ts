@@ -1,6 +1,7 @@
 import {
   DEFAULT_PAGE_SIZE,
   FTW_FILTER_SPEC,
+  FTW_SORT_SPEC,
   PAGE_SIZES,
   type PageSize,
 } from "@universe/contracts";
@@ -23,6 +24,7 @@ export const ftwListState = createListState<PageSize>({
   spec: FTW_FILTER_SPEC,
   defaultPageSize: DEFAULT_PAGE_SIZE,
   pageSizes: PAGE_SIZES,
+  sorts: FTW_SORT_SPEC,
 });
 
 /** The list query of a state. Both sides build their key from this. */

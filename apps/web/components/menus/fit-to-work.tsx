@@ -9,7 +9,15 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { Clock, Download, RefreshCcw, Search } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronsUpDown,
+  ChevronUp,
+  Clock,
+  Download,
+  RefreshCcw,
+  Search,
+} from "lucide-react";
 
 import {
   draftRaw,
@@ -19,6 +27,7 @@ import {
   type EmployeeStatus,
   type FtwFilterField,
   type PageSize,
+  type Sort,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
@@ -79,6 +88,46 @@ const STRIP_CLS: Record<Strip, string> = {
   bad: "bg-[rgba(233,155,42,.85)]",
   na: "bg-(--fill-hover-strong)",
 };
+
+/**
+ * A column header that sorts the whole result on the server (ADR-0012): the
+ * click is first direction, reverse, default, and `aria-sort` says which.
+ */
+function SortHead({
+  label,
+  column,
+  sort,
+  onSort,
+}: {
+  label: React.ReactNode;
+  column: string;
+  sort: Sort | null | undefined;
+  onSort: (column: string) => void;
+}) {
+  const active = sort?.column === column ? sort.direction : null;
+  return (
+    <TableHead
+      aria-sort={
+        active ? (active === "asc" ? "ascending" : "descending") : "none"
+      }
+    >
+      <button
+        type="button"
+        onClick={() => onSort(column)}
+        className="inline-flex cursor-pointer items-center gap-1.5 uppercase hover:text-(--color-primary-bright)"
+      >
+        {label}
+        {active === "asc" ? (
+          <ChevronUp className="size-3.5" />
+        ) : active === "desc" ? (
+          <ChevronDown className="size-3.5" />
+        ) : (
+          <ChevronsUpDown className="size-3.5 text-(--text-tertiary)" />
+        )}
+      </button>
+    </TableHead>
+  );
+}
 
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
@@ -386,11 +435,26 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
                   <TableHead>{t.thEmpStatus}</TableHead>
                   <TableHead>{t.thRoster}</TableHead>
                   <TableHead>{t.thShift}</TableHead>
-                  <TableHead>{t.thSleep}</TableHead>
+                  <SortHead
+                    label={t.thSleep}
+                    column="sleep"
+                    sort={state.sort}
+                    onSort={(column) => update(list.withSort(state, column))}
+                  />
                   <TableHead>{t.thStatus}</TableHead>
                   <TableHead>{t.cmFtw}</TableHead>
-                  <TableHead>{t.lblDate}</TableHead>
-                  <TableHead>{t.thSendTime}</TableHead>
+                  <SortHead
+                    label={t.lblDate}
+                    column="date"
+                    sort={state.sort}
+                    onSort={(column) => update(list.withSort(state, column))}
+                  />
+                  <SortHead
+                    label={t.thSendTime}
+                    column="sentAt"
+                    sort={state.sort}
+                    onSort={(column) => update(list.withSort(state, column))}
+                  />
                   <TableHead>{t.thHist}</TableHead>
                 </tr>
               </TableHeader>

@@ -396,6 +396,96 @@ describe("the paging contract", () => {
   });
 });
 
+describe("column sort", () => {
+  const sorted = (sort: string, extra = ON_DAY) =>
+    list(`${extra}&sort=${sort}`);
+
+  test("Tidur sorts shortest first, then longest first; name breaks every tie", async () => {
+    // 420 minutes: Zulu (not in the register, savera's name), then the
+    // register's Charlie, Delta, Hotel; 200 minutes: Alfa, Bravo; unfiled last.
+    const asc = [N.alfa, N.bravo, N.zulu, N.charlie, N.delta, N.hotel];
+    const desc = [N.zulu, N.charlie, N.delta, N.hotel, N.alfa, N.bravo];
+    const unfiled = [N.echo, N.foxtrot];
+    expect(niks(await sorted("sleep.asc"))).toEqual([...asc, ...unfiled]);
+    expect(niks(await sorted("sleep.desc"))).toEqual([...desc, ...unfiled]);
+  });
+
+  test("Tanggal sorts the latest day first, or the earliest", async () => {
+    const range = `date=between.${YESTERDAY},${DAY}&shift=all`;
+    const onDay = [
+      N.zulu,
+      N.alfa,
+      N.bravo,
+      N.charlie,
+      N.delta,
+      N.echo,
+      N.foxtrot,
+      N.hotel,
+    ];
+    const desc = await sorted("date.desc", range);
+    expect(niks(desc)).toEqual([...onDay, N.alfa]);
+    expect(desc.rows.at(-1)!.date).toBe(YESTERDAY);
+    const asc = await sorted("date.asc", range);
+    expect(niks(asc)).toEqual([N.alfa, ...onDay]);
+    expect(asc.rows[0]!.date).toBe(YESTERDAY);
+  });
+
+  test("Jam kirim sorts latest first or earliest; rows with no send time stay last both ways", async () => {
+    const unsent = [N.echo, N.foxtrot];
+    expect(niks(await sorted("sentAt.desc"))).toEqual([
+      N.delta,
+      N.hotel,
+      N.bravo,
+      N.alfa,
+      N.charlie,
+      N.zulu,
+      ...unsent,
+    ]);
+    expect(niks(await sorted("sentAt.asc"))).toEqual([
+      N.zulu,
+      N.charlie,
+      N.alfa,
+      N.bravo,
+      N.hotel,
+      N.delta,
+      ...unsent,
+    ]);
+  });
+
+  test("a sort applies to the whole result, not the page", async () => {
+    const all = niks(await sorted("sleep.asc"));
+    const two = await sorted("sleep.asc&page=2&pageSize=3");
+    expect(niks(two)).toEqual(all.slice(3, 6));
+    expect(two.total).toBe(8);
+  });
+
+  test("a malformed sort falls back to the default order", async () => {
+    const byDefault = niks(await list(ON_DAY));
+    for (const bad of [
+      "bogus.asc",
+      "sleep.sideways",
+      "sleep",
+      "sleep.",
+      ".asc",
+      "sleep.asc.desc",
+      "SLEEP.ASC",
+      "",
+    ])
+      expect(niks(await sorted(bad))).toEqual(byDefault);
+  });
+
+  test("the export follows the sort", async () => {
+    const cookie = await manpower();
+    const page = await list(`${ON_DAY}&sort=sentAt.asc`, cookie);
+    const { rows } = await workbookRows(
+      `/fit-to-work/export?${ON_DAY}&sort=sentAt.asc`,
+      cookie
+    );
+    expect(rows.map((r) => r.nik)).toEqual(niks(page));
+    expect(niks(page)[0]).toBe(N.zulu);
+  });
+});
+
 describe("readings and unfiled FTWs together", () => {
   test("the default order is colour, newest upload, then those who have not filed", async () => {
     const page = await list(ON_DAY);

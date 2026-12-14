@@ -18,7 +18,9 @@ import type { SQL } from "drizzle-orm";
 import {
   DEFAULT_PAGE_SIZE,
   FTW_FILTER_SPEC,
+  FTW_SORT_SPEC,
   parseFilters,
+  parseSort,
   type SessionPrincipal,
 } from "@universe/contracts";
 import ExcelJS from "exceljs";
@@ -155,7 +157,7 @@ function rangeDays(from: string, to: string): number {
 
 /** The list's and the export's request as a filter, relative values resolved at `now`. */
 function ftwFilterOf(
-  query: { q?: string; date?: string; shift?: string },
+  query: { q?: string; date?: string; shift?: string; sort?: string },
   now: Date
 ): FtwListFilter {
   const filters = parseFilters(FTW_FILTER_SPEC, (name) =>
@@ -165,6 +167,7 @@ function ftwFilterOf(
     range: resolveFtwRange(filters.date, now),
     halves: resolveFtwHalves(filters.shift, now),
     q: query.q,
+    sort: parseSort(FTW_SORT_SPEC, query.sort),
   };
 }
 
@@ -217,6 +220,7 @@ export const fitToWorkSyncRoutes = new Elysia({
         q: t.Optional(t.String()),
         date: t.Optional(t.String()),
         shift: t.Optional(t.String()),
+        sort: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
@@ -229,14 +233,14 @@ export const fitToWorkSyncRoutes = new Elysia({
       detail: {
         summary: "A page of FTW readings and unfiled FTWs",
         description:
-          "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. Both are resolved against the site's clock. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
+          "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. Both are resolved against the site's clock. `sort` is `sleep`, `date` or `sentAt` with `.asc` or `.desc` (rows with no send time stay last); malformed or absent is the default colour order. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
       },
     }
   )
 
   /**
    * The same rows as the list, unpaged and in its order, as a spreadsheet.
-   * Search, Tanggal and Shift travel with it; people columns come from the
+   * Search, Tanggal, Shift and the sort travel with it; people columns come from the
    * register.
    */
   .get(
@@ -260,6 +264,7 @@ export const fitToWorkSyncRoutes = new Elysia({
         q: t.Optional(t.String()),
         date: t.Optional(t.String()),
         shift: t.Optional(t.String()),
+        sort: t.Optional(t.String()),
       }),
       detail: {
         summary: "Export the matching FTW readings as a spreadsheet",

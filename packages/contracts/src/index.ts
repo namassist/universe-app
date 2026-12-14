@@ -30,6 +30,7 @@ export * from "./points";
 export * from "./role-filters";
 export * from "./roster";
 export * from "./session";
+export * from "./sort";
 export * from "./unit-filters";
 
 /** Shape every non-2xx response from the API uses. */

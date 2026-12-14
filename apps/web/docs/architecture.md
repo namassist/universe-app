@@ -382,6 +382,18 @@ same parser and `ftwQuery`, so the two build one query key
   history component and its breadcrumb are gone.
 - The category grouping is `ftwCategoryOf` from `@universe/contracts`.
 
+## #171 Monitoring FTW: column sort
+
+`createListState` takes an optional `sorts` spec (`FTW_SORT_SPEC`: `sleep`,
+`date`, `sentAt`, each with its first-click direction). A list with `sorts`
+carries `sort` in its state (`null` is the default order), parses and writes
+`sort=<column>.<asc|desc>` through `parseSort`/`serializeSort`
+(`@universe/contracts`) and gets `withSort`, which cycles first direction,
+reverse, default through `nextSort` and returns to page 1. `toFilters` (so the
+query key and the export) carries it; Hapus semua and the empty state's reset
+keep it. A list without `sorts` has no `sort` key at all. The screen's
+`SortHead` writes `aria-sort` and the arrow.
+
 ## Related docs
 
 - `schema.md` — the data shapes web consumes and where they come from

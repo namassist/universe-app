@@ -8,3 +8,14 @@ Every list screen, however small, is paged by the server (owner, 2026-12-10: one
 - **Migration.** `/employees` is the pilot. Roster detail keeps its component-state paging for now and is the documented, temporary exception. Each further list migrates in its own change, and adopts the filter pattern of ADR-0013 as it does.
 - **Integration API unchanged.** `/v1/integrations/employees` keeps its `page`/`limit`/`data` dialect: it is a public contract consumed by other services, and the two dialects serve different audiences.
 - **Selection lists are not list screens (owner, 2026-12-11).** A picker needs every choice it may offer, so a catalogue's choices come from their own read, `GET /v1/master/:kind/options`: active entries only, slim (`id`, `name`, the parent's id where the catalogue has one, and for `simper` also its `description`, which the employee form's picker shows as `NAME — description`), unbounded, under the same permission as the catalogue's list. The list endpoint `GET /v1/master/:kind` is then paged like any other, with no unbounded mode left behind a query flag. Keeping `?active=true` as an unbounded mode of the paged endpoint was rejected: it is exactly the escape hatch this decision rules out.
+
+## Amendment 2026-12-14: column sort
+
+Monitoring FTW (spec #166, ticket #171) is the first list whose columns sort. With server paging a browser-side sort would order one page, so the sort is the server's.
+
+- **One parameter.** `sort=<column>.<asc|desc>`, on the list and on its export. The browser and the API read it through the same grammar (`parseSort` in `packages/contracts`); a list declares its sortable columns and each one's first-click direction. A malformed or unknown value is no sort, never an error.
+- **The default order is not written.** A list's own order (for Monitoring FTW the verdict's colour) applies when there is no `sort`, and a sort replaces it.
+- **Clicks.** The first click on a column writes its declared direction, the second reverses it, the third removes `sort` and returns to the default order. A click on another column starts that column at its own first direction. Any sort change returns to page 1.
+- **Ties and gaps.** A sort is applied to the whole result in SQL, and ties break on a stable key (for Monitoring FTW: name, NIK, date) so equal rows never swap places between refreshes. Rows with nothing to compare sit at the end whichever way the column points.
+- **The export follows the sort**, as it follows search and filters.
+- **Headers** show the active direction through `aria-sort`.

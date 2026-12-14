@@ -1,9 +1,14 @@
 import {
+  nextSort,
   parseFilters,
+  parseSort,
   serializeFilters,
+  serializeSort,
   type Filter,
   type Filters,
   type FilterSpec,
+  type Sort,
+  type SortSpec,
 } from "@universe/contracts";
 
 /** What `useSearchParams` and the server's `searchParams` each hand over. */
@@ -17,6 +22,11 @@ export type ListState<P extends number = number> = {
   filters: Filters;
   page: number;
   pageSize: P;
+  /**
+   * The column sort (ADR-0012), `null` for the list's default order. Only a
+   * list that declares sortable columns carries the key at all.
+   */
+  sort?: Sort | null;
 };
 
 /** The list query's filters: search, one `field=operator.value` per filter, paging. */
@@ -33,6 +43,8 @@ export type ListStateConfig<P extends number> = {
   defaultPageSize: P;
   /** The page sizes the UI offers (the API accepts more). */
   pageSizes: readonly P[];
+  /** The sortable columns, each with its first-click direction (ADR-0012). */
+  sorts?: SortSpec;
 };
 
 function first(input: SearchParamsInput, name: string): string | undefined {
@@ -52,13 +64,14 @@ const positiveInt = (raw: string | undefined): number | null =>
  */
 export function createListState<P extends number>(config: ListStateConfig<P>) {
   type State = ListState<P>;
-  const { spec, defaultPageSize, pageSizes } = config;
+  const { spec, defaultPageSize, pageSizes, sorts } = config;
 
   const defaults: State = {
     q: "",
     filters: {},
     page: 1,
     pageSize: defaultPageSize,
+    ...(sorts ? { sort: null } : {}),
   };
 
   const parse = (input: SearchParamsInput): State => {
@@ -68,6 +81,7 @@ export function createListState<P extends number>(config: ListStateConfig<P>) {
       filters: parseFilters(spec, (name) => first(input, name)),
       page: positiveInt(first(input, "page")) ?? defaults.page,
       pageSize: pageSizes.find((n) => n === pageSize) ?? defaults.pageSize,
+      ...(sorts ? { sort: parseSort(sorts, first(input, "sort")) } : {}),
     };
   };
 
@@ -77,6 +91,8 @@ export function createListState<P extends number>(config: ListStateConfig<P>) {
     if (state.q) p.set("q", state.q);
     for (const [name, value] of serializeFilters(spec, state.filters))
       p.set(name, value);
+    const sort = serializeSort(state.sort ?? null);
+    if (sort) p.set("sort", sort);
     if (state.page !== defaults.page) p.set("page", String(state.page));
     if (state.pageSize !== defaults.pageSize)
       p.set("pageSize", String(state.pageSize));
@@ -107,6 +123,14 @@ export function createListState<P extends number>(config: ListStateConfig<P>) {
   const resetView = (s: State): State => ({
     ...defaults,
     pageSize: s.pageSize,
+    // The order is not what emptied the list, so it stays.
+    ...(sorts ? { sort: s.sort ?? null } : {}),
+  });
+  /** A click on a column header: its first direction, the reverse, then the default. */
+  const withSort = (s: State, column: string): State => ({
+    ...s,
+    sort: nextSort(sorts ?? {}, s.sort ?? null, column),
+    page: 1,
   });
   const withPageSize = (s: State, pageSize: P): State => ({
     ...s,
@@ -134,6 +158,7 @@ export function createListState<P extends number>(config: ListStateConfig<P>) {
   const toFilters = (s: State): ListQuery => ({
     ...(s.q ? { q: s.q } : {}),
     ...Object.fromEntries(serializeFilters(spec, s.filters)),
+    ...(s.sort ? { sort: serializeSort(s.sort)! } : {}),
     page: s.page,
     pageSize: s.pageSize,
   });
@@ -159,6 +184,7 @@ export function createListState<P extends number>(config: ListStateConfig<P>) {
     withoutFilter,
     withoutFilters,
     resetView,
+    withSort,
     withPageSize,
     withPage,
     isPastEnd,
