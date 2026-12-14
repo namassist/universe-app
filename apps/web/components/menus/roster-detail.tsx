@@ -21,7 +21,6 @@ import {
 } from "@universe/contracts";
 
 import { errorMessage, fetchBlob } from "@/lib/api";
-import { localToday } from "@/lib/employees-filters";
 import { menuSections, pillItems } from "@/lib/filters";
 import { fmt, useI18n } from "@/lib/i18n";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
@@ -32,6 +31,7 @@ import {
 import { rosterCodeColor, rosterCodeLabel } from "@/lib/roster-data";
 import { rosterDetailFilterFields } from "@/lib/roster-detail-filters";
 import {
+  forDocument,
   rosterDetailList as list,
   parseRosterDetail,
   rosterDetailQuery,
@@ -124,7 +124,7 @@ const SEARCH_DEBOUNCE_MS = 250;
  * the same query key. `keepPreviousData` is what stops the table blanking
  * between pages.
  */
-export function RosterDetail() {
+export function RosterDetail({ today }: { today: string }) {
   const { t, lang } = useI18n();
   const { pushToast } = useToast();
   const nav = useNavigation();
@@ -135,7 +135,24 @@ export function RosterDetail() {
     () => parseRosterDetail(searchParams),
     [searchParams]
   );
-  const { id, returnTo, state } = place;
+  const { id, returnTo } = place;
+
+  const documentQ = useQuery({
+    ...rosterDocumentQueryOptions(id),
+    enabled: Boolean(id),
+  });
+  const doc = documentQ.data;
+
+  /* Dikoreksi is the active document's filter: a hand-edited `corrected` on an
+     archived one is dropped here, so it is neither queried (the key matches the
+     bare grid's), shown as a pill, nor written back to the URL. */
+  const state = React.useMemo(
+    () =>
+      doc && doc.status !== "aktif"
+        ? forDocument(place.state, false)
+        : place.state,
+    [doc, place.state]
+  );
   const { page, pageSize } = state;
 
   /* Roster Data as it was left, or the bare list. */
@@ -176,17 +193,12 @@ export function RosterDetail() {
     return () => clearTimeout(timer);
   }, [qInput, state, update]);
 
-  const documentQ = useQuery({
-    ...rosterDocumentQueryOptions(id),
-    enabled: Boolean(id),
-  });
   const gridQ = useQuery({
     ...rosterDaysQueryOptions(id, rosterDetailQuery(state)),
     enabled: Boolean(id),
     placeholderData: keepPreviousData,
   });
 
-  const doc = documentQ.data;
   const grid = gridQ.data;
   const total = grid?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -230,11 +242,11 @@ export function RosterDetail() {
     () =>
       rosterDetailFilterFields(t, {
         month: doc?.month,
-        today: localToday(),
+        today,
         positions,
         active: doc?.status === "aktif",
       }),
-    [t, doc?.month, doc?.status, positions]
+    [t, today, doc?.month, doc?.status, positions]
   );
   const filterItems = pillItems(filterFields, state.filters);
   const filterLabels = {

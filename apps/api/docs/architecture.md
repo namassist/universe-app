@@ -337,3 +337,41 @@ register person) stays. `late` reads `sent_at is not null and not late` for
 "on time", so an unfiled FTW is neither. `mess` empty reads the shown column.
 Catalogue choices use the existing `fit-to-work` carve-out on
 `GET /v1/master/:kind/options` (`FTW_OPTION_KINDS`); no grant was widened.
+
+## #175 to #181 Roster screens
+
+All three roster lists are paged by the database (ADR-0012) and read their
+filters through the shared grammar (`parseFilters`, ADR-0013) and the shared
+`choiceWhere` / `flagWhere` (`libs/filter-where.ts`). A malformed value reads
+as absent; search terms go through `literalPattern`, so `%`, `_` and `\` are
+literal.
+
+- `GET /v1/roster` answers `{ rows, total, page, pageSize }` (`pageSize` 1 to
+  100, default 10). Filters `department`, `period` (`YYYY-MM`) and `status`
+  (default `in.aktif`, `all` for both). Order: month newest first, department
+  name, id. Scope: `documentScope` (a `self` caller sees a document that holds a
+  day of theirs).
+- `GET /v1/roster/periods` (declared before `/:id`): `[{ month: "YYYY-MM" }]`,
+  newest first, any status, in the caller's scope. `roster-data` view.
+- `GET /v1/roster/:id/days` answers `{ days, rows, total, page, pageSize,
+summary }`. Params: `q` (name and NIK), `date` (`on.<day>` or
+  `between.<a>,<b>`, clamped to the document's month; a span wholly outside is
+  an empty grid), `position` (ids), `code` (rostered the code at least once in
+  the span; `notin` never), `corrected` (`in.yes` / `in.no`, a live correction
+  in the span; ignored on an archived document). The people page and total are
+  `LIMIT`/`OFFSET` and a distinct count; the `summary` tally uses the same
+  filters. Order: name, NIK, id. Rows are scoped on the day rows themselves.
+- `GET /v1/roster-corrections` answers `{ rows, total, page, pageSize }`, no
+  cap. The query lives in `modules/roster/correction-list.ts`: `q`, `date`
+  (`today` is the site's day, `on`, `between`; no default), `department`,
+  `status` (`active` / `withdrawn`, default `in.active`, `all`), `toCode`,
+  `fromCode` (also `empty` / `notempty`; "none of" keeps the empty days),
+  `createdBy`, and `sort` (`date` or `createdAt` with `.asc` / `.desc`). Default
+  order: corrected day, time made (both newest first), id; sorted ties fall back
+  to the other key and the id.
+- `GET /v1/roster-corrections/creators` (declared before any `/:id`):
+  `[{ id, name }]` of the accounts that made a correction of someone in the
+  caller's scope, by name. `roster-correction` view.
+- `GET /v1/master/:kind/options` also opens `departemen` and `jabatan` with
+  `roster-data` view, and `departemen` with `roster-correction` view, without
+  widening any catalogue grant.

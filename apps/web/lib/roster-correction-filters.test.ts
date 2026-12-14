@@ -7,7 +7,7 @@ import { rosterCorrectionListState as list } from "@/lib/roster-correction-url-s
 
 import {
   rosterCorrectionFilterFields,
-  statusRaw,
+  statusFilterRaw,
 } from "./roster-correction-filters";
 
 const fields = (opts = {}) =>
@@ -93,9 +93,9 @@ describe("Koreksi Roster's menu", () => {
 
 describe("Status's editor", () => {
   test("both statuses chosen is Semua, written `all`", () => {
-    expect(statusRaw("in", "active,withdrawn")).toBe("all");
-    expect(statusRaw("in", "withdrawn")).toBe("in.withdrawn");
-    expect(statusRaw("notin", "active")).toBe("notin.active");
+    expect(statusFilterRaw("in", "active,withdrawn")).toBe("all");
+    expect(statusFilterRaw("in", "withdrawn")).toBe("in.withdrawn");
+    expect(statusFilterRaw("notin", "active")).toBe("notin.active");
   });
 
   test("the English words exist too", () => {

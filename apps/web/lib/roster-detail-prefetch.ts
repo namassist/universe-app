@@ -7,14 +7,22 @@ import {
   rosterDocumentQueryOptions,
 } from "@/lib/queries/roster";
 import {
+  forDocument,
   rosterDetailQuery,
   type RosterDetailState,
 } from "@/lib/roster-detail-url-state";
 
 /** The query keys Roster Detail reads, for a document and a state. */
-export const rosterDetailKeys = (id: string, state: RosterDetailState) => ({
+export const rosterDetailKeys = (
+  id: string,
+  state: RosterDetailState,
+  active = true
+) => ({
   document: rosterDocumentQueryOptions(id).queryKey,
-  days: rosterDaysQueryOptions(id, rosterDetailQuery(state)).queryKey,
+  days: rosterDaysQueryOptions(
+    id,
+    rosterDetailQuery(forDocument(state, active))
+  ).queryKey,
 });
 
 /**
@@ -31,10 +39,19 @@ export const prefetchRosterDetail = (
 ): Promise<void> =>
   id
     ? prefetchList((client) => [
-        queryClient.prefetchQuery(rosterDocumentQueryOptions(id, client)),
-        queryClient.prefetchQuery(
-          rosterDaysQueryOptions(id, rosterDetailQuery(state), client)
-        ),
+        /* The grid is read once the document is known: an archived one reads
+           without Dikoreksi, and the key must be the one the screen reads. */
+        queryClient
+          .fetchQuery(rosterDocumentQueryOptions(id, client))
+          .then((doc) =>
+            queryClient.prefetchQuery(
+              rosterDaysQueryOptions(
+                id,
+                rosterDetailQuery(forDocument(state, doc.status === "aktif")),
+                client
+              )
+            )
+          ),
         queryClient.prefetchQuery(masterOptionsQueryOptions("jabatan", client)),
       ])
     : Promise.resolve();
