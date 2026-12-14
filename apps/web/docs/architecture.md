@@ -539,3 +539,21 @@ caller (`useRole().scope`), and the menu also drops a hand-edited `department`
 from the pills it shows, since the API narrows to the caller's department
 regardless. Jam absen is a `SortHead`. The reprint dialog's printer select
 reads the same printers query the Printer pill does.
+
+## #189 Tiket pills and the Jam sort
+
+Nothing new in the architecture: the four pills and the sort are the ones
+`ticketFilterFields` and `ticketListState` already declare (see `## #185`).
+What this ticket pins down, in `lib/ticket-*.test.ts` and in the browser:
+
+- The Departemen and Printer choices are two reads the menu makes beside the
+  page (`masterOptionsQueryOptions("departemen")` and
+  `ticketPrintersQueryOptions()`); both are prefetched by `prefetchTickets`, so
+  the pills open with their options already in the cache, and both are open to
+  `tiket` view alone.
+- Departemen is `hidden` for a department-scoped caller, and the menu filters a
+  hand-edited `department` out of the pills it renders.
+- Only Tipe offers "kosong" / "tidak kosong": the choice builder reads
+  `nullable` from `TICKET_FILTER_SPEC`.
+- Jam is the only `SortHead`; its three clicks are `at.desc`, `at.asc`, then no
+  `sort` parameter.
