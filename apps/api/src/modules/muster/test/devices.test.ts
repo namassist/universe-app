@@ -10,11 +10,22 @@
  *   bun --env-file=.env test src/modules/muster/test/devices.test.ts
  */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../../auth/service";
+import {
+  createSession,
+  DEVICE_COOKIE,
+  SESSION_COOKIE,
+} from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import {
   SPARE_DEVICE_ID,
@@ -23,10 +34,10 @@ import {
   SUPPORT_DEVICE_NAME,
 } from "@universe/contracts";
 import { redis } from "../../../libs/redis";
-import { devicesRoutes, effectiveRunTexts } from "../devices";
+import { devicesRoutes, displayRoutes, effectiveRunTexts } from "../devices";
 import { deviceUnitScope } from "../../allocation/actual";
 
-const app = new Elysia().use(devicesRoutes);
+const app = new Elysia().use(devicesRoutes).use(displayRoutes);
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Display ${uid()}`;
 
@@ -113,6 +124,54 @@ const send = (method: string, path: string, cookie?: string, body?: unknown) =>
     })
   );
 
+/**
+ * Every wall of a kind, following the list's pages: the list is paged and has
+ * no unbounded mode, so a test that wants all of them walks it.
+ */
+async function listAll(kind = "fleet", cookie = admin.cookie, query = "") {
+  const rows: unknown[] = [];
+  for (let page = 1; ; page++) {
+    const res = await send(
+      "GET",
+      `/devices?kind=${kind}&page=${page}&pageSize=100${query}`,
+      cookie
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { rows: unknown[]; total: number };
+    rows.push(...body.rows);
+    if (!body.rows.length || rows.length >= body.total) return rows;
+  }
+}
+
+/** A signed-in user holding exactly these display grants. */
+async function holder(grants: Record<string, "view" | "manage">) {
+  const [role] = await db
+    .insert(schema.roles)
+    .values({ slug: `zz-disp-${uid()}`, name: tag, scope: "all" })
+    .returning({ id: schema.roles.id });
+  made.roles.push(role!.id);
+  await db.insert(schema.rolePermissions).values(
+    Object.entries(grants).map(([menuSlug, mode]) => ({
+      roleId: role!.id,
+      menuSlug,
+      mode,
+    }))
+  );
+  const [user] = await db
+    .insert(schema.users)
+    .values({
+      email: `zz-${uid()}@uji.local`,
+      name: tag,
+      passwordHash: "x",
+      roleId: role!.id,
+      mustChangePassword: false,
+    })
+    .returning({ id: schema.users.id });
+  made.users.push(user!.id);
+  const session = await createSession("user", user!.id, "cookie");
+  return { cookie: `${SESSION_COOKIE}=${session.id}` };
+}
+
 /** A device id nothing else in the dev database will collide with. */
 const newId = () => {
   const id = `ZZD${uid().toUpperCase()}`;
@@ -174,9 +233,7 @@ describe("the support wall exists on its own and stays fixed", () => {
     /* Part of the product rather than something somebody set up: the yard
        always has support units, so the screen for them is there the first time
        anybody opens the menu. */
-    const first = await send("GET", "/devices?kind=fleet", admin.cookie);
-    expect(first.status).toBe(200);
-    const rows = (await first.json()) as { id: string; name: string }[];
+    const rows = (await listAll()) as { id: string; name: string }[];
     const support = rows.find((r) => r.id === SUPPORT_DEVICE_ID);
     expect(support?.name).toBe(SUPPORT_DEVICE_NAME);
 
@@ -185,9 +242,7 @@ describe("the support wall exists on its own and stays fixed", () => {
       rotateSeconds: 45,
     });
     await send("GET", "/devices?kind=fleet", admin.cookie);
-    const again = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as { id: string; rotateSeconds: number }[];
+    const again = (await listAll()) as { id: string; rotateSeconds: number }[];
     expect(again.find((r) => r.id === SUPPORT_DEVICE_ID)?.rotateSeconds).toBe(
       45
     );
@@ -246,9 +301,7 @@ describe("the spare wall exists on its own and stays fixed, like support", () =>
     /* Part of the product rather than something somebody set up: the yard
        always has support units, so the screen for them is there the first time
        anybody opens the menu. */
-    const first = await send("GET", "/devices?kind=fleet", admin.cookie);
-    expect(first.status).toBe(200);
-    const rows = (await first.json()) as { id: string; name: string }[];
+    const rows = (await listAll()) as { id: string; name: string }[];
     const spareWall = rows.find((r) => r.id === SPARE_DEVICE_ID);
     expect(spareWall?.name).toBe(SPARE_DEVICE_NAME);
 
@@ -257,9 +310,7 @@ describe("the spare wall exists on its own and stays fixed, like support", () =>
       rotateSeconds: 45,
     });
     await send("GET", "/devices?kind=fleet", admin.cookie);
-    const again = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as { id: string; rotateSeconds: number }[];
+    const again = (await listAll()) as { id: string; rotateSeconds: number }[];
     expect(again.find((r) => r.id === SPARE_DEVICE_ID)?.rotateSeconds).toBe(45);
   });
 
@@ -533,8 +584,7 @@ describe("how a screen spends itself", () => {
       fleetIds: picked,
     });
     expect(res.status).toBe(201);
-    const read = await send("GET", `/devices?kind=fleet`, admin.cookie);
-    const rows = (await read.json()) as { id: string; fleetIds: string[] }[];
+    const rows = (await listAll()) as { id: string; fleetIds: string[] }[];
     expect(rows.find((r) => r.id === id)!.fleetIds).toEqual(picked);
   });
 });
@@ -790,9 +840,7 @@ describe("a wall pointed at units", () => {
     expect(made.subject).toBe("unit");
     expect(made.unitIds).toEqual([support, leaders[2]!, leaders[0]!]);
 
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as Device[];
+    const listed = (await listAll()) as Device[];
     expect(listed.find((d) => d.id === made.id)?.unitIds).toEqual([
       support,
       leaders[2]!,
@@ -975,9 +1023,7 @@ describe("a wall pointed at units", () => {
       await create({ subject: "unit", unitIds: [gone, leaders[4]] })
     ).json()) as Device;
     await db.delete(schema.units).where(eq(schema.units.id, gone));
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as Device[];
+    const listed = (await listAll()) as Device[];
     expect(listed.find((d) => d.id === wall.id)?.unitIds).toEqual([
       leaders[4]!,
     ]);
@@ -996,9 +1042,7 @@ describe("a wall pointed at units", () => {
       .where(eq(schema.units.id, leaving));
     expect(await deviceUnitScope(wall.id)).toEqual([leaders[1]!]);
     /* The pick itself stays, so the admin page can flag it. */
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as Device[];
+    const listed = (await listAll()) as Device[];
     expect(listed.find((d) => d.id === wall.id)?.unitIds).toEqual([
       leaving,
       leaders[1]!,
@@ -1017,9 +1061,7 @@ describe("a wall pointed at units", () => {
     });
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ code: "fleet_not_found" });
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as Device[];
+    const listed = (await listAll()) as Device[];
     expect(listed.find((d) => d.id === wall.id)).toMatchObject({
       subject: "unit",
       unitIds: [leaders[2], support],
@@ -1063,9 +1105,7 @@ describe("a wall pointed at units", () => {
     await db
       .insert(schema.deviceUnits)
       .values({ deviceId: wall.id, unitId: noFleet, sortOrder: 1 });
-    const listed = (await (
-      await send("GET", "/devices?kind=fleet", admin.cookie)
-    ).json()) as (Device & { unitCodes: string[] })[];
+    const listed = (await listAll()) as (Device & { unitCodes: string[] })[];
     expect(listed.find((d) => d.id === wall.id)?.unitCodes).toEqual([
       supportCode,
       noFleetCode,
@@ -1100,5 +1140,1145 @@ describe("a wall pointed at units", () => {
 
   test("the picker needs the display-fleet menu", async () => {
     expect((await send("GET", "/devices/fleet-units")).status).toBe(401);
+  });
+});
+
+/*
+ * The list shows the wall an admin changed most recently first and the
+ * switched-off walls last (#160). Only an admin's act is a change: what a TV
+ * does on its own, and what happens to its picks in Fleet Setting, never
+ * reorders the list. Observed through the list's order alone.
+ */
+describe("which wall the list shows first", () => {
+  const mine: string[] = [];
+
+  /** This describe's own walls, in the order the list returns them. */
+  async function order() {
+    const rows = (await listAll()) as { id: string }[];
+    return rows.map((r) => r.id).filter((id) => mine.includes(id));
+  }
+
+  async function make(body: Record<string, unknown> = {}) {
+    const id = newId();
+    mine.push(id);
+    const res = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: `${tag} urut`,
+      kind: "fleet",
+      ...body,
+    });
+    expect(res.status).toBe(201);
+    return id;
+  }
+
+  /** Walls placed straight in the table with the stamps they should carry. */
+  async function place(
+    values: { name: string; createdAt: Date; updatedAt: Date; id?: string },
+    active = true
+  ) {
+    const id = values.id ?? newId();
+    if (values.id) made.devices.push(id);
+    mine.push(id);
+    await db.insert(schema.devices).values({
+      id,
+      name: values.name,
+      kind: "fleet",
+      active,
+      createdAt: values.createdAt,
+      updatedAt: values.updatedAt,
+    });
+    return id;
+  }
+
+  const patch = (id: string, body: Record<string, unknown>) =>
+    send("PATCH", `/devices/${id}`, admin.cookie, body);
+
+  test("a wall just created comes first", async () => {
+    const a = await make();
+    const b = await make();
+    expect(await order()).toEqual([b, a]);
+  });
+
+  test("a wall just edited moves up, whatever the edit", async () => {
+    const a = await make();
+    const b = await make();
+    expect((await patch(a, { name: `${tag} diubah` })).status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([a, b]);
+    expect((await patch(b, { rotateSeconds: 44 })).status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("an edit of only the picks counts, and so does one that changes nothing", async () => {
+    const a = await make();
+    const b = await make();
+    expect((await patch(a, { fleetIds: [fixtureFleets[0]!] })).status).toBe(
+      200
+    );
+    expect((await order()).slice(0, 2)).toEqual([a, b]);
+    expect((await patch(b, {})).status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("an edit of only the running texts counts", async () => {
+    const a = await make();
+    const b = await make();
+    const res = await patch(a, {
+      runTexts: [{ text: `${tag} teks`, color: "Oranye" }],
+    });
+    expect(res.status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([a, b]);
+  });
+
+  test("switched-off walls sit last, however recent", async () => {
+    const a = await make();
+    const b = await make();
+    expect((await patch(b, { active: false })).status).toBe(200);
+    const c = await make();
+    const inactiveFirst = await order();
+    expect(inactiveFirst.slice(-1)).toEqual([b]);
+    expect(inactiveFirst.indexOf(c)).toBeLessThan(inactiveFirst.indexOf(a));
+    // Switching it back on counts as a change: it returns at the very top.
+    expect((await patch(b, { active: true })).status).toBe(200);
+    expect((await order())[0]).toBe(b);
+  });
+
+  test("among the switched-off, the latest change comes first", async () => {
+    const a = await make({ active: false });
+    const b = await make({ active: false });
+    const off = async () => (await order()).filter((id) => [a, b].includes(id));
+    expect(await off()).toEqual([b, a]);
+    expect((await patch(a, { rotateSeconds: 33 })).status).toBe(200);
+    expect(await off()).toEqual([a, b]);
+  });
+
+  test("issuing a pairing link counts as a change", async () => {
+    const a = await make();
+    const b = await make();
+    const res = await send("POST", `/devices/${a}/pairing`, admin.cookie);
+    expect(res.status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([a, b]);
+  });
+
+  test("a wall's own heartbeat does not move it", async () => {
+    const a = await make();
+    const b = await make();
+    const session = await createSession("device", a, "cookie");
+    const read = await send(
+      "GET",
+      "/display/fleet",
+      `${DEVICE_COOKIE}=${session.id}`
+    );
+    expect(read.status).toBe(200);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("a TV consuming its pairing link does not move its wall", async () => {
+    const a = await make();
+    const link = (await (
+      await send("POST", `/devices/${a}/pairing`, admin.cookie)
+    ).json()) as { url: string };
+    const b = await make();
+    const token = link.url.split("/").pop()!;
+    const used = await send("GET", `/devices/pair/${token}`);
+    expect(used.status).toBe(302);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("listing, which makes the built-in walls when missing, moves nothing", async () => {
+    const a = await make();
+    const built = [SUPPORT_DEVICE_ID, SPARE_DEVICE_ID];
+    const listed = async () =>
+      ((await listAll()) as { id: string }[]).map((r) => r.id);
+    const before = await listed();
+    const after = await listed();
+    expect(after).toEqual(before);
+    // The wall made after them is above them, the built-ins unpinned.
+    for (const id of built)
+      expect(after.indexOf(a)).toBeLessThan(after.indexOf(id));
+  });
+
+  test("a formation gone in Fleet Setting does not move the wall that showed it", async () => {
+    /* The last of the suite's own formations; no later test reads it. */
+    const gone = fixtureFleets[4]!;
+    const a = await make({ fleetIds: [gone] });
+    const b = await make();
+    await db.delete(schema.fleets).where(eq(schema.fleets.id, gone));
+    const shown = (await listAll()) as { id: string; fleetIds: string[] }[];
+    expect(shown.find((r) => r.id === a)?.fleetIds).toEqual([]);
+    expect((await order()).slice(0, 2)).toEqual([b, a]);
+  });
+
+  test("equal updates fall back to the latest creation, then name, then id", async () => {
+    const at = new Date("2001-01-01T00:00:00Z");
+    const later = new Date("2001-01-02T00:00:00Z");
+    const old = await place({ name: "AAA", createdAt: at, updatedAt: at });
+    const young = await place({ name: "ZZZ", createdAt: later, updatedAt: at });
+    const beta = await place({ name: "BBB", createdAt: at, updatedAt: at });
+    const dupA = await place({
+      id: `ZZD0${uid().toUpperCase()}`,
+      name: "BBB",
+      createdAt: at,
+      updatedAt: at,
+    });
+    const dupB = await place({
+      id: `ZZD1${uid().toUpperCase()}`,
+      name: "BBB",
+      createdAt: at,
+      updatedAt: at,
+    });
+    const idsBBB = [beta, dupA, dupB].sort();
+    expect(
+      (await order()).filter((id) => [old, young, ...idsBBB].includes(id))
+    ).toEqual([young, old, ...idsBBB]);
+  });
+
+  test("a later update beats a later creation", async () => {
+    const early = new Date("2002-01-01T00:00:00Z");
+    const mid = new Date("2002-01-02T00:00:00Z");
+    const late = new Date("2002-01-03T00:00:00Z");
+    const edited = await place({
+      name: "X",
+      createdAt: early,
+      updatedAt: late,
+    });
+    const created = await place({ name: "X", createdAt: mid, updatedAt: mid });
+    const off = await place(
+      { name: "X", createdAt: late, updatedAt: late },
+      false
+    );
+    expect(
+      (await order()).filter((id) => [edited, created, off].includes(id))
+    ).toEqual([edited, created, off]);
+  });
+});
+
+/*
+ * The list is paged by the server (ADR-0012): `{ rows, total, page, pageSize }`,
+ * never the whole table, with a search on the wall's name and ID and the Status
+ * filter in the shared grammar (ADR-0013) (#161).
+ */
+describe("the paged wall list", () => {
+  const pageTag = `${tag} halaman`;
+  const mine: string[] = [];
+  type Page = {
+    rows: { id: string; name: string; active: boolean; kind: string }[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+
+  const get = (query: string, cookie = admin.cookie) =>
+    send("GET", `/devices?${query}`, cookie);
+  const pageOf = async (query: string, cookie = admin.cookie) => {
+    const res = await get(query, cookie);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Page;
+  };
+  const q = (extra = "") =>
+    `kind=fleet&q=${encodeURIComponent(pageTag)}${extra}`;
+
+  /** Walls placed straight in the table, so their order is the one asked for. */
+  async function place(name: string, values: Record<string, unknown> = {}) {
+    const id = newId();
+    mine.push(id);
+    await db.insert(schema.devices).values({
+      id,
+      name,
+      kind: "fleet",
+      ...values,
+    });
+    return id;
+  }
+
+  beforeAll(async () => {
+    // Twelve walls, newest first: 01 is the latest change, 12 the oldest.
+    for (let i = 1; i <= 12; i++) {
+      const at = new Date(Date.UTC(2003, 0, 1, 12 - i));
+      await place(`${pageTag} ${String(i).padStart(2, "0")}`, {
+        createdAt: at,
+        updatedAt: at,
+        // Every third wall is switched off.
+        active: i % 3 !== 0,
+      });
+    }
+  });
+
+  test("answers rows, the true total, the page and its size", async () => {
+    const body = await pageOf(q());
+    expect(body.total).toBe(12);
+    expect(body.page).toBe(1);
+    expect(body.pageSize).toBe(10);
+    expect(body.rows).toHaveLength(10);
+  });
+
+  test("keeps today's row shape", async () => {
+    const [row] = (await pageOf(q("&pageSize=5"))).rows;
+    expect(Object.keys(row!).sort()).toEqual(
+      [
+        "active",
+        "cardLayout",
+        "createdAt",
+        "fleetIds",
+        "id",
+        "kind",
+        "lastSeenAt",
+        "lastSeenLabel",
+        "layout",
+        "name",
+        "online",
+        "rotateSeconds",
+        "slideGrid",
+        "sound",
+        "subject",
+        "unitCodes",
+        "unitIds",
+      ].sort()
+    );
+  });
+
+  test("pages never overlap and add up to the whole, switched-off walls last", async () => {
+    const seen: string[] = [];
+    for (let page = 1; page <= 3; page++) {
+      const body = await pageOf(q(`&pageSize=5&page=${page}`));
+      expect(body.page).toBe(page);
+      expect(body.pageSize).toBe(5);
+      expect(body.rows).toHaveLength(page === 3 ? 2 : 5);
+      seen.push(...body.rows.map((r) => r.name.slice(-2)));
+    }
+    // Active walls newest first (01, 02, 04, ...), then the switched-off.
+    expect(seen).toEqual([
+      "01",
+      "02",
+      "04",
+      "05",
+      "07",
+      "08",
+      "10",
+      "11",
+      "03",
+      "06",
+      "09",
+      "12",
+    ]);
+  });
+
+  test("a page past the end answers no rows and the true total", async () => {
+    const body = await pageOf(q("&page=9"));
+    expect(body.rows).toEqual([]);
+    expect(body.total).toBe(12);
+    expect(body.page).toBe(9);
+  });
+
+  test("refuses a missing kind, a page below one and a size beyond the cap", async () => {
+    expect((await get("")).status).toBe(422);
+    expect((await get("kind=fleet&page=0")).status).toBe(422);
+    expect((await get("kind=fleet&pageSize=101")).status).toBe(422);
+    expect((await get("kind=bogus")).status).toBe(422);
+  });
+
+  test("searches the name, ignoring case", async () => {
+    const body = await pageOf(
+      `kind=fleet&q=${encodeURIComponent(pageTag.toUpperCase() + " 07")}`
+    );
+    expect(body.rows.map((r) => r.name)).toEqual([`${pageTag} 07`]);
+    expect(body.total).toBe(1);
+  });
+
+  test("searches the ID, ignoring case", async () => {
+    const id = await place(`${tag} tanpa kata kunci`);
+    const body = await pageOf(
+      `kind=fleet&q=${encodeURIComponent(id.toLowerCase())}`
+    );
+    expect(body.rows.map((r) => r.id)).toEqual([id]);
+  });
+
+  test("a search means its characters literally", async () => {
+    const odd = await place(`${tag} 100% (a_b)`);
+    const percent = await pageOf(
+      `kind=fleet&q=${encodeURIComponent("100% (a_b)")}`
+    );
+    expect(percent.rows.map((r) => r.id)).toEqual([odd]);
+    const wild = await pageOf(`kind=fleet&q=${encodeURIComponent("a%b")}`);
+    expect(wild.rows.map((r) => r.id)).not.toContain(odd);
+  });
+
+  test("lists one kind, never another's", async () => {
+    const body = await pageOf(q("&pageSize=25"));
+    expect(body.rows.every((r) => r.kind === "fleet")).toBe(true);
+    const att = await pageOf(`kind=fitwork&q=${encodeURIComponent(pageTag)}`);
+    expect(att.total).toBe(0);
+  });
+
+  describe("the Status filter", () => {
+    const names = (body: Page) => body.rows.map((r) => r.name.slice(-2)).sort();
+
+    test("in: only the walls with one of the listed statuses", async () => {
+      const off = await pageOf(q("&status=in.inactive&pageSize=25"));
+      expect(off.total).toBe(4);
+      expect(off.rows.every((r) => !r.active)).toBe(true);
+      const on = await pageOf(q("&status=in.active&pageSize=25"));
+      expect(on.total).toBe(8);
+      expect(on.rows.every((r) => r.active)).toBe(true);
+    });
+
+    test("notin: the walls without it, so none of is the other one", async () => {
+      const notOff = await pageOf(q("&status=notin.inactive&pageSize=25"));
+      expect(names(notOff)).toEqual(
+        names(await pageOf(q("&status=in.active&pageSize=25")))
+      );
+      expect((await pageOf(q("&status=notin.active"))).total).toBe(4);
+    });
+
+    test("both values narrow nothing, and notin of both is empty", async () => {
+      expect((await pageOf(q("&status=in.active,inactive"))).total).toBe(12);
+      expect((await pageOf(q("&status=notin.active,inactive"))).total).toBe(0);
+    });
+
+    test("the total counts the filtered rows, and a filter returns to what matches", async () => {
+      const body = await pageOf(q("&status=in.inactive&pageSize=5&page=1"));
+      expect(body.total).toBe(4);
+      expect(body.rows).toHaveLength(4);
+    });
+
+    test("a malformed or unknown value is ignored, like any unknown parameter", async () => {
+      for (const bad of [
+        "status=bogus",
+        "status=in.bogus",
+        "status=in.",
+        "status=empty",
+        "status=between.1,2",
+        "color=red",
+      ])
+        expect((await pageOf(q(`&${bad}`))).total).toBe(12);
+    });
+  });
+});
+
+describe("the other wall filters", () => {
+  const filterTag = `${tag} filtros`;
+  const mine: Record<string, string> = {};
+  let now = Date.now();
+  type Row = { id: string; online: boolean; active: boolean };
+  type Page = { rows: Row[]; total: number };
+
+  const pageOf = async (query: string, cookie = admin.cookie) => {
+    const res = await send("GET", `/devices?${query}`, cookie);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Page;
+  };
+  const q = (extra = "", kind = "fleet") =>
+    `kind=${kind}&q=${encodeURIComponent(filterTag)}&pageSize=25${extra}`;
+  /** The fixture walls a query returns, by their letters. */
+  const lettersOf = (page: Page) =>
+    Object.entries(mine)
+      .filter(([, id]) => page.rows.some((r) => r.id === id))
+      .map(([letter]) => letter)
+      .sort()
+      .join("");
+  const letters = async (extra: string) => lettersOf(await pageOf(q(extra)));
+
+  async function place(letter: string, values: Record<string, unknown>) {
+    const id = newId();
+    mine[letter] = id;
+    await db.insert(schema.devices).values({
+      id,
+      name: `${filterTag} ${letter}`,
+      kind: "fleet",
+      ...values,
+    });
+  }
+  const ago = (seconds: number) => new Date(now - seconds * 1000);
+
+  beforeAll(async () => {
+    now = Date.now();
+    // A: online, sound, slideshow, overlay.
+    await place("A", { lastSeenAt: ago(60), sound: true });
+    // B: seen five minutes ago: offline. Monitor 2, identity.
+    await place("B", {
+      lastSeenAt: ago(300),
+      layout: "monitor-2",
+      cardLayout: "identity",
+    });
+    // C: never seen. Monitor 4, sound.
+    await place("C", { layout: "monitor-4", sound: true });
+    // D: switched off, however fresh its heartbeat: the badge says offline.
+    await place("D", { active: false, lastSeenAt: ago(10) });
+    // E: a unit wall, just inside the window.
+    await place("E", { subject: "unit", lastSeenAt: ago(179) });
+    // F: just outside it.
+    await place("F", { lastSeenAt: ago(181), cardLayout: "identity" });
+  });
+
+  describe("Koneksi", () => {
+    test("in online: the walls the badge calls online", async () => {
+      expect(await letters("&connection=in.online")).toBe("AE");
+    });
+
+    test("in offline: never seen, long unseen, and switched off", async () => {
+      expect(await letters("&connection=in.offline")).toBe("BCDF");
+    });
+
+    test("notin is the other value, and both or neither narrow as expected", async () => {
+      expect(await letters("&connection=notin.online")).toBe("BCDF");
+      expect(await letters("&connection=notin.offline")).toBe("AE");
+      expect(await letters("&connection=in.online,offline")).toBe("ABCDEF");
+      expect(await letters("&connection=notin.online,offline")).toBe("");
+    });
+
+    test("agrees with the row's own online flag, on every row", async () => {
+      const online = await pageOf(q("&connection=in.online"));
+      expect(online.rows.every((r) => r.online)).toBe(true);
+      const offline = await pageOf(q("&connection=in.offline"));
+      expect(offline.rows.every((r) => !r.online)).toBe(true);
+    });
+
+    test("is judged at each request: a wall that goes quiet leaves Online", async () => {
+      const id = mine.A!;
+      expect(await letters("&connection=in.online")).toContain("A");
+      await db
+        .update(schema.devices)
+        .set({ lastSeenAt: ago(600) })
+        .where(eq(schema.devices.id, id));
+      expect(await letters("&connection=in.online")).not.toContain("A");
+      await db
+        .update(schema.devices)
+        .set({ lastSeenAt: ago(60) })
+        .where(eq(schema.devices.id, id));
+    });
+
+    test("the boundary is the badge's: under three minutes is online, three minutes is not", async () => {
+      const at = new Date();
+      setSystemTime(at);
+      try {
+        const edge = at.getTime() - 3 * 60 * 1000;
+        await place("G", { lastSeenAt: new Date(edge + 1) });
+        await place("H", { lastSeenAt: new Date(edge) });
+        const online = await pageOf(q("&connection=in.online"));
+        const offline = await pageOf(q("&connection=in.offline"));
+        expect(online.rows.some((r) => r.id === mine.G)).toBe(true);
+        expect(online.rows.some((r) => r.id === mine.H)).toBe(false);
+        expect(offline.rows.some((r) => r.id === mine.H)).toBe(true);
+        expect(offline.rows.some((r) => r.id === mine.G)).toBe(false);
+        // The rows say the same of themselves.
+        const all = await pageOf(q());
+        expect(all.rows.find((r) => r.id === mine.G)!.online).toBe(true);
+        expect(all.rows.find((r) => r.id === mine.H)!.online).toBe(false);
+      } finally {
+        setSystemTime();
+        await db
+          .delete(schema.devices)
+          .where(inArray(schema.devices.id, [mine.G!, mine.H!]));
+        delete mine.G;
+        delete mine.H;
+      }
+    });
+  });
+
+  describe("Suara", () => {
+    test("in yes / in no", async () => {
+      expect(await letters("&sound=in.yes")).toBe("AC");
+      expect(await letters("&sound=in.no")).toBe("BDEF");
+    });
+
+    test("notin is the other value", async () => {
+      expect(await letters("&sound=notin.yes")).toBe("BDEF");
+      expect(await letters("&sound=notin.no")).toBe("AC");
+      expect(await letters("&sound=in.yes,no")).toBe("ABCDEF");
+      expect(await letters("&sound=notin.yes,no")).toBe("");
+    });
+  });
+
+  describe("Subjek", () => {
+    test("in fleet (Formasi) / in unit", async () => {
+      expect(await letters("&subject=in.fleet")).toBe("ABCDF");
+      expect(await letters("&subject=in.unit")).toBe("E");
+    });
+
+    test("notin is the other value", async () => {
+      expect(await letters("&subject=notin.unit")).toBe("ABCDF");
+      expect(await letters("&subject=notin.fleet")).toBe("E");
+    });
+  });
+
+  describe("Layout", () => {
+    test("in: any of the listed layouts", async () => {
+      expect(await letters("&layout=in.monitor-2")).toBe("B");
+      expect(await letters("&layout=in.monitor-2,monitor-4")).toBe("BC");
+      expect(await letters("&layout=in.slideshow")).toBe("ADEF");
+    });
+
+    test("notin: none of the listed layouts", async () => {
+      expect(await letters("&layout=notin.slideshow")).toBe("BC");
+      expect(await letters("&layout=notin.monitor-2,monitor-4")).toBe("ADEF");
+    });
+  });
+
+  describe("Tampilan kartu", () => {
+    test("in overlay / in identity", async () => {
+      expect(await letters("&cardLayout=in.identity")).toBe("BF");
+      expect(await letters("&cardLayout=in.overlay")).toBe("ACDE");
+    });
+
+    test("notin is the other value", async () => {
+      expect(await letters("&cardLayout=notin.identity")).toBe("ACDE");
+      expect(await letters("&cardLayout=notin.overlay")).toBe("BF");
+    });
+  });
+
+  test("filters on different fields combine with AND, and the total counts the result", async () => {
+    const both = await pageOf(
+      q("&connection=in.online&sound=in.yes&layout=in.slideshow")
+    );
+    expect(lettersOf(both)).toBe("A");
+    expect(both.total).toBe(1);
+    const status = await pageOf(q("&status=in.active&connection=in.offline"));
+    expect(lettersOf(status)).toBe("BCF");
+  });
+
+  test("a malformed value, or an operator the field does not take, is ignored", async () => {
+    for (const bad of [
+      "connection=bogus",
+      "connection=in.bogus",
+      "connection=empty",
+      "sound=in.",
+      "sound=in.maybe",
+      "subject=between.1,2",
+      "layout=in.monitor-9",
+      "cardLayout=notempty",
+    ])
+      expect(await letters(`&${bad}`)).toBe("ABCDEF");
+  });
+
+  describe("on Display Attendance", () => {
+    let attOnly: { cookie: string };
+    const attMine: string[] = [];
+
+    beforeAll(async () => {
+      attOnly = await holder({ "display-attendance": "manage" });
+      const rows = [
+        { n: "on", seen: ago(30), sound: true },
+        { n: "off", seen: null, sound: false },
+      ];
+      for (const r of rows) {
+        const id = newId();
+        attMine.push(id);
+        await db.insert(schema.devices).values({
+          id,
+          name: `${filterTag} absen ${r.n}`,
+          kind: "att",
+          lastSeenAt: r.seen,
+          sound: r.sound,
+        });
+      }
+    });
+
+    const attQuery = (extra: string) =>
+      `kind=att&q=${encodeURIComponent(`${filterTag} absen`)}${extra}`;
+    const names = async (extra: string) =>
+      (await pageOf(attQuery(extra), attOnly.cookie)).rows
+        .map((r) => r.id)
+        .sort();
+
+    test("Koneksi and Suara filter the attendance walls", async () => {
+      const [on, off] = attMine as [string, string];
+      expect(await names("&connection=in.online")).toEqual([on]);
+      expect(await names("&connection=in.offline")).toEqual([off]);
+      expect(await names("&sound=in.yes")).toEqual([on]);
+      expect(await names("&sound=notin.yes")).toEqual([off]);
+    });
+
+    test("Subjek, Layout and Tampilan kartu are fleet-only: sent here, they are ignored", async () => {
+      const every = [...attMine].sort();
+      expect(await names("")).toEqual(every);
+      expect(await names("&subject=in.unit")).toEqual(every);
+      expect(await names("&layout=in.monitor-4")).toEqual(every);
+      expect(await names("&cardLayout=in.identity")).toEqual(every);
+      expect(await names("&layout=notin.slideshow")).toEqual(every);
+    });
+  });
+});
+
+/*
+ * Each kind's list is governed by the grant on its own menu: a role holding
+ * only Display Attendance never reads, lists or learns the IDs of the fleet
+ * walls, and the reverse (#161).
+ */
+describe("the wall list and next-ID per kind's grant", () => {
+  let attOnly: { cookie: string };
+  let fleetOnly: { cookie: string };
+  let fleetView: { cookie: string };
+  let attWall = "";
+
+  beforeAll(async () => {
+    attOnly = await holder({ "display-attendance": "manage" });
+    fleetOnly = await holder({ "display-fleet": "manage" });
+    fleetView = await holder({ "display-fleet": "view" });
+    attWall = newId();
+    await db.insert(schema.devices).values({
+      id: attWall,
+      name: `${tag} absen`,
+      kind: "att",
+    });
+  });
+
+  test("a holder of only the attendance grant lists attendance walls", async () => {
+    const res = await send("GET", "/devices?kind=att", attOnly.cookie);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { rows: { id: string }[] };
+    expect(body.rows.map((r) => r.id)).toContain(attWall);
+  });
+
+  test("and cannot list fleet walls, nor ask what the next fleet ID is", async () => {
+    const list = await send("GET", "/devices?kind=fleet", attOnly.cookie);
+    expect(list.status).toBe(403);
+    expect(await list.json()).toMatchObject({ code: "forbidden" });
+    const next = await send(
+      "GET",
+      "/devices/next-id?kind=fleet",
+      attOnly.cookie
+    );
+    expect(next.status).toBe(403);
+  });
+
+  test("a holder of only the fleet grant lists fleet walls and not attendance walls", async () => {
+    expect(
+      (await send("GET", "/devices?kind=fleet", fleetOnly.cookie)).status
+    ).toBe(200);
+    const att = await send("GET", "/devices?kind=att", fleetOnly.cookie);
+    expect(att.status).toBe(403);
+    expect(
+      (await send("GET", "/devices/next-id?kind=att", fleetOnly.cookie)).status
+    ).toBe(403);
+    const body = (await (
+      await send("GET", "/devices?kind=att", attOnly.cookie)
+    ).json()) as { rows: { id: string }[] };
+    expect(body.rows.length).toBeGreaterThan(0);
+  });
+
+  test("a viewer lists the walls but is not offered a new ID", async () => {
+    expect(
+      (await send("GET", "/devices?kind=fleet", fleetView.cookie)).status
+    ).toBe(200);
+    expect(
+      (await send("GET", "/devices/next-id?kind=fleet", fleetView.cookie))
+        .status
+    ).toBe(403);
+  });
+
+  test("nobody signed in reads neither", async () => {
+    expect((await send("GET", "/devices?kind=fleet")).status).toBe(401);
+    expect((await send("GET", "/devices/next-id?kind=fleet")).status).toBe(401);
+  });
+});
+
+/*
+ * The next ID is the kind's prefix, the highest number in use plus one, two
+ * digits at least. The pure rule has its own tests (device-id.test.ts); here
+ * the route is read through the table it reads.
+ */
+describe("the next wall ID", () => {
+  const next = async (kind: string, cookie = admin.cookie) => {
+    const res = await send("GET", `/devices/next-id?kind=${kind}`, cookie);
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { id: string }).id;
+  };
+
+  test("is the prefix, the highest number in use plus one", async () => {
+    // Numbers this far up are in nobody's way, so the answer is known.
+    for (const n of [61, 64, 62])
+      await db.insert(schema.devices).values({
+        id: `DSP-F${n}`,
+        name: `${tag} nomor ${n}`,
+        kind: "fleet",
+      });
+    made.devices.push("DSP-F61", "DSP-F64", "DSP-F62");
+    // The gap at 63 is not filled: the highest wins.
+    expect(await next("fleet")).toBe("DSP-F65");
+  });
+
+  test("moves on when the suggested wall is created, and grows past two digits", async () => {
+    const id = await next("fleet");
+    const res = await send("POST", "/devices", admin.cookie, {
+      id,
+      name: `${tag} disarankan`,
+      kind: "fleet",
+    });
+    expect(res.status).toBe(201);
+    made.devices.push(id);
+    const after = await next("fleet");
+    expect(Number(after.replace("DSP-F", ""))).toBe(
+      Number(id.replace("DSP-F", "")) + 1
+    );
+    made.devices.push("DSP-F99");
+    await db
+      .insert(schema.devices)
+      .values({ id: "DSP-F99", name: `${tag} sembilan`, kind: "fleet" });
+    expect(await next("fleet")).toBe("DSP-F100");
+  });
+
+  test("answers each kind under its own prefix", async () => {
+    expect(await next("fitwork")).toMatch(/^DSP-W\d{2,}$/);
+  });
+
+  test("requires a kind it knows", async () => {
+    expect((await send("GET", "/devices/next-id", admin.cookie)).status).toBe(
+      422
+    );
+    expect(
+      (await send("GET", "/devices/next-id?kind=bogus", admin.cookie)).status
+    ).toBe(422);
+  });
+});
+
+/*
+ * A wall and its running texts are read in one request and saved in one
+ * request, in one transaction (#162): a failed save never leaves a wall
+ * without its texts, and a refused new wall can be retried.
+ */
+describe("a wall and its running texts in one request", () => {
+  type Text = { text: string; color: string };
+  type Wall = { id: string; runTexts: Text[]; fleetIds: string[] };
+  const own = (suffix: string): Text => ({
+    text: `${tag} ${suffix}`,
+    color: "Oranye",
+  });
+  const create = (body: Record<string, unknown>) =>
+    send("POST", "/devices", admin.cookie, {
+      name: tag,
+      kind: "fleet",
+      ...body,
+    });
+  const patch = (id: string, body: Record<string, unknown>) =>
+    send("PATCH", `/devices/${id}`, admin.cookie, body);
+  const read = async (id: string, cookie = admin.cookie) =>
+    send("GET", `/devices/${id}`, cookie);
+  const textsOf = async (id: string) =>
+    (
+      await db
+        .select({ text: schema.deviceRunTexts.text })
+        .from(schema.deviceRunTexts)
+        .where(eq(schema.deviceRunTexts.deviceId, id))
+    ).map((r) => r.text);
+  const wallRows = async (id: string) =>
+    db.select().from(schema.devices).where(eq(schema.devices.id, id));
+  const attWall = async () => {
+    const id = newId();
+    await db
+      .insert(schema.devices)
+      .values({ id, name: `${tag} att`, kind: "att" });
+    return id;
+  };
+
+  /** A caller who holds one display menu and nothing else. */
+  async function holderOf(slug: "display-attendance" | "display-fleet") {
+    const [role] = await db
+      .insert(schema.roles)
+      .values({ slug: `zz-disp-${uid()}`, name: tag, scope: "all" })
+      .returning({ id: schema.roles.id });
+    made.roles.push(role!.id);
+    await db
+      .insert(schema.rolePermissions)
+      .values({ roleId: role!.id, menuSlug: slug, mode: "manage" });
+    const [user] = await db
+      .insert(schema.users)
+      .values({
+        email: `zz-${uid()}@uji.local`,
+        name: tag,
+        passwordHash: "x",
+        roleId: role!.id,
+        mustChangePassword: false,
+      })
+      .returning({ id: schema.users.id });
+    made.users.push(user!.id);
+    const session = await createSession("user", user!.id, "cookie");
+    return `${SESSION_COOKIE}=${session.id}`;
+  }
+
+  describe("reading one wall", () => {
+    test("brings its running texts in screen order, with its picks", async () => {
+      const id = newId();
+      const created = await create({
+        id,
+        fleetIds: [fixtureFleets[1]!, fixtureFleets[0]!],
+        runTexts: [own("satu"), { text: `${tag} dua`, color: "Cyan" }],
+      });
+      expect(created.status).toBe(201);
+      const res = await read(id);
+      expect(res.status).toBe(200);
+      const wall = (await res.json()) as Wall;
+      expect(wall.id).toBe(id);
+      expect(wall.fleetIds).toEqual([fixtureFleets[1]!, fixtureFleets[0]!]);
+      expect(wall.runTexts).toEqual([
+        own("satu"),
+        { text: `${tag} dua`, color: "Cyan" },
+      ]);
+    });
+
+    test("a wall with no texts of its own reads an empty list", async () => {
+      const id = newId();
+      await create({ id });
+      expect(((await (await read(id)).json()) as Wall).runTexts).toEqual([]);
+    });
+
+    test("is a 404 for an id nothing holds", async () => {
+      const res = await read(`ZZD${uid().toUpperCase()}`);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toMatchObject({ code: "device_not_found" });
+    });
+
+    test("needs a signed-in caller", async () => {
+      const id = newId();
+      await create({ id });
+      expect((await send("GET", `/devices/${id}`)).status).toBe(401);
+    });
+
+    test("is a 404 for a kind the caller's grants do not cover, either way round", async () => {
+      const fleetWall = newId();
+      await create({ id: fleetWall });
+      const attId = await attWall();
+      const attendanceOnly = await holderOf("display-attendance");
+      const fleetOnly = await holderOf("display-fleet");
+
+      expect((await read(attId, attendanceOnly)).status).toBe(200);
+      expect((await read(fleetWall, attendanceOnly)).status).toBe(404);
+      expect((await read(fleetWall, fleetOnly)).status).toBe(200);
+      expect((await read(attId, fleetOnly)).status).toBe(404);
+    });
+
+    test("is a read: it does not stamp the wall", async () => {
+      const id = newId();
+      await create({ id });
+      const [before] = await wallRows(id);
+      await read(id);
+      const [after] = await wallRows(id);
+      expect(after!.updatedAt.getTime()).toBe(before!.updatedAt.getTime());
+    });
+  });
+
+  describe("saving", () => {
+    test("a create writes the wall and its texts together", async () => {
+      const id = newId();
+      const res = await create({
+        id,
+        runTexts: [own("a"), own("b"), { text: "   ", color: "Oranye" }],
+      });
+      expect(res.status).toBe(201);
+      // Blank lines are dropped, the rest keep their order.
+      expect(await textsOf(id)).toEqual([`${tag} a`, `${tag} b`]);
+      expect(((await (await read(id)).json()) as Wall).runTexts).toEqual([
+        own("a"),
+        own("b"),
+      ]);
+    });
+
+    test("an edit replaces the texts, and absent leaves them alone", async () => {
+      const id = newId();
+      await create({ id, runTexts: [own("lama")] });
+      expect((await patch(id, { rotateSeconds: 40 })).status).toBe(200);
+      expect(await textsOf(id)).toEqual([`${tag} lama`]);
+      expect(
+        (await patch(id, { runTexts: [own("baru 1"), own("baru 2")] })).status
+      ).toBe(200);
+      expect(await textsOf(id)).toEqual([`${tag} baru 1`, `${tag} baru 2`]);
+    });
+
+    test("an empty list returns the wall to the master texts", async () => {
+      const id = newId();
+      await create({ id, runTexts: [own("sendiri")] });
+      expect((await effectiveRunTexts(id)).map((r) => r.text)).toEqual([
+        `${tag} sendiri`,
+      ]);
+      expect((await patch(id, { runTexts: [] })).status).toBe(200);
+      expect(await textsOf(id)).toEqual([]);
+      expect(await effectiveRunTexts(id)).toEqual(
+        await effectiveRunTexts(null)
+      );
+    });
+
+    test("an edit of the texts alone stamps the wall", async () => {
+      const id = newId();
+      await create({ id });
+      const [before] = await wallRows(id);
+      await Bun.sleep(5);
+      expect((await patch(id, { runTexts: [own("saja")] })).status).toBe(200);
+      const [after] = await wallRows(id);
+      expect(after!.updatedAt.getTime()).toBeGreaterThan(
+        before!.updatedAt.getTime()
+      );
+    });
+
+    test("a built-in wall takes texts of its own, and nothing else changes", async () => {
+      const res = await patch(SUPPORT_DEVICE_ID, {
+        runTexts: [own("support")],
+      });
+      expect(res.status).toBe(200);
+      expect(await textsOf(SUPPORT_DEVICE_ID)).toEqual([`${tag} support`]);
+      expect((await patch(SUPPORT_DEVICE_ID, { runTexts: [] })).status).toBe(
+        200
+      );
+    });
+
+    test("an attendance wall saves with its texts for the attendance holder", async () => {
+      const attendanceOnly = await holderOf("display-attendance");
+      const id = newId();
+      const res = await send("POST", "/devices", attendanceOnly, {
+        id,
+        name: tag,
+        kind: "att",
+        runTexts: [own("att")],
+      });
+      expect(res.status).toBe(201);
+      expect(await textsOf(id)).toEqual([`${tag} att`]);
+      // ...and the fleet kind stays out of reach, with texts or without.
+      const refused = await send("POST", "/devices", attendanceOnly, {
+        id: newId(),
+        name: tag,
+        kind: "fleet",
+        runTexts: [own("x")],
+      });
+      expect(refused.status).toBe(403);
+      const wall = newId();
+      await create({ id: wall });
+      expect(
+        (
+          await send("PATCH", `/devices/${wall}`, attendanceOnly, {
+            runTexts: [own("x")],
+          })
+        ).status
+      ).toBe(403);
+      expect(await textsOf(wall)).toEqual([]);
+    });
+
+    test("an edit refused for its picks leaves the texts as they were", async () => {
+      const id = newId();
+      await create({ id, runTexts: [own("tetap")] });
+      const res = await patch(id, {
+        subject: "unit",
+        runTexts: [own("tidak masuk")],
+      });
+      expect(res.status).toBe(422);
+      expect(await textsOf(id)).toEqual([`${tag} tetap`]);
+    });
+  });
+
+  describe("a refused create leaves nothing behind", () => {
+    test("an ID already in use keeps the other wall's texts and adds none", async () => {
+      const id = newId();
+      await create({ id, runTexts: [own("asli")] });
+      const again = await create({ id, runTexts: [own("tabrakan")] });
+      expect(again.status).toBe(409);
+      expect(await textsOf(id)).toEqual([`${tag} asli`]);
+    });
+
+    test("a reserved ID leaves no wall and no texts", async () => {
+      const res = await create({
+        id: SPARE_DEVICE_ID,
+        runTexts: [own("reserved")],
+      });
+      expect(res.status).toBe(422);
+      expect(await textsOf(SPARE_DEVICE_ID)).not.toContain(`${tag} reserved`);
+    });
+
+    test("refused picks leave no wall and no texts, and the retry succeeds", async () => {
+      const id = newId();
+      const refused = await create({
+        id,
+        subject: "unit",
+        runTexts: [own("gagal")],
+      });
+      expect(refused.status).toBe(422);
+      expect(await wallRows(id)).toHaveLength(0);
+      expect(await textsOf(id)).toEqual([]);
+
+      const retried = await create({ id, runTexts: [own("ulang")] });
+      expect(retried.status).toBe(201);
+      expect(await textsOf(id)).toEqual([`${tag} ulang`]);
+    });
+
+    test("a formation that no longer exists leaves no wall and no texts", async () => {
+      const id = newId();
+      const refused = await create({
+        id,
+        fleetIds: [crypto.randomUUID()],
+        runTexts: [own("gagal")],
+      });
+      expect(refused.status).toBe(422);
+      expect(await refused.json()).toMatchObject({ code: "fleet_not_found" });
+      expect(await wallRows(id)).toHaveLength(0);
+      expect(await textsOf(id)).toEqual([]);
+    });
+  });
+
+  describe("the separate running-text routes are gone", () => {
+    test("neither the read nor the write of a wall's texts answers", async () => {
+      const id = newId();
+      await create({ id });
+      expect(
+        (await send("GET", `/devices/${id}/run-texts`, admin.cookie)).status
+      ).toBe(404);
+      expect(
+        (
+          await send("PUT", `/devices/${id}/run-texts`, admin.cookie, {
+            runTexts: [own("x")],
+          })
+        ).status
+      ).toBe(404);
+      expect(await textsOf(id)).toEqual([]);
+    });
+  });
+
+  describe("a refusal names the field it belongs to", () => {
+    type Refused = {
+      code: string;
+      issues: { field: string; message: string }[];
+    };
+    const fieldsOf = async (res: Response) => {
+      expect(res.status).toBe(422);
+      const body = (await res.json()) as Refused;
+      expect(body.code).toBe("validation_failed");
+      return body.issues.map((i) => i.field);
+    };
+
+    test("an empty ID", async () => {
+      expect(await fieldsOf(await create({ id: "" }))).toEqual(["id"]);
+    });
+
+    test("an ID of nothing but spaces", async () => {
+      expect(await fieldsOf(await create({ id: "   " }))).toEqual(["id"]);
+    });
+
+    test("an empty name, on a create and on an edit", async () => {
+      expect(await fieldsOf(await create({ id: newId(), name: "" }))).toEqual([
+        "name",
+      ]);
+      const id = newId();
+      await create({ id });
+      expect(await fieldsOf(await patch(id, { name: "" }))).toEqual(["name"]);
+      expect(await fieldsOf(await patch(id, { name: "  " }))).toEqual(["name"]);
+    });
+
+    test("a dwell out of range, on both sides and on both routes", async () => {
+      for (const rotateSeconds of [2, 601])
+        expect(
+          await fieldsOf(await create({ id: newId(), rotateSeconds }))
+        ).toEqual(["rotateSeconds"]);
+      const id = newId();
+      await create({ id });
+      expect(await fieldsOf(await patch(id, { rotateSeconds: 1 }))).toEqual([
+        "rotateSeconds",
+      ]);
+    });
+
+    test("a unit pick that is no unit, as one field and not one per entry", async () => {
+      expect(
+        await fieldsOf(
+          await create({
+            id: newId(),
+            subject: "unit",
+            unitIds: ["bukan-uuid", "juga-bukan"],
+          })
+        )
+      ).toEqual(["unitIds"]);
+    });
   });
 });

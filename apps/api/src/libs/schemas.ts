@@ -302,6 +302,12 @@ type _RosterRevisionStatusInSync = Assert<
 
 export const OptionalScopeSchema = t.Optional(ScopeUnion);
 export const OptionalDeviceKindSchema = t.Optional(DeviceKindUnion);
+/**
+ * A device kind a request must name. The spelled-out union, not
+ * `DeviceKindSchema`: a required `t.UnionEnum` takes its first value when the
+ * field is absent, which would answer a request that forgot `kind` as `att`.
+ */
+export const RequiredDeviceKindSchema = DeviceKindUnion;
 export const OptionalRunTextColorSchema = t.Optional(RunTextColorUnion);
 export const OptionalRunTextKindSchema = t.Optional(RunTextKindUnion);
 export const OptionalTimelineActionSchema = t.Optional(TimelineActionUnion);
@@ -1295,6 +1301,18 @@ export const ValidationIssuesSchema = t.Object({
   issues: t.Array(t.Object({ field: t.String(), message: t.String() })),
 });
 
+/**
+ * A 422 that may or may not name fields: the schema's refusals do (`issues`),
+ * a route's own refusals (`device_locked`, `reserved_id`) carry only a code.
+ */
+export const FieldRefusalSchema = t.Object({
+  code: t.String(),
+  message: t.String(),
+  issues: t.Optional(
+    t.Array(t.Object({ field: t.String(), message: t.String() }))
+  ),
+});
+
 /* ---------------------------------------------------------- display content */
 
 export const RunTextSchema = t.Object({
@@ -1793,6 +1811,15 @@ export const DeviceSchema = t.Object({
   lastSeenLabel: t.String(),
   createdAt: t.String(),
 });
+
+/**
+ * One wall with the running texts of its own, for the form that edits both.
+ * Empty texts mean the wall follows the master list.
+ */
+export const DeviceDetailSchema = t.Composite([
+  DeviceSchema,
+  t.Object({ runTexts: t.Array(DeviceRunTextSchema) }),
+]);
 
 /**
  * A unit a unit wall may be given: active and in Fleet Setting, with the

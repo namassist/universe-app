@@ -122,7 +122,19 @@ A timed step of the muster, such as `finger-in` or `spare-validate`.
 
 **Wall**:
 A paired TV page shown on the floor.
-_Avoid_: Dashboard, screen
+_Avoid_: Dashboard, screen, display (the name of its admin menus)
+
+**Unit wall**:
+A fleet wall that shows units picked one by one instead of formations.
+_Avoid_: Unit display
+
+**Built-in wall**:
+One of the two fleet walls the system keeps for itself (support and spare): fixed in what they show, never deleted.
+_Avoid_: Default wall, system screen
+
+**Pairing link**:
+A single-use, short-lived link that binds a TV to one wall.
+_Avoid_: Activation code, login link
 
 **Slip** (ticket):
 Paper printed at a booth after a tap, proving attendance and naming the seat.

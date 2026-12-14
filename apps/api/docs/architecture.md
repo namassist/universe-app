@@ -240,6 +240,44 @@ cookie and redirects to that kind's screen. `DISPLAY_ROUTE_OF_KIND` and
 `DEVICE_ID_PREFIX` live in `@universe/contracts` so the API and the web admin
 share one mapping instead of drifting copies.
 
+`GET /v1/devices` lists switched-off walls last, then by latest admin change
+(`devices.updated_at`, stamped explicitly by each admin route and never by a
+hook, since the heartbeat updates the same row), latest creation, name, id.
+
+`GET /v1/devices` is paged (ADR-0012: `{ rows, total, page, pageSize }`, no
+unbounded mode), requires `kind` and answers 403 when the caller lacks the grant
+on that kind's menu. `q` searches name and ID; `status` is the ADR-0013 filter
+declared in `DEVICE_FILTER_SPEC`. `GET /v1/devices/next-id?kind=` answers the
+kind's prefix plus the highest number in use plus one (`muster/device-id.ts`,
+pure and tested), is matched before the `/:id` routes and needs `manage` on the
+kind.
+
+## #162 One request saves a wall and its texts
+
+`GET /v1/devices/:id` reads one wall with its own running texts (404
+`device_not_found` for an unknown id and for a kind the caller's grants do not
+cover). `POST` and `PATCH /v1/devices` take `runTexts` and write the wall, its
+picks and its texts in one transaction (`writeRunTexts`, beside
+`writeFleetPicks`); on a PATCH absent keeps the texts and `[]` returns the wall
+to the master list. The `/:id/run-texts` routes are gone. `devicesRoutes` has
+its own `onError` for validation failures: it names a failed list entry by its
+list (`unitIds/0` as `unitIds`) through `libs/validation-issues.ts`, which the
+app-wide handler shares, so a form with one control per list can place the
+refusal. The 422 of these two routes is `FieldRefusalSchema`: `issues` is
+present for a schema failure and absent for a route's own refusal.
+
+## #163 Wall list filters per kind
+
+`GET /v1/devices` reads its filters through `deviceFilterSpecOf(kind)`
+(`packages/contracts/src/device-filters.ts`), so a field the kind does not
+offer is never parsed: `subject`, `layout` and `cardLayout` exist for
+`kind=fleet` only. `connection` is the row's own `online` flag as a clause
+(`onlineNow()` in `muster/devices.ts`): active and `last_seen_at` newer than
+now minus `DEVICE_ONLINE_WINDOW_SECONDS`, cut off in the application so the
+filter and `toDevice` read one clock and one strict comparison. The clause is
+never null (a wall never seen is false), so `notin` keeps it. Choice and flag
+clauses go through `libs/filter-where.ts` like the other lists.
+
 ## Related docs
 
 - `schema.md` — database entities and relationships

@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api";
+import { api, unwrap, type ApiClient } from "@/lib/api";
 
 export const fleetsKey = ["fleets"] as const;
 
@@ -9,10 +9,10 @@ export const fleetsKey = ["fleets"] as const;
  * the screen needs every one anyway to hide diggers and haulers other fleets
  * already hold.
  */
-export const fleetsQueryOptions = () =>
+export const fleetsQueryOptions = (client: ApiClient = api) =>
   queryOptions({
     queryKey: fleetsKey,
-    queryFn: () => unwrap(api.v1.fleets.get()),
+    queryFn: () => unwrap(client.v1.fleets.get()),
   });
 
 export type FleetRow = Awaited<
