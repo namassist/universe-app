@@ -1,13 +1,13 @@
-import { Suspense } from "react";
+import { redirect } from "next/navigation";
 
-import { FitToWorkHistory } from "@/components/menus/fit-to-work-history";
+import { ftwHistoryTarget } from "@/lib/ftw-history-redirect";
+import type { SearchParamsInput } from "@/lib/list-state";
 
-export const metadata = { title: "Riwayat Fit To Work" };
-
-export default function Page() {
-  return (
-    <Suspense>
-      <FitToWorkHistory />
-    </Suspense>
-  );
+/** The history page is the list now (spec #166): old links land there. */
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParamsInput>;
+}) {
+  redirect(ftwHistoryTarget(await searchParams));
 }

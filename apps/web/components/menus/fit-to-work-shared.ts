@@ -1,23 +1,21 @@
+import { ftwCategoryOf, type FtwCategory } from "@universe/contracts";
+
 import { fmt } from "@/lib/i18n/fmt";
 import type { Dict } from "@/lib/i18n/id";
 import { cn } from "@/lib/utils";
 import type { BadgeVariant } from "@/components/ui/badge";
 
 /**
- * Display vocabulary shared by the FTW list and its history page.
+ * Display vocabulary shared by the FTW list.
  *
  * savera's verdict is grouped for tone and filtering; the badge always shows
  * the source's own words — their rules are operator-configurable, so the
  * exact labels may change under us. Only the grouping is ours.
  */
-export type FtwCatKey = "fit" | "istirahat" | "tidak" | "belum";
+export type FtwCatKey = FtwCategory;
 
-export const ftwCatOf = (category: string | null): FtwCatKey => {
-  if (!category) return "belum";
-  if (category.startsWith("Dapat")) return "fit";
-  if (category.startsWith("Tidak")) return "tidak";
-  return "istirahat";
-};
+/** The grouping lives in `@universe/contracts`, shared with the API's query. */
+export const ftwCatOf = ftwCategoryOf;
 
 /*
  * `satisfies` rather than an annotation, so the values stay the four literals
@@ -101,7 +99,7 @@ export const ftwUploadShiftNow = (now = new Date()): 1 | 2 =>
 /**
  * The half of the day a list row belongs to.
  *
- * An upload by when it was sent, as above. A "Belum lapor" row has nothing
+ * An upload by when it was sent, as above. A "Belum upload" row has nothing
  * sent, so it is placed by the shift the roster owed the upload for — the day
  * shift uploads in Shift 1 and the night shift in Shift 2, which is exactly
  * where the row would have landed had it been sent on time (2026-09-17).
@@ -128,26 +126,3 @@ export const ftwShiftLabel = (
   const shift = ftwRowShift(row);
   return shift === null ? "—" : fmt(t.ftwShiftN, { n: shift });
 };
-
-/**
- * Reading order (owner, 2026-09-17): red, yellow, green, then not filed.
- *
- *   Tidak Boleh Bekerja → Istirahat → Dapat Bekerja → Belum lapor
- *
- * "Belum lapor" closes the list. Since the list builds those rows from the
- * roster there are many of them before a shift's uploads come in — 147 on one
- * afternoon — and leading with them buried the verdicts that were actually
- * sent.
- *
- * Lateness does not promote a row: a late "Dapat Bekerja" is green like the
- * rest, and the late flag stays on its send time.
- */
-const FTW_RANK: Record<FtwCatKey, number> = {
-  tidak: 0,
-  istirahat: 1,
-  fit: 2,
-  belum: 3,
-};
-
-export const ftwSeverity = (category: string | null): number =>
-  FTW_RANK[ftwCatOf(category)];

@@ -456,7 +456,7 @@ export const fitWorkDisplayRoutes = new Elysia({
        * The wall counts who *owes* a filing, not who is on the roster.
        *
        * An excavator operator is never asked for one, so counting him as
-       * "belum lapor" put a red row on the glass that nobody could act on —
+       * "belum upload" put a red row on the glass that nobody could act on —
        * and, because missing sorts first, pushed the people who had actually
        * failed to file off the bottom of a forty-row screen.
        */

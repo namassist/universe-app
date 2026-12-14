@@ -2123,7 +2123,7 @@ export const FtwReadingSchema = t.Object({
   late: t.Boolean(),
   /**
    * Set only on a row for somebody who owed an upload and sent none — the
-   * "Belum lapor" rows. The shift the roster owed it for, since an unsent
+   * "Belum upload" rows. The shift the roster owed it for, since an unsent
    * upload has no send time to place it in a half of the day.
    */
   rosterShift: t.Nullable(t.Union([t.Literal("day"), t.Literal("night")])),
@@ -2144,6 +2144,26 @@ export const FtwReadingSchema = t.Object({
 export const FtwListSchema = t.Object({
   rows: t.Array(FtwReadingSchema),
   lastSyncedAt: t.Nullable(t.String()),
+});
+
+/**
+ * A row of Monitoring FTW: the reading plus the upload half it belongs to and
+ * its 7-day strip (the six days before its date and the date itself).
+ */
+export const FtwListRowSchema = t.Object({
+  ...FtwReadingSchema.properties,
+  /** "1" before noon, "2" from noon: the send time's, or the roster's shift for an unfiled FTW. */
+  half: t.Nullable(t.Union([t.Literal("1"), t.Literal("2")])),
+  strip: t.Array(t.Union([t.Literal("ok"), t.Literal("bad"), t.Literal("na")])),
+});
+
+/** A page of Monitoring FTW (ADR-0012), with the empty state's count. */
+export const FtwPageSchema = t.Object({
+  rows: t.Array(FtwListRowSchema),
+  ...pageFields(),
+  lastSyncedAt: t.Nullable(t.String()),
+  /** Only when `rows` is empty and Shift narrows the result: the total of the same request across both halves. */
+  totalAllHalves: t.Optional(t.Integer()),
 });
 
 /**

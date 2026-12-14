@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   ChevronDown,
   ChevronsUpDown,
@@ -13,29 +19,48 @@ import {
   Search,
 } from "lucide-react";
 
-import type { EmployeeStatus } from "@universe/contracts";
+import {
+  draftRaw,
+  FTW_FILTER_SPEC,
+  PAGE_SIZES,
+  parseFilter,
+  type EmployeeStatus,
+  type FtwFilterField,
+  type PageSize,
+  type Sort,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
-import { errorMessage, fetchBlob } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
-import { ftwQueryOptions, syncFtw, type FtwRow } from "@/lib/queries/readiness";
+import { errorMessage, fetchFile } from "@/lib/api";
+import { localToday } from "@/lib/employees-filters";
+import { menuSections, pillItems } from "@/lib/filters";
+import { ftwFilterFields, halfNow, shiftRaw } from "@/lib/ftw-filters";
+import {
+  ftwQuery,
+  ftwListState as list,
+  type FtwListState,
+} from "@/lib/ftw-url-state";
+import { fmt, useI18n } from "@/lib/i18n";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
+import {
+  ftwKey,
+  ftwQueryOptions,
+  syncFtw,
+  type FtwRow,
+} from "@/lib/queries/readiness";
 import { cn } from "@/lib/utils";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
   Fresh,
   PageTitle,
   Panel,
   PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -51,16 +76,10 @@ import { useToast } from "@/components/ui/toast";
 import {
   FTW_CAT_BADGE as CAT_BADGE,
   ftwCatOf as catOf,
-  daysAgo,
   ftwDecisionBadge as decisionBadge,
-  isoDate,
-  ftwRowShift as rowShift,
-  ftwSeverity as severity,
   ftwShiftLabel as shiftLabel,
   ftwSleepClass as sleepClass,
   ftwSleepText as sleepText,
-  ftwUploadShiftNow as uploadShiftNow,
-  type FtwCatKey as CatKey,
 } from "./fit-to-work-shared";
 
 type Strip = "ok" | "bad" | "na";
@@ -71,64 +90,32 @@ const STRIP_CLS: Record<Strip, string> = {
   na: "bg-(--fill-hover-strong)",
 };
 
-const STRIP_DAYS = 7;
-
-/** The API refuses ranges past 62 days, and the fetch runs six days wider
- *  than the visible range for the history strips: 55 + 6 + 1 = 62, exactly
- *  the cap. One more visible day and a maximal range would 422. */
-const MAX_SPAN_DAYS = 55;
-
-type SortKey = "date" | "sent" | "sleep";
-type SortDir = "asc" | "desc";
-type Sort = { key: SortKey; dir: SortDir } | null;
-
 /**
- * Which way each column sorts on its first click.
- *
- * Not uniformly descending: for a date or an upload time the interesting end
- * is the latest, but for sleep it is the *shortest* — a column whose first
- * click showed the best-rested operators would need a second click every time
- * to answer the only question anyone asks of it.
+ * A column header that sorts the whole result on the server (ADR-0012): the
+ * click is first direction, reverse, default, and `aria-sort` says which.
  */
-const FIRST_DIR: Record<SortKey, SortDir> = {
-  date: "desc",
-  sent: "desc",
-  sleep: "asc",
-};
-
-/** Third click returns to the default order rather than sticking. */
-const nextSort = (current: Sort, key: SortKey): Sort => {
-  if (!current || current.key !== key) return { key, dir: FIRST_DIR[key] };
-  if (current.dir === FIRST_DIR[key])
-    return { key, dir: current.dir === "asc" ? "desc" : "asc" };
-  return null;
-};
-
 function SortHead({
   label,
-  sortKey,
+  column,
   sort,
   onSort,
-  className,
 }: {
   label: React.ReactNode;
-  sortKey: SortKey;
-  sort: Sort;
-  onSort: (key: SortKey) => void;
-  className?: string;
+  column: string;
+  sort: Sort | null | undefined;
+  onSort: (column: string) => void;
 }) {
-  const active = sort?.key === sortKey ? sort.dir : null;
+  const active = sort?.column === column ? sort.direction : null;
   return (
     <TableHead
-      className={className}
       aria-sort={
         active ? (active === "asc" ? "ascending" : "descending") : "none"
       }
     >
       <button
         type="button"
-        onClick={() => onSort(sortKey)}
-        className="inline-flex cursor-pointer items-center gap-1.5 uppercase hover:text-primary-bright"
+        onClick={() => onSort(column)}
+        className="inline-flex cursor-pointer items-center gap-1.5 uppercase hover:text-(--color-primary-bright)"
       >
         {label}
         {active === "asc" ? (
@@ -142,6 +129,9 @@ function SortHead({
     </TableHead>
   );
 }
+
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
 
 export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
   const { t, lang } = useI18n();
@@ -170,43 +160,78 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
 
-  const today = isoDate(new Date());
-  const [q, setQ] = React.useState("");
-  const [cat, setCat] = React.useState("");
-  /* Opens on the half of the day it is opened in (owner, 2026-08-30) —
-     before noon shows the morning's uploads, after noon the afternoon's.
-     Read once on mount: the filter is where you arrive, not something that
-     should move under you while you read it. */
-  const [shift, setShift] = React.useState(String(uploadShiftNow()));
-  const [company, setCompany] = React.useState("");
-  const [sort, setSort] = React.useState<Sort>(null);
-  const [dept, setDept] = React.useState("");
-  /* Today only (owner, 2026-08-30). The screen is read to act on this
-     morning; a week of history is a question you go and ask, not the one you
-     arrive with — and 353 rows a day means the default range decided whether
-     anything on screen was actionable. The history strip still reaches back a
-     week, because it is fetched wider than the visible range. */
-  const [d1, setD1] = React.useState(today);
-  const [d2, setD2] = React.useState(today);
+  /* The URL is the one source of truth for what the screen shows, read through
+     the parser the route's prefetch uses so both build the same query key
+     (ADR-0012). */
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { page, pageSize } = state;
 
-  const spanOk =
-    d1 <= d2 &&
-    (Date.parse(`${d2}T00:00:00Z`) - Date.parse(`${d1}T00:00:00Z`)) /
-      86_400_000 <=
-      MAX_SPAN_DAYS;
+  /* The native `history.replaceState`, which Next syncs into `useSearchParams`
+     without a server round trip; `null` state, as Next skips the sync for one
+     carrying its own marker. */
+  const update = React.useCallback((next: FtwListState) => {
+    const qs = list.serialize(next);
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
 
-  // Fetched wider than shown: the history strip needs the week before each
-  // visible day, and one fetch answers both.
-  const fetchFrom = daysAgo(d1, STRIP_DAYS - 1);
+  /* The search box keeps what is typed; only the debounced value reaches the
+     URL. `lastQ` tells our own write apart from Back or a link changing `q`. */
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  /* No automatic refetch: the list does not reshuffle while it is read. The
+     app-wide refetch on returning to the tab stays. */
   const listQ = useQuery({
-    ...ftwQueryOptions(fetchFrom, d2),
-    enabled: spanOk,
+    ...ftwQueryOptions(ftwQuery(state)),
+    placeholderData: keepPreviousData,
   });
+  const rows = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
+  const total = listQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  /* A page past the end lands on the new last page; until it does, the
+     skeleton stands in for the empty state. */
+  const pastEnd =
+    !!listQ.data && !listQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  /* The next page is fetched ahead of the click that asks for it. */
+  React.useEffect(() => {
+    if (listQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      ftwQueryOptions(ftwQuery(list.withPage(state, page + 1)))
+    );
+  }, [queryClient, state, page, pageCount, listQ.isPlaceholderData]);
 
   const sync = useMutation({
     mutationFn: syncFtw,
     onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: ["fit-to-work"] });
+      void queryClient.invalidateQueries({ queryKey: ftwKey });
       /* The count that answers "did my sync find anything": every pass
          upserts the whole window, so `upserted` is near-constant and a sync
          that pulled thirty late uploads used to look like one that pulled
@@ -225,33 +250,28 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
 
   const [exporting, setExporting] = React.useState(false);
 
-  /**
-   * Exports what is on screen, not what is in the table.
-   *
-   * Every active filter travels with the request — an export that quietly
-   * ignored them would hand someone the whole range when they had narrowed to
-   * nine names, and they would not find out until they opened the file.
-   */
+  /** Every row the search and filters match, in the list's order, from the API. */
   async function exportSheet() {
     setExporting(true);
     try {
-      const params = new URLSearchParams({ from: d1, to: d2 });
-      if (company) params.set("company", company);
-      if (dept) params.set("department", dept);
-      if (shift) params.set("shift", shift);
-      if (cat) params.set("category", cat);
-      if (q.trim()) params.set("q", q.trim());
-      // fetchBlob, not Eden — Treaty decodes an unrecognised body as text and
+      // fetchFile, not Eden: Treaty decodes an unrecognised body as text and
       // mangles the workbook past recovery (lib/api.ts).
-      const blob = await fetchBlob(`/v1/fit-to-work/export?${params}`);
+      const qs = list.toExportQuery(state);
+      const { blob, filename } = await fetchFile(
+        `/v1/fit-to-work/export${qs ? `?${qs}` : ""}`
+      );
+      const name = filename ?? "ftw.xlsx";
       const url = URL.createObjectURL(blob);
-      const name = `ftw-${d1}${d1 === d2 ? "" : `-sd-${d2}`}.xlsx`;
       const a = document.createElement("a");
       a.href = url;
       a.download = name;
       a.click();
       URL.revokeObjectURL(url);
-      pushToast("success", t.toastExportT, `${name} · ${rows.length} baris`);
+      pushToast(
+        "success",
+        t.toastExportT,
+        fmt(t.ftwExportDone, { name, count: total })
+      );
     } catch (error) {
       pushToast(
         "error",
@@ -262,102 +282,6 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
       setExporting(false);
     }
   }
-
-  const all = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
-
-  // nik+date → group, for the strips.
-  const catByNikDate = React.useMemo(() => {
-    const map = new Map<string, CatKey>();
-    for (const row of all)
-      map.set(`${row.nik} ${row.date}`, catOf(row.sleepCategory));
-    return map;
-  }, [all]);
-
-  /* Options come from the rows, not from the master catalogue: these columns
-     are savera's own text, and offering a department that never appears in the
-     data would be a filter that can only ever return nothing. */
-  const companyOptions = React.useMemo(
-    () =>
-      [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(),
-    [all]
-  );
-  /* Narrowed by the chosen company, the way a department belongs to one. */
-  const deptOptions = React.useMemo(
-    () =>
-      [
-        ...new Set(
-          all
-            .filter((r) => !company || r.company === company)
-            .flatMap((r) => (r.department ? [r.department] : []))
-        ),
-      ].sort(),
-    [all, company]
-  );
-
-  const needle = q.trim().toLowerCase();
-
-  /* Every filter but the shift one, so an empty table can tell the two
-     emptinesses apart: "nothing matches what you asked for" and "this half of
-     the day has no uploads yet" send a supervisor to different places. */
-  const exceptShift = all.filter((r) => {
-    if (r.date < d1) return false; // strip context, not a visible day
-    if (company && r.company !== company) return false;
-    if (dept && r.department !== dept) return false;
-    if (cat === "late" ? !r.late : cat && catOf(r.sleepCategory) !== cat)
-      return false;
-    if (!needle) return true;
-    return r.name.toLowerCase().includes(needle) || r.nik.includes(needle);
-  });
-
-  const rows = exceptShift
-    .filter((r) => !shift || String(rowShift(r) ?? "") === shift)
-    /*
-     * Default (owner, 2026-09-17): by the verdict's colour — red, yellow,
-     * green — then those who have not filed, and inside each the newest
-     * upload first. The newest upload is the one somebody at the muster can
-     * still act on. The not-filed have no upload time and read by name.
-     *
-     * The day no longer leads. The screen opens on today, where it cannot
-     * matter, and across a wider range the send time already puts this
-     * morning's refusals above last week's.
-     *
-     * A chosen column replaces that ordering rather than layering on top of
-     * it: a sort that silently kept severity above the column you clicked
-     * would look broken. Name still breaks ties, so the order is total and a
-     * re-render never reshuffles equal rows.
-     */
-    .sort((a, b) => {
-      if (!sort)
-        return (
-          severity(a.sleepCategory) - severity(b.sleepCategory) ||
-          (a.sentAt && b.sentAt
-            ? b.sentAt.localeCompare(a.sentAt)
-            : a.sentAt
-              ? -1
-              : b.sentAt
-                ? 1
-                : 0) ||
-          a.name.localeCompare(b.name)
-        );
-      const dir = sort.dir === "asc" ? 1 : -1;
-      if (sort.key === "sleep")
-        return (
-          (a.sleepMinutes - b.sleepMinutes) * dir ||
-          a.name.localeCompare(b.name)
-        );
-      if (sort.key === "date")
-        return (
-          a.date.localeCompare(b.date) * dir || a.name.localeCompare(b.name)
-        );
-      // Rows with no upload time have nothing to sort by, so they sit at the
-      // end whichever way the column points rather than crowding the top.
-      if (!a.sentAt || !b.sentAt)
-        return a.sentAt ? -1 : b.sentAt ? 1 : a.name.localeCompare(b.name);
-      return (
-        a.sentAt.localeCompare(b.sentAt) * dir || a.name.localeCompare(b.name)
-      );
-    });
-  const pg = usePagination(rows);
 
   const loc = lang === "en" ? "en-GB" : "id-ID";
   const dLabel = (iso: string) =>
@@ -374,49 +298,83 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
       })
     : "—";
 
-  const stripOf = (row: FtwRow): Strip[] =>
-    Array.from({ length: STRIP_DAYS }, (_, i) => {
-      const day = daysAgo(row.date, STRIP_DAYS - 1 - i);
-      const dayCat = catByNikDate.get(`${row.nik} ${day}`);
-      return dayCat === undefined ? "na" : dayCat === "fit" ? "ok" : "bad";
-    });
-
-  const catLabel: Record<CatKey, string> = {
-    fit: t.bFit,
-    istirahat: t.ftwStatKurang,
-    tidak: t.ftwNoWork,
-    belum: t.ftwStatBelum,
+  /* The browser's calendar marks today in the picker and bounds it; the API
+     decides what "today" and "now" are for the list. */
+  const today = localToday();
+  /* The register's catalogues: selection lists the `fit-to-work` grant reads. */
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
+  const positions = useQuery(masterOptionsQueryOptions("jabatan"));
+  const messes = useQuery(masterOptionsQueryOptions("mess"));
+  const catalogues = React.useMemo(() => {
+    const opts = (data?: readonly { id: string; name: string }[]) =>
+      (data ?? []).map((o) => ({ value: o.id, label: o.name }));
+    return {
+      department: opts(departments.data),
+      position: opts(positions.data),
+      mess: opts(messes.data),
+    };
+  }, [departments.data, positions.data, messes.data]);
+  const filterFields = React.useMemo(
+    () => ftwFilterFields(t, { today, catalogues }),
+    [t, today, catalogues]
+  );
+  /* The pills name Shift's default as the half now. */
+  const pillFields = React.useMemo(
+    () =>
+      ftwFilterFields(t, { today, catalogues, withNow: true, now: halfNow() }),
+    [t, today, catalogues]
+  );
+  const filterItems = pillItems(pillFields, state.filters);
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    resetOne: (field: string) => fmt(t.fltResetOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
   };
+
+  /* Shift narrows the empty list on its own: the clock chose it, not the
+     reader. The API says what every half would show. */
+  const allHalves = listQ.data?.totalAllHalves ?? 0;
+  const shiftOnly = rows.length === 0 && allHalves > 0;
+  const shiftHalf = state.filters.shift;
+  const narrowed =
+    state.q !== "" ||
+    state.page > 1 ||
+    Object.keys(state.filters).some((k) => k !== "shift" && k !== "date") ||
+    (shiftHalf?.type === "choice" && !(shiftHalf.values[0] === "now"));
 
   return (
     <div className="flex flex-col gap-6">
       {/* The sync sits above the freshness line it governs: pressing it is
-          what moves that clock, and it belongs beside the number it changes
-          rather than buried among the filters, which change nothing. */}
+          what moves that clock. Export sits at the right end of the search row,
+          with the other actions over the rows. */}
       <PageTitle title={t.navFtw} sub={t.ftwSub}>
         <div className="flex flex-col items-end gap-2">
-          <div className="flex items-center gap-2">
-            {/* Export sits beside Sync, not among the filters: both act on the
-                data as a whole, while a filter only changes the view. */}
+          {mode === "manage" ? (
             <Button
               variant="secondary"
-              onClick={exportSheet}
-              disabled={exporting || !rows.length}
+              onClick={() => sync.mutate()}
+              disabled={sync.isPending}
             >
-              <Download />
-              {t.export}
+              <RefreshCcw className={cn(sync.isPending && "animate-spin")} />
+              {t.ftwSync}
             </Button>
-            {mode === "manage" ? (
-              <Button
-                variant="secondary"
-                onClick={() => sync.mutate()}
-                disabled={sync.isPending}
-              >
-                <RefreshCcw className={cn(sync.isPending && "animate-spin")} />
-                {t.ftwSync}
-              </Button>
-            ) : null}
-          </div>
+          ) : null}
           <Fresh>
             {t.dataAsOf}&nbsp;
             <b className="font-mono text-(--text-secondary)">{syncedLabel}</b>
@@ -425,96 +383,58 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.ftwLog}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            if (!field) return;
+            const raw =
+              key === "shift"
+                ? shiftRaw(draft.operator, draft.value)
+                : draftRaw(draft.operator, draft.value);
+            const next =
+              raw === "all"
+                ? ({ type: "all" } as const)
+                : parseFilter(
+                    field.type,
+                    raw,
+                    FTW_FILTER_SPEC[key as FtwFilterField]
+                  );
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-60"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.searchOp}
               aria-label={t.searchOp}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-            <Select
-              wrapperClassName="w-[190px]"
-              value={cat}
-              onChange={(e) => setCat(e.target.value)}
-              aria-label={t.allStatus}
+          }
+          actions={
+            <Button
+              variant="secondary"
+              onClick={exportSheet}
+              disabled={exporting || !total}
             >
-              <option value="">{t.allStatus}</option>
-              {(Object.keys(catLabel) as CatKey[]).map((key) => (
-                <option key={key} value={key}>
-                  {catLabel[key]}
-                </option>
-              ))}
-              {/* Not a sleep category — an administrative state, and the one
-                  a supervisor comes to this screen to act on. */}
-              <option value="late">{t.ftwStatLate}</option>
-            </Select>
-            {/* Only when there is a choice to make: one company on site is the
-                common case, and a select with a single option is furniture. */}
-            {companyOptions.length > 1 ? (
-              <Select
-                wrapperClassName="w-[200px]"
-                value={company}
-                onChange={(e) => {
-                  setCompany(e.target.value);
-                  // The chosen department may not exist under the new company.
-                  setDept("");
-                }}
-                aria-label={t.allCompanies}
-              >
-                <option value="">{t.allCompanies}</option>
-                {companyOptions.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </Select>
-            ) : null}
-            <Select
-              wrapperClassName="w-[200px]"
-              value={dept}
-              onChange={(e) => setDept(e.target.value)}
-              aria-label={t.allDepts}
-            >
-              <option value="">{t.allDepts}</option>
-              {deptOptions.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </Select>
-            <Select
-              wrapperClassName="w-[210px]"
-              value={shift}
-              onChange={(e) => setShift(e.target.value)}
-              aria-label={t.allShift}
-            >
-              <option value="">{t.allShift}</option>
-              {/* Fixed halves of the day rather than whatever savera wrote:
-                  the value is derived from the upload time, so the two options
-                  always exist and always mean the same thing. */}
-              <option value="1">{t.ftwShift1}</option>
-              <option value="2">{t.ftwShift2}</option>
-            </Select>
-            <div className="flex items-center gap-2">
-              <Input
-                type="date"
-                className="w-40 font-mono"
-                value={d1}
-                onChange={(e) => setD1(e.target.value)}
-                aria-label={t.lblDate}
-              />
-              <span className="text-(--text-tertiary)">—</span>
-              <Input
-                type="date"
-                className="w-40 font-mono"
-                value={d2}
-                onChange={(e) => setD2(e.target.value)}
-                aria-label={t.lblDateTo}
-              />
-            </div>
-          </ToolbarGroup>
-        </Toolbar>
+              <Download />
+              {t.export}
+            </Button>
+          }
+        />
 
-        {listQ.isPending && spanOk ? (
+        {listQ.isPending || pastEnd ? (
           <TableSkeleton rows={8} />
         ) : listQ.isError ? (
           <StateBox
@@ -522,7 +442,7 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
             title={t.ftwLoadErr}
             body={errorMessage(listQ.error, t.ftwLoadErr)}
           />
-        ) : pg.rows.length ? (
+        ) : rows.length ? (
           <div className="overflow-x-auto">
             <Table className="min-w-360">
               <TableHeader>
@@ -537,31 +457,31 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
                   <TableHead>{t.thShift}</TableHead>
                   <SortHead
                     label={t.thSleep}
-                    sortKey="sleep"
-                    sort={sort}
-                    onSort={(k) => setSort((cur) => nextSort(cur, k))}
+                    column="sleep"
+                    sort={state.sort}
+                    onSort={(column) => update(list.withSort(state, column))}
                   />
                   <TableHead>{t.thStatus}</TableHead>
                   <TableHead>{t.cmFtw}</TableHead>
                   <SortHead
                     label={t.lblDate}
-                    sortKey="date"
-                    sort={sort}
-                    onSort={(k) => setSort((cur) => nextSort(cur, k))}
+                    column="date"
+                    sort={state.sort}
+                    onSort={(column) => update(list.withSort(state, column))}
                   />
                   <SortHead
                     label={t.thSendTime}
-                    sortKey="sent"
-                    sort={sort}
-                    onSort={(k) => setSort((cur) => nextSort(cur, k))}
+                    column="sentAt"
+                    sort={state.sort}
+                    onSort={(column) => update(list.withSort(state, column))}
                   />
                   <TableHead>{t.thHist}</TableHead>
                 </tr>
               </TableHeader>
               <TableBody>
-                {pg.rows.map((r) => {
+                {rows.map((r) => {
                   const rowCat = catOf(r.sleepCategory);
-                  const strip = stripOf(r);
+                  const strip = r.strip as Strip[];
                   const bad = strip.filter((s) => s === "bad").length;
                   return (
                     <TableRow key={`${r.nik}-${r.date}`}>
@@ -648,7 +568,7 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
                           </span>
                         </div>
                         <Link
-                          href={`/fit-to-work/history?nik=${r.nik}`}
+                          href={`/fit-to-work?q=${encodeURIComponent(r.nik)}&date=last.30&shift=all`}
                           className="mt-1 inline-block text-xs"
                         >
                           {t.ftwSeeAll}
@@ -660,17 +580,27 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
               </TableBody>
             </Table>
           </div>
-        ) : shift && exceptShift.length ? (
-          /* The shift filter is what emptied the table, and it was chosen by
-             the clock rather than by the reader — so the screen says so and
-             offers the way out, instead of looking like missing data. */
+        ) : shiftOnly ? (
+          /* The shift the clock chose is what emptied the list, so the screen
+             says so and offers the way out, instead of looking like missing
+             data. */
           <StateBox
             icon={<Clock className="text-primary-bright" />}
-            title={shift === "1" ? t.ftwNoShift1T : t.ftwNoShift2T}
+            title={fmt(t.ftwNoShiftT, {
+              n:
+                shiftHalf?.type === "choice" && shiftHalf.values[0] !== "now"
+                  ? shiftHalf.values[0]
+                  : halfNow(),
+            })}
             body={t.ftwNoShiftB}
           >
-            <Button variant="secondary" onClick={() => setShift("")}>
-              {t.ftwShowAllShifts} ({exceptShift.length})
+            <Button
+              variant="secondary"
+              onClick={() =>
+                update(list.withFilter(state, "shift", { type: "all" }))
+              }
+            >
+              {t.ftwShowAllShifts} ({allHalves})
             </Button>
           </StateBox>
         ) : (
@@ -678,21 +608,36 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
             icon={<Search className="text-primary-bright" />}
             title={t.noResTitle}
             body={t.ftwEmptyB}
-          />
+          >
+            {narrowed ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => {
+                  lastQ.current = "";
+                  setQInput("");
+                  update(list.resetView(state));
+                }}
+              >
+                {t.empResetF}
+              </Button>
+            ) : null}
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.ftwSumLogs}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.ftwSumLogs}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(list.withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>

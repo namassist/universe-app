@@ -114,7 +114,8 @@ async function niksInWorkbook(path: string, cookie: string) {
   return ours(cells);
 }
 
-const ftwList = `/fit-to-work/?from=${DAY}&to=${DAY}`;
+const ftwQuery = `date=on.${DAY}&shift=all`;
+const ftwList = `/fit-to-work/?${ftwQuery}`;
 const attendanceList = `/attendance/?from=${DAY}&to=${DAY}`;
 
 beforeAll(async () => {
@@ -306,9 +307,9 @@ describe("a self-scoped caller", () => {
 
   test("the exports hold to the same rows", async () => {
     const me = await caller("self", ME);
-    expect(
-      await niksInWorkbook(`/fit-to-work/export?from=${DAY}&to=${DAY}`, me)
-    ).toEqual([ME]);
+    expect(await niksInWorkbook(`/fit-to-work/export?${ftwQuery}`, me)).toEqual(
+      [ME]
+    );
     expect(
       await niksInWorkbook(`/attendance/export?from=${DAY}&to=${DAY}`, me)
     ).toEqual([ME]);

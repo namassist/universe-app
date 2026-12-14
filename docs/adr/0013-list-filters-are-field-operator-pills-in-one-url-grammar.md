@@ -8,6 +8,15 @@ Every list screen filters the same way, so an admin moving between screens meets
 - **Operators by field type.** Text: contains, does not contain, equals. Choice: any of, none of (plus empty / not empty where the column is nullable). Set (several values per row, such as SIMPER codes): has any of, has all of, has none of, has none. Date: one day or a range from a calendar, plus relative presets (such as "already expired" or "expires within N days") stored relative, so a link opened tomorrow still means today's answer.
 - **Placement.** Actions that create or change data (add, import) live in the page title; actions over the rows on screen (export, bulk actions) sit at the right end of the search row. Export follows the active search and filters.
 
+## Amendment 2026-12-14: past presets, fields with a default, a maximum range
+
+Monitoring FTW (spec #166, ticket #167) needs filters the expiry lists never did. The grammar learns four things; every existing list parses exactly as before.
+
+- **Past date presets.** Value-less presets relative to today: `today`, `yesterday`, `last.7` and `last.30` (the last N days, today included). Like the expiry presets they are stored relative and never resolved to dates by the grammar; the API resolves them against the site's clock.
+- **A preset list per field.** A date field declares which presets it offers. A preset it does not declare is malformed and falls back to the field's default (or is dropped). A field that declares none keeps the expiry presets (`expired`, `within.7/30/60`, `empty`), so `simperExp` is unchanged.
+- **A field with a default.** A field may declare a default that applies when its parameter is absent, and the default may be relative (`today`, or `in.now` for a choice the API resolves). Such a field is always applied: the pill builder always shows it, never offers it in the menu, and its × resets it to the default instead of removing it. It also accepts the explicit value `all`, meaning "no narrowing", which is how a reader removes a default that would otherwise come back; `all` is malformed on a field without a default. A filter at its default is not written to the URL, `all` is.
+- **A maximum range.** A date field may declare a longest `between` in days (both ends counted). A longer range is malformed in the grammar and the date editor refuses it with a message, so a link or a hand-edited URL cannot ask for it. A field with a maximum range does not accept `all`: it would be unbounded.
+
 ## Considered Options
 
 - **Faceted buttons** (one checkbox popover per field, always visible): fewer clicks and every criterion in view, but a row holds five or six at most, and there is no negation. Rejected by the owner in favour of the builder, which grows with the table's columns.

@@ -278,8 +278,62 @@ filter and `toDevice` read one clock and one strict comparison. The clause is
 never null (a wall never seen is false), so `notin` keeps it. Choice and flag
 clauses go through `libs/filter-where.ts` like the other lists.
 
+## #169 Monitoring FTW: one query
+
+`GET /v1/fit-to-work` answers `{ rows, total, page, pageSize, lastSyncedAt,
+totalAllHalves? }`; the old `from`/`to` and the unbounded read are gone. It
+takes `q`, `date`, `shift`, `page` and `pageSize` (the filter spec is
+`FTW_FILTER_SPEC` in `packages/contracts`). `GET /v1/fit-to-work/export` takes
+the same without paging and writes every matching row in the list's order.
+`GET /v1/me/fit-to-work` is unchanged and still reads `ftwListRows`.
+
+- `readiness/ftw-clock.ts` is the pure clock seam: `resolveFtwRange`,
+  `resolveFtwHalves`, `currentHalf` and `isRangeInvalid` are functions of `now`
+  in the server's local time (the clock `localDate` uses), tested across
+  midnight and noon in `test/ftw-clock.test.ts`. `in.now` means the current
+  half; a reversed or over-62-day `between` is `422 invalid_range` (the
+  grammar alone would read it as the default).
+- `readiness/ftw-list.ts` builds the one statement: the readings source and
+  the unfiled source joined with `UNION ALL`, then a layer adding `half`,
+  `late` (the `ftw-deadline` of the half) and `cat`/`cat_rank` (the category
+  group, `FTW_FIT_PREFIX`/`FTW_TIDAK_PREFIX` from contracts). Scope is a where
+  clause on both sources. The strip reads the same union for the page's people
+  only. New filters (department, roster, status...) are one `and` in
+  `whereOf`.
+- Plan on the production copy (2026-12-14): one day 100 ms, 31 days (21k rows)
+  780 ms for the first page. No index was added; `ftw_readings` already has
+  `(nik, date)` and `date`.
+- `GET /v1/master/:kind/options` also opens with `fit-to-work` view for
+  `departemen`, `jabatan` and `mess`.
+- The CORS config exposes `content-disposition` so the browser reads the
+  export's file name.
+
+## #171 Monitoring FTW: column sort
+
+`GET /v1/fit-to-work` and its export take `sort=<column>.<asc|desc>`
+(`sleep`, `date`, `sentAt`; `FTW_SORT_SPEC`, parsed with `parseSort`, malformed
+is no sort). `orderOf` in `ftw-list.ts` replaces the colour order with the
+column; rows with no send time (or, under `sleep`, no reading) come last either
+way, and `lower(name), nik, date` break every tie. The page and the export share
+it, so the file follows the list.
+
 ## Related docs
 
 - `schema.md` — database entities and relationships
 - `rules.md` — mandatory conventions (read before writing a route)
 - `design.md` — why it is built this way
+
+## #170 Monitoring FTW: the remaining filters
+
+`GET /v1/fit-to-work` and its export also take `department`, `position`,
+`mess`, `employeeStatus`, `roster`, `ftw` and `late` (the rest of
+`FTW_FILTER_SPEC`), parsed by the shared `parseFilters` in `ftwFilterOf`.
+`ftw-list.ts` adds the register ids (`department_id`, `position_id`,
+`mess_id`, as text) to both sources and one `and` per field in `whereOf`
+(`pillsOf`/`choiceClause`): values outside the field's closed list or not a
+uuid are dropped, and a pill left with none is ignored. "None of" is
+`not coalesce(any, false)`, so a row the predicate cannot answer for (no
+register person) stays. `late` reads `sent_at is not null and not late` for
+"on time", so an unfiled FTW is neither. `mess` empty reads the shown column.
+Catalogue choices use the existing `fit-to-work` carve-out on
+`GET /v1/master/:kind/options` (`FTW_OPTION_KINDS`); no grant was widened.

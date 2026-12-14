@@ -486,7 +486,7 @@ fill the gap from the spare pool.
   is still in the pull window (today and yesterday); older days are not
   back-filled. Rows already stored before the rule stay as they are (owner).
 - **Monitoring FTW reads by colour** (owner, 2026-09-17): Tidak Boleh Bekerja
-  (red), Istirahat (yellow), Dapat Bekerja (green), then Belum lapor — and
+  (red), Istirahat (yellow), Dapat Bekerja (green), then Belum upload — and
   inside each, the newest upload first. The day no longer leads, and a late
   upload no longer lifts a green row above the others. Clicking a column still
   replaces this order entirely.
@@ -501,14 +501,14 @@ fill the gap from the spare pool.
   holds nothing for that day; it is read once for the whole range, and the
   export carries it too.
 - **Monitoring FTW lists who has not filed** (owner, 2026-09-17). savera sends
-  only what was uploaded, so the "Belum lapor" category could never hold
+  only what was uploaded, so the "Belum upload" category could never hold
   anyone. The list (and its export) now adds a row for every person rostered
   `D` or `N` on a day in the range who owes an FTW — the wall's own
   `ftwObliged` rule — and has no upload for that date at any hour; a late
   upload is an upload, flagged late, not a missing one. Such a row carries
   `rosterShift`, and is placed in Shift 1 or 2 by it, since it has no send
   time. These rows are what the fit-to-work wall counts as "Belum upload", so
-  the two screens agree (2026-09-17 day: 12 on both). The FTW history page
+  the two screens agree (2026-09-17 day: 12 on both). The operator's trail in the FTW list
   shows them too, as the days an operator did not file.
 - **Attendance** comes from Nakula's raw tap log (`tbl_absen_all`), reduced to
   first IN / first OUT per person per day with device IPs — deliberately not
@@ -700,7 +700,7 @@ the answer down.
 fetch used to require that row, so an upload was invisible for up to five
 minutes after it landed. On 2026-09-22 three operators uploaded at 05:17,
 05:18 and 05:20; savera wrote their insight rows at 05:21:00–05:21:04, after
-our last pass before the 05:22 deadline, and all three read "Belum lapor"
+our last pass before the 05:22 deadline, and all three read "Belum upload"
 until someone pressed Sync at 07:07 — although they were on time.
 
 - Everything the reading needs is on `summaries`: sleep, the three answers, the
@@ -843,7 +843,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   the site's clock rather than the reader's laptop.
 
   Both codes used to land in one denominator. On 2026-09-18 at 07:15 that read
-  "belum lapor FTW 408 dari 657" and "belum absen 657 dari 657", of which 324
+  "belum upload FTW 408 dari 657" and "belum absen 657 dari 657", of which 324
   were night operators hours away from starting work: a red number printed
   every morning that nobody could act on. Shift-scoped the same moment reads
   332 rostered, and the FTW shortfall drops to 84.
@@ -873,7 +873,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   DT4023" is the only line on the page they can act on. Everyone else gets the
   strip too, because everyone has a shift.
 - **The grid is eight cards in a fixed order** (owner, 2026-09-18): _Tidak
-  lolos FTW · Belum lapor FTW · Belum absen · Hadir_, then _ACTUAL shift ini ·
+  lolos FTW · Belum upload FTW · Belum absen · Hadir_, then _ACTUAL shift ini ·
   Unit terisi · Unit tidak terisi · Unit breakdown_. Two rows of four — the
   people, then the yard. A card the caller has no grant for leaves a gap
   rather than shifting the rest up: the reader is missing a card, not looking
@@ -917,7 +917,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   now from the same definition: `modules/readiness/ftw-obliged.ts` holds the rule once, as a
   `where` the dashboard drops into its aggregate and as the set the wall, the
   ingest list and the ticket already asked for. On 2026-09-18 the card read
-  "belum lapor 84" where 10 was the answer — of the other 74, seventy-two hold
+  "belum upload 84" where 10 was the answer — of the other 74, seventy-two hold
   no licence for a unit the master marks `ftw` and two sit in a position that
   is never allocated a unit at all. None of them had filed, which is not a
   failure; it is the rule working. It narrows the whole section rather than
@@ -3052,6 +3052,81 @@ the pairing-link and delete dialogs stay dialogs on the list.
   post-save navigation.
   ||||||| 31028b1
 
+## #169 Monitoring FTW: server paging and URL state
+
+Part of spec #166. Monitoring FTW (`/fit-to-work`) is paged by the server and
+keeps its view in the URL, as the other migrated lists do (ADR-0012,
+ADR-0013). This ticket carries the tracer bullet: the one query, search,
+Tanggal and Shift, the register's people columns, the strip, the empty state
+and the export. The other filters, the column sorts and the final history
+cleanup follow in their own tickets.
+
+- **Default view is "now".** The bare path is today in the upload half the site
+  is in now (Shift 1 before noon, Shift 2 from noon). Both are written
+  relative in the URL and resolved by the API against the site's local time,
+  so a link opened tomorrow afternoon still means "this afternoon" and a
+  laptop with a wrong clock cannot show the wrong day.
+- **Tanggal** is always present (default `today`), with the presets
+  `today`, `yesterday`, `last.7`, `last.30`, one day or a range of at most 62
+  days. Its x returns it to Hari ini; `all` is refused. A reversed or longer
+  range is `422 invalid_range` on the API, and the date editor refuses it with
+  "Maksimal 62 hari" first.
+- **Shift** defaults to the current upload half, shown as "Shift N · sekarang";
+  choosing both halves writes `shift=all`, the explicit every half. The half
+  comes from the send time, or from the roster's shift for an unfiled FTW.
+- **One query.** The page, its total, the export and the empty state's count
+  read the same SQL: the range's readings joined with `UNION ALL` to the
+  unfiled FTWs (rostered `D` or `N`, obliged by the wall's rule, no reading
+  that date; a late reading is not unfiled). The late flag, the half and the
+  category group are SQL expressions; search, order, `LIMIT`/`OFFSET` and the
+  count run in the database. A department- or self-scoped account is limited
+  on the page, the total, the strip and the export.
+- **Order.** Tidak Boleh Bekerja, Istirahat, Dapat Bekerja, then unfiled
+  FTWs; inside each the newest upload first, then name. Lateness is a flag on
+  the send time, not a promotion.
+- **Search** matches the name shown and the NIK. Name, company, department,
+  position and mess come from the register when it holds the NIK, else the
+  reading's own text, so a column and a filter will always agree.
+- **The strip** (7 days, up to the row's own date) marks Dapat Bekerja `ok`,
+  any other reading or an unfiled day `bad`, and a day with neither `na`. It
+  is read for the page's people only.
+- **Empty states.** When the half chosen by the clock is the only reason the
+  list is empty, the response carries `totalAllHalves` and the screen offers
+  "Tampilkan semua shift (n)", which writes `shift=all`. Any other empty list
+  is the ordinary "no results".
+- **Paging.** 5, 10 or 25 rows (default 10), the footer says which of how
+  many. No automatic refresh: the list does not reshuffle while it is read;
+  Sync and the refetch on returning to the tab stay.
+- **Export** sits at the right end of the search row and writes every matching
+  row in the list's order, people columns from the register; its file name
+  says its dates (`ftw-<from>[-sd-<to>].xlsx`).
+- **History.** `/fit-to-work/history` redirects into the list: `?nik=X` to
+  `/fit-to-work?q=X&date=last.30&shift=all`, the bare path to the same without
+  `q`. Lihat semua opens that view.
+- **One category grouping**, in `packages/contracts` (`ftwCategoryOf`): the
+  query, the export and the badge read it.
+- **Options.** `GET /v1/master/:kind/options` for `departemen`, `jabatan` and
+  `mess` also opens with `fit-to-work` view, for the filters that follow.
+
+## #171 Monitoring FTW: column sort
+
+Part of spec #166. Tidur, Tanggal and Jam kirim sort the whole result on the
+server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
+`sort=<column>.<asc|desc>` with the columns `sleep`, `date` and `sentAt`.
+
+- **First click:** Tidur shortest first (`sleep.asc`); Tanggal and Jam kirim
+  latest first (`date.desc`, `sentAt.desc`). A second click reverses, a third
+  returns to the colour order, which is never written to the URL. A click on
+  another column starts that column at its own first direction.
+- **Gaps and ties.** Rows with no send time sit at the end whichever way
+  Jam kirim points; unfiled FTWs, which have no sleep reading, sit at the end
+  of a Tidur sort the same way. Name (then NIK and date) breaks every tie.
+- **Paging.** A sort change returns to page 1; the sort applies to the whole
+  result, so the shortest sleeper on page 4 is found.
+- **Export** follows the sort, in the list's order.
+- **Malformed.** An unknown column or direction falls back to the colour order.
+- The headers show the active direction with `aria-sort` and an arrow.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV
@@ -4634,3 +4709,42 @@ import, and on cancel, the page returns there with a history replace, through
 the shared safe-return function bound to that catalogue's own list path: only
 that path with at most a query string is accepted; another path, an absolute
 URL or a missing `returnTo` fall back to the bare list.
+
+## #170 Monitoring FTW: the remaining filters
+
+Part of spec #166. The filter pills of Monitoring FTW beside Shift and Tanggal,
+each "any of" or "none of", applied by the server and followed by the export
+(the file holds exactly the filtered rows). Filters on different fields combine
+with AND, each field is used once, and a malformed or unknown value is ignored.
+
+- **Departemen** and **Jabatan** choose from the catalogues and match the
+  register's ids. A reading of someone the register never knew is held by no
+  department or position, so "none of" keeps it.
+- **Mess** chooses from the catalogue, plus "kosong" and "tidak kosong". Empty
+  follows what the column shows: a reading of someone outside the register
+  that carries savera's mess text is not empty.
+- **Status karyawan**: Aktif, Standby, Standby induksi, Nonaktif. Standby
+  excludes those held for induction, as the badge does.
+- **Roster**: D, N, "Kode lain" (any other code) and "kosong" (no roster day).
+- **Status**: Tidak Boleh Bekerja, Istirahat, Dapat Bekerja, Belum upload,
+  the same groups as the badge's colour.
+- **Jam kirim**: Telat and Tepat waktu, separate from Status, so "red and
+  late" can be asked. An unfiled FTW has no send time and is neither, so
+  "none of Telat" keeps it.
+- **Choices need only `fit-to-work` view.** The Departemen, Jabatan and Mess
+  selection lists open with that grant; no catalogue grant is widened (the
+  other catalogues still answer 403). Status karyawan, Roster, Status and Jam
+  kirim are closed lists and need no read.
+- The empty state's "Tampilkan semua shift (n)" counts with the other filters
+  kept, and the "no results" message offers to reset when any filter is
+  applied.
+
+## #172 The history page folds into the list
+
+Part of spec #166. `/fit-to-work/history` keeps only a redirect
+(`lib/ftw-history-redirect.ts`, a pure function with tests): `?nik=X` goes to
+`/fit-to-work?q=X&date=last.30&shift=all`; a bare path, or an empty `nik`, goes
+to the same without `q`. A row's Lihat semua opens that URL for its operator
+without carrying the other filters. The history component, its breadcrumb and
+its strings are gone, and nothing links to the old page except bookmarks,
+which the redirect covers.

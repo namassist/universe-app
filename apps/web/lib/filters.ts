@@ -1,5 +1,7 @@
 import {
   DATE_PRESETS,
+  filterValueText,
+  inclusiveDays,
   OPERATORS_BY_TYPE,
   type Filter,
   type Filters,
@@ -38,6 +40,75 @@ export type FilterOperatorDef = {
 
 export type FilterOption = { value: string; label: string };
 
+/** What an editor hands back: an operator and its value. */
+export type FilterDraft = { operator: string; value: string };
+
+/** A date field's calendar presets: exactly those the field declares. */
+export const datePresetOptions = (
+  declared: readonly string[],
+  label: (preset: string) => string
+): { value: string; label: string }[] =>
+  declared.map((value) => ({ value, label: label(value) }));
+
+/** `operatorsFor`'s filter for a date field: a day, a range and its declared presets. */
+export const dateOperatorsAllow =
+  (declared: readonly string[]) =>
+  (operator: string): boolean =>
+    operator === "on" || operator === "between" || declared.includes(operator);
+
+/** Why the editor refuses a date draft, or null when it may apply. */
+export function dateRangeError(
+  field: FilterFieldDef,
+  draft: FilterDraft
+): string | null {
+  const max = field.date?.maxRangeDays;
+  if (!max || draft.operator !== "between") return null;
+  const [from, to] = draft.value.split(",");
+  if (!from || !to || inclusiveDays(from, to) <= max) return null;
+  return field.date?.rangeTooLong?.(max) ?? `${max}`;
+}
+
+/** An applied filter with the field it belongs to. */
+export type AppliedFilter = {
+  field: FilterFieldDef;
+  filter: Filter;
+  /** Sits at the field's default: not something the reader narrowed. */
+  isDefault: boolean;
+};
+
+/** Whether `filter` is exactly what `field` is when its parameter is absent. */
+export function isDefaultFilter(
+  field: FilterFieldDef,
+  filter: Filter
+): boolean {
+  if (!field.default || filter.type === "all") return false;
+  const { operator, value } = field.default;
+  if (filter.operator !== operator) return false;
+  return (
+    (filter.type === "choice" || filter.type === "set"
+      ? filter.values.join(",")
+      : filter.value) === value
+  );
+}
+
+/**
+ * The pills to draw, in field order: every applied filter, and every field
+ * with a default even when the reader chose `all` (it is then `{ type: "all" }`).
+ */
+export function appliedFilters(
+  fields: readonly FilterFieldDef[],
+  filters: Filters
+): AppliedFilter[] {
+  return fields.flatMap((field) => {
+    const filter = filters[field.key] ?? (field.default ? ALL : undefined);
+    return filter
+      ? [{ field, filter, isDefault: isDefaultFilter(field, filter) }]
+      : [];
+  });
+}
+
+const ALL: Filter = { type: "all" };
+
 export type FilterFieldDef = {
   /** The query parameter, the same in the URL and the API. */
   key: string;
@@ -57,7 +128,19 @@ export type FilterFieldDef = {
     min?: string;
     max?: string;
     today?: string;
+    /** The longest range the editor accepts, in days, both ends counted. */
+    maxRangeDays?: number;
+    /** Why a longer range is refused ("Maksimal 62 hari"). */
+    rangeTooLong?: (days: number) => string;
   };
+  /**
+   * What the field is when its parameter is absent. A field with a default is
+   * always shown as a pill, never offered by the menu, and its × resets it to
+   * this instead of removing it.
+   */
+  default?: FilterDraft;
+  /** How the pill reads when the reader chose `all` ("Semua"). */
+  allLabel?: string;
   /** Short month names, January first, for a date pill. */
   months?: readonly string[];
 };
@@ -96,6 +179,7 @@ export function menuSections(
   const offered = fields.filter(
     (f) =>
       !f.hidden &&
+      !f.default &&
       !(f.key in applied) &&
       (!needle || f.label.toLowerCase().includes(needle))
   );
@@ -135,6 +219,7 @@ export function dateValueText(
 }
 
 function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
+  if (filter.type === "all") return [field.allLabel ?? "all"];
   if (filter.type === "text") return [filter.value];
   if (filter.type === "date")
     return [dateValueText(filter, field.months ?? [])];
@@ -145,6 +230,10 @@ function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
 
 const isPreset = (operator: string) =>
   (DATE_PRESETS as readonly string[]).includes(operator);
+
+/** A filter's operator, which `all` does not have. */
+const operatorOf = (filter: Filter): string =>
+  filter.type === "all" ? "" : filter.operator;
 
 /** Operators that read as the opposite of the plain one; a pill marks them. */
 const NEGATIVE = ["notin", "notcontains", "none"] as const;
@@ -171,10 +260,17 @@ export function pillParts(
   filter: Filter,
   max = 2
 ): PillParts {
-  const operator =
-    field.operators.find((o) => o.value === filter.operator)?.label ??
-    filter.operator;
-  const negative = (NEGATIVE as readonly string[]).includes(filter.operator);
+  const op = operatorOf(filter);
+  const operator = field.operators.find((o) => o.value === op)?.label ?? op;
+  const negative = (NEGATIVE as readonly string[]).includes(op);
+  if (filter.type === "all")
+    return {
+      field: field.label,
+      operator: "",
+      values: valuesOf(field, filter),
+      more: 0,
+      negative,
+    };
   if (filter.type === "date" && isPreset(filter.operator))
     return {
       field: field.label,
@@ -203,10 +299,41 @@ export function pillText(
   filter: Filter,
   max = 3
 ): string {
+  if (filter.type === "all")
+    return `${field.label}: ${valuesOf(field, filter)[0]}`;
   const operator =
     field.operators.find((o) => o.value === filter.operator)?.label ??
     filter.operator;
   if (filter.type === "date" && isPreset(filter.operator))
     return `${field.label}: ${operator}`;
   return `${field.label} ${operator} ${joinValues(valuesOf(field, filter), max)}`.trimEnd();
+}
+
+/** One pill, ready for the filter bar. */
+export type PillItem = FilterDraft & {
+  key: string;
+  /** The whole sentence (tooltip, screen readers); the pill itself shows two values. */
+  text: string;
+  parts: PillParts;
+  /** A field with a default: its × resets it instead of removing it. */
+  resettable: boolean;
+};
+
+/**
+ * Every pill a screen draws, in field order. This is the one place a filter
+ * becomes a pill, so a field with a default is shown always, reads `all` when
+ * the reader chose it, and is marked resettable.
+ */
+export function pillItems(
+  fields: readonly FilterFieldDef[],
+  filters: Filters
+): PillItem[] {
+  return appliedFilters(fields, filters).map(({ field, filter }) => ({
+    key: field.key,
+    operator: operatorOf(filter) || "all",
+    value: filterValueText(filter),
+    text: pillText(field, filter, Infinity),
+    parts: pillParts(field, filter),
+    resettable: field.default !== undefined,
+  }));
 }

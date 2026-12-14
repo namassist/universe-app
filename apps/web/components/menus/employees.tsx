@@ -22,7 +22,6 @@ import {
 import {
   draftRaw,
   EXPIRING_SIMPER_DAYS,
-  filterValueText,
   PAGE_SIZES,
   parseFilter,
   type EmployeeStatus,
@@ -54,7 +53,7 @@ import {
   withSearch,
   type RegisterState,
 } from "@/lib/employees-url-state";
-import { menuSections, pillParts, pillText } from "@/lib/filters";
+import { menuSections, pillItems } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
 import {
@@ -80,7 +79,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
@@ -390,21 +389,7 @@ export function EmployeesMenu({ mode }: { mode: AccessMode }) {
     ...next,
     filters: reconcilePositions(next.filters, positions),
   });
-  const filterItems = filterFields.flatMap((field): FilterItem[] => {
-    const f = state.filters[field.key];
-    return f
-      ? [
-          {
-            key: field.key,
-            operator: f.operator,
-            value: filterValueText(f),
-            // The whole sentence, every value: the pill itself shows two.
-            text: pillText(field, f, Infinity),
-            parts: pillParts(field, f),
-          },
-        ]
-      : [];
-  });
+  const filterItems = pillItems(filterFields, state.filters);
   const filterLabels = {
     add: t.fltAdd,
     searchFields: t.fltSearchField,

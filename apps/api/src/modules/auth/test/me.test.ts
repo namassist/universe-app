@@ -593,7 +593,7 @@ describe("my FTW and attendance history", () => {
     /* The register side: all three rostered D on the 3rd, which nobody filed
        or tapped for, and all three owing an FTW (an allocated position and a
        licence for a unit that asks for one). Each must see only their own
-       "Belum lapor" and "tanpa tap" row. */
+       "Belum upload" and "tanpa tap" row. */
     await db
       .update(schema.units)
       .set({ simperCodeId: made.simperCodes[0]!, ftw: true })

@@ -12,7 +12,6 @@ import { Download, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 
 import {
   draftRaw,
-  filterValueText,
   PAGE_SIZES,
   parseFilter,
   type PageSize,
@@ -20,7 +19,7 @@ import {
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage, fetchBlob } from "@/lib/api";
-import { menuSections, pillParts, pillText } from "@/lib/filters";
+import { menuSections, pillItems } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
@@ -55,7 +54,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
@@ -199,20 +198,7 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
     simperCodes.data,
     departments.data,
   ]);
-  const filterItems = filterFields.flatMap((field): FilterItem[] => {
-    const f = state.filters[field.key];
-    return f
-      ? [
-          {
-            key: field.key,
-            operator: f.operator,
-            value: filterValueText(f),
-            text: pillText(field, f, Infinity),
-            parts: pillParts(field, f),
-          },
-        ]
-      : [];
-  });
+  const filterItems = pillItems(filterFields, state.filters);
   const filterLabels = {
     add: t.fltAdd,
     searchFields: t.fltSearchField,

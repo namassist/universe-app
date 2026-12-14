@@ -23,7 +23,6 @@ import {
   BUILT_IN_FLEET_DEVICE_IDS,
   DISPLAY_ROUTE_OF_KIND,
   draftRaw,
-  filterValueText,
   isMonitorLayout,
   PAGE_SIZES,
   parseFilter,
@@ -32,7 +31,7 @@ import {
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
-import { menuSections, pillParts, pillText } from "@/lib/filters";
+import { menuSections, pillItems } from "@/lib/filters";
 import { fmt, useI18n } from "@/lib/i18n";
 import { openDisplay } from "@/lib/open-display";
 import {
@@ -60,7 +59,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FilterBar, type FilterItem } from "@/components/ui/filter-bar";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
@@ -291,20 +290,7 @@ export function DisplayAdminMenu({
     () => wallFilterFields(t, kind),
     [t, kind]
   );
-  const filterItems = filterFields.flatMap((field): FilterItem[] => {
-    const f = state.filters[field.key];
-    return f
-      ? [
-          {
-            key: field.key,
-            operator: f.operator,
-            value: filterValueText(f),
-            text: pillText(field, f, Infinity),
-            parts: pillParts(field, f),
-          },
-        ]
-      : [];
-  });
+  const filterItems = pillItems(filterFields, state.filters);
   const filterLabels = {
     add: t.fltAdd,
     searchFields: t.fltSearchField,

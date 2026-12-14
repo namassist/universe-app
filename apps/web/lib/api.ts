@@ -20,6 +20,13 @@ export const API_URL =
  * JSON surface; anything binary goes through fetch.
  */
 export async function fetchBlob(path: string): Promise<Blob> {
+  return (await fetchFile(path)).blob;
+}
+
+/** A binary download with the file name the API gave it (`content-disposition`). */
+export async function fetchFile(
+  path: string
+): Promise<{ blob: Blob; filename: string | null }> {
   const response = await fetch(`${API_URL}${path}`, {
     credentials: "include",
   });
@@ -33,7 +40,10 @@ export async function fetchBlob(path: string): Promise<Blob> {
     }
     throw new Error(message);
   }
-  return response.blob();
+  const named = /filename="([^"]+)"/.exec(
+    response.headers.get("content-disposition") ?? ""
+  );
+  return { blob: await response.blob(), filename: named?.[1] ?? null };
 }
 
 /**

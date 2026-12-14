@@ -103,7 +103,7 @@ describe("authorization", () => {
 });
 
 describe("the FTW list", () => {
-  test("returns the range's snapshots newest-first with the sync stamp", async () => {
+  test("returns the range's snapshots in the default order with the sync stamp", async () => {
     const viewer = await makeUser("fit-to-work", "view");
     await db.insert(schema.ftwReadings).values([
       {
@@ -133,7 +133,7 @@ describe("the FTW list", () => {
 
     const res = await send(
       "GET",
-      `/fit-to-work/?from=${D1}&to=${D2}`,
+      `/fit-to-work/?date=between.${D1},${D2}&shift=all&pageSize=100`,
       viewer.cookie
     );
     expect(res.status).toBe(200);
@@ -142,7 +142,7 @@ describe("the FTW list", () => {
       lastSyncedAt: string | null;
     };
     const mine = body.rows.filter((r) => r.nik.startsWith("9000000"));
-    expect(mine.map((r) => r.nik)).toEqual(["90000002", "90000001"]); // newest date first
+    expect(mine.map((r) => r.nik)).toEqual(["90000002", "90000001"]); // the default order: Tidak Boleh Bekerja before Dapat Bekerja
     expect(mine[1]!.sleepCategory).toBe("Dapat Bekerja");
     expect(body.lastSyncedAt).not.toBeNull();
   });
@@ -150,14 +150,19 @@ describe("the FTW list", () => {
   test("a backwards or oversized range is refused, not truncated", async () => {
     const viewer = await makeUser("fit-to-work", "view");
     expect(
-      (await send("GET", `/fit-to-work/?from=${D2}&to=${D1}`, viewer.cookie))
-        .status
+      (
+        await send(
+          "GET",
+          `/fit-to-work/?date=between.${D2},${D1}`,
+          viewer.cookie
+        )
+      ).status
     ).toBe(422);
     expect(
       (
         await send(
           "GET",
-          `/fit-to-work/?from=1998-01-01&to=1998-06-01`,
+          `/fit-to-work/?date=between.1998-01-01,1998-06-01`,
           viewer.cookie
         )
       ).status
@@ -166,7 +171,7 @@ describe("the FTW list", () => {
 });
 
 /*
- * "Belum lapor" (owner, 2026-09-17): savera reports only what was sent, so the
+ * "Belum upload" (owner, 2026-09-17): savera reports only what was sent, so the
  * list builds the unsent from the roster, with the fit-to-work wall's rules.
  */
 describe("the FTW list names who owed an upload and sent none", () => {
@@ -279,7 +284,7 @@ describe("the FTW list names who owed an upload and sent none", () => {
       { documentId: doc!.id, employeeId: offDuty, date: D3, code: "OFF" },
       { documentId: doc!.id, employeeId: standby, date: D3, code: "D" },
     ]);
-    /* Sent late, and still an upload: lateness is not "belum lapor". */
+    /* Sent late, and still an upload: lateness is not "belum upload". */
     await db.insert(schema.ftwReadings).values({
       nik: "90000033",
       date: D3,
@@ -329,7 +334,7 @@ describe("the FTW list names who owed an upload and sent none", () => {
 
     const res = await send(
       "GET",
-      `/fit-to-work/?from=${D3}&to=${D3}`,
+      `/fit-to-work/?date=on.${D3}&shift=all&pageSize=100`,
       viewer.cookie
     );
     expect(res.status).toBe(200);
@@ -408,7 +413,7 @@ describe("the FTW list names who owed an upload and sent none", () => {
 
     const res = await send(
       "GET",
-      `/fit-to-work/?from=${D3}&to=${D3}`,
+      `/fit-to-work/?date=on.${D3}&shift=all&pageSize=100`,
       viewer.cookie
     );
     expect(res.status).toBe(200);

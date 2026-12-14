@@ -145,7 +145,6 @@ export function Topbar() {
   else if (slug === "roster-data" && sub === "upload") cur = t.navR1;
   else if (slug === "roster-data" && sub === "detail") cur = t.rdDetailTitle;
   else if (slug === "roster-correction" && sub === "new") cur = t.shRcNew;
-  else if (slug === "fit-to-work" && sub === "history") cur = t.ftwHistPage;
   else if (slug === "fleet-allocation" && sub === "detail") cur = t.cmActual;
   else if (slug === "users" && sub === "import") cur = t.umImpTitle;
   else if (slug === "profile") cur = t.profile;
