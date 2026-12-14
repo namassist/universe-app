@@ -3052,6 +3052,62 @@ the pairing-link and delete dialogs stay dialogs on the list.
   post-save navigation.
   ||||||| 31028b1
 
+## #169 Monitoring FTW: server paging and URL state
+
+Part of spec #166. Monitoring FTW (`/fit-to-work`) is paged by the server and
+keeps its view in the URL, as the other migrated lists do (ADR-0012,
+ADR-0013). This ticket carries the tracer bullet: the one query, search,
+Tanggal and Shift, the register's people columns, the strip, the empty state
+and the export. The other filters, the column sorts and the final history
+cleanup follow in their own tickets.
+
+- **Default view is "now".** The bare path is today in the upload half the site
+  is in now (Shift 1 before noon, Shift 2 from noon). Both are written
+  relative in the URL and resolved by the API against the site's local time,
+  so a link opened tomorrow afternoon still means "this afternoon" and a
+  laptop with a wrong clock cannot show the wrong day.
+- **Tanggal** is always present (default `today`), with the presets
+  `today`, `yesterday`, `last.7`, `last.30`, one day or a range of at most 62
+  days. Its x returns it to Hari ini; `all` is refused. A reversed or longer
+  range is `422 invalid_range` on the API, and the date editor refuses it with
+  "Maksimal 62 hari" first.
+- **Shift** defaults to the current upload half, shown as "Shift N · sekarang";
+  choosing both halves writes `shift=all`, the explicit every half. The half
+  comes from the send time, or from the roster's shift for an unfiled FTW.
+- **One query.** The page, its total, the export and the empty state's count
+  read the same SQL: the range's readings joined with `UNION ALL` to the
+  unfiled FTWs (rostered `D` or `N`, obliged by the wall's rule, no reading
+  that date; a late reading is not unfiled). The late flag, the half and the
+  category group are SQL expressions; search, order, `LIMIT`/`OFFSET` and the
+  count run in the database. A department- or self-scoped account is limited
+  on the page, the total, the strip and the export.
+- **Order.** Tidak Boleh Bekerja, Istirahat, Dapat Bekerja, then unfiled
+  FTWs; inside each the newest upload first, then name. Lateness is a flag on
+  the send time, not a promotion.
+- **Search** matches the name shown and the NIK. Name, company, department,
+  position and mess come from the register when it holds the NIK, else the
+  reading's own text, so a column and a filter will always agree.
+- **The strip** (7 days, up to the row's own date) marks Dapat Bekerja `ok`,
+  any other reading or an unfiled day `bad`, and a day with neither `na`. It
+  is read for the page's people only.
+- **Empty states.** When the half chosen by the clock is the only reason the
+  list is empty, the response carries `totalAllHalves` and the screen offers
+  "Tampilkan semua shift (n)", which writes `shift=all`. Any other empty list
+  is the ordinary "no results".
+- **Paging.** 5, 10 or 25 rows (default 10), the footer says which of how
+  many. No automatic refresh: the list does not reshuffle while it is read;
+  Sync and the refetch on returning to the tab stay.
+- **Export** sits at the right end of the search row and writes every matching
+  row in the list's order, people columns from the register; its file name
+  says its dates (`ftw-<from>[-sd-<to>].xlsx`).
+- **History.** `/fit-to-work/history` redirects into the list: `?nik=X` to
+  `/fit-to-work?q=X&date=last.30&shift=all`, the bare path to the same without
+  `q`. Lihat semua opens that view.
+- **One category grouping**, in `packages/contracts` (`ftwCategoryOf`): the
+  query, the export and the badge read it.
+- **Options.** `GET /v1/master/:kind/options` for `departemen`, `jabatan` and
+  `mess` also opens with `fit-to-work` view, for the filters that follow.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV

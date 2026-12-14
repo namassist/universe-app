@@ -2147,6 +2147,26 @@ export const FtwListSchema = t.Object({
 });
 
 /**
+ * A row of Monitoring FTW: the reading plus the upload half it belongs to and
+ * its 7-day strip (the six days before its date and the date itself).
+ */
+export const FtwListRowSchema = t.Object({
+  ...FtwReadingSchema.properties,
+  /** "1" before noon, "2" from noon: the send time's, or the roster's shift for an unfiled FTW. */
+  half: t.Nullable(t.Union([t.Literal("1"), t.Literal("2")])),
+  strip: t.Array(t.Union([t.Literal("ok"), t.Literal("bad"), t.Literal("na")])),
+});
+
+/** A page of Monitoring FTW (ADR-0012), with the empty state's count. */
+export const FtwPageSchema = t.Object({
+  rows: t.Array(FtwListRowSchema),
+  ...pageFields(),
+  lastSyncedAt: t.Nullable(t.String()),
+  /** Only when `rows` is empty and Shift narrows the result: the total of the same request across both halves. */
+  totalAllHalves: t.Optional(t.Integer()),
+});
+
+/**
  * One shift the morning is accountable for: a tap, a rostered shift, or both.
  *
  * A row with `firstInAt` null is someone rostered `D`/`N` who never tapped. A

@@ -1859,6 +1859,15 @@ export const id = {
   ntxDaysAgo: "{n} hari lalu",
   /* --- fit to work: shared vocabulary --- */
   ftwShiftN: "Shift {n}",
+  fltPrToday: "Hari ini",
+  fltPrYesterday: "Kemarin",
+  fltPrLast7: "7 hari terakhir",
+  fltPrLast30: "30 hari terakhir",
+  fltRangeTooLong: "Maksimal {n} hari",
+  fltResetOne: "Setel ulang filter {field}",
+  ftwShiftAll: "Semua shift",
+  ftwShiftNow: "Shift {n} · sekarang",
+  ftwNoShiftT: "Belum ada upload Shift {n}",
   /* --- unit status --- */
   usFilter: "Filter status",
   /* --- display walls: shared shell --- */

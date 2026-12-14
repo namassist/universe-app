@@ -14102,24 +14102,71 @@
     },
     "/v1/fit-to-work/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. Both are resolved against the site's clock. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
         "operationId": "getV1Fit-to-work",
         "parameters": [
           {
             "in": "query",
-            "name": "from",
-            "required": true,
+            "name": "q",
+            "required": false,
             "schema": {
-              "format": "date",
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "to",
-            "required": true,
+            "name": "date",
+            "required": false,
             "schema": {
-              "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "shift",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
@@ -14139,6 +14186,30 @@
                         }
                       ],
                       "nullable": true
+                    },
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     },
                     "rows": {
                       "items": {
@@ -14189,6 +14260,26 @@
                             "anyOf": [
                               {
                                 "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "half": {
+                            "anyOf": [
+                              {
+                                "anyOf": [
+                                  {
+                                    "const": "1",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "2",
+                                    "type": "string"
+                                  }
+                                ]
                               },
                               {
                                 "type": "null"
@@ -14337,6 +14428,17 @@
                                 "type": "integer"
                               }
                             ]
+                          },
+                          "strip": {
+                            "items": {
+                              "enum": [
+                                "ok",
+                                "bad",
+                                "na"
+                              ],
+                              "type": "string"
+                            },
+                            "type": "array"
                           }
                         },
                         "required": [
@@ -14356,15 +14458,44 @@
                           "rosterShift",
                           "rosterCode",
                           "employeeStatus",
-                          "inductionHold"
+                          "inductionHold",
+                          "half",
+                          "strip"
                         ],
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "totalAllHalves": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "rows",
+                    "total",
+                    "page",
+                    "pageSize",
                     "lastSyncedAt"
                   ],
                   "type": "object"
@@ -14440,7 +14571,7 @@
             "description": "Response for status 422"
           }
         },
-        "summary": "FTW verdict snapshots for a date range",
+        "summary": "A page of FTW readings and unfiled FTWs",
         "tags": [
           "fit-to-work"
         ]
@@ -14782,23 +14913,7 @@
         "parameters": [
           {
             "in": "query",
-            "name": "from",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "company",
+            "name": "q",
             "required": false,
             "schema": {
               "type": "string"
@@ -14806,7 +14921,7 @@
           },
           {
             "in": "query",
-            "name": "department",
+            "name": "date",
             "required": false,
             "schema": {
               "type": "string"
@@ -14815,22 +14930,6 @@
           {
             "in": "query",
             "name": "shift",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "category",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "q",
             "required": false,
             "schema": {
               "type": "string"
@@ -14847,7 +14946,7 @@
                 }
               }
             },
-            "description": "An .xlsx of exactly the rows the screen is showing"
+            "description": "An .xlsx of every row the list matches, in its order"
           },
           "401": {
             "description": "No session"
@@ -14859,7 +14958,7 @@
             "description": "Range too wide or inverted"
           }
         },
-        "summary": "Export the filtered FTW readings as a spreadsheet",
+        "summary": "Export the matching FTW readings as a spreadsheet",
         "tags": [
           "fit-to-work"
         ]

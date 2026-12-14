@@ -356,6 +356,32 @@ The shared grammar (`packages/contracts/src/filters.ts`) and the shared pill bui
 - A `FilterSpec` field may declare `presets` (a date field's value-less presets; none means the expiry presets), `default` (a parameter value such as `today` or `in.now`, applied when the parameter is absent) and `maxRangeDays`. `parseFilters` returns a field's default when its parameter is absent or malformed, and `{ type: "all" }` for `all` (valid only with a default, never on a field with a maximum range); `serializeFilters` leaves a default out.
 - `pillItems(fields, filters)` is the one place a filter becomes a pill (all seven migrated screens use it). A `FilterFieldDef` with a `default` is always listed, never offered by the menu, and its pill is `resettable`: the screen's remove handler deletes the parameter, which returns the default. `dateRangeError` makes the date editor refuse a range over `date.maxRangeDays` with the field's message, and `datePresetOptions` / `dateOperatorsAllow` limit the calendar and the operator list to the declared presets.
 
+## #169 Monitoring FTW: server paging and URL state
+
+`/fit-to-work` is an async server component: it parses the URL through
+`ftwListState` (`lib/ftw-url-state.ts`, the shared `createListState` over
+`FTW_FILTER_SPEC`) and prefetches the first page with `prefetchFtw`
+(`lib/ftw-prefetch.ts`) through the shared `prefetchList`. The screen reads the
+same parser and `ftwQuery`, so the two build one query key
+(`ftwQueryOptions` in `lib/queries/readiness.ts`).
+
+- Tanggal and Shift are fields with a default, so a bare URL parses to
+  `date=today` and `shift=in.now`; they stay relative in the query and the API
+  resolves them against the site's clock. `shift=all` is written when both
+  halves are chosen (`shiftRaw`). `lib/ftw-filters.ts` declares the two
+  `FilterFieldDef`s, wires the date editor's `rangeTooLong` message and builds
+  a second set with a `now` option so the Shift pill reads "Shift N · sekarang"
+  while the editor never offers it.
+- State is written with `history.replaceState` (no server round trip); the
+  previous page stays on screen while the next loads; the next page is
+  prefetched. No refetch interval.
+- Export is `GET /v1/fit-to-work/export` with `list.toExportQuery(state)`; the
+  file name comes from the response (`fetchFile`), and the API exposes
+  `content-disposition` over CORS for it.
+- `/fit-to-work/history` is a redirect (`lib/ftw-history-redirect.ts`); the
+  history component and its breadcrumb are gone.
+- The category grouping is `ftwCategoryOf` from `@universe/contracts`.
+
 ## Related docs
 
 - `schema.md` — the data shapes web consumes and where they come from

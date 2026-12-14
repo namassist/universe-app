@@ -15,6 +15,7 @@ export * from "./device-filters";
 export * from "./employee-filters";
 export * from "./filters";
 export * from "./fleet";
+export * from "./ftw-filters";
 export * from "./fleet-import";
 export * from "./integration";
 export * from "./integration-filters";

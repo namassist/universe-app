@@ -113,6 +113,8 @@ export const app = new Elysia()
     cors({
       origin: env.CORS_ORIGINS,
       credentials: true,
+      // The export's file name (it says its dates) is read by the browser.
+      exposeHeaders: ["content-disposition"],
     })
   )
   .use(

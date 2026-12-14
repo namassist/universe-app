@@ -1862,6 +1862,15 @@ export const en: Dict = {
   ntxDaysAgo: "{n} days ago",
   /* --- fit to work: shared vocabulary --- */
   ftwShiftN: "Shift {n}",
+  fltPrToday: "Today",
+  fltPrYesterday: "Yesterday",
+  fltPrLast7: "Last 7 days",
+  fltPrLast30: "Last 30 days",
+  fltRangeTooLong: "At most {n} days",
+  fltResetOne: "Reset filter {field}",
+  ftwShiftAll: "Every shift",
+  ftwShiftNow: "Shift {n} · now",
+  ftwNoShiftT: "No Shift {n} uploads yet",
   /* --- unit status --- */
   usFilter: "Filter status",
   /* --- display walls: shared shell --- */

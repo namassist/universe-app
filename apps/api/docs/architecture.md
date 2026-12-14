@@ -278,6 +278,36 @@ filter and `toDevice` read one clock and one strict comparison. The clause is
 never null (a wall never seen is false), so `notin` keeps it. Choice and flag
 clauses go through `libs/filter-where.ts` like the other lists.
 
+## #169 Monitoring FTW: one query
+
+`GET /v1/fit-to-work` answers `{ rows, total, page, pageSize, lastSyncedAt,
+totalAllHalves? }`; the old `from`/`to` and the unbounded read are gone. It
+takes `q`, `date`, `shift`, `page` and `pageSize` (the filter spec is
+`FTW_FILTER_SPEC` in `packages/contracts`). `GET /v1/fit-to-work/export` takes
+the same without paging and writes every matching row in the list's order.
+`GET /v1/me/fit-to-work` is unchanged and still reads `ftwListRows`.
+
+- `readiness/ftw-clock.ts` is the pure clock seam: `resolveFtwRange`,
+  `resolveFtwHalves`, `currentHalf` and `rangeProblem` are functions of `now`
+  in the server's local time (the clock `localDate` uses), tested across
+  midnight and noon in `test/ftw-clock.test.ts`. `in.now` means the current
+  half; a reversed or over-62-day `between` is `422 invalid_range` (the
+  grammar alone would read it as the default).
+- `readiness/ftw-list.ts` builds the one statement: the readings source and
+  the unfiled source joined with `UNION ALL`, then a layer adding `half`,
+  `late` (the `ftw-deadline` of the half) and `cat`/`cat_rank` (the category
+  group, `FTW_FIT_PREFIX`/`FTW_TIDAK_PREFIX` from contracts). Scope is a where
+  clause on both sources. The strip reads the same union for the page's people
+  only. New filters (department, roster, status...) are one `and` in
+  `whereOf`.
+- Plan on the production copy (2026-12-14): one day 100 ms, 31 days (21k rows)
+  780 ms for the first page. No index was added; `ftw_readings` already has
+  `(nik, date)` and `date`.
+- `GET /v1/master/:kind/options` also opens with `fit-to-work` view for
+  `departemen`, `jabatan` and `mess`.
+- The CORS config exposes `content-disposition` so the browser reads the
+  export's file name.
+
 ## Related docs
 
 - `schema.md` — database entities and relationships

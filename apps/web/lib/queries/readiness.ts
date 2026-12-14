@@ -1,24 +1,42 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api";
+import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /**
- * The two readiness snapshots (FTW verdicts, fingerprint taps), read by date
- * range. The screens filter and sort client-side — a range is a page of days,
- * a few hundred to a few thousand rows, and "show me the red ones" is a view
- * of the same rows, not a different question for the server.
- *
- * Keys carry the range: two ranges are two cache entries, and a manual sync
- * invalidates the whole family by prefix.
+ * The two readiness snapshots. Monitoring FTW is paged by the server; the
+ * attendance screen still reads a date range and filters it client-side. A
+ * manual sync invalidates a whole family by prefix.
  */
 
-export const ftwKey = (from: string, to: string) =>
-  ["fit-to-work", from, to] as const;
+/**
+ * The list query Monitoring FTW asks for: search, Tanggal, Shift and paging in
+ * the API's own parameter names (ADR-0012). Tanggal and Shift stay relative
+ * (`today`, `in.now`): the API resolves them against the site's clock. Built
+ * from the parsed URL state by `ftwQuery`, on the server and in the browser.
+ */
+export type FtwQuery = {
+  q?: string;
+  date?: string;
+  shift?: string;
+  page: number;
+  pageSize: number;
+};
 
-export const ftwQueryOptions = (from: string, to: string) =>
+/** The root of every FTW read, for a sync to invalidate. */
+export const ftwKey = ["fit-to-work"] as const;
+
+export const ftwListKey = (query: FtwQuery) =>
+  [...ftwKey, "list", query] as const;
+
+/**
+ * One page of Monitoring FTW, never the range. The route passes the server's
+ * client, so the prefetch and the screen share one key and one `queryFn`.
+ */
+export const ftwQueryOptions = (query: FtwQuery, client: ApiClient = api) =>
   queryOptions({
-    queryKey: ftwKey(from, to),
-    queryFn: () => unwrap(api.v1["fit-to-work"].get({ query: { from, to } })),
+    queryKey: ftwListKey(query),
+    queryFn: ({ signal }) =>
+      unwrap(client.v1["fit-to-work"].get({ query, fetch: { signal } })),
   });
 
 export type FtwList = Awaited<

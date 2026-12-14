@@ -15,7 +15,12 @@
  */
 
 import type { SQL } from "drizzle-orm";
-import type { SessionPrincipal } from "@universe/contracts";
+import {
+  DEFAULT_PAGE_SIZE,
+  FTW_FILTER_SPEC,
+  parseFilters,
+  type SessionPrincipal,
+} from "@universe/contracts";
 import ExcelJS from "exceljs";
 import { Elysia, t } from "elysia";
 import { requireAuth } from "../../plugins/auth";
@@ -26,16 +31,19 @@ import { deriveDate } from "./derive-readings";
 import {
   AttendanceListSchema,
   ErrorSchema,
-  FtwListSchema,
+  FtwPageSchema,
   IngestSyncResultSchema,
   IngestSyncStatusSchema,
 } from "../../libs/schemas";
+import { attendanceRows, lastSyncedAt } from "./rows";
 import {
-  attendanceRows,
-  ftwListRows,
-  lastSyncedAt,
-  type FtwListRow,
-} from "./rows";
+  ftwAllRows,
+  ftwPage,
+  ftwTotal,
+  type FtwListFilter,
+  type FtwListItem,
+} from "./ftw-list";
+import { rangeProblem, resolveFtwHalves, resolveFtwRange } from "./ftw-clock";
 import { XLSX_TYPE } from "../../libs/mime";
 
 const sourceUnreachable = {
@@ -68,7 +76,7 @@ const FTW_EXPORT_COLUMNS = [
   "status_karyawan",
 ] as const;
 
-type FtwExportRow = FtwListRow;
+type FtwExportRow = FtwListItem;
 
 /**
  * Minutes as the screen shows them — "7j 20m" — beside the raw number.
@@ -101,7 +109,7 @@ async function ftwWorkbook(rows: FtwExportRow[]): Promise<Buffer> {
       roster: r.rosterCode ?? "",
       // Derived, not savera's own column — see the list route for why that
       // column cannot be trusted for this.
-      shift_upload: halfOf(r) ? `Shift ${halfOf(r)}` : "",
+      shift_upload: r.half ? `Shift ${r.half}` : "",
       jam_tidur: sleepText(r.sleepMinutes),
       menit_tidur: r.sleepMinutes,
       kategori: r.sleepCategory ?? "",
@@ -113,22 +121,6 @@ async function ftwWorkbook(rows: FtwExportRow[]): Promise<Buffer> {
         : (r.employeeStatus ?? ""),
     });
   return Buffer.from(await wb.xlsx.writeBuffer());
-}
-
-/**
- * The half of the day a row belongs to — "1" before noon, "2" after.
- *
- * An upload is placed by when it was sent (savera's own `shift` column says
- * "Shift 1" on every row). Somebody who never sent one is placed by the shift
- * the roster owed it for, which is the only thing that says when he should
- * have (owner, 2026-09-17).
- */
-function halfOf(
-  row: Pick<FtwListRow, "sentAt" | "rosterShift">
-): "1" | "2" | "" {
-  if (row.sentAt) return row.sentAt.slice(11, 19) < "12:00:00" ? "1" : "2";
-  if (row.rosterShift) return row.rosterShift === "day" ? "1" : "2";
-  return "";
 }
 
 /** The caller's scope over a reading's NIK and over the register's. */
@@ -161,6 +153,21 @@ function rangeDays(from: string, to: string): number {
   return ms / (24 * 60 * 60 * 1000) + 1;
 }
 
+/** The list's and the export's request as a filter, relative values resolved at `now`. */
+function ftwFilterOf(
+  query: { q?: string; date?: string; shift?: string },
+  now: Date
+): FtwListFilter {
+  const filters = parseFilters(FTW_FILTER_SPEC, (name) =>
+    name === "date" ? query.date : name === "shift" ? query.shift : undefined
+  );
+  return {
+    range: resolveFtwRange(filters.date, now),
+    halves: resolveFtwHalves(filters.shift, now),
+    q: query.q,
+  };
+}
+
 const RangeQuerySchema = t.Object({
   from: t.String({ format: "date" }),
   to: t.String({ format: "date" }),
@@ -172,74 +179,73 @@ export const fitToWorkSyncRoutes = new Elysia({
 })
   .use(requireAuth)
 
+  /**
+   * One page of Monitoring FTW (ADR-0012, ADR-0013). Tanggal and Shift are
+   * relative in the URL and resolved here against the site's clock; a reversed
+   * or over-long range is refused rather than read as the default.
+   */
   .get(
     "/",
     async ({ query, principal, status }) => {
-      const { from, to } = query;
-      const span = rangeDays(from, to);
-      if (span < 1 || span > MAX_RANGE_DAYS) return status(422, invalidRange);
-
+      if (rangeProblem(query.date)) return status(422, invalidRange);
+      const now = new Date();
+      const filter = ftwFilterOf(query, now);
+      const scope = await ftwScope(principal);
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const { rows, total } = await ftwPage(filter, scope, { page, pageSize });
       return {
-        rows: await ftwListRows(from, to, await ftwScope(principal)),
+        rows,
+        total,
+        page,
+        pageSize,
         lastSyncedAt: await lastSyncedAt(schema.ftwReadings),
+        // The empty state's count: only when Shift is what narrows it.
+        ...(rows.length === 0 && total === 0 && filter.halves
+          ? {
+              totalAllHalves: await ftwTotal(
+                { ...filter, halves: null },
+                scope
+              ),
+            }
+          : {}),
       };
     },
     {
       auth: { menu: "fit-to-work", mode: "view" },
-      query: RangeQuerySchema,
+      query: t.Object({
+        q: t.Optional(t.String()),
+        date: t.Optional(t.String()),
+        shift: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
       response: {
-        200: FtwListSchema,
+        200: FtwPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
         422: ErrorSchema,
       },
-      detail: { summary: "FTW verdict snapshots for a date range" },
+      detail: {
+        summary: "A page of FTW readings and unfiled FTWs",
+        description:
+          "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `shift` is `in.1`, `in.2`, `all` or the default, the upload half the site is in now. Both are resolved against the site's clock. `totalAllHalves` is present only when `rows` is empty and Shift narrows the result.",
+      },
     }
   )
 
   /**
-   * The readings as a spreadsheet — what is on the screen, not what is in the
-   * table.
-   *
-   * Every filter the list screen offers is repeated here as a query parameter,
-   * because an export that quietly ignored them would hand someone the whole
-   * range when they had narrowed to nine names. The cost is that two
-   * predicates now describe one idea; they are kept adjacent and short for
-   * exactly that reason, and `late` is computed in one place either way.
+   * The same rows as the list, unpaged and in its order, as a spreadsheet.
+   * Search, Tanggal and Shift travel with it; people columns come from the
+   * register.
    */
   .get(
     "/export",
     async ({ query, principal, status }) => {
-      const { from, to } = query;
-      const span = rangeDays(from, to);
-      if (span < 1 || span > MAX_RANGE_DAYS) return status(422, invalidRange);
-
-      const rows = (
-        await ftwListRows(from, to, await ftwScope(principal))
-      ).filter((r) => {
-        if (query.company && r.company !== query.company) return false;
-        if (query.department && r.department !== query.department) return false;
-        if (query.shift && halfOf(r) !== query.shift) return false;
-        if (query.category === "late" && !r.late) return false;
-        if (query.category && query.category !== "late") {
-          const cat = (r.sleepCategory ?? "").toLowerCase();
-          const key = !r.sleepCategory
-            ? "belum"
-            : cat.startsWith("dapat")
-              ? "fit"
-              : cat.startsWith("tidak")
-                ? "tidak"
-                : "istirahat";
-          if (key !== query.category) return false;
-        }
-        if (query.q) {
-          const needle = query.q.toLowerCase();
-          if (!r.name.toLowerCase().includes(needle) && !r.nik.includes(needle))
-            return false;
-        }
-        return true;
-      });
-
+      if (rangeProblem(query.date)) return status(422, invalidRange);
+      const filter = ftwFilterOf(query, new Date());
+      const rows = await ftwAllRows(filter, await ftwScope(principal));
+      const { from, to } = filter.range;
       const name = `ftw-${from}${from === to ? "" : `-sd-${to}`}.xlsx`;
       return new Response(new Uint8Array(await ftwWorkbook(rows)), {
         headers: {
@@ -251,21 +257,15 @@ export const fitToWorkSyncRoutes = new Elysia({
     {
       auth: { menu: "fit-to-work", mode: "view" },
       query: t.Object({
-        from: t.String(),
-        to: t.String(),
-        company: t.Optional(t.String()),
-        department: t.Optional(t.String()),
-        /** "1" or "2" — the upload half of the day, as the screen derives it. */
-        shift: t.Optional(t.String()),
-        /** A sleep category key, or "late" for the administrative one. */
-        category: t.Optional(t.String()),
         q: t.Optional(t.String()),
+        date: t.Optional(t.String()),
+        shift: t.Optional(t.String()),
       }),
       detail: {
-        summary: "Export the filtered FTW readings as a spreadsheet",
+        summary: "Export the matching FTW readings as a spreadsheet",
         responses: {
           200: {
-            description: "An .xlsx of exactly the rows the screen is showing",
+            description: "An .xlsx of every row the list matches, in its order",
             content: {
               [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },

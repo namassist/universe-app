@@ -79,6 +79,13 @@ const listQuery = {
   unitKind: t.Optional(t.String()),
 };
 
+/** The catalogues Monitoring FTW's filters choose from, readable with `fit-to-work` view. */
+const FTW_OPTION_KINDS: readonly MasterKind[] = [
+  "departemen",
+  "jabatan",
+  "mess",
+];
+
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
 const duplicate = (name: string) => ({
@@ -124,12 +131,18 @@ export const masterRoutes = new Elysia({
   .get(
     "/:kind/options",
     async ({ params, permissions, status }) => {
-      if (!holds(permissions, params.kind, "view"))
+      /* Monitoring FTW's Departemen, Jabatan and Mess filters (spec #166): the
+         `fit-to-work` view grant opens those three choices without widening a
+         catalogue grant. */
+      const forFtwFilter =
+        FTW_OPTION_KINDS.includes(params.kind) &&
+        permissions["fit-to-work"] !== undefined;
+      if (!forFtwFilter && !holds(permissions, params.kind, "view"))
         return status(403, forbidden(params.kind));
       return catalogueOptions(params.kind);
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "view" },
+      auth: { menu: [...MASTER_MENUS, "fit-to-work"], mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
       response: {
         200: t.Array(MasterOptionSchema),
