@@ -29,6 +29,7 @@ export * from "./photo";
 export * from "./points";
 export * from "./role-filters";
 export * from "./roster";
+export * from "./roster-correction-filters";
 export * from "./roster-filters";
 export * from "./roster-detail-filters";
 export * from "./session";

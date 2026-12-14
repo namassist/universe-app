@@ -86,6 +86,9 @@ const FTW_OPTION_KINDS: readonly MasterKind[] = [
   "mess",
 ];
 
+/** The one catalogue Koreksi Roster's Departemen filter chooses from, readable with `roster-correction` view. */
+const ROSTER_CORRECTION_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
+
 /** Roster Data's Departemen filter, readable with `roster-data` view. */
 const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
 
@@ -140,6 +143,11 @@ export const masterRoutes = new Elysia({
       const forFtwFilter =
         FTW_OPTION_KINDS.includes(params.kind) &&
         permissions["fit-to-work"] !== undefined;
+      /* Koreksi Roster's Departemen filter (spec #174): the same, for one
+         catalogue. */
+      const forCorrectionFilter =
+        ROSTER_CORRECTION_OPTION_KINDS.includes(params.kind) &&
+        permissions["roster-correction"] !== undefined;
       /* Roster Data's Departemen filter (spec #174): `roster-data` view opens
          that one choice, nothing else. */
       const forRosterDataFilter =
@@ -147,6 +155,7 @@ export const masterRoutes = new Elysia({
         permissions["roster-data"] !== undefined;
       if (
         !forFtwFilter &&
+        !forCorrectionFilter &&
         !forRosterDataFilter &&
         !holds(permissions, params.kind, "view")
       )
@@ -155,7 +164,12 @@ export const masterRoutes = new Elysia({
     },
     {
       auth: {
-        menu: [...MASTER_MENUS, "fit-to-work", "roster-data"],
+        menu: [
+          ...MASTER_MENUS,
+          "fit-to-work",
+          "roster-correction",
+          "roster-data",
+        ],
         mode: "view",
       },
       params: t.Object({ kind: MasterKindSchema }),

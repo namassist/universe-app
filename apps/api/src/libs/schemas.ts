@@ -2024,6 +2024,15 @@ export const RosterCorrectionSchema = t.Object({
   revokedAt: t.Nullable(t.String()),
 });
 
+/** A page of Koreksi Roster (ADR-0012). */
+export const RosterCorrectionPageSchema = pageOf(RosterCorrectionSchema);
+
+/** An account that made a correction, for Dibuat oleh's choices. */
+export const RosterCorrectionCreatorSchema = t.Object({
+  id: t.String(),
+  name: t.String(),
+});
+
 /**
  * A page of the grid (design D8).
  *

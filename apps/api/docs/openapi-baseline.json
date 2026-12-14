@@ -40060,6 +40060,7 @@
     },
     "/v1/roster-corrections/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode. `q` matches name and NIK. `date` is Tanggal, the corrected day (`today`, resolved on the site's clock, `on.<day>` or `between.<from>,<to>`); it has no default. `status` is `in.active`, `in.withdrawn`, `notin.<value>` or `all`; the default is `in.active`. `department` and `createdBy` (ids), `toCode` and `fromCode` (roster codes) are `in.<values>` or `notin.<values>`; `fromCode` also `empty` and `notempty`. Fields combine with AND; a malformed value is ignored. `sort` is `date` or `createdAt` with `.asc` or `.desc`; the default order is the corrected day, then the time it was made, newest first.",
         "operationId": "getV1Roster-corrections",
         "parameters": [
           {
@@ -40072,20 +40073,98 @@
           },
           {
             "in": "query",
-            "name": "from",
+            "name": "date",
             "required": false,
             "schema": {
-              "format": "date",
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "to",
+            "name": "department",
             "required": false,
             "schema": {
-              "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "toCode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "fromCode",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdBy",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
@@ -40094,26 +40173,127 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "createdByName": {
-                        "type": "string"
-                      },
-                      "date": {
-                        "type": "string"
-                      },
-                      "departmentName": {
-                        "type": "string"
-                      },
-                      "employeeId": {
-                        "type": "string"
-                      },
-                      "fromCode": {
-                        "anyOf": [
-                          {
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "createdByName": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": "string"
+                          },
+                          "departmentName": {
+                            "type": "string"
+                          },
+                          "employeeId": {
+                            "type": "string"
+                          },
+                          "fromCode": {
+                            "anyOf": [
+                              {
+                                "default": "D",
+                                "enum": [
+                                  "D",
+                                  "N",
+                                  "R",
+                                  "STB",
+                                  "OFF",
+                                  "CR",
+                                  "AL",
+                                  "LWP",
+                                  "LWOP",
+                                  "PH",
+                                  "PHD",
+                                  "S",
+                                  "SICK",
+                                  "A",
+                                  "MCU",
+                                  "MCR",
+                                  "MCUF",
+                                  "ISM",
+                                  "OBC",
+                                  "KRT",
+                                  "TGS",
+                                  "DNS",
+                                  "TRV",
+                                  "TR",
+                                  "TRS",
+                                  "IN",
+                                  "TERM",
+                                  "EOC",
+                                  "RSG"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "nik": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "revokedAt": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "revokedByName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "toCode": {
                             "default": "D",
                             "enum": [
                               "D",
@@ -40147,101 +40327,47 @@
                               "RSG"
                             ],
                             "type": "string"
-                          },
-                          {
-                            "type": "null"
                           }
+                        },
+                        "required": [
+                          "id",
+                          "employeeId",
+                          "nik",
+                          "name",
+                          "departmentName",
+                          "date",
+                          "fromCode",
+                          "toCode",
+                          "reason",
+                          "createdByName",
+                          "createdAt",
+                          "revokedByName",
+                          "revokedAt"
                         ],
-                        "nullable": true
+                        "type": "object"
                       },
-                      "id": {
-                        "type": "string"
-                      },
-                      "name": {
-                        "type": "string"
-                      },
-                      "nik": {
-                        "type": "string"
-                      },
-                      "reason": {
-                        "type": "string"
-                      },
-                      "revokedAt": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "revokedByName": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "toCode": {
-                        "default": "D",
-                        "enum": [
-                          "D",
-                          "N",
-                          "R",
-                          "STB",
-                          "OFF",
-                          "CR",
-                          "AL",
-                          "LWP",
-                          "LWOP",
-                          "PH",
-                          "PHD",
-                          "S",
-                          "SICK",
-                          "A",
-                          "MCU",
-                          "MCR",
-                          "MCUF",
-                          "ISM",
-                          "OBC",
-                          "KRT",
-                          "TGS",
-                          "DNS",
-                          "TRV",
-                          "TR",
-                          "TRS",
-                          "IN",
-                          "TERM",
-                          "EOC",
-                          "RSG"
-                        ],
-                        "type": "string"
-                      }
+                      "type": "array"
                     },
-                    "required": [
-                      "id",
-                      "employeeId",
-                      "nik",
-                      "name",
-                      "departmentName",
-                      "date",
-                      "fromCode",
-                      "toCode",
-                      "reason",
-                      "createdByName",
-                      "createdAt",
-                      "revokedByName",
-                      "revokedAt"
-                    ],
-                    "type": "object"
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -40292,7 +40418,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "Roster corrections, newest day first",
+        "summary": "A page of roster corrections",
         "tags": [
           "roster"
         ]
@@ -40793,6 +40919,86 @@
           }
         },
         "summary": "Correct one date for several people; all or nothing, at once",
+        "tags": [
+          "roster"
+        ]
+      }
+    },
+    "/v1/roster-corrections/creators": {
+      "get": {
+        "operationId": "getV1Roster-correctionsCreators",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 401"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 403"
+          }
+        },
+        "summary": "Accounts that made a correction in the caller's scope",
         "tags": [
           "roster"
         ]
