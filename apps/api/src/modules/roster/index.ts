@@ -34,10 +34,15 @@ import {
 } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
+  DEFAULT_PAGE_SIZE,
+  parseFilters,
   ROSTER_CODE_KIND,
+  ROSTER_DETAIL_FILTER_SPEC,
+  type Filters,
   type RosterCode,
   type SessionPrincipal,
 } from "@universe/contracts";
+import { literalPattern } from "../../libs/like";
 
 import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
@@ -181,11 +186,40 @@ const documentNotFound = {
 
 /* ------------------------------------------------------------------- grid */
 
-const MAX_PAGE_SIZE = 200;
-// The roster grid's own page size, not the contracts' `DEFAULT_PAGE_SIZE` (10,
-// ADR-0012): the grid pages days, offers 10/25/50 and opens on 25
-// (`roster-detail.tsx`), so it keeps its own default.
-const GRID_DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
+
+/**
+ * The grid's filters, read from its query through the declaration the browser
+ * shares (`ROSTER_DETAIL_FILTER_SPEC`, ADR-0013). A malformed parameter reads
+ * as absent. The one place a new grid filter is parsed.
+ */
+const gridFilters = (query: Record<string, unknown>): Filters =>
+  parseFilters(ROSTER_DETAIL_FILTER_SPEC, (name) => {
+    const value = query[name];
+    return typeof value === "string" ? value : undefined;
+  });
+
+/**
+ * The span Tanggal asks for, clamped to the document's month (`month` is its
+ * days in order). `null` is no Tanggal: the whole month. A day or a bound
+ * outside the month is pulled back to its edge, so a span that lies wholly
+ * outside clamps to nothing (`lo` past `hi`) and the grid is empty, not an
+ * error. The grammar orders a `between`, so the bounds arrive ordered.
+ */
+function gridSpan(month: string[], filters: Filters) {
+  const first = month[0]!;
+  const last = month[month.length - 1]!;
+  const date = filters.date;
+  if (date?.type !== "date") return null;
+  const [from, to] =
+    date.operator === "on"
+      ? [date.value, date.value]
+      : date.operator === "between"
+        ? (date.value.split(",") as [string, string])
+        : [undefined, undefined];
+  if (!from || !to) return null;
+  return { lo: from > first ? from : first, hi: to < last ? to : last };
+}
 
 export const rosterRoutes = new Elysia({
   prefix: "/roster",
@@ -435,24 +469,23 @@ export const rosterRoutes = new Elysia({
   )
 
   /**
-   * A page of a document's grid (design D8).
+   * A page of a document's grid (design D8, ADR-0012).
    *
    * Two queries and a fold rather than one: the page is decided by *employee*,
    * so the people come first and their cells second. Fetching cells first and
-   * slicing them would cut a person's month in half at the page boundary.
+   * slicing them would cut a person's month in half at the page boundary. The
+   * people page and the total are the database's (`LIMIT`/`OFFSET` and a
+   * count), never a slice of everyone.
    *
-   * `from` and `to` narrow the grid to a span of it. It stays the same grid,
-   * not a second shape: the columns are still `days` and the codes are still
-   * positional, so a week renders through the code that renders a month.
-   *
-   * Both bounds are optional and independent — `from` alone runs to the end of
-   * the month, `to` alone from its start — because "the rest of the week" and
-   * "everything up to the 15th" are the same question asked from two ends.
-   * Each is clamped to the document's own month: a document holds one month,
-   * and a bound outside it can only mean the edge.
+   * `date` (Tanggal: one day, or a span) narrows the grid to part of the month.
+   * It stays the same grid, not a second shape: the columns are still `days`
+   * and the codes are still positional, so a week renders through the code that
+   * renders a month. A day or a bound outside the document's month is clamped
+   * to it: a document holds one month, so outside can only mean the edge.
    *
    * Narrowing also changes what a *row* is: only the people rostered inside
    * the span appear, which is the question being asked when someone picks one.
+   * The order is name, then NIK.
    */
   .get(
     "/:id/days",
@@ -464,28 +497,17 @@ export const rosterRoutes = new Elysia({
         .limit(1);
       if (!document) return status(404, documentNotFound);
 
-      /*
-       * The span, clamped to the month and never inverted.
-       *
-       * A `to` before its `from` is an empty span rather than an error: the
-       * document is real and the honest answer is that it holds nothing
-       * between those two dates. The same goes for a bound outside the month.
-       */
       const month = monthDays(document.month);
-      const first = month[0]!;
-      const last = month[month.length - 1]!;
-      const narrowed = Boolean(query.from ?? query.to);
-      const lo = query.from && query.from > first ? query.from : first;
-      const hi = query.to && query.to < last ? query.to : last;
-      const days = narrowed ? month.filter((d) => d >= lo && d <= hi) : month;
-      const inSpan = narrowed
-        ? and(gte(day.date, lo), lte(day.date, hi))
+      const filters = gridFilters(query);
+      const span = gridSpan(month, filters);
+      const days = span
+        ? month.filter((d) => d >= span.lo && d <= span.hi)
+        : month;
+      const inSpan = span
+        ? and(gte(day.date, span.lo), lte(day.date, span.hi))
         : undefined;
-      const page = Math.max(1, query.page ?? 1);
-      const pageSize = Math.min(
-        MAX_PAGE_SIZE,
-        Math.max(1, query.pageSize ?? GRID_DEFAULT_PAGE_SIZE)
-      );
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const needle = query.q?.trim();
 
       const rowFilters = [
@@ -495,22 +517,32 @@ export const rosterRoutes = new Elysia({
         // document sees its own line of it and nothing else.
         await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
         needle
-          ? or(ilike(emp.nik, `%${needle}%`), ilike(emp.name, `%${needle}%`))
+          ? or(
+              ilike(emp.nik, literalPattern(needle)),
+              ilike(emp.name, literalPattern(needle))
+            )
           : undefined,
       ].filter((f) => f !== undefined);
 
       // The people on this page, and how many there are in total. `groupBy`
-      // rather than `distinct` so the ordering column is unambiguous.
-      const people = await db
-        .select({ id: emp.id, nik: emp.nik, name: emp.name })
-        .from(day)
-        .innerJoin(emp, eq(emp.id, day.employeeId))
-        .where(and(...rowFilters))
-        .groupBy(emp.id, emp.nik, emp.name)
-        .orderBy(asc(emp.name));
-
-      const total = people.length;
-      const pageRows = people.slice((page - 1) * pageSize, page * pageSize);
+      // rather than `distinct` so the ordering columns are unambiguous.
+      const [pageRows, [totals]] = await Promise.all([
+        db
+          .select({ id: emp.id, nik: emp.nik, name: emp.name })
+          .from(day)
+          .innerJoin(emp, eq(emp.id, day.employeeId))
+          .where(and(...rowFilters))
+          .groupBy(emp.id, emp.nik, emp.name)
+          .orderBy(asc(emp.name), asc(emp.nik), asc(emp.id))
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db
+          .select({ total: countDistinct(day.employeeId) })
+          .from(day)
+          .innerJoin(emp, eq(emp.id, day.employeeId))
+          .where(and(...rowFilters)),
+      ]);
+      const total = totals?.total ?? 0;
 
       /*
        * The tally, over the same rows the table is drawn from.
@@ -628,9 +660,8 @@ export const rosterRoutes = new Elysia({
       params: t.Object({ id: t.String({ format: "uuid" }) }),
       query: t.Object({
         q: t.Optional(t.String()),
-        /** Span bounds, `YYYY-MM-DD`, inclusive. Omit both for the month. */
-        from: t.Optional(t.String({ format: "date" })),
-        to: t.Optional(t.String({ format: "date" })),
+        /** Tanggal, `on.<day>` or `between.<day>,<day>` (ADR-0013). Omit for the month. */
+        date: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: MAX_PAGE_SIZE })),
       }),

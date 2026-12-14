@@ -19,3 +19,7 @@ Monitoring FTW (spec #166, ticket #171) is the first list whose columns sort. Wi
 - **Ties and gaps.** A sort is applied to the whole result in SQL, and ties break on a stable key (for Monitoring FTW: name, NIK, date) so equal rows never swap places between refreshes. Rows with nothing to compare sit at the end whichever way the column points.
 - **The export follows the sort**, as it follows search and filters.
 - **Headers** show the active direction through `aria-sort`.
+
+## Amendment 2026-12-14: Roster Detail is no longer an exception
+
+Spec #174 (ticket #176) migrates Roster Detail's grid. The exception named under **Migration** is closed: the grid keeps its search, Tanggal, page and page size in the URL beside `p` through the shared list-state module, prefetches the document and the requested grid page on the server, and uses the standard page sizes (5/10/25, default 10) in place of 10/25/50 (default 25). The people page and its total are the database's (`LIMIT`/`OFFSET` and a count). The response keeps its extra members (`days`, `summary`) beside `{ rows, total, page, pageSize }`.

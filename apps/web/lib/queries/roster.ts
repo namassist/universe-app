@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 
 import type { RosterCode, RosterDocumentStatus } from "@universe/contracts";
 
-import { api, API_URL, unwrap } from "@/lib/api";
+import { api, API_URL, unwrap, type ApiClient } from "@/lib/api";
 
 /* --------------------------------------------------------------- documents */
 
@@ -48,48 +48,50 @@ export const rosterDocumentsQueryOptions = (filters: RosterFilters = {}) =>
 export const rosterDocumentKey = (id: string) =>
   ["roster-document", id] as const;
 
-export const rosterDocumentQueryOptions = (id: string) =>
+export const rosterDocumentQueryOptions = (
+  id: string,
+  client: ApiClient = api
+) =>
   queryOptions({
     queryKey: rosterDocumentKey(id),
-    queryFn: () => unwrap(api.v1.roster({ id }).get()),
+    queryFn: () => unwrap(client.v1.roster({ id }).get()),
   });
 
 /* -------------------------------------------------------------------- grid */
 
-export type RosterGridPage = {
+/**
+ * What narrows and pages a document's grid: the search, the Tanggal filter as
+ * its parameter (`on.<day>` or `between.<day>,<day>`, ADR-0013) and the page.
+ * Built from the URL state (`rosterDetailQuery`) on both sides. Ticket #179
+ * adds Jabatan, Kode roster and Dikoreksi here.
+ */
+export type RosterGridQuery = {
+  q?: string;
+  date?: string;
   page: number;
   pageSize: number;
-  q?: string;
-  /** Span bounds within the document's month, `YYYY-MM-DD`, inclusive. */
-  from?: string;
-  to?: string;
 };
 
-export const rosterDaysKey = (id: string, page: RosterGridPage) =>
-  ["roster-days", id, page] as const;
+export const rosterDaysKey = (id: string, query: RosterGridQuery) =>
+  ["roster-days", id, query] as const;
 
 /**
- * One page of a document's grid (API design D8).
+ * One page of a document's grid (API design D8). The route passes the server's
+ * client, so the prefetch and the screen share one key and one `queryFn`.
  *
  * The page is a query key member rather than local state sliced out of a
  * loaded month: a month for a large department is tens of thousands of cells,
  * and the whole point of paging it on the server is not to hold it here.
  */
-export const rosterDaysQueryOptions = (id: string, page: RosterGridPage) =>
+export const rosterDaysQueryOptions = (
+  id: string,
+  query: RosterGridQuery,
+  client: ApiClient = api
+) =>
   queryOptions({
-    queryKey: rosterDaysKey(id, page),
-    queryFn: () =>
-      unwrap(
-        api.v1.roster({ id }).days.get({
-          query: {
-            page: page.page,
-            pageSize: page.pageSize,
-            ...(page.q ? { q: page.q } : {}),
-            ...(page.from ? { from: page.from } : {}),
-            ...(page.to ? { to: page.to } : {}),
-          },
-        })
-      ),
+    queryKey: rosterDaysKey(id, query),
+    queryFn: ({ signal }) =>
+      unwrap(client.v1.roster({ id }).days.get({ query, fetch: { signal } })),
   });
 
 /* ---------------------------------------------------------------- in force */
