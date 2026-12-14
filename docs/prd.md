@@ -508,7 +508,7 @@ fill the gap from the spare pool.
   upload is an upload, flagged late, not a missing one. Such a row carries
   `rosterShift`, and is placed in Shift 1 or 2 by it, since it has no send
   time. These rows are what the fit-to-work wall counts as "Belum lapor", so
-  the two screens agree (2026-09-17 day: 12 on both). The FTW history page
+  the two screens agree (2026-09-17 day: 12 on both). The operator's trail in the FTW list
   shows them too, as the days an operator did not file.
 - **Attendance** comes from Nakula's raw tap log (`tbl_absen_all`), reduced to
   first IN / first OUT per person per day with device IPs — deliberately not
@@ -4709,3 +4709,13 @@ import, and on cancel, the page returns there with a history replace, through
 the shared safe-return function bound to that catalogue's own list path: only
 that path with at most a query string is accepted; another path, an absolute
 URL or a missing `returnTo` fall back to the bare list.
+
+## #172 The history page folds into the list
+
+Part of spec #166. `/fit-to-work/history` keeps only a redirect
+(`lib/ftw-history-redirect.ts`, a pure function with tests): `?nik=X` goes to
+`/fit-to-work?q=X&date=last.30&shift=all`; a bare path, or an empty `nik`, goes
+to the same without `q`. A row's Lihat semua opens that URL for its operator
+without carrying the other filters. The history component, its breadcrumb and
+its strings are gone, and nothing links to the old page except bookmarks,
+which the redirect covers.
