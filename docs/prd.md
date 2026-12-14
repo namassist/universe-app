@@ -4925,3 +4925,57 @@ tests) on top of the shared form-rules module.
   (the server's local clock, as the FTW list's `today`), not by the browser's
   clock.
 - `POST /v1/roster-corrections` and its tests are unchanged.
+
+## #179 Roster Detail filters
+
+Part of spec #174. Roster Detail's pills grow from Tanggal to four, all in the
+URL beside `p` and combined with AND, each field at most once.
+
+- **Jabatan** (`position=in.<id>,…` or `notin.…`): any of / none of the
+  positions of the document's department. The choices are the Jabatan
+  catalogue's selection list narrowed to that department; the `roster-data`
+  view grant alone reads it (`GET /v1/master/jabatan/options`, only that
+  catalogue, without widening a catalogue grant).
+- **Kode roster** (`code=in.N` / `notin.N`): "any of" means the person was
+  rostered one of the codes at least once in the Tanggal span (the whole month
+  when there is none); "none of" means never rostered any of them in it. With
+  Tanggal on the 15th and Kode N it answers who is on nights on the 15th. The
+  person keeps every day of theirs in the span in the row. A value that is not
+  a roster code is ignored.
+- **Dikoreksi** (`corrected=in.yes` / `in.no`): a live roster correction of the
+  person in the span (the month without one); a withdrawn correction does not
+  count. It is offered only on the active document. On an archived document the
+  API ignores the parameter and the pill is not offered (a stale link shows no
+  pill and the unfiltered grid).
+- **Tally.** The figures above the grid are computed over the same filtered
+  people as the rows, so every filter moves them, and none moves with the page.
+- **Declaration.** `ROSTER_DETAIL_FILTER_SPEC` (contracts, with
+  `ROSTER_DETAIL_CORRECTED`); the API's `gridFilters` reads it through the
+  shared where helpers; `rosterDetailFilterFields` builds the pills. Malformed
+  values read as absent.
+- **API.** `GET /v1/roster/:id/days` takes `position`, `code` and `corrected`.
+  The filters are `EXISTS` / `NOT EXISTS` subqueries over the existing
+  `(document, employee, date)` and `roster_corrections` indexes; no schema
+  change.
+
+## #181 Koreksi Roster column sort
+
+Part of spec #174. Tanggal and Dibuat sort the whole correction list on the
+server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
+`sort=<column>.<asc|desc>` with the columns `date` and `createdAt`. The
+declaration is `ROSTER_CORRECTION_SORT_SPEC` in `packages/contracts`; the API
+and the URL state read it through `parseSort`.
+
+- **Clicks.** The first click on either column is newest first (`date.desc`,
+  `createdAt.desc`), a second reverses it, a third returns to the default order
+  (corrected day, then time made, both newest first), which is never written to
+  the URL. A click on the other column starts it at its own first direction.
+- **Paging.** A sort change returns to page 1, whatever page the reader was on.
+- **Ties** break on the other default key and finally the id, so equal rows
+  never swap places between refreshes.
+- **Malformed.** An unknown column or direction, or a value without a dot,
+  falls back to the default order, never an error.
+- The two headers are buttons that show the active direction with `aria-sort`
+  and an arrow; the other columns do not sort. The header is the shared
+  `SortHead` (`components/ui/sort-head.tsx`), also used by Monitoring FTW.
+- No API shape changed, so the OpenAPI baseline is unchanged.

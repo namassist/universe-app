@@ -24,6 +24,7 @@ import { errorMessage, fetchBlob } from "@/lib/api";
 import { localToday } from "@/lib/employees-filters";
 import { menuSections, pillItems } from "@/lib/filters";
 import { fmt, useI18n } from "@/lib/i18n";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
   rosterDaysQueryOptions,
   rosterDocumentQueryOptions,
@@ -212,11 +213,28 @@ export function RosterDetail() {
     );
   }, [queryClient, id, state, page, pageCount, gridQ.isPlaceholderData]);
 
-  /* Tanggal's calendar offers only the document's month. */
+  /* Jabatan chooses among the positions of the document's department; the
+     `roster-data` view grant reads the list. */
+  const positionsQ = useQuery(masterOptionsQueryOptions("jabatan"));
+  const positions = React.useMemo(
+    () =>
+      (positionsQ.data ?? [])
+        .filter((p) => p.departmentId === doc?.departmentId)
+        .map((p) => ({ value: p.id, label: p.name })),
+    [positionsQ.data, doc?.departmentId]
+  );
+
+  /* Tanggal's calendar offers only the document's month; Dikoreksi only the
+     document in force. */
   const filterFields = React.useMemo(
     () =>
-      rosterDetailFilterFields(t, { month: doc?.month, today: localToday() }),
-    [t, doc?.month]
+      rosterDetailFilterFields(t, {
+        month: doc?.month,
+        today: localToday(),
+        positions,
+        active: doc?.status === "aktif",
+      }),
+    [t, doc?.month, doc?.status, positions]
   );
   const filterItems = pillItems(filterFields, state.filters);
   const filterLabels = {
@@ -320,7 +338,9 @@ export function RosterDetail() {
         </div>
       </PageTitle>
 
-      <Panel>
+      {/* Above the legend below it: a filter's editor is taller than a grid
+          narrowed to one person, and would otherwise be cut by the legend. */}
+      <Panel className="z-30">
         <Toolbar className="mb-4">
           <ToolbarTitle>{doc?.fileName ?? "—"}</ToolbarTitle>
           <ToolbarGroup>
@@ -342,9 +362,9 @@ export function RosterDetail() {
           </ToolbarGroup>
         </Toolbar>
 
-        {/* Tanggal is the one pill: a day or a span of the document's own
-            month, so a picker that cannot leave the month cannot come back
-            empty by accident. */}
+        {/* Tanggal is a day or a span of the document's own month, so a
+            picker that cannot leave the month cannot come back empty by
+            accident; Jabatan, Kode roster and Dikoreksi narrow the people. */}
         <FilterBar
           fields={filterFields}
           menu={(q) => menuSections(filterFields, state.filters, q)}

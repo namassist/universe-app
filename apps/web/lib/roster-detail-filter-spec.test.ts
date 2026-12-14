@@ -10,8 +10,13 @@ const parse = (query: Record<string, string>) =>
   parseFilters(ROSTER_DETAIL_FILTER_SPEC, (name) => query[name]);
 
 describe("the Roster Detail filter declaration", () => {
-  test("Tanggal is the only field, with no default", () => {
-    expect(Object.keys(ROSTER_DETAIL_FILTER_SPEC)).toEqual(["date"]);
+  test("the fields, in menu order, with no default", () => {
+    expect(Object.keys(ROSTER_DETAIL_FILTER_SPEC)).toEqual([
+      "date",
+      "position",
+      "code",
+      "corrected",
+    ]);
     expect(parse({})).toEqual({});
   });
 
@@ -32,6 +37,21 @@ describe("the Roster Detail filter declaration", () => {
     expect(parse({ date: "today" })).toEqual({});
     expect(parse({ date: "last.7" })).toEqual({});
     expect(parse({ date: "garbage" })).toEqual({});
+  });
+
+  test("Jabatan, Kode roster and Dikoreksi parse as choices", () => {
+    expect(parse({ position: "notin.a,b" }).position).toEqual({
+      type: "choice",
+      operator: "notin",
+      values: ["a", "b"],
+    });
+    expect(parse({ code: "in.N" }).code).toMatchObject({ values: ["N"] });
+    expect(parse({ corrected: "in.yes" }).corrected).toMatchObject({
+      operator: "in",
+      values: ["yes"],
+    });
+    // Not nullable: there is no "empty" Jabatan or code to ask for.
+    expect(parse({ position: "empty" })).toEqual({});
   });
 
   test("a filter round-trips through its parameter", () => {

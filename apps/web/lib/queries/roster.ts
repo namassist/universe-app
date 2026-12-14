@@ -71,6 +71,10 @@ export const rosterDocumentQueryOptions = (
 export type RosterGridQuery = {
   q?: string;
   date?: string;
+  /** Jabatan, Kode roster and Dikoreksi, as `operator.value` parameters. */
+  position?: string;
+  code?: string;
+  corrected?: string;
   page: number;
   pageSize: number;
 };

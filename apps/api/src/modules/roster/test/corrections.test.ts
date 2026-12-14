@@ -998,6 +998,14 @@ describe("the correction list", () => {
       "P1",
       "P3",
     ]);
+    for (const bad of ["date", "date.up", "date.asc.x", "createdAt."]) {
+      expect((await list(`sort=${bad}`)).names).toEqual([
+        "P4",
+        "P2",
+        "P1",
+        "P3",
+      ]);
+    }
   });
 
   test("a department-scoped account sees its department on the page and in the total", async () => {

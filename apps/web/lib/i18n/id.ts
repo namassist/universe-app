@@ -2251,6 +2251,10 @@ export const id = {
   pfHide: "Sembunyikan",
   pfShow: "Lihat",
   rdCorrected: "Dikoreksi {from} → {to} oleh {by}: {reason}",
+  rdFltCode: "Kode roster",
+  rdFltCorrected: "Dikoreksi",
+  rdFltYes: "Ya",
+  rdFltNo: "Tidak",
   scanAccessCard: "ACCESS CARD",
   /* --- user management --- */
   umUserUnit: "user",

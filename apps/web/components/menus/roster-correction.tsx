@@ -56,6 +56,7 @@ import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
+import { SortHead } from "@/components/ui/sort-head";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -323,13 +324,23 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
           <Table>
             <TableHeader>
               <tr>
-                <TableHead>{t.rcThDate}</TableHead>
+                <SortHead
+                  label={t.rcThDate}
+                  column="date"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
+                />
                 <TableHead>{t.cmNik}</TableHead>
                 <TableHead>{t.thNama}</TableHead>
                 <TableHead>{t.thDept}</TableHead>
                 <TableHead>{t.rcThRoster}</TableHead>
                 <TableHead>{t.rcThReason}</TableHead>
-                <TableHead>{t.rcThCreated}</TableHead>
+                <SortHead
+                  label={t.rcThCreated}
+                  column="createdAt"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
+                />
                 <TableHead>{t.thStatus}</TableHead>
                 {canW ? (
                   <TableHead style={{ width: 70 }}>{t.thAct}</TableHead>

@@ -27,14 +27,18 @@ import {
   ilike,
   inArray,
   isNull,
+  notExists,
   lte,
   or,
   sql,
   type SQL,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
   DEFAULT_PAGE_SIZE,
+  isRosterCode,
+  isRosterDetailCorrected,
   isRosterDocumentStatus,
   parseFilters,
   ROSTER_CODE_KIND,
@@ -51,7 +55,7 @@ import { literalPattern } from "../../libs/like";
 import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
 import { db, schema } from "../../db/index";
-import { choiceWhere } from "../../libs/filter-where";
+import { choiceWhere, flagWhere } from "../../libs/filter-where";
 import { isUuid } from "../../libs/uuid";
 import { monthDays, monthToFirstDay } from "./month";
 import { rosterWorkbook } from "./export";
@@ -235,6 +239,68 @@ function gridSpan(month: string[], filters: Filters) {
         : [undefined, undefined];
   if (!from || !to) return null;
   return { lo: from > first ? from : first, hi: to < last ? to : last };
+}
+
+type Span = { lo: string; hi: string } | null;
+
+/**
+ * Kode roster: the people rostered (`in`) or never rostered (`notin`) one of
+ * the codes inside the span (the document's month without one). Its own alias
+ * of the day table, so the subquery does not read the outer rows. A value that
+ * is no roster code is dropped, and a filter left with none is ignored.
+ */
+function codeWhere(
+  documentId: string,
+  span: Span,
+  filter: Filters[string] | undefined
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  if (filter.operator !== "in" && filter.operator !== "notin") return undefined;
+  const codes = filter.values.filter(isRosterCode);
+  if (!codes.length) return undefined;
+  const rd = alias(day, "rd");
+  const rostered = db
+    .select({ one: sql`1` })
+    .from(rd)
+    .where(
+      and(
+        eq(rd.documentId, documentId),
+        eq(rd.employeeId, emp.id),
+        inArray(rd.code, codes),
+        span ? and(gte(rd.date, span.lo), lte(rd.date, span.hi)) : undefined
+      )
+    );
+  return filter.operator === "in" ? exists(rostered) : notExists(rostered);
+}
+
+/**
+ * Dikoreksi: a live roster correction of the person inside `window`. Only on
+ * the document in force, where corrections are written; an archived document
+ * ignores it.
+ */
+function correctedWhere(
+  window: { lo: string; hi: string },
+  filter: Filters[string] | undefined
+): SQL | undefined {
+  const rc = schema.rosterCorrections;
+  return flagWhere(
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(rc)
+        .where(
+          and(
+            eq(rc.employeeId, emp.id),
+            isNull(rc.revokedAt),
+            gte(rc.date, window.lo),
+            lte(rc.date, window.hi)
+          )
+        )
+    ),
+    filter,
+    isRosterDetailCorrected,
+    (value) => value === "yes"
+  );
 }
 
 export const rosterRoutes = new Elysia({
@@ -577,6 +643,14 @@ export const rosterRoutes = new Elysia({
               ilike(emp.name, literalPattern(needle))
             )
           : undefined,
+        choiceWhere(emp.positionId, filters.position, isUuid),
+        codeWhere(document.id, span, filters.code),
+        document.status === "aktif"
+          ? correctedWhere(
+              span ?? { lo: month[0]!, hi: month[month.length - 1]! },
+              filters.corrected
+            )
+          : undefined,
       ].filter((f) => f !== undefined);
 
       // The people on this page, and how many there are in total. `groupBy`
@@ -717,6 +791,10 @@ export const rosterRoutes = new Elysia({
         q: t.Optional(t.String()),
         /** Tanggal, `on.<day>` or `between.<day>,<day>` (ADR-0013). Omit for the month. */
         date: t.Optional(t.String()),
+        /** Jabatan, Kode roster and Dikoreksi: `operator.value` (ADR-0013). */
+        position: t.Optional(t.String()),
+        code: t.Optional(t.String()),
+        corrected: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: MAX_PAGE_SIZE })),
       }),

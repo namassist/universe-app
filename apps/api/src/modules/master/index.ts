@@ -89,8 +89,11 @@ const FTW_OPTION_KINDS: readonly MasterKind[] = [
 /** The one catalogue Koreksi Roster's Departemen filter chooses from, readable with `roster-correction` view. */
 const ROSTER_CORRECTION_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
 
-/** Roster Data's Departemen filter, readable with `roster-data` view. */
-const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
+/** Roster Data's Departemen and Roster Detail's Jabatan filters, readable with `roster-data` view. */
+const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = [
+  "departemen",
+  "jabatan",
+];
 
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
@@ -148,8 +151,8 @@ export const masterRoutes = new Elysia({
       const forCorrectionFilter =
         ROSTER_CORRECTION_OPTION_KINDS.includes(params.kind) &&
         permissions["roster-correction"] !== undefined;
-      /* Roster Data's Departemen filter (spec #174): `roster-data` view opens
-         that one choice, nothing else. */
+      /* Roster Data's Departemen filter and Roster Detail's Jabatan filter
+         (spec #174): `roster-data` view opens those choices, nothing else. */
       const forRosterDataFilter =
         ROSTER_DATA_OPTION_KINDS.includes(params.kind) &&
         permissions["roster-data"] !== undefined;
