@@ -27,21 +27,36 @@ import {
   ilike,
   inArray,
   isNull,
+  notExists,
   lte,
   or,
   sql,
   type SQL,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 import {
+  DEFAULT_PAGE_SIZE,
+  isRosterCode,
+  isRosterDetailCorrected,
+  isRosterDocumentStatus,
+  parseFilters,
   ROSTER_CODE_KIND,
+  ROSTER_FILTER_SPEC,
+  type Filter,
+  ROSTER_DETAIL_FILTER_SPEC,
+  type Filters,
   type RosterCode,
+  type RosterFilterField,
   type SessionPrincipal,
 } from "@universe/contracts";
+import { literalPattern } from "../../libs/like";
 
 import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
 import { db, schema } from "../../db/index";
+import { choiceWhere, flagWhere } from "../../libs/filter-where";
+import { isUuid } from "../../libs/uuid";
 import { monthDays, monthToFirstDay } from "./month";
 import { rosterWorkbook } from "./export";
 import { syncRoster } from "./sync";
@@ -56,14 +71,24 @@ const sourceUnreachable = {
 import {
   ErrorSchema,
   OptionalRosterCodeSchema,
-  OptionalRosterDocumentStatusSchema,
+  RosterDocumentPageSchema,
   RosterDocumentSchema,
+  RosterPeriodSchema,
   RosterGridRowSchema,
   RosterGridSchema,
   RosterInForceSchema,
   RosterSyncResultSchema,
 } from "../../libs/schemas";
 import { XLSX_TYPE } from "../../libs/mime";
+
+/** A choice filter with its values mapped; those `map` refuses become empty. */
+function mapChoice(
+  filter: Filter | undefined,
+  map: (value: string) => string | null
+): Filter | undefined {
+  if (filter?.type !== "choice") return filter;
+  return { ...filter, values: filter.values.map((v) => map(v) ?? "") };
+}
 
 const doc = schema.rosterDocuments;
 const day = schema.rosterDays;
@@ -181,11 +206,102 @@ const documentNotFound = {
 
 /* ------------------------------------------------------------------- grid */
 
-const MAX_PAGE_SIZE = 200;
-// The roster grid's own page size, not the contracts' `DEFAULT_PAGE_SIZE` (10,
-// ADR-0012): the grid pages days, offers 10/25/50 and opens on 25
-// (`roster-detail.tsx`), so it keeps its own default.
-const GRID_DEFAULT_PAGE_SIZE = 25;
+const MAX_PAGE_SIZE = 100;
+
+/**
+ * The grid's filters, read from its query through the declaration the browser
+ * shares (`ROSTER_DETAIL_FILTER_SPEC`, ADR-0013). A malformed parameter reads
+ * as absent. The one place a new grid filter is parsed.
+ */
+const gridFilters = (query: Record<string, unknown>): Filters =>
+  parseFilters(ROSTER_DETAIL_FILTER_SPEC, (name) => {
+    const value = query[name];
+    return typeof value === "string" ? value : undefined;
+  });
+
+/**
+ * The span Tanggal asks for, clamped to the document's month (`month` is its
+ * days in order). `null` is no Tanggal: the whole month. A day or a bound
+ * outside the month is pulled back to its edge, so a span that lies wholly
+ * outside clamps to nothing (`lo` past `hi`) and the grid is empty, not an
+ * error. The grammar orders a `between`, so the bounds arrive ordered.
+ */
+function gridSpan(month: string[], filters: Filters) {
+  const first = month[0]!;
+  const last = month[month.length - 1]!;
+  const date = filters.date;
+  if (date?.type !== "date") return null;
+  const [from, to] =
+    date.operator === "on"
+      ? [date.value, date.value]
+      : date.operator === "between"
+        ? (date.value.split(",") as [string, string])
+        : [undefined, undefined];
+  if (!from || !to) return null;
+  return { lo: from > first ? from : first, hi: to < last ? to : last };
+}
+
+type Span = { lo: string; hi: string } | null;
+
+/**
+ * Kode roster: the people rostered (`in`) or never rostered (`notin`) one of
+ * the codes inside the span (the document's month without one). Its own alias
+ * of the day table, so the subquery does not read the outer rows. A value that
+ * is no roster code is dropped, and a filter left with none is ignored.
+ */
+function codeWhere(
+  documentId: string,
+  span: Span,
+  filter: Filters[string] | undefined
+): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  if (filter.operator !== "in" && filter.operator !== "notin") return undefined;
+  const codes = filter.values.filter(isRosterCode);
+  if (!codes.length) return undefined;
+  const rd = alias(day, "rd");
+  const rostered = db
+    .select({ one: sql`1` })
+    .from(rd)
+    .where(
+      and(
+        eq(rd.documentId, documentId),
+        eq(rd.employeeId, emp.id),
+        inArray(rd.code, codes),
+        span ? and(gte(rd.date, span.lo), lte(rd.date, span.hi)) : undefined
+      )
+    );
+  return filter.operator === "in" ? exists(rostered) : notExists(rostered);
+}
+
+/**
+ * Dikoreksi: a live roster correction of the person inside `window`. Only on
+ * the document in force, where corrections are written; an archived document
+ * ignores it.
+ */
+function correctedWhere(
+  window: { lo: string; hi: string },
+  filter: Filters[string] | undefined
+): SQL | undefined {
+  const rc = schema.rosterCorrections;
+  return flagWhere(
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(rc)
+        .where(
+          and(
+            eq(rc.employeeId, emp.id),
+            isNull(rc.revokedAt),
+            gte(rc.date, window.lo),
+            lte(rc.date, window.hi)
+          )
+        )
+    ),
+    filter,
+    isRosterDetailCorrected,
+    (value) => value === "yes"
+  );
+}
 
 export const rosterRoutes = new Elysia({
   prefix: "/roster",
@@ -196,49 +312,88 @@ export const rosterRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
-      const month = query.month ? monthToFirstDay(query.month) : null;
-      const filters = [
+      const filters = parseFilters(
+        ROSTER_FILTER_SPEC,
+        (name) => query[name as RosterFilterField]
+      );
+      const where = and(
         await documentScope(principal),
-        query.departmentId
-          ? eq(doc.departmentId, query.departmentId)
-          : undefined,
-        // A month that does not parse filters to nothing rather than being
-        // ignored: silently widening a filter is how an archived document from
-        // another month ends up looking current.
-        query.month ? eq(doc.month, month ?? "") : undefined,
-        query.status ? eq(doc.status, query.status) : undefined,
-        needle
-          ? or(
-              ilike(doc.fileName, `%${needle}%`),
-              ilike(dpt.name, `%${needle}%`),
-              ilike(usr.name, `%${needle}%`)
-            )
-          : undefined,
-      ].filter((f) => f !== undefined);
+        choiceWhere(doc.departmentId, filters.department, isUuid),
+        // A period reads as the first day of its month, which is how the
+        // column is stored; a value that is not a month is dropped.
+        choiceWhere(
+          doc.month,
+          mapChoice(filters.period, monthToFirstDay),
+          (v) => v !== ""
+        ),
+        choiceWhere(doc.status, filters.status, isRosterDocumentStatus)
+      );
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
 
-      const rows = await documentQuery()
-        .where(and(...filters))
-        // Newest month first, and within a month the newest upload — which is
-        // the active one, since re-uploading archives what came before.
-        .orderBy(desc(doc.month), desc(doc.createdAt));
-      return toDocuments(rows);
+      const [rows, [count]] = await Promise.all([
+        documentQuery()
+          .where(where)
+          .orderBy(desc(doc.month), asc(dpt.name), asc(doc.id))
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(doc)
+          .where(where),
+      ]);
+      return {
+        rows: await toDocuments(rows),
+        total: Number(count?.total ?? 0),
+        page,
+        pageSize,
+      };
     },
     {
       auth: { menu: "roster-data", mode: "view" },
       query: t.Object({
-        q: t.Optional(t.String()),
-        departmentId: t.Optional(t.String()),
-        /** `YYYY-MM`. */
-        month: t.Optional(t.String()),
-        status: OptionalRosterDocumentStatusSchema,
+        department: t.Optional(t.String()),
+        period: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
       response: {
-        200: t.Array(RosterDocumentSchema),
+        200: RosterDocumentPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List roster documents, newest month first" },
+      detail: {
+        summary: "A page of roster documents, newest month first",
+        description:
+          "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. Filters are `operator.value` (ADR-0013); Status defaults to `in.aktif` and `all` is both. Order: month newest first, department A-Z, id.",
+      },
+    }
+  )
+
+  /* Declared before /:id so "periods" is never parsed as a document id. */
+  .get(
+    "/periods",
+    async ({ principal }) => {
+      const rows = await db
+        .selectDistinct({ month: doc.month })
+        .from(doc)
+        .where(await documentScope(principal))
+        .orderBy(desc(doc.month));
+      return rows.map((r) => ({ month: r.month.slice(0, 7) }));
+    },
+    {
+      auth: { menu: "roster-data", mode: "view" },
+      response: {
+        200: t.Array(RosterPeriodSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "The months that have a roster document in scope",
+        description:
+          "Any status, archived included, newest first. Roster Data's Periode choices.",
+      },
     }
   )
 
@@ -435,24 +590,23 @@ export const rosterRoutes = new Elysia({
   )
 
   /**
-   * A page of a document's grid (design D8).
+   * A page of a document's grid (design D8, ADR-0012).
    *
    * Two queries and a fold rather than one: the page is decided by *employee*,
    * so the people come first and their cells second. Fetching cells first and
-   * slicing them would cut a person's month in half at the page boundary.
+   * slicing them would cut a person's month in half at the page boundary. The
+   * people page and the total are the database's (`LIMIT`/`OFFSET` and a
+   * count), never a slice of everyone.
    *
-   * `from` and `to` narrow the grid to a span of it. It stays the same grid,
-   * not a second shape: the columns are still `days` and the codes are still
-   * positional, so a week renders through the code that renders a month.
-   *
-   * Both bounds are optional and independent — `from` alone runs to the end of
-   * the month, `to` alone from its start — because "the rest of the week" and
-   * "everything up to the 15th" are the same question asked from two ends.
-   * Each is clamped to the document's own month: a document holds one month,
-   * and a bound outside it can only mean the edge.
+   * `date` (Tanggal: one day, or a span) narrows the grid to part of the month.
+   * It stays the same grid, not a second shape: the columns are still `days`
+   * and the codes are still positional, so a week renders through the code that
+   * renders a month. A day or a bound outside the document's month is clamped
+   * to it: a document holds one month, so outside can only mean the edge.
    *
    * Narrowing also changes what a *row* is: only the people rostered inside
    * the span appear, which is the question being asked when someone picks one.
+   * The order is name, then NIK.
    */
   .get(
     "/:id/days",
@@ -464,28 +618,17 @@ export const rosterRoutes = new Elysia({
         .limit(1);
       if (!document) return status(404, documentNotFound);
 
-      /*
-       * The span, clamped to the month and never inverted.
-       *
-       * A `to` before its `from` is an empty span rather than an error: the
-       * document is real and the honest answer is that it holds nothing
-       * between those two dates. The same goes for a bound outside the month.
-       */
       const month = monthDays(document.month);
-      const first = month[0]!;
-      const last = month[month.length - 1]!;
-      const narrowed = Boolean(query.from ?? query.to);
-      const lo = query.from && query.from > first ? query.from : first;
-      const hi = query.to && query.to < last ? query.to : last;
-      const days = narrowed ? month.filter((d) => d >= lo && d <= hi) : month;
-      const inSpan = narrowed
-        ? and(gte(day.date, lo), lte(day.date, hi))
+      const filters = gridFilters(query);
+      const span = gridSpan(month, filters);
+      const days = span
+        ? month.filter((d) => d >= span.lo && d <= span.hi)
+        : month;
+      const inSpan = span
+        ? and(gte(day.date, span.lo), lte(day.date, span.hi))
         : undefined;
-      const page = Math.max(1, query.page ?? 1);
-      const pageSize = Math.min(
-        MAX_PAGE_SIZE,
-        Math.max(1, query.pageSize ?? GRID_DEFAULT_PAGE_SIZE)
-      );
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const needle = query.q?.trim();
 
       const rowFilters = [
@@ -495,22 +638,40 @@ export const rosterRoutes = new Elysia({
         // document sees its own line of it and nothing else.
         await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
         needle
-          ? or(ilike(emp.nik, `%${needle}%`), ilike(emp.name, `%${needle}%`))
+          ? or(
+              ilike(emp.nik, literalPattern(needle)),
+              ilike(emp.name, literalPattern(needle))
+            )
+          : undefined,
+        choiceWhere(emp.positionId, filters.position, isUuid),
+        codeWhere(document.id, span, filters.code),
+        document.status === "aktif"
+          ? correctedWhere(
+              span ?? { lo: month[0]!, hi: month[month.length - 1]! },
+              filters.corrected
+            )
           : undefined,
       ].filter((f) => f !== undefined);
 
       // The people on this page, and how many there are in total. `groupBy`
-      // rather than `distinct` so the ordering column is unambiguous.
-      const people = await db
-        .select({ id: emp.id, nik: emp.nik, name: emp.name })
-        .from(day)
-        .innerJoin(emp, eq(emp.id, day.employeeId))
-        .where(and(...rowFilters))
-        .groupBy(emp.id, emp.nik, emp.name)
-        .orderBy(asc(emp.name));
-
-      const total = people.length;
-      const pageRows = people.slice((page - 1) * pageSize, page * pageSize);
+      // rather than `distinct` so the ordering columns are unambiguous.
+      const [pageRows, [totals]] = await Promise.all([
+        db
+          .select({ id: emp.id, nik: emp.nik, name: emp.name })
+          .from(day)
+          .innerJoin(emp, eq(emp.id, day.employeeId))
+          .where(and(...rowFilters))
+          .groupBy(emp.id, emp.nik, emp.name)
+          .orderBy(asc(emp.name), asc(emp.nik), asc(emp.id))
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db
+          .select({ total: countDistinct(day.employeeId) })
+          .from(day)
+          .innerJoin(emp, eq(emp.id, day.employeeId))
+          .where(and(...rowFilters)),
+      ]);
+      const total = totals?.total ?? 0;
 
       /*
        * The tally, over the same rows the table is drawn from.
@@ -628,9 +789,12 @@ export const rosterRoutes = new Elysia({
       params: t.Object({ id: t.String({ format: "uuid" }) }),
       query: t.Object({
         q: t.Optional(t.String()),
-        /** Span bounds, `YYYY-MM-DD`, inclusive. Omit both for the month. */
-        from: t.Optional(t.String({ format: "date" })),
-        to: t.Optional(t.String({ format: "date" })),
+        /** Tanggal, `on.<day>` or `between.<day>,<day>` (ADR-0013). Omit for the month. */
+        date: t.Optional(t.String()),
+        /** Jabatan, Kode roster and Dikoreksi: `operator.value` (ADR-0013). */
+        position: t.Optional(t.String()),
+        code: t.Optional(t.String()),
+        corrected: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: MAX_PAGE_SIZE })),
       }),

@@ -8,6 +8,8 @@ import {
   type FilterType,
 } from "@universe/contracts";
 
+import type { Dict } from "@/lib/i18n/id";
+
 /*
  * The data-agnostic half of the list filter pattern (ADR-0013): what a screen
  * declares about a field, which fields the add-filter menu offers, and how an
@@ -28,6 +30,19 @@ export type CalendarLabels = {
   /** What the next click does, by click state. */
   hint: { start: string; end: string; apply: string };
 };
+
+/** The calendar's copy from the dictionary, one place for every date filter. */
+export const calendarLabels = (t: Dict): CalendarLabels => ({
+  months: t.calMonths.split(","),
+  days: t.calDays.split(","),
+  prev: t.calPrev,
+  next: t.calNext,
+  hint: {
+    start: t.calHintStart,
+    end: t.calHintEnd,
+    apply: t.calHintApply,
+  },
+});
 
 export type FilterSection = "column" | "other";
 

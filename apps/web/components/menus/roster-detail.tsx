@@ -2,21 +2,46 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { ArrowLeft, Download, Search } from "lucide-react";
 
-import { ROSTER_CODE_KIND, type RosterCode } from "@universe/contracts";
+import {
+  draftRaw,
+  PAGE_SIZES,
+  parseFilter,
+  ROSTER_CODE_KIND,
+  ROSTER_DETAIL_FILTER_SPEC,
+  type PageSize,
+  type RosterCode,
+  type RosterDetailFilterField,
+} from "@universe/contracts";
 
 import { errorMessage, fetchBlob } from "@/lib/api";
+import { menuSections, pillItems } from "@/lib/filters";
 import { fmt, useI18n } from "@/lib/i18n";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
   rosterDaysQueryOptions,
   rosterDocumentQueryOptions,
 } from "@/lib/queries/roster";
 import { rosterCodeColor, rosterCodeLabel } from "@/lib/roster-data";
+import { rosterDetailFilterFields } from "@/lib/roster-detail-filters";
+import {
+  forDocument,
+  rosterDetailList as list,
+  parseRosterDetail,
+  rosterDetailQuery,
+  serializeRosterDetail,
+  type RosterDetailState,
+} from "@/lib/roster-detail-url-state";
 import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -28,7 +53,6 @@ import {
   ToolbarTitle,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -87,81 +111,167 @@ function Figure({ label, value }: { label: string; value: number }) {
   );
 }
 
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
+
 /**
  * One document's grid (?p= is the document id).
  *
  * Paged by the API rather than by slicing a loaded month (API design D8): a
- * month for a large department is tens of thousands of cells, so `page`,
- * `pageSize`, and the search are query-key members and every move is a request.
- * `keepPreviousData` is what stops the table blanking between pages.
+ * month for a large department is tens of thousands of cells. The URL is the
+ * one source of truth for the search, Tanggal, page and page size beside `p`
+ * (ADR-0012), read through the parser the route's prefetch uses so both build
+ * the same query key. `keepPreviousData` is what stops the table blanking
+ * between pages.
  */
-export function RosterDetail() {
+export function RosterDetail({ today }: { today: string }) {
   const { t, lang } = useI18n();
   const { pushToast } = useToast();
   const nav = useNavigation();
-  const listHref = `/roster-data`;
+  const queryClient = useQueryClient();
 
-  const id = useSearchParams().get("p") ?? "";
-
-  const [q, setQ] = React.useState("");
-  const [from, setFrom] = React.useState("");
-  const [to, setTo] = React.useState("");
-  const [page, setPage] = React.useState(1);
-  const [per, setPer] = React.useState("25");
-
-  /* A new search or a new page size is a new result set, so the page resets
-     with them — done here rather than in an effect, which would render the old
-     page once before correcting itself. */
-  const search = (next: string) => {
-    setQ(next);
-    setPage(1);
-  };
-  const resize = (next: string) => {
-    setPer(next);
-    setPage(1);
-  };
-  /*
-   * Picking a bound changes which people have a row at all, so the same reset
-   * applies — page 4 of a month is rarely a page of one of its weeks.
-   *
-   * The other bound follows rather than being validated: dragging `from` past
-   * `to` means the reader has moved on to a later span, and answering that
-   * with an error message would be answering the wrong thing.
-   */
-  const pickFrom = (next: string) => {
-    setFrom(next);
-    if (next && to && next > to) setTo(next);
-    setPage(1);
-  };
-  const pickTo = (next: string) => {
-    setTo(next);
-    if (next && from && next < from) setFrom(next);
-    setPage(1);
-  };
+  const searchParams = useSearchParams();
+  const place = React.useMemo(
+    () => parseRosterDetail(searchParams),
+    [searchParams]
+  );
+  const { id, returnTo } = place;
 
   const documentQ = useQuery({
     ...rosterDocumentQueryOptions(id),
     enabled: Boolean(id),
   });
+  const doc = documentQ.data;
+
+  /* Dikoreksi is the active document's filter: a hand-edited `corrected` on an
+     archived one is dropped here, so it is neither queried (the key matches the
+     bare grid's), shown as a pill, nor written back to the URL. */
+  const state = React.useMemo(
+    () =>
+      doc && doc.status !== "aktif"
+        ? forDocument(place.state, false)
+        : place.state,
+    [doc, place.state]
+  );
+  const { page, pageSize } = state;
+
+  /* Roster Data as it was left, or the bare list. */
+  const listHref = returnTo;
+
+  /* The native `history.replaceState`, which Next syncs into `useSearchParams`
+     without a server round trip; `null` state, as Next skips the sync for one
+     carrying its own marker. `p` and the way back stay in the URL. */
+  const update = React.useCallback(
+    (next: RosterDetailState) => {
+      const qs = serializeRosterDetail({ id, returnTo }, next);
+      window.history.replaceState(
+        null,
+        "",
+        qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+      );
+    },
+    [id, returnTo]
+  );
+
+  /* The search box keeps what is typed; only the debounced value reaches the
+     URL. `lastQ` tells our own write apart from Back or a link changing `q`. */
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
   const gridQ = useQuery({
-    ...rosterDaysQueryOptions(id, {
-      page,
-      pageSize: Number(per),
-      ...(q.trim() ? { q: q.trim() } : {}),
-      ...(from ? { from } : {}),
-      ...(to ? { to } : {}),
-    }),
+    ...rosterDaysQueryOptions(id, rosterDetailQuery(state)),
     enabled: Boolean(id),
     placeholderData: keepPreviousData,
   });
 
-  const doc = documentQ.data;
   const grid = gridQ.data;
   const total = grid?.total ?? 0;
-  const pageCount = Math.max(1, Math.ceil(total / Number(per)));
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
   const range = total
-    ? `${(page - 1) * Number(per) + 1}–${Math.min(total, page * Number(per))}`
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
     : "0";
+
+  /* A page past the end lands on the new last page; until it does, the
+     skeleton stands in for the empty state. */
+  const pastEnd =
+    !!grid && !gridQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  /* The next page is fetched ahead of the click that asks for it. */
+  React.useEffect(() => {
+    if (!id || gridQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      rosterDaysQueryOptions(
+        id,
+        rosterDetailQuery(list.withPage(state, page + 1))
+      )
+    );
+  }, [queryClient, id, state, page, pageCount, gridQ.isPlaceholderData]);
+
+  /* Jabatan chooses among the positions of the document's department; the
+     `roster-data` view grant reads the list. */
+  const positionsQ = useQuery(masterOptionsQueryOptions("jabatan"));
+  const positions = React.useMemo(
+    () =>
+      (positionsQ.data ?? [])
+        .filter((p) => p.departmentId === doc?.departmentId)
+        .map((p) => ({ value: p.id, label: p.name })),
+    [positionsQ.data, doc?.departmentId]
+  );
+
+  /* Tanggal's calendar offers only the document's month; Dikoreksi only the
+     document in force. */
+  const filterFields = React.useMemo(
+    () =>
+      rosterDetailFilterFields(t, {
+        month: doc?.month,
+        today,
+        positions,
+        active: doc?.status === "aktif",
+      }),
+    [t, today, doc?.month, doc?.status, positions]
+  );
+  const filterItems = pillItems(filterFields, state.filters);
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    resetOne: (field: string) => fmt(t.fltResetOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+  const narrowed =
+    state.q !== "" || state.page > 1 || Object.keys(state.filters).length > 0;
 
   const days = doc ? monthDays(doc.month) : [];
   const totals = shiftTotals(grid?.summary ?? []);
@@ -240,50 +350,12 @@ export function RosterDetail() {
         </div>
       </PageTitle>
 
-      <Panel>
+      {/* Above the legend below it: a filter's editor is taller than a grid
+          narrowed to one person, and would otherwise be cut by the legend. */}
+      <Panel className="z-30">
         <Toolbar className="mb-4">
           <ToolbarTitle>{doc?.fileName ?? "—"}</ToolbarTitle>
           <ToolbarGroup>
-            {/* The document's own days, not free date fields: a month is the
-                only range this grid has, and a picker that cannot leave it is
-                a picker that cannot come back empty by accident. Both bounds
-                are optional — one alone runs to the month's edge. */}
-            <Select
-              aria-label={t.rdFrom}
-              wrapperClassName="w-[175px]"
-              value={from}
-              disabled={!doc}
-              onChange={(e) => pickFrom(e.target.value)}
-            >
-              <option value="">{t.rdFromAny}</option>
-              {days.map((d) => (
-                <option key={d} value={d}>
-                  {dayLabel(d)}
-                </option>
-              ))}
-            </Select>
-            <span className="text-xs text-(--text-tertiary)">{t.rdToSep}</span>
-            <Select
-              aria-label={t.rdTo}
-              wrapperClassName="w-[175px]"
-              value={to}
-              disabled={!doc}
-              onChange={(e) => pickTo(e.target.value)}
-            >
-              <option value="">{t.rdToAny}</option>
-              {days.map((d) => (
-                <option key={d} value={d}>
-                  {dayLabel(d)}
-                </option>
-              ))}
-            </Select>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.searchEmp}
-              aria-label={t.searchEmp}
-              value={q}
-              onChange={(e) => search(e.target.value)}
-            />
             {doc ? (
               <span className="text-xs text-(--text-tertiary)">
                 {doc.employeeCount} {t.thEmpN.toLowerCase()} · {doc.dayCount}{" "}
@@ -301,6 +373,43 @@ export function RosterDetail() {
             ) : null}
           </ToolbarGroup>
         </Toolbar>
+
+        {/* Tanggal is a day or a span of the document's own month, so a
+            picker that cannot leave the month cannot come back empty by
+            accident; Jabatan, Kode roster and Dikoreksi narrow the people. */}
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            if (!field) return;
+            const next = parseFilter(
+              field.type,
+              draftRaw(draft.operator, draft.value),
+              ROSTER_DETAIL_FILTER_SPEC[key as RosterDetailFilterField]
+            );
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
+            <SearchInput
+              className="w-[280px] max-sm:w-full"
+              placeholder={t.searchEmp}
+              aria-label={t.searchEmp}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
+            />
+          }
+        />
 
         {/*
           The tally, over the whole filtered set rather than the page below it.
@@ -337,7 +446,7 @@ export function RosterDetail() {
           </div>
         ) : null}
 
-        {gridQ.isPending ? (
+        {id && (gridQ.isPending || pastEnd) ? (
           <TableSkeleton rows={8} />
         ) : grid && grid.rows.length ? (
           <div className="overflow-x-auto pb-2">
@@ -426,6 +535,18 @@ export function RosterDetail() {
               >
                 {t.rdRetry}
               </Button>
+            ) : narrowed ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => {
+                  lastQ.current = "";
+                  setQInput("");
+                  update(list.resetView(state));
+                }}
+              >
+                {t.empResetF}
+              </Button>
             ) : null}
           </StateBox>
         )}
@@ -437,10 +558,12 @@ export function RosterDetail() {
           <Pagination
             page={page}
             pageCount={pageCount}
-            onPage={setPage}
-            per={per}
-            perOptions={["10", "25", "50"]}
-            onPer={resize}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(list.withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>

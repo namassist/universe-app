@@ -36,6 +36,8 @@ let inactivePositionId = "";
 let superAdmin: string;
 let deptAdmin: string;
 let noGrant: string;
+let correctionViewer: string;
+let rosterViewer: string;
 
 async function makeUser(scope: "all" | "dept", grants: string[]) {
   const [role] = await db
@@ -129,6 +131,8 @@ beforeAll(async () => {
     "jabatan",
   ]);
   noGrant = await makeUser("all", ["mess"]);
+  correctionViewer = await makeUser("all", ["roster-correction"]);
+  rosterViewer = await makeUser("all", ["roster-data"]);
 });
 
 afterAll(async () => {
@@ -155,6 +159,18 @@ afterAll(async () => {
 });
 
 describe("GET /master/:kind/options", () => {
+  test("Koreksi Roster's grant opens the Departemen choices and no other catalogue", async () => {
+    expect(
+      (await get("/master/departemen/options", correctionViewer)).status
+    ).toBe(200);
+    expect(
+      (await get("/master/jabatan/options", correctionViewer)).status
+    ).toBe(403);
+    expect((await get("/master/mess/options", correctionViewer)).status).toBe(
+      403
+    );
+  });
+
   test("every catalogue has one", async () => {
     for (const kind of MASTER_KINDS) {
       const res = await get(`/master/${kind}/options`, superAdmin);
@@ -244,5 +260,16 @@ describe("GET /master/:kind/options", () => {
       await get("/master/jabatan/options", deptAdmin)
     ).json()) as { id: string }[];
     expect(rows.map((r) => r.id)).toContain(activePositionId);
+  });
+
+  test("roster-data view alone opens Departemen and Jabatan, for the roster filters, and nothing else", async () => {
+    const res = await get("/master/jabatan/options", rosterViewer);
+    expect(res.status).toBe(200);
+    const rows = (await res.json()) as { id: string }[];
+    expect(rows.map((r) => r.id)).toContain(activePositionId);
+    expect((await get("/master/departemen/options", rosterViewer)).status).toBe(
+      200
+    );
+    expect((await get("/master/mess/options", rosterViewer)).status).toBe(403);
   });
 });

@@ -9,15 +9,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  ChevronDown,
-  ChevronsUpDown,
-  ChevronUp,
-  Clock,
-  Download,
-  RefreshCcw,
-  Search,
-} from "lucide-react";
+import { Clock, Download, RefreshCcw, Search } from "lucide-react";
 
 import {
   draftRaw,
@@ -27,7 +19,6 @@ import {
   type EmployeeStatus,
   type FtwFilterField,
   type PageSize,
-  type Sort,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
@@ -61,6 +52,7 @@ import {
   PanelFoot,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
+import { SortHead } from "@/components/ui/sort-head";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -89,46 +81,6 @@ const STRIP_CLS: Record<Strip, string> = {
   bad: "bg-[rgba(233,155,42,.85)]",
   na: "bg-(--fill-hover-strong)",
 };
-
-/**
- * A column header that sorts the whole result on the server (ADR-0012): the
- * click is first direction, reverse, default, and `aria-sort` says which.
- */
-function SortHead({
-  label,
-  column,
-  sort,
-  onSort,
-}: {
-  label: React.ReactNode;
-  column: string;
-  sort: Sort | null | undefined;
-  onSort: (column: string) => void;
-}) {
-  const active = sort?.column === column ? sort.direction : null;
-  return (
-    <TableHead
-      aria-sort={
-        active ? (active === "asc" ? "ascending" : "descending") : "none"
-      }
-    >
-      <button
-        type="button"
-        onClick={() => onSort(column)}
-        className="inline-flex cursor-pointer items-center gap-1.5 uppercase hover:text-(--color-primary-bright)"
-      >
-        {label}
-        {active === "asc" ? (
-          <ChevronUp className="size-3.5" />
-        ) : active === "desc" ? (
-          <ChevronDown className="size-3.5" />
-        ) : (
-          <ChevronsUpDown className="size-3.5 text-(--text-tertiary)" />
-        )}
-      </button>
-    </TableHead>
-  );
-}
 
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;

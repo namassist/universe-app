@@ -86,6 +86,15 @@ const FTW_OPTION_KINDS: readonly MasterKind[] = [
   "mess",
 ];
 
+/** The one catalogue Koreksi Roster's Departemen filter chooses from, readable with `roster-correction` view. */
+const ROSTER_CORRECTION_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
+
+/** Roster Data's Departemen and Roster Detail's Jabatan filters, readable with `roster-data` view. */
+const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = [
+  "departemen",
+  "jabatan",
+];
+
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
 const duplicate = (name: string) => ({
@@ -137,12 +146,35 @@ export const masterRoutes = new Elysia({
       const forFtwFilter =
         FTW_OPTION_KINDS.includes(params.kind) &&
         permissions["fit-to-work"] !== undefined;
-      if (!forFtwFilter && !holds(permissions, params.kind, "view"))
+      /* Koreksi Roster's Departemen filter (spec #174): the same, for one
+         catalogue. */
+      const forCorrectionFilter =
+        ROSTER_CORRECTION_OPTION_KINDS.includes(params.kind) &&
+        permissions["roster-correction"] !== undefined;
+      /* Roster Data's Departemen filter and Roster Detail's Jabatan filter
+         (spec #174): `roster-data` view opens those choices, nothing else. */
+      const forRosterDataFilter =
+        ROSTER_DATA_OPTION_KINDS.includes(params.kind) &&
+        permissions["roster-data"] !== undefined;
+      if (
+        !forFtwFilter &&
+        !forCorrectionFilter &&
+        !forRosterDataFilter &&
+        !holds(permissions, params.kind, "view")
+      )
         return status(403, forbidden(params.kind));
       return catalogueOptions(params.kind);
     },
     {
-      auth: { menu: [...MASTER_MENUS, "fit-to-work"], mode: "view" },
+      auth: {
+        menu: [
+          ...MASTER_MENUS,
+          "fit-to-work",
+          "roster-correction",
+          "roster-data",
+        ],
+        mode: "view",
+      },
       params: t.Object({ kind: MasterKindSchema }),
       response: {
         200: t.Array(MasterOptionSchema),

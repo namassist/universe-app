@@ -410,3 +410,81 @@ selection lists (`masterOptionsQueryOptions` for `departemen`, `jabatan`,
 `mess`): the route prefetches them (`FTW_CATALOGUES` in `lib/ftw-prefetch.ts`)
 and the screen reads the same keys. Only Mess and Roster offer empty and not
 empty, read from the spec's `nullable`.
+
+## #175 Roster Data list
+
+`/roster-data` is an async server component: it parses the URL with
+`rosterDataListState` (`lib/roster-data-url-state.ts`, the shared list state
+over `ROSTER_FILTER_SPEC`, no search, no sort) and `prefetchRosterData`
+(`lib/roster-data-prefetch.ts`) prefetches the page, the periods read and the
+Departemen selection list. `rosterDataQuery` builds the query on both sides, so
+the keys meet. `rosterDataFilterFields` (`lib/roster-data-filters.ts`) declares
+the pills; Status has a default and is always shown, Departemen is hidden for a
+department-scoped caller. `rosterDetailHref` carries the list's URL to the
+grid as `returnTo`.
+
+## #176 Roster Detail grid
+
+`/roster-data/detail` is an async server component. `parseRosterDetail`
+(`lib/roster-detail-url-state.ts`) reads the whole URL: `p` (the document),
+`returnTo` (through the shared safe-return, bound to `/roster-data`) and the
+grid's own state from `rosterDetailList`, the shared list state over
+`ROSTER_DETAIL_FILTER_SPEC` (search `q`, no sort, sizes 5/10/25, default 10).
+`prefetchRosterDetail` (`lib/roster-detail-prefetch.ts`) fetches the document,
+then the requested grid page and the Jabatan selection list; `rosterDetailQuery`
+builds the grid's query on both sides so the keys meet (`rosterDetailKeys` is
+what the tests compare). The page passes the site's today (`siteToday`, server
+render) to the screen: the calendar opens on it when it falls inside the
+document's month, else on the month's first day, and never on the browser's
+clock. The screen writes its state back with `history.replaceState`; `p` and
+`returnTo` stay in the URL. Kembali follows `returnTo`. An old `?p=` link
+opens the grid; the retired `from`/`to` are ignored.
+
+## #177 Koreksi Roster list
+
+`/roster-correction` follows the same shape: `rosterCorrectionListState`
+(`lib/roster-correction-url-state.ts`, search, filters, sort, page, size) over
+`ROSTER_CORRECTION_FILTER_SPEC` and `ROSTER_CORRECTION_SORT_SPEC`;
+`prefetchRosterCorrections` (`lib/roster-correction-prefetch.ts`) prefetches the
+page, the Departemen selection list and the creators read
+(`rosterCorrectionCreatorsQueryOptions`), under the keys the screen reads.
+Status has a default (`in.active`), is always shown and resets to it;
+`status=all` is the explicit Semua. `rosterCorrectionNewHref` carries the
+list's URL to Tambah koreksi as `returnTo`.
+
+## #178 Koreksi Roster baru form
+
+`/roster-correction/new` reads `returnTo` and decides the default date
+(`siteToday`) in the server render. The pure rules are in
+`lib/roster-correction-form-rules.ts` on top of the shared form rules: the safe
+return, `validateEntry` and `firstInvalidEntryField` (field marks and focus,
+no toast), `isBatchDirty` (the `beforeunload` guard, removed before the
+post-save navigation) and `issuesByEntry` (a refused entry in a saved batch is
+marked on its row).
+
+## #179 Roster Detail filters
+
+`rosterDetailFilterFields` (`lib/roster-detail-filters.ts`) declares Tanggal,
+Jabatan, Kode roster and Dikoreksi in `ROSTER_DETAIL_FILTER_SPEC`'s order.
+Tanggal's calendar is bounded to the document's month; Jabatan chooses among
+the document's department's positions out of the Jabatan selection list
+(`roster-data` view reads it). Dikoreksi is offered on the active document
+only, and `forDocument(state, active)` drops a hand-edited `corrected` from the
+state an archived document is read with, so its query key is the bare grid's
+and no pill shows (the prefetch waits for the document to know which).
+
+## #180 Koreksi Roster filters
+
+`rosterCorrectionFilterFields` (`lib/roster-correction-filters.ts`) declares
+Tanggal (with Hari ini), Departemen (hidden for a department-scoped caller),
+Status, Kode baru, Kode lama (also empty / not empty) and Dibuat oleh, whose
+choices come from the creators read. `statusFilterRaw` writes both statuses as
+`all`. The four screens share `calendarLabels(t)` (`lib/filters.ts`) for the
+calendar's copy.
+
+## #181 Koreksi Roster column sort
+
+Tanggal and Dibuat are `SortHead` buttons (`components/ui/sort-head.tsx`, shared
+with Monitoring FTW) writing `sort=<column>.<direction>` through the shared list
+state; a third click returns to the default order, which is not written. The
+sort change returns to page 1.

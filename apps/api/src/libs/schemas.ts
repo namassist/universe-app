@@ -1963,6 +1963,11 @@ export const RosterDocumentSchema = t.Object({
   createdAt: t.String(),
 });
 
+export const RosterDocumentPageSchema = pageOf(RosterDocumentSchema);
+
+/** A month that has a roster document in the caller's scope, `YYYY-MM`. */
+export const RosterPeriodSchema = t.Object({ month: t.String() });
+
 /**
  * One person's row in a document's grid.
  *
@@ -2017,6 +2022,15 @@ export const RosterCorrectionSchema = t.Object({
   createdAt: t.String(),
   revokedByName: t.Nullable(t.String()),
   revokedAt: t.Nullable(t.String()),
+});
+
+/** A page of Koreksi Roster (ADR-0012). */
+export const RosterCorrectionPageSchema = pageOf(RosterCorrectionSchema);
+
+/** An account that made a correction, for Dibuat oleh's choices. */
+export const RosterCorrectionCreatorSchema = t.Object({
+  id: t.String(),
+  name: t.String(),
 });
 
 /**

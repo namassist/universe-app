@@ -7,6 +7,7 @@ import {
 } from "@universe/contracts";
 
 import {
+  calendarLabels,
   dateOperatorsAllow,
   datePresetOptions,
   operatorsFor,
@@ -188,17 +189,7 @@ export function registerFilterFields(
         date: {
           presets: datePresetOptions(EXPIRY_DATE_PRESETS, label),
           today,
-          labels: {
-            months: t.calMonths.split(","),
-            days: t.calDays.split(","),
-            prev: t.calPrev,
-            next: t.calNext,
-            hint: {
-              start: t.calHintStart,
-              end: t.calHintEnd,
-              apply: t.calHintApply,
-            },
-          },
+          labels: calendarLabels(t),
         },
       };
     })

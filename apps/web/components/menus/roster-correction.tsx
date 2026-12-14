@@ -1,18 +1,48 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Plus, Search, Undo2 } from "lucide-react";
+
+import {
+  draftRaw,
+  PAGE_SIZES,
+  parseFilter,
+  ROSTER_CORRECTION_FILTER_SPEC,
+  type PageSize,
+  type RosterCorrectionFilterField,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
+import { localToday } from "@/lib/employees-filters";
+import { menuSections, pillItems } from "@/lib/filters";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
+  rosterCorrectionCreatorsQueryOptions,
   rosterCorrectionsQueryOptions,
   rosterCorrectionsRoot,
   type RosterCorrectionRow,
 } from "@/lib/queries/roster-corrections";
+import {
+  rosterCorrectionFilterFields,
+  statusFilterRaw,
+} from "@/lib/roster-correction-filters";
+import {
+  rosterCorrectionListState as list,
+  rosterCorrectionNewHref,
+  rosterCorrectionQuery,
+  type RosterCorrectionListState,
+} from "@/lib/roster-correction-url-state";
 import { useNavigation } from "@/lib/use-navigation";
+import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
 import {
@@ -22,18 +52,11 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Pagination } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
+import { SortHead } from "@/components/ui/sort-head";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -43,14 +66,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
-/** The site's calendar day, `YYYY-MM-DD` — the browser is on site time. */
-const localDay = (offsetDays = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return d.toLocaleDateString("sv-SE");
-};
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
 
 const stamp = (iso: string) =>
   new Date(iso).toLocaleString("id-ID", {
@@ -78,19 +98,140 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
   const canW = mode === "manage";
   const nav = useNavigation();
 
-  const [q, setQ] = React.useState("");
-  const needle = React.useDeferredValue(q.trim());
-  const [from, setFrom] = React.useState(() => localDay(-7));
-  const [to, setTo] = React.useState("");
-  const listQ = useQuery(
-    rosterCorrectionsQueryOptions({ q: needle, from, to })
+  /* The URL is the one source of truth for what the screen shows, read
+     through the parser the route's prefetch uses so both build the same query
+     key (ADR-0012). */
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { page, pageSize } = state;
+
+  /* The native `history.replaceState`, which Next syncs into
+     `useSearchParams` without a server round trip; `null` state, as Next skips
+     the sync for one carrying its own marker. */
+  const update = React.useCallback((next: RosterCorrectionListState) => {
+    const qs = list.serialize(next);
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  /* The search box keeps what is typed; only the debounced value reaches the
+     URL. `lastQ` tells our own write apart from Back or a link changing `q`. */
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  const listQ = useQuery({
+    ...rosterCorrectionsQueryOptions(rosterCorrectionQuery(state)),
+    placeholderData: keepPreviousData,
+  });
+  const rows = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
+  const total = listQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  /* A page past the end lands on the new last page (a withdrawal can leave
+     one); until it does, the skeleton stands in for the empty state. */
+  const pastEnd =
+    !!listQ.data && !listQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  /* The next page is fetched ahead of the click that asks for it. */
+  React.useEffect(() => {
+    if (listQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      rosterCorrectionsQueryOptions(
+        rosterCorrectionQuery(list.withPage(state, page + 1))
+      )
+    );
+  }, [queryClient, state, page, pageCount, listQ.isPlaceholderData]);
+
+  /* The pills' choices: Departemen from the catalogue's selection list (the
+     `roster-correction` grant opens it), Dibuat oleh from the accounts that
+     made a correction in scope. A department-scoped caller is never offered
+     Departemen. */
+  const { scope } = useRole();
+  const scoped = scope !== "all";
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
+  const creators = useQuery(rosterCorrectionCreatorsQueryOptions());
+  const choices = React.useMemo(
+    () => ({
+      department: (departments.data ?? []).map((d) => ({
+        value: d.id,
+        label: d.name,
+      })),
+      createdBy: (creators.data ?? []).map((c) => ({
+        value: c.id,
+        label: c.name,
+      })),
+    }),
+    [departments.data, creators.data]
   );
-  const rows = React.useMemo(() => listQ.data ?? [], [listQ.data]);
-  const pg = usePagination(rows, "25");
+  const filterFields = React.useMemo(
+    () =>
+      rosterCorrectionFilterFields(t, {
+        today: localToday(),
+        scoped,
+        choices,
+      }),
+    [t, scoped, choices]
+  );
+  const filterItems = pillItems(
+    filterFields.filter((f) => !f.hidden),
+    state.filters
+  );
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    resetOne: (field: string) => fmt(t.fltResetOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+  /* Status at Aktif is how the list opens, not something the reader narrowed. */
+  const narrowed =
+    state.q !== "" ||
+    state.page > 1 ||
+    list.serialize({ ...list.defaults, filters: state.filters }) !== "";
 
   const [revokeTarget, setRevokeTarget] =
     React.useState<RosterCorrectionRow | null>(null);
 
+  /* Every read of the corrections: the list leaves the withdrawn row behind
+     (it is found under Dibatalkan) and Dibuat oleh's choices stay true. */
   const invalidate = () =>
     queryClient.invalidateQueries({ queryKey: rosterCorrectionsRoot });
 
@@ -124,8 +265,8 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
       <PageTitle title={menuLabel(t, "roster-correction")} sub={t.rcSub}>
         {canW ? (
           <Button
-            pending={nav.isPending("/roster-correction/new")}
-            onClick={() => nav.push("/roster-correction/new")}
+            pending={nav.isPending(rosterCorrectionNewHref(state))}
+            onClick={() => nav.push(rosterCorrectionNewHref(state))}
           >
             <Plus />
             {t.rcAdd}
@@ -134,44 +275,72 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.rcListT}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            if (!field) return;
+            const raw =
+              key === "status"
+                ? statusFilterRaw(draft.operator, draft.value)
+                : draftRaw(draft.operator, draft.value);
+            const next =
+              raw === "all"
+                ? ({ type: "all" } as const)
+                : parseFilter(
+                    field.type,
+                    raw,
+                    ROSTER_CORRECTION_FILTER_SPEC[
+                      key as RosterCorrectionFilterField
+                    ]
+                  );
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-[240px]"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.rcSearch}
               aria-label={t.rcSearch}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-            <Input
-              type="date"
-              className="w-[160px]"
-              aria-label={t.rcFrom}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-            <Input
-              type="date"
-              className="w-[160px]"
-              aria-label={t.rcTo}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </ToolbarGroup>
-        </Toolbar>
+          }
+        />
 
-        {rows.length ? (
+        {listQ.isPending || pastEnd ? (
+          <TableSkeleton rows={8} />
+        ) : rows.length ? (
           <Table>
             <TableHeader>
               <tr>
-                <TableHead>{t.rcThDate}</TableHead>
+                <SortHead
+                  label={t.rcThDate}
+                  column="date"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
+                />
                 <TableHead>{t.cmNik}</TableHead>
                 <TableHead>{t.thNama}</TableHead>
                 <TableHead>{t.thDept}</TableHead>
                 <TableHead>{t.rcThRoster}</TableHead>
                 <TableHead>{t.rcThReason}</TableHead>
-                <TableHead>{t.rcThCreated}</TableHead>
+                <SortHead
+                  label={t.rcThCreated}
+                  column="createdAt"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
+                />
                 <TableHead>{t.thStatus}</TableHead>
                 {canW ? (
                   <TableHead style={{ width: 70 }}>{t.thAct}</TableHead>
@@ -179,7 +348,7 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r) => (
+              {rows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="font-mono whitespace-nowrap tabular-nums">
                     {r.date}
@@ -238,20 +407,36 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
             body={
               listQ.isError ? errorMessage(listQ.error, t.loginErr) : t.rcEmptyB
             }
-          />
+          >
+            {!listQ.isError && narrowed ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => {
+                  lastQ.current = "";
+                  setQInput("");
+                  update(list.resetView(state));
+                }}
+              >
+                {t.empResetF}
+              </Button>
+            ) : null}
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.rcSumA} <b>{pg.range}</b> {t.rcSumB} <b>{pg.total}</b> {t.rcSumC}
+            {t.rcSumA} <b>{range}</b> {t.rcSumB} <b>{total}</b> {t.rcSumC}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(list.withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>

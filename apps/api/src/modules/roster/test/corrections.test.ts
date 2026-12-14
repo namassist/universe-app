@@ -72,13 +72,13 @@ type Correction = {
   revokedByName: string | null;
 };
 
-async function addEmployee(departmentId: string) {
+async function addEmployee(departmentId: string, label = "") {
   const nik = nikOf();
   const [row] = await db
     .insert(schema.employees)
     .values({
       nik,
-      name: `${tag} ${nik}`,
+      name: `${tag} ${label}${nik}`,
       companyId,
       departmentId,
       positionId: position,
@@ -550,12 +550,12 @@ describe("who may correct whom", () => {
     const listed = (await (
       await send(
         "GET",
-        "/roster-corrections?from=1998-03-01&to=1998-03-31",
+        "/roster-corrections?date=between.1998-03-01,1998-03-31&pageSize=100",
         admin
       )
-    ).json()) as Correction[];
-    expect(listed.some((c) => c.nik === own.nik)).toBe(true);
-    expect(listed.some((c) => c.nik === other.nik)).toBe(false);
+    ).json()) as { rows: Correction[] };
+    expect(listed.rows.some((c) => c.nik === own.nik)).toBe(true);
+    expect(listed.rows.some((c) => c.nik === other.nik)).toBe(false);
   });
 
   test("view may list but not correct; no grant may do neither", async () => {
@@ -729,5 +729,343 @@ describe("several people on one date", () => {
 
   test("an empty submission is refused", async () => {
     expect((await submit(manager, DAY, [])).status).toBe(422);
+  });
+});
+
+/*
+ * The correction list (spec #174, ticket #177): paged by the server, searched,
+ * filtered and ordered in the database. Fixture days are explicit 1998 dates.
+ *
+ * Six corrections, in the order they are made (t1..t6):
+ *   t1  P1 (A)  05-05  N   -> D     by manager
+ *   t2  P2 (A)  05-05  D   -> N     by manager
+ *   t3  P3 (A)  05-04  (none) -> OFF by manager
+ *   t4  P4 (B)  05-06  OFF -> D     by other admin
+ *   t5  P5 (A)  05-04  N   -> D     by manager, then withdrawn
+ * so the default order (day, then made-at, newest first) is P4, P2, P1, P3,
+ * and with the withdrawn one, P4, P2, P1, P5, P3.
+ */
+describe("the correction list", () => {
+  const D1 = "1998-05-04";
+  const D2 = "1998-05-05";
+  const D3 = "1998-05-06";
+  const LIST_MONTH = "1998-05-01";
+  const mine = `${tag} lst-`;
+  const page = "pageSize=100";
+
+  const who: Record<string, { id: string; nik: string }> = {};
+  let other = "";
+  let otherUserId = "";
+  let managerUserId = "";
+
+  type Page = {
+    rows: Correction[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+  /** The fixture's corrections only, whatever else the database holds. */
+  async function list(query = "", cookie = manager) {
+    const response = await send(
+      "GET",
+      `/roster-corrections?q=${encodeURIComponent(mine)}${query ? `&${query}` : ""}`,
+      cookie
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as Page;
+    return {
+      ...body,
+      niks: body.rows.map((r) => r.nik),
+      names: body.rows.map(
+        (r) => Object.entries(who).find(([, v]) => v.nik === r.nik)![0]
+      ),
+    };
+  }
+
+  beforeAll(async () => {
+    const docs = await db
+      .insert(schema.rosterDocuments)
+      .values([
+        {
+          departmentId: deptA,
+          month: LIST_MONTH,
+          fileName: `${tag}-la`,
+          source: "unggul",
+        },
+        {
+          departmentId: deptB,
+          month: LIST_MONTH,
+          fileName: `${tag}-lb`,
+          source: "unggul",
+        },
+      ])
+      .returning({ id: schema.rosterDocuments.id });
+    const [listA, listB] = docs.map((d) => d.id) as [string, string];
+    made.docs.push(listA, listB);
+
+    for (const [name, dept] of [
+      ["P1", deptA],
+      ["P2", deptA],
+      ["P3", deptA],
+      ["P4", deptB],
+      ["P5", deptA],
+    ] as const)
+      who[name] = await addEmployee(dept, "lst-");
+    await rosterDay(listA, who.P1!.id, D2, "N");
+    await rosterDay(listA, who.P2!.id, D2, "D");
+    /* P3 has no roster day on D1: the source never carried it. */
+    await rosterDay(listB, who.P4!.id, D3, "OFF");
+    await rosterDay(listA, who.P5!.id, D1, "N");
+
+    other = await makeUser([{ menu: "roster-correction", mode: "manage" }]);
+    const make = async (
+      cookie: string,
+      name: string,
+      date: string,
+      code: string
+    ) => {
+      const response = await submit(cookie, date, [
+        { nik: who[name]!.nik, code },
+      ]);
+      expect(response.status).toBe(200);
+      return ((await response.json()) as Correction[])[0]!;
+    };
+    await make(manager, "P1", D2, "D");
+    await make(manager, "P2", D2, "N");
+    await make(manager, "P3", D1, "OFF");
+    await make(other, "P4", D3, "D");
+    const p5 = await make(manager, "P5", D1, "D");
+    expect(
+      (await send("POST", `/roster-corrections/${p5.id}/revoke`, manager))
+        .status
+    ).toBe(200);
+
+    const rows = await db
+      .select({
+        by: schema.rosterCorrections.createdBy,
+        employeeId: schema.rosterCorrections.employeeId,
+      })
+      .from(schema.rosterCorrections)
+      .where(
+        inArray(schema.rosterCorrections.employeeId, [who.P1!.id, who.P4!.id])
+      );
+    managerUserId = rows.find((r) => r.employeeId === who.P1!.id)!.by;
+    otherUserId = rows.find((r) => r.employeeId === who.P4!.id)!.by;
+  });
+
+  test("answers { rows, total, page, pageSize } in the default order, Aktif only", async () => {
+    const body = await list();
+    expect(Array.isArray(body)).toBe(false);
+    expect(body.names).toEqual(["P4", "P2", "P1", "P3"]);
+    expect([body.total, body.page, body.pageSize]).toEqual([4, 1, 10]);
+    expect(body.rows[0]).toMatchObject({
+      date: D3,
+      toCode: "D",
+      fromCode: "OFF",
+      revokedAt: null,
+    });
+  });
+
+  test("pages in the database: the total is every match, a page past the end is empty", async () => {
+    const first = await list("pageSize=2");
+    expect(first.names).toEqual(["P4", "P2"]);
+    expect([first.total, first.pageSize]).toEqual([4, 2]);
+    expect((await list("pageSize=2&page=2")).names).toEqual(["P1", "P3"]);
+    const past = await list("pageSize=2&page=9");
+    expect(past.rows).toEqual([]);
+    expect([past.total, past.page]).toEqual([4, 9]);
+  });
+
+  test("no unbounded mode: a page size over the limit is refused", async () => {
+    expect(
+      (await send("GET", "/roster-corrections?pageSize=1000", manager)).status
+    ).toBe(422);
+  });
+
+  test("the search matches name and NIK", async () => {
+    const byNik = await send(
+      "GET",
+      `/roster-corrections?q=${who.P3!.nik}`,
+      manager
+    );
+    expect(((await byNik.json()) as Page).rows.map((r) => r.nik)).toEqual([
+      who.P3!.nik,
+    ]);
+    expect((await list(`${page}`)).total).toBe(4);
+  });
+
+  test("the search takes % _ and \\ literally, never as pattern syntax", async () => {
+    for (const needle of ["%", "_", "\\", "P%", "P_"]) {
+      const response = await send(
+        "GET",
+        `/roster-corrections?q=${encodeURIComponent(needle)}`,
+        manager
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as Page;
+      expect(
+        body.rows.filter((r) => Object.values(who).some((w) => w.nik === r.nik))
+      ).toEqual([]);
+    }
+  });
+
+  test("Tanggal: one day, a range, a range ahead, and a malformed one is no narrowing", async () => {
+    expect((await list(`date=on.${D2}`)).names).toEqual(["P2", "P1"]);
+    expect((await list(`date=between.${D1},${D2}`)).names).toEqual([
+      "P2",
+      "P1",
+      "P3",
+    ]);
+    expect((await list("date=between.1998-06-01,1998-07-01")).total).toBe(0);
+    expect((await list("date=nonsense")).total).toBe(4);
+    /* Hari ini is the site's day, never the fixtures' 1998. */
+    expect((await list("date=today")).total).toBe(0);
+  });
+
+  test("Status: Aktif by default, Dibatalkan, and Semua", async () => {
+    expect((await list("status=in.active")).total).toBe(4);
+    const withdrawn = await list("status=in.withdrawn");
+    expect(withdrawn.names).toEqual(["P5"]);
+    expect(withdrawn.rows[0]!.revokedAt).not.toBeNull();
+    expect((await list("status=all")).names).toEqual([
+      "P4",
+      "P2",
+      "P1",
+      "P5",
+      "P3",
+    ]);
+    expect((await list("status=in.active,withdrawn")).total).toBe(5);
+    expect((await list("status=notin.active")).names).toEqual(["P5"]);
+    expect((await list("status=notin.withdrawn")).total).toBe(4);
+    /* A value nobody knows is the default, not an empty list. */
+    expect((await list("status=in.nonsense")).total).toBe(4);
+  });
+
+  test("Departemen: any of and none of", async () => {
+    expect((await list(`department=in.${deptB}`)).names).toEqual(["P4"]);
+    expect((await list(`department=notin.${deptB}`)).names).toEqual([
+      "P2",
+      "P1",
+      "P3",
+    ]);
+    expect((await list("department=in.not-a-uuid")).total).toBe(4);
+  });
+
+  test("Kode baru: any of and none of", async () => {
+    expect((await list("toCode=in.D")).names).toEqual(["P4", "P1"]);
+    expect((await list("toCode=notin.D")).names).toEqual(["P2", "P3"]);
+    expect((await list("toCode=in.ZZ")).total).toBe(4);
+  });
+
+  test("Kode lama: any of, none of (the empty days stay) and empty", async () => {
+    expect((await list("fromCode=in.N,OFF")).names).toEqual(["P4", "P1"]);
+    expect((await list("fromCode=notin.D")).names).toEqual(["P4", "P1", "P3"]);
+    expect((await list("fromCode=empty")).names).toEqual(["P3"]);
+    expect((await list("fromCode=notempty")).names).toEqual(["P4", "P2", "P1"]);
+  });
+
+  test("Dibuat oleh", async () => {
+    expect((await list(`createdBy=in.${otherUserId}`)).names).toEqual(["P4"]);
+    expect((await list(`createdBy=notin.${otherUserId}`)).names).toEqual([
+      "P2",
+      "P1",
+      "P3",
+    ]);
+    expect(managerUserId).not.toBe(otherUserId);
+  });
+
+  test("filters on different fields combine with AND", async () => {
+    expect((await list(`status=all&toCode=in.D&date=on.${D1}`)).names).toEqual([
+      "P5",
+    ]);
+  });
+
+  test("sort: Tanggal and Dibuat, both directions, ties in a stable order", async () => {
+    expect((await list("sort=date.desc")).names).toEqual([
+      "P4",
+      "P2",
+      "P1",
+      "P3",
+    ]);
+    /* Same day: the later made stays first, whichever way the day points. */
+    expect((await list("sort=date.asc")).names).toEqual([
+      "P3",
+      "P2",
+      "P1",
+      "P4",
+    ]);
+    expect((await list("sort=createdAt.desc")).names).toEqual([
+      "P4",
+      "P3",
+      "P2",
+      "P1",
+    ]);
+    expect((await list("sort=createdAt.asc")).names).toEqual([
+      "P1",
+      "P2",
+      "P3",
+      "P4",
+    ]);
+    /* Anything else is the default order. */
+    expect((await list("sort=reason.asc")).names).toEqual([
+      "P4",
+      "P2",
+      "P1",
+      "P3",
+    ]);
+    for (const bad of ["date", "date.up", "date.asc.x", "createdAt."]) {
+      expect((await list(`sort=${bad}`)).names).toEqual([
+        "P4",
+        "P2",
+        "P1",
+        "P3",
+      ]);
+    }
+  });
+
+  test("a department-scoped account sees its department on the page and in the total", async () => {
+    const self = await addEmployee(deptA);
+    const admin = await makeUser(
+      [{ menu: "roster-correction", mode: "view" }],
+      "dept",
+      self.nik
+    );
+    const scoped = await list("", admin);
+    expect(scoped.names).toEqual(["P2", "P1", "P3"]);
+    expect(scoped.total).toBe(3);
+    expect((await list(`department=in.${deptB}`, admin)).total).toBe(0);
+  });
+
+  test("the creators read: the accounts that made a correction in scope, by name", async () => {
+    const creators = async (cookie: string) =>
+      (await (
+        await send("GET", "/roster-corrections/creators", cookie)
+      ).json()) as { id: string; name: string }[];
+    const all = await creators(manager);
+    expect(all.map((c) => c.id)).toEqual(
+      expect.arrayContaining([managerUserId, otherUserId])
+    );
+    const names = all.map((c) => c.name);
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
+
+    /* Only P4 (department B) was made by the other admin: a department A
+       account is not offered it. */
+    const self = await addEmployee(deptA);
+    const admin = await makeUser(
+      [{ menu: "roster-correction", mode: "view" }],
+      "dept",
+      self.nik
+    );
+    const scoped = (await creators(admin)).map((c) => c.id);
+    expect(scoped).toContain(managerUserId);
+    expect(scoped).not.toContain(otherUserId);
+
+    const stranger = await makeUser([{ menu: "roster-data", mode: "manage" }]);
+    expect(
+      (await send("GET", "/roster-corrections/creators", stranger)).status
+    ).toBe(403);
+    expect((await send("GET", "/roster-corrections/creators")).status).toBe(
+      401
+    );
   });
 });

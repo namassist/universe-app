@@ -1,35 +1,54 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Download, Eye, RefreshCw, Search } from "lucide-react";
 
-import type { RosterDocumentStatus } from "@universe/contracts";
+import {
+  draftRaw,
+  PAGE_SIZES,
+  parseFilter,
+  ROSTER_FILTER_SPEC,
+  type PageSize,
+  type RosterFilterField,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, API_URL, errorMessage, fetchBlob, unwrap } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
+import { menuSections, pillItems } from "@/lib/filters";
+import { fmt, useI18n } from "@/lib/i18n";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
+  rosterDocumentsKey,
   rosterDocumentsQueryOptions,
+  rosterPeriodsKey,
+  rosterPeriodsQueryOptions,
   type RosterDocumentRow,
 } from "@/lib/queries/roster";
+import {
+  rosterDataFilterFields,
+  rosterMonthLabel,
+} from "@/lib/roster-data-filters";
+import {
+  rosterDataListState as list,
+  ROSTER_DATA_PATH,
+  rosterDataQuery,
+  rosterDetailHref,
+  type RosterDataListState,
+} from "@/lib/roster-data-url-state";
 import { useNavigation } from "@/lib/use-navigation";
+import { useRole } from "@/components/providers/role-context";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
-import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Pagination } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
@@ -42,16 +61,6 @@ import {
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
-
-/** "2026-07-01" → "Juli 2026", the period an operator recognises. */
-function monthLabel(month: string, lang: string): string {
-  const [year, m] = [month.slice(0, 4), Number(month.slice(5, 7))];
-  const name = new Date(Date.UTC(2026, m - 1, 1)).toLocaleDateString(
-    lang === "en" ? "en-GB" : "id-ID",
-    { month: "long", timeZone: "UTC" }
-  );
-  return `${name} ${year}`;
-}
 
 /** An upload's timestamp as a plain date, in the reader's locale. */
 function dateLabel(iso: string, lang: string): string {
@@ -67,9 +76,7 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
   const { pushToast } = useToast();
   const nav = useNavigation();
   const queryClient = useQueryClient();
-  const base = `/roster-data`;
   const canW = mode === "manage";
-
   /*
    * The escape hatch beside the scheduled pull, the same one the readiness
    * screens have. unggul_att owns the roster; there is nothing to upload here
@@ -79,35 +86,130 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
     mutationFn: () => unwrap(api.v1.roster.sync.post()),
     onSuccess: (result) => {
       pushToast("success", t.rdSyncT, `${result.upserted} ${t.rdSyncD}`);
-      void queryClient.invalidateQueries({ queryKey: ["roster-documents"] });
+      void queryClient.invalidateQueries({ queryKey: rosterDocumentsKey });
+      void queryClient.invalidateQueries({ queryKey: rosterPeriodsKey });
     },
     onError: (error) =>
       pushToast("error", t.rdSyncErrT, errorMessage(error, t.rdLoadErr)),
   });
 
-  /* Every filter is sent to the API rather than applied to a loaded list: the
-     search reaches the joined department and uploader names, which this side
-     holds only as rendered text. */
-  const [month, setMonth] = React.useState("");
-  const [departmentId, setDepartmentId] = React.useState("");
-  const [q, setQ] = React.useState("");
-  const [status, setStatus] = React.useState<RosterDocumentStatus | "">("");
+  /* The URL is the one source of truth for what the screen shows, read through
+     the parser the route's prefetch uses so both build the same query key
+     (ADR-0012). */
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { page, pageSize } = state;
 
-  const documentsQ = useQuery(
-    rosterDocumentsQueryOptions({
-      ...(q.trim() ? { q: q.trim() } : {}),
-      ...(departmentId ? { departmentId } : {}),
-      ...(month ? { month } : {}),
-      ...(status ? { status } : {}),
-    })
-  );
-  const departmentsQ = useQuery(masterOptionsQueryOptions("departemen"));
+  /* The grid remembers the list it was opened from (Kembali). */
+  const detailHref = (id: string) => {
+    const qs = list.serialize(state);
+    return rosterDetailHref(
+      id,
+      qs ? `${ROSTER_DATA_PATH}?${qs}` : ROSTER_DATA_PATH
+    );
+  };
 
+  /* The native `history.replaceState`, which Next syncs into `useSearchParams`
+     without a server round trip; `null` state, as Next skips the sync for one
+     carrying its own marker. */
+  const update = React.useCallback((next: RosterDataListState) => {
+    const qs = list.serialize(next);
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  const documentsQ = useQuery({
+    ...rosterDocumentsQueryOptions(rosterDataQuery(state)),
+    placeholderData: keepPreviousData,
+  });
   const rows: RosterDocumentRow[] = React.useMemo(
-    () => documentsQ.data ?? [],
+    () => documentsQ.data?.rows ?? [],
     [documentsQ.data]
   );
-  const pg = usePagination(rows);
+  const total = documentsQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  /* A page past the end lands on the new last page; until it does, the
+     skeleton stands in for the empty state. */
+  const pastEnd =
+    !!documentsQ.data &&
+    !documentsQ.isPlaceholderData &&
+    list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  /* The next page is fetched ahead of the click that asks for it. */
+  React.useEffect(() => {
+    if (documentsQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      rosterDocumentsQueryOptions(
+        rosterDataQuery(list.withPage(state, page + 1))
+      )
+    );
+  }, [queryClient, state, page, pageCount, documentsQ.isPlaceholderData]);
+
+  /* The filters' choices: the catalogue's selection list (a `roster-data` view
+     read) and the months that have a document in scope. A department-scoped
+     caller is not offered Departemen. */
+  const { scope } = useRole();
+  const departmentsQ = useQuery(masterOptionsQueryOptions("departemen"));
+  const periodsQ = useQuery(rosterPeriodsQueryOptions());
+  const filterFields = React.useMemo(
+    () =>
+      rosterDataFilterFields(t, lang, {
+        scoped: scope !== "all",
+        departments: (departmentsQ.data ?? []).map((d) => ({
+          value: d.id,
+          label: d.name,
+        })),
+        periods: (periodsQ.data ?? []).map((p) => p.month),
+      }),
+    [t, lang, scope, departmentsQ.data, periodsQ.data]
+  );
+  const shownFilters =
+    scope !== "all"
+      ? Object.fromEntries(
+          Object.entries(state.filters).filter(([k]) => k !== "department")
+        )
+      : state.filters;
+  const filterItems = pillItems(filterFields, shownFilters);
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    resetOne: (field: string) => fmt(t.fltResetOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+  /* Status is always on; only what the reader added counts as narrowing. */
+  const narrowed =
+    page > 1 ||
+    Object.keys(state.filters).some((k) => k !== "status") ||
+    !(
+      state.filters.status?.type === "choice" &&
+      state.filters.status.operator === "in" &&
+      state.filters.status.values.join() === "aktif"
+    );
 
   /**
    * The document as a spreadsheet, generated from the stored days.
@@ -144,56 +246,29 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.rdListTitle}</ToolbarTitle>
-          <ToolbarGroup>
-            <SearchInput
-              className="w-[240px]"
-              placeholder={t.rdSearchPh}
-              aria-label={t.rdSearchPh}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <Select
-              aria-label={t.allDepts}
-              wrapperClassName="w-[180px]"
-              value={departmentId}
-              onChange={(e) => setDepartmentId(e.target.value)}
-            >
-              <option value="">{t.allDepts}</option>
-              {(departmentsQ.data ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </Select>
-            <Select
-              aria-label={t.allStatus}
-              wrapperClassName="w-[170px]"
-              value={status}
-              onChange={(e) =>
-                setStatus(e.target.value as RosterDocumentStatus | "")
-              }
-            >
-              <option value="">{t.allStatus}</option>
-              <option value="aktif">{t.stAktif}</option>
-              <option value="arsip">{t.stArsip}</option>
-            </Select>
-            {/* A month, not a month-of-year: a document is one month of one
-                year, and a bare "July" filter would mix 2026 with 2027. */}
-            <Input
-              type="month"
-              aria-label={t.lblMonth}
-              className="w-[170px]"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-            />
-          </ToolbarGroup>
-        </Toolbar>
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            if (!field) return;
+            const raw = draftRaw(draft.operator, draft.value);
+            const next = parseFilter(
+              field.type,
+              raw,
+              ROSTER_FILTER_SPEC[key as RosterFilterField]
+            );
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+        />
 
-        {documentsQ.isPending ? (
+        {documentsQ.isPending || pastEnd ? (
           <TableSkeleton rows={6} />
-        ) : pg.rows.length ? (
+        ) : rows.length ? (
           <Table>
             <TableHeader>
               <tr>
@@ -207,11 +282,11 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r) => (
+              {rows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell>
                     <NameCell
-                      name={monthLabel(r.month, lang)}
+                      name={rosterMonthLabel(r.month, lang)}
                       sub={r.fileName}
                     />
                   </TableCell>
@@ -240,8 +315,8 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
                     <div className="flex items-center gap-2">
                       <IconButton
                         aria-label={t.rdDetail}
-                        pending={nav.isPending(`${base}/detail?p=${r.id}`)}
-                        onClick={() => nav.push(`${base}/detail?p=${r.id}`)}
+                        pending={nav.isPending(detailHref(r.id))}
+                        onClick={() => nav.push(detailHref(r.id))}
                       >
                         <Eye />
                       </IconButton>
@@ -264,7 +339,7 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
             body={
               documentsQ.isError
                 ? errorMessage(documentsQ.error, t.rdLoadErr)
-                : q || departmentId || month || status
+                : narrowed
                   ? t.rdEmptyB
                   : t.rdEmptyNone
             }
@@ -277,22 +352,31 @@ export function RosterDataMenu({ mode }: { mode: AccessMode }) {
               >
                 {t.rdRetry}
               </Button>
+            ) : narrowed ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => update(list.resetView(state))}
+              >
+                {t.empResetF}
+              </Button>
             ) : null}
           </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.rdSumB}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.rdSumB}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(list.withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>

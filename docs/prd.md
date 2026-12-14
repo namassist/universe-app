@@ -4748,3 +4748,236 @@ to the same without `q`. A row's Lihat semua opens that URL for its operator
 without carrying the other filters. The history component, its breadcrumb and
 its strings are gone, and nothing links to the old page except bookmarks,
 which the redirect covers.
+
+## #175 Roster Data list
+
+Part of spec #174. Roster Data (`/roster-data`) lists the roster documents the
+way the other migrated lists do (ADR-0012, ADR-0013).
+
+- **Paged by the server.** `GET /v1/roster` answers `{ rows, total, page,
+pageSize }` (5/10/25, default 10) with no unbounded mode; a page past the end
+  is empty with the true total and the screen clamps to the last page. The
+  first page arrives with the HTML, and the URL holds the filters, page and
+  page size.
+- **No search box.** Every file is named `unggul_att YYYY-MM`, so a search only
+  repeated Departemen.
+- **Departemen** (any of / none of, from the department catalogue), **Periode**
+  (any of / none of, over the months that have a document in the caller's scope,
+  archived months included, newest first, from `GET /v1/roster/periods`) and
+  **Status** (Aktif / Arsip). A department-scoped account sees only its
+  department's documents on the page and in the total, and is not offered
+  Departemen.
+- **Status is a field with a default.** Absent means `in.aktif`; its pill is
+  always shown, its x returns it to Aktif, and `status=all` is the explicit
+  "Semua".
+- **Order:** month newest first, then department A-Z, then id. There is no sort
+  parameter.
+- **Choices need only `roster-data` view.** The Departemen selection list opens
+  with that grant; no other catalogue is widened. Periode's choices come from
+  the periods read, under the same grant.
+- Sync stays in the page title; each row's download still fetches the whole
+  document. The link to a document's grid carries the list's current URL as
+  `returnTo`.
+
+## #176 Roster Detail grid
+
+Part of spec #174. Roster Detail (`/roster-data/detail?p=<document id>`) is no
+longer ADR-0012's exception: its grid is paged, searched and narrowed through
+the URL like the other lists.
+
+- **URL.** `p` (the document), `q`, `date`, `page` and `pageSize` live in the
+  URL; defaults are not written, so the bare grid is `?p=<id>`. A change of
+  search, Tanggal or page size returns to page 1, and a page past the last
+  clamps. Malformed values fall back to their defaults. An old
+  `?p=<id>` link opens the same document; the retired `from` and `to`
+  parameters are ignored and the grid shows the whole month.
+- **First paint.** The route is an async server component: the document and
+  the requested grid page arrive with the HTML.
+- **Paging.** Page sizes are 5, 10 and 25, default 10 (they were 10/25/50,
+  default 25). The people page and its total are computed in the database
+  (`LIMIT`/`OFFSET` and a count), not by loading everyone and slicing. The
+  grid is ordered by name, then NIK.
+- **Search** matches name and NIK.
+- **Tanggal** replaces the two from/to selects: one pill, `date=on.<day>` or
+  `date=between.<day>,<day>`, no presets and no default. Its calendar offers
+  only the document's month. The API clamps a day or a bound outside the month
+  to its edge; a span that lies wholly outside the month is an empty grid, not
+  an error. The columns are the picked days, and only people rostered inside
+  the span have rows. A `between` written the wrong way round is read as the
+  same span the right way round (the shared date grammar orders it).
+- **Tally.** The figures above the grid count the whole filtered set (search
+  and Tanggal), so they do not move when the page turns.
+- **Scope** is unchanged: a `self` caller sees its own line and a
+  department-scoped one its department, on the page, the total and the tally.
+- **Kembali** returns to the `returnTo` Roster Data passed (the list as it was
+  left, through the shared safe-return, so only a `/roster-data` address is
+  accepted), else to bare `/roster-data`. Download stays in the page title and
+  fetches the whole month whatever is filtered.
+- **API.** `GET /v1/roster/:id/days` takes `date` instead of `from`/`to`,
+  defaults `pageSize` to 10 (at most 100), and keeps its answer shape (`days`,
+  `rows`, `total`, `page`, `pageSize`, `summary`). Checked against the
+  production copy's plan: the largest document (about 32,000 days) pages in
+  tens of milliseconds on the existing `(document, employee, date)` index, so
+  no index was added.
+- **Extension points.** Ticket #179 adds Jabatan, Kode roster and Dikoreksi:
+  each is one entry in `ROSTER_DETAIL_FILTER_SPEC` (contracts), one in
+  `gridFilters`/the grid's where clause (API) and one in
+  `rosterDetailFilterFields` (web).
+
+## #177 Koreksi Roster list
+
+Part of spec #174. Koreksi Roster (`/roster-correction`) is paged by the server
+and keeps its view in the URL, as the other migrated lists do (ADR-0012,
+ADR-0013). `GET /v1/roster-corrections` answers `{ rows, total, page, pageSize }`
+(5, 10 or 25 rows, default 10); the 500-row cap and the unbounded read are
+gone, so every correction is reachable by paging. The first page arrives with
+the HTML. The page and the count run in the database.
+
+- **Search** matches the person's name and NIK.
+- **Tanggal** is the corrected day: one day or a range from a calendar, or the
+  relative preset Hari ini (`date=today`), which the API resolves against the
+  site's clock so a saved link keeps meaning today. It has no default: the old
+  "from seven days ago" hid the corrections made for days ahead (719 of the
+  994 in the production copy, up to eight days ahead). The calendar reaches
+  future days.
+- **Status** is Aktif or Dibatalkan (`active`, `withdrawn`) and has a default,
+  `in.active`: the pill is always shown, its x returns it to Aktif, and
+  choosing both writes `status=all`, the explicit Semua. A withdrawal from a
+  row works as before; the withdrawn correction leaves the default list and is
+  found under Dibatalkan.
+- **Default order:** corrected day newest first, then the time the correction
+  was made, newest first, then id. The API also accepts `sort=date.<dir>` and
+  `sort=createdAt.<dir>` (first click newest first, ties in the default order,
+  then id); the column headers that use it come with the column-sort ticket.
+- **Departemen** (the person's department), **Kode baru**, **Kode lama** and
+  **Dibuat oleh** are in the filter declaration and the API, "any of" or "none
+  of"; Kode lama also "empty" (a day the source never carried). Their menu
+  entries are on the screen with this ticket: more fields are one entry in
+  `ROSTER_CORRECTION_FILTER_SPEC`, one case in the API's `correction-list.ts`
+  and one field in `roster-correction-filters.ts`.
+- **Scope.** A department-scoped account sees only its department's
+  corrections, on the page and in the total, and is never offered a Departemen
+  pill. `GET /v1/roster-corrections/creators` lists the accounts that made a
+  correction of someone in the caller's scope (Dibuat oleh's choices), and
+  `GET /v1/master/departemen/options` also opens with `roster-correction` view
+  for Departemen's choices.
+- **Tambah koreksi** carries the list's current URL as `returnTo`.
+- **Query plan.** On the production copy every variant of the list (search,
+  Status, Tanggal, either sort) answers in about a millisecond or two from
+  `roster_corrections_date_idx` and the employee key; no index was added.
+
+## #178 Koreksi Roster baru form
+
+Part of spec #174. `/roster-correction/new` follows ADR-0015's page rules
+while keeping its batch flow (one date, several people, review, save all or
+nothing). The rules live in `lib/roster-correction-form-rules.ts` (pure, with
+tests) on top of the shared form-rules module.
+
+- **Return.** The page reads `returnTo` in the server render and passes it
+  through the shared safe-return function: only the correction list's own path
+  with a query is accepted, anything else is the bare `/roster-correction`.
+  Kembali and a successful save both go there (history replace), so the list
+  is as the admin left it. Kembali never asks.
+- **Refresh guard.** While the batch has entries, or the person or reason
+  field holds something, a `beforeunload` guard asks before a refresh or a
+  closed tab. It is removed before the post-save navigation. In-app
+  navigation is not intercepted.
+- **Tambah's refusals** (no person, a person already in the batch, a reason
+  under three characters) are marked on their own fields, the first wrong one
+  in on-screen order (person, then reason) is focused, and there is no toast.
+  A field's mark goes away when that field changes.
+- **Save.** A refused entry in a saved batch stays marked on its row and
+  nothing is written, as before. A clash with another admin's correction (409)
+  and a request that never arrived are toasts. The save button is busy only
+  while the request runs; after a network failure it is enabled again and the
+  batch is kept.
+- **The date** defaults to the site's today, decided in the server render
+  (the server's local clock, as the FTW list's `today`), not by the browser's
+  clock.
+- `POST /v1/roster-corrections` and its tests are unchanged.
+
+## #179 Roster Detail filters
+
+Part of spec #174. Roster Detail's pills grow from Tanggal to four, all in the
+URL beside `p` and combined with AND, each field at most once.
+
+- **Jabatan** (`position=in.<id>,…` or `notin.…`): any of / none of the
+  positions of the document's department. The choices are the Jabatan
+  catalogue's selection list narrowed to that department; the `roster-data`
+  view grant alone reads it (`GET /v1/master/jabatan/options`, only that
+  catalogue, without widening a catalogue grant).
+- **Kode roster** (`code=in.N` / `notin.N`): "any of" means the person was
+  rostered one of the codes at least once in the Tanggal span (the whole month
+  when there is none); "none of" means never rostered any of them in it. With
+  Tanggal on the 15th and Kode N it answers who is on nights on the 15th. The
+  person keeps every day of theirs in the span in the row. A value that is not
+  a roster code is ignored.
+- **Dikoreksi** (`corrected=in.yes` / `in.no`): a live roster correction of the
+  person in the span (the month without one); a withdrawn correction does not
+  count. It is offered only on the active document. On an archived document the
+  API ignores the parameter and the pill is not offered (a stale link shows no
+  pill and the unfiltered grid); the screen drops it from the state it queries
+  with, so the key is the bare grid's (`forDocument`).
+- **Tally.** The figures above the grid are computed over the same filtered
+  people as the rows, so every filter moves them, and none moves with the page.
+- **Declaration.** `ROSTER_DETAIL_FILTER_SPEC` (contracts, with
+  `ROSTER_DETAIL_CORRECTED`); the API's `gridFilters` reads it through the
+  shared where helpers; `rosterDetailFilterFields` builds the pills. Malformed
+  values read as absent.
+- **API.** `GET /v1/roster/:id/days` takes `position`, `code` and `corrected`.
+  The filters are `EXISTS` / `NOT EXISTS` subqueries over the existing
+  `(document, employee, date)` and `roster_corrections` indexes; no schema
+  change.
+
+## #180 Koreksi Roster filters
+
+Part of spec #174. The four remaining Koreksi Roster pills (Departemen, Kode
+baru, Kode lama, Dibuat oleh) were built with the list in #177; this ticket
+audited them against its criteria and added the browser checks.
+
+- **Departemen**: any of / none of the person's department, from the
+  department catalogue. A department-scoped account is not offered the pill
+  (and the list is already limited to its department).
+- **Kode baru**: any of / none of over the roster codes.
+- **Kode lama**: any of / none of / empty (`fromCode=empty`, a day the source
+  never carried) and not empty. "None of" keeps the empty days: a day the
+  source never carried is not any of those codes (tested in
+  `corrections.test.ts`, "Kode lama").
+- **Dibuat oleh**: any of / none of over accounts, listed by name from
+  `GET /v1/roster-corrections/creators` (`roster-correction` view, ordered by
+  name, scoped like the list: an account that only made corrections outside
+  the caller's department is not offered). Two accounts can share a name; they
+  are two choices.
+- **Grants.** A holder of only `roster-correction` view reads
+  `GET /v1/master/departemen/options` (and no other catalogue's options).
+- **Declaration.** `ROSTER_CORRECTION_FILTER_SPEC` in `packages/contracts`,
+  tested in `apps/web/lib/roster-correction-filter-spec.test.ts`; the HTTP
+  tests of each filter and operator, the scoped list and the creators read are
+  in `apps/api/src/modules/roster/test/corrections.test.ts`.
+- **Checked in headless Brave** (light and dark), on the production copy:
+  each pill with any of and none of, Kode lama empty (no empty days in that
+  data, so zero rows), a combination, a reload, and a department-scoped
+  account whose menu offers Tanggal, Kode baru, Kode lama and Dibuat oleh but
+  no Departemen.
+
+## #181 Koreksi Roster column sort
+
+Part of spec #174. Tanggal and Dibuat sort the whole correction list on the
+server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
+`sort=<column>.<asc|desc>` with the columns `date` and `createdAt`. The
+declaration is `ROSTER_CORRECTION_SORT_SPEC` in `packages/contracts`; the API
+and the URL state read it through `parseSort`.
+
+- **Clicks.** The first click on either column is newest first (`date.desc`,
+  `createdAt.desc`), a second reverses it, a third returns to the default order
+  (corrected day, then time made, both newest first), which is never written to
+  the URL. A click on the other column starts it at its own first direction.
+- **Paging.** A sort change returns to page 1, whatever page the reader was on.
+- **Ties** break on the other default key and finally the id, so equal rows
+  never swap places between refreshes.
+- **Malformed.** An unknown column or direction, or a value without a dot,
+  falls back to the default order, never an error.
+- The two headers are buttons that show the active direction with `aria-sort`
+  and an arrow; the other columns do not sort. The header is the shared
+  `SortHead` (`components/ui/sort-head.tsx`), also used by Monitoring FTW.
+- No API shape changed, so the OpenAPI baseline is unchanged.
