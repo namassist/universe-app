@@ -151,7 +151,7 @@ function AsyncSelect<T = unknown>({
   }
   function onKey(e: React.KeyboardEvent) {
     if (e.key === "Escape") {
-      /* menutup daftar saja, bukan dialog di belakangnya */
+      /* closes the list only, not the dialog behind it */
       e.stopPropagation();
       setOpen(false);
     } else if (e.key === "ArrowDown") {
