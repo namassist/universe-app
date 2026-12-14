@@ -3050,7 +3050,6 @@ the pairing-link and delete dialogs stay dialogs on the list.
   asks before a refresh or a closed tab. A form changed and changed back is
   clean, a clean form never prompts, and the listener is removed before the
   post-save navigation.
-  ||||||| 31028b1
 
 ## #169 Monitoring FTW: server paging and URL state
 
@@ -5059,6 +5058,33 @@ present, lastSyncedAt, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
 - Not changed: the phone's `GET /v1/me/attendance`, the attendance wall, how a
   tap is judged late, and the readings rebuild behind Sync.
 
+## #187 Attendance: Departemen, Jabatan, Perusahaan and Mesin
+
+Part of spec #183. The four register pills of Attendance, on top of #184's
+list. Most of the wiring landed with #184 (the declaration, the pills, the
+choices, the grants); this ticket holds them to their acceptance criteria with
+tests on the HTTP seam and a pass in the browser, in both themes.
+
+- **Departemen, Jabatan, Perusahaan** (register ids, "any of" or "none of")
+  choose from the catalogues' selection lists, not from what a day happened to
+  hold. "None of" keeps a tap whose NIK the register does not know. Perusahaan
+  is offered whenever the reader wants it, even on a site with one company.
+  Departemen is never offered to a department-scoped account: the pill is not in
+  its menu, and a hand-edited `department` in its link is not shown as a pill
+  and can only ever narrow the list further (a department that is not its own
+  gives an empty list, never another department's rows).
+- **Mesin** (any of / none of) is a fingerprint machine of the registry, matched
+  on the address of the row's arrival tap, the shift's own column. A No-show has
+  no tap and so no machine: it never matches "any of" and "none of" keeps it,
+  with the taps from an address the registry does not hold.
+- **Grants.** A holder of `attendance` view alone is offered the choices of all
+  four pills: the catalogues' selection lists and the machines' are served under
+  `attendance` view. No catalogue or registry grant is widened: the catalogues'
+  lists stay behind their own grants.
+- **Export.** `GET /v1/attendance/export` applies the four filters like the
+  rest, with the same scope.
+- Not changed: the grammar, the routes and the OpenAPI baseline.
+
 ## #185 Tiket: paged by the server, scoped, with Tanggal, Status and their state in the URL
 
 Part of spec #183. Tiket (`/tiket`) is paged by the server (ADR-0012), filtered
@@ -5178,3 +5204,45 @@ declared with the paging in #184; this ticket checked it end to end.
   refresh and a visit elsewhere and back keeping the sort (the list replaces
   history, so Back leaves the page rather than stepping through sorts).
 - No API shape changed, so the OpenAPI baseline is unchanged.
+
+## #189 Tiket: Departemen, Tipe, Shift and Printer pills and the Jam sort
+
+Part of spec #183 (Tiket user stories 46, 47, 48, 50, 52 and 53). The
+declaration, the query and the screen for these pills and the sort were built
+with the list in #185 (the filter declaration, `ticket/list.ts` and the menu
+cannot be half-delivered), so this ticket is where each one is held to its
+acceptance criteria and checked in a browser. It changes no route, no response
+shape and no behaviour of the list; it adds one test.
+
+- **Departemen** (any of / none of): the department catalogue's choices, matched
+  through the slip's NIK, so the choices do not depend on the day. It is never
+  offered to a department-scoped account, and a `department` written into the
+  URL by hand shows no pill and cannot widen what that account sees.
+- **Tipe** (Tetap, Spare): any of, none of, and "kosong" (`role=empty`), which
+  finds slips printed before the line existed. "None of Spare" keeps them, as
+  they are not spares; "not empty" is the slips that carry a kind.
+- **Shift** (Siang, Malam): any of and none of, with no default.
+- **Printer** (any of / none of): the printer the slip was sent to, its choices
+  from `GET /v1/tickets/printers`. "None of" keeps a slip with no printer.
+- **Jam** sorts by the tap time (`sort=at.desc` on the first click, `at.asc` on
+  the second, the default order on the third, never written), across days, with
+  the slip's id breaking ties, so equal rows keep their place between requests
+  and across page boundaries.
+- **The counts follow the filters.** Tercetak, gagal and kering in the footer
+  count the whole filtered set under every pill above, not the page.
+- **Who can read the choices.** An account holding only `tiket` view reads both
+  the Departemen choices (the one catalogue the grant opens) and the printers
+  (`GET /v1/tickets/printers`, refused 403 without the grant).
+- **Tests.** The HTTP tests (`apps/api/src/modules/ticket/test/index.test.ts`)
+  hold each pill with each operator (Tipe empty included), the counts under a
+  filter, the Jam sort both ways, the tie-break, a page boundary, and, added
+  here, the printer choices for a `tiket`-view-only account and their refusal
+  without the grant. The declaration, URL state, pill fields and prefetch key
+  are tested in `apps/web/lib/ticket-*.test.ts`.
+- **Checked in headless Brave** (light and dark, 400 fixture slips on two days
+  in the worktree's own database): each pill added from "Tambah filter", its
+  operator switched, the URL and footer counts following, the pill rows showing
+  only the chosen department, kind, shift or printer; Jam through its three
+  clicks; a refresh keeping the view; a department-scoped account whose menu
+  offers Tipe, Shift, Status and Printer but no Departemen.
+- The OpenAPI baseline is unchanged: no route moved.

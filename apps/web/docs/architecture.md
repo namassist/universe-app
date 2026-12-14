@@ -512,6 +512,17 @@ the badge and the filter. Tanggal and Jam masuk are `SortHead` buttons. The empt
 state offers `roster=all` from `totalAllShifts`. Export goes through
 `fetchFile` with `list.toExportQuery(state)`.
 
+## #187 Attendance register pills
+
+The four register pills are `attendanceFilterFields`' choice fields fed by
+`choices` (`AttendanceFilterChoices`): the three catalogues' selection lists and
+the fingerprint machines', read with the `attendance` grant and prefetched by
+`prefetchAttendance`. A pill exists before its choices load (empty options), so
+a link that names one reads the same before and after. Only Departemen is
+`hidden` for a caller whose scope is not `all`; Jabatan, Perusahaan and Mesin are
+offered to everyone. `attendance-filters.test.ts` holds the operators, the
+options, the scope rule and the pill text.
+
 ## #185 Tiket list state
 
 `/tiket` is an async server component like `/fit-to-work`: it parses the URL
@@ -536,3 +547,21 @@ by `attendanceListState` (`lib/attendance-url-state.ts`) through the shared list
 state: three clicks (latest first, reverse, default), the default never written,
 a sort change returns to page 1, and `toExportQuery` carries the sort so the
 export follows it. No new code: the state and the headers arrived with #184.
+
+## #189 Tiket pills and the Jam sort
+
+Nothing new in the architecture: the four pills and the sort are the ones
+`ticketFilterFields` and `ticketListState` already declare (see `## #185`).
+What this ticket pins down, in `lib/ticket-*.test.ts` and in the browser:
+
+- The Departemen and Printer choices are two reads the menu makes beside the
+  page (`masterOptionsQueryOptions("departemen")` and
+  `ticketPrintersQueryOptions()`); both are prefetched by `prefetchTickets`, so
+  the pills open with their options already in the cache, and both are open to
+  `tiket` view alone.
+- Departemen is `hidden` for a department-scoped caller, and the menu filters a
+  hand-edited `department` out of the pills it renders.
+- Only Tipe offers "kosong" / "tidak kosong": the choice builder reads
+  `nullable` from `TICKET_FILTER_SPEC`.
+- Jam is the only `SortHead`; its three clicks are `at.desc`, `at.asc`, then no
+  `sort` parameter.
