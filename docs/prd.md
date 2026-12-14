@@ -4748,3 +4748,33 @@ to the same without `q`. A row's Lihat semua opens that URL for its operator
 without carrying the other filters. The history component, its breadcrumb and
 its strings are gone, and nothing links to the old page except bookmarks,
 which the redirect covers.
+
+## #175 Roster Data list
+
+Part of spec #174. Roster Data (`/roster-data`) lists the roster documents the
+way the other migrated lists do (ADR-0012, ADR-0013).
+
+- **Paged by the server.** `GET /v1/roster` answers `{ rows, total, page,
+pageSize }` (5/10/25, default 10) with no unbounded mode; a page past the end
+  is empty with the true total and the screen clamps to the last page. The
+  first page arrives with the HTML, and the URL holds the filters, page and
+  page size.
+- **No search box.** Every file is named `unggul_att YYYY-MM`, so a search only
+  repeated Departemen.
+- **Departemen** (any of / none of, from the department catalogue), **Periode**
+  (any of / none of, over the months that have a document in the caller's scope,
+  archived months included, newest first, from `GET /v1/roster/periods`) and
+  **Status** (Aktif / Arsip). A department-scoped account sees only its
+  department's documents on the page and in the total, and is not offered
+  Departemen.
+- **Status is a field with a default.** Absent means `in.aktif`; its pill is
+  always shown, its x returns it to Aktif, and `status=all` is the explicit
+  "Semua".
+- **Order:** month newest first, then department A-Z, then id. There is no sort
+  parameter.
+- **Choices need only `roster-data` view.** The Departemen selection list opens
+  with that grant; no other catalogue is widened. Periode's choices come from
+  the periods read, under the same grant.
+- Sync stays in the page title; each row's download still fetches the whole
+  document. The link to a document's grid carries the list's current URL as
+  `returnTo`.
