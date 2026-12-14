@@ -95,6 +95,9 @@ const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = [
   "jabatan",
 ];
 
+/** Tiket's Departemen filter, readable with `tiket` view. */
+const TIKET_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
+
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
 const duplicate = (name: string) => ({
@@ -156,10 +159,16 @@ export const masterRoutes = new Elysia({
       const forRosterDataFilter =
         ROSTER_DATA_OPTION_KINDS.includes(params.kind) &&
         permissions["roster-data"] !== undefined;
+      /* Tiket's Departemen filter (spec #183): `tiket` view opens that one
+         choice, nothing else. */
+      const forTiketFilter =
+        TIKET_OPTION_KINDS.includes(params.kind) &&
+        permissions["tiket"] !== undefined;
       if (
         !forFtwFilter &&
         !forCorrectionFilter &&
         !forRosterDataFilter &&
+        !forTiketFilter &&
         !holds(permissions, params.kind, "view")
       )
         return status(403, forbidden(params.kind));
@@ -172,6 +181,7 @@ export const masterRoutes = new Elysia({
           "fit-to-work",
           "roster-correction",
           "roster-data",
+          "tiket",
         ],
         mode: "view",
       },

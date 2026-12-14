@@ -9,6 +9,7 @@
 export * from "./arrival-window";
 export * from "./attendance-scans";
 export * from "./derive-readings";
+export * from "./ftw-clock";
 export * from "./ftw-obliged";
 export * from "./ftw-rules";
 export * from "./ingest";
