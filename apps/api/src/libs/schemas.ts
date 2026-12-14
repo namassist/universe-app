@@ -18,6 +18,7 @@ import { pageFields, pageOf } from "./page";
 import {
   ACCESS_MODES,
   ACCOUNT_IMPORT_FIELDS,
+  ATTENDANCE_SHIFT_CODES,
   ATTENDANCE_STATUSES,
   BLOOD_TYPES,
   CARD_LAYOUTS,
@@ -2239,6 +2240,8 @@ export const AttendancePageSchema = t.Object({
   /** The rows with a tap, over the whole filtered set. */
   present: t.Integer(),
   lastSyncedAt: t.Nullable(t.String()),
+  /** The shift the desk is asking about now, by the site's clock: what Roster's default (`in.now`) resolved to. */
+  deskShift: t.UnionEnum([...ATTENDANCE_SHIFT_CODES]),
   /** Only when `rows` is empty and Roster narrows the result: the total of the same request across every shift. */
   totalAllShifts: t.Optional(t.Integer()),
 });

@@ -385,6 +385,7 @@ export const en: Dict = {
   attUnknown: "Unknown",
   attFltMachine: "Machine",
   attRosterNow: "{code} · now",
+  attRosterNowBare: "Now",
   attRosterAll: "All",
   attNoRosterT: "No rows for roster {code}",
   attNoRosterB: "The other roster has rows. Show them all to see them.",

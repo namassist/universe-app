@@ -1,4 +1,4 @@
-import type { FilterSpec } from "./filters";
+import type { Filter, FilterSpec } from "./filters";
 import type { SortSpec } from "./sort";
 
 /**
@@ -41,6 +41,49 @@ export const isAttendanceShiftCode = (
   value: string | null
 ): value is AttendanceShiftCode =>
   (ATTENDANCE_SHIFT_CODES as readonly (string | null)[]).includes(value);
+
+/** What Roster narrows the list to: these codes, or everything but them. */
+export type RosterNarrowing = {
+  codes: AttendanceShiftCode[];
+  negate: boolean;
+};
+
+/**
+ * What a Roster filter asks for once its default, `now`, is the shift `desk`
+ * (the one the site's clock puts the desk in: the API's `deskShift`), or null
+ * when it does not narrow (`all`). `in.now` is the desk shift; `notin.now` is
+ * everything but it. Nothing usable listed (`in.X`): the default, never an
+ * unfiltered list. The API narrows the list by it and the browser names the
+ * shift by it, so the two cannot read one URL differently.
+ */
+export function resolveRosterNarrowing(
+  filter: Filter | undefined,
+  desk: AttendanceShiftCode
+): RosterNarrowing | null {
+  if (filter?.type === "all") return null;
+  const asked =
+    filter?.type === "choice" &&
+    (filter.operator === "in" || filter.operator === "notin")
+      ? filter
+      : undefined;
+  const codes = [
+    ...new Set(
+      (asked?.values ?? [])
+        .map((v) => (v === "now" ? desk : v))
+        .filter(isAttendanceShiftCode)
+    ),
+  ];
+  if (!asked || !codes.length) return { codes: [desk], negate: false };
+  return { codes, negate: asked.operator === "notin" };
+}
+
+/** The shifts a narrowing leaves in the list: `notin.D` leaves N. */
+export const rosterShiftsShown = (
+  narrowing: RosterNarrowing
+): AttendanceShiftCode[] =>
+  ATTENDANCE_SHIFT_CODES.filter(
+    (code) => narrowing.codes.includes(code) !== narrowing.negate
+  );
 
 /**
  * The classification, as a rule over what a row holds. The API's SQL spells

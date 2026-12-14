@@ -382,6 +382,7 @@ export const id = {
   attUnknown: "Tidak diketahui",
   attFltMachine: "Mesin",
   attRosterNow: "{code} · sekarang",
+  attRosterNowBare: "Sekarang",
   attRosterAll: "Semua",
   attNoRosterT: "Tidak ada baris untuk roster {code}",
   attNoRosterB: "Roster lain punya baris. Tampilkan semuanya untuk melihatnya.",

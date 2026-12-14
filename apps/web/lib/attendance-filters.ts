@@ -4,9 +4,12 @@ import {
   ATTENDANCE_SHIFT_CODES,
   ATTENDANCE_STATUSES,
   PAST_DATE_PRESETS,
+  resolveRosterNarrowing,
+  rosterShiftsShown,
   type AttendanceFilterField,
   type AttendanceShiftCode,
   type AttendanceStatus,
+  type Filter,
 } from "@universe/contracts";
 
 import {
@@ -20,9 +23,23 @@ import {
 import { fmt } from "@/lib/i18n/fmt";
 import type { Dict } from "@/lib/i18n/id";
 
-/** The shift code the browser's clock is in: what Roster's default means to a reader. */
-export const rosterNow = (now = new Date()): AttendanceShiftCode =>
-  now.getHours() < 12 ? "D" : "N";
+/**
+ * The shifts a Roster filter leaves in the list, as the empty state names them
+ * ("D", "N", "D, N"). `desk` is the shift the API reported for "now": the
+ * site's clock, never the browser's. `notin.D` leaves N, so the title names the
+ * shift that is shown, not the one that was excluded. Read through the
+ * contracts' rule, which the API narrows the list by.
+ */
+export const rosterShownCode = (
+  filter: Filter | undefined,
+  desk: AttendanceShiftCode
+): string =>
+  rosterShiftsShown(
+    resolveRosterNarrowing(filter, desk) ?? {
+      codes: [...ATTENDANCE_SHIFT_CODES],
+      negate: false,
+    }
+  ).join(", ") || "—";
 
 /**
  * `all` when both shifts are chosen: the explicit "Semua", never `in.D,N`. The
@@ -59,7 +76,9 @@ export type AttendanceFilterChoices = Partial<
  * Attendance's filter fields (ADR-0013), in the order the menu lists them.
  * Tanggal and Roster have a default and so are always shown. `withNow` adds
  * the option that names Roster's default as the shift "now", for the pill
- * only; the editor never offers it. A department-scoped caller's Departemen is
+ * only; the editor never offers it. `now` is the desk shift the API reported
+ * (its site clock): until the first answer it is unknown and the option reads
+ * "Sekarang" alone. A department-scoped caller's Departemen is
  * hidden (the API scopes regardless).
  */
 export function attendanceFilterFields(
@@ -83,7 +102,7 @@ export function attendanceFilterFields(
       "last.7": t.fltPrLast7,
       "last.30": t.fltPrLast30,
     })[op] ?? op;
-  const now = opts.now ?? rosterNow();
+  const now = opts.now;
   const choices = opts.choices ?? {};
   const choice = (
     key: AttendanceFilterField,
@@ -141,7 +160,14 @@ export function attendanceFilterFields(
           label: shiftLabel[v],
         })),
         ...(opts.withNow
-          ? [{ value: "now", label: fmt(t.attRosterNow, { code: now }) }]
+          ? [
+              {
+                value: "now",
+                label: now
+                  ? fmt(t.attRosterNow, { code: now })
+                  : t.attRosterNowBare,
+              },
+            ]
           : []),
       ],
       default: { operator: "in", value: "now" },

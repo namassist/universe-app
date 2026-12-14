@@ -19,6 +19,7 @@ import {
   ATTENDANCE_FILTER_SPEC,
   ATTENDANCE_SORT_SPEC,
   DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
   FTW_FILTER_SPEC,
   FTW_MAX_RANGE_DAYS,
   type AttendanceFilterField,
@@ -51,7 +52,7 @@ import {
   type AttendanceListFilter,
   type AttendanceListItem,
 } from "./attendance-list";
-import { resolveAttendanceRosters } from "./attendance-clock";
+import { deskRosterCode, resolveAttendanceRosters } from "./attendance-clock";
 import {
   ftwAllRows,
   ftwPage,
@@ -434,9 +435,10 @@ export const attendanceSyncRoutes = new Elysia({
     "/",
     async ({ query, principal, status }) => {
       if (isRangeInvalid(query.date)) return status(422, invalidRange);
-      const filter = attendanceFilterOf(query, new Date());
+      const now = new Date();
+      const filter = attendanceFilterOf(query, now);
       const scope = await attendanceScope(principal);
-      const page = query.page ?? 1;
+      const page = Math.min(query.page ?? 1, MAX_PAGE);
       const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       const { rows, total, present } = await attendancePage(filter, scope, {
         page,
@@ -449,6 +451,8 @@ export const attendanceSyncRoutes = new Elysia({
         pageSize,
         present,
         lastSyncedAt: await lastSyncedAt(schema.fingerReadings),
+        // What "now" in Roster's pill and empty state means: the site's, not the browser's.
+        deskShift: deskRosterCode(now),
         // The empty state's count: only when Roster is what narrows it.
         ...(rows.length === 0 && total === 0 && filter.roster
           ? {
@@ -476,7 +480,7 @@ export const attendanceSyncRoutes = new Elysia({
       detail: {
         summary: "A page of fingerprint taps and no-shows",
         description:
-          "Paged (ADR-0012): no unbounded mode. One row per shift: every IN tap, and every person rostered `D` or `N` with no IN for that shift (a no-show). `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `roster` is `in.D`, `in.N`, `all` (every row, taps with no roster or a day-off code included) or the default, the desk shift the site is in now (D before noon, N from noon). `status` (`no-show`, `late`, `off-roster`, `unknown`, `on-time`), `department`, `position` and `company` (register ids) and `machine` (a fingerprint machine's id, matched on the arrival tap's address; a no-show has none) are `in.<values>` or `notin.<values>`. Fields combine with AND; a malformed value is ignored. `sort` is `date` or `in` with `.asc` or `.desc` (rows with no tap stay last); malformed or absent is the default order: day newest first, then no-show, late, off-roster, unknown, on-time, then name and NIK. `present` counts the rows with a tap over the whole filtered set. `totalAllShifts` is present only when `rows` is empty and Roster narrows the result.",
+          "Paged (ADR-0012): no unbounded mode. One row per shift: every IN tap, and every person rostered `D` or `N` with no IN for that shift (a no-show). `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `roster` is `in.D`, `in.N`, `all` (every row, taps with no roster or a day-off code included) or the default, the desk shift the site is in now (D before noon, N from noon). `status` (`no-show`, `late`, `off-roster`, `unknown`, `on-time`), `department`, `position` and `company` (register ids) and `machine` (a fingerprint machine's id, matched on the arrival tap's address; a no-show has none) are `in.<values>` or `notin.<values>`. Fields combine with AND; a malformed value is ignored. `sort` is `date` or `in` with `.asc` or `.desc` (rows with no tap stay last); malformed or absent is the default order: day newest first, then no-show, late, off-roster, unknown, on-time, then name and NIK. `present` counts the rows with a tap over the whole filtered set. `deskShift` (`D` or `N`) is the shift the site's clock puts the desk in now, which is what Roster's default means. `totalAllShifts` is present only when `rows` is empty and Roster narrows the result.",
       },
     }
   )

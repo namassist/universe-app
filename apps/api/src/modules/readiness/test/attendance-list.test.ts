@@ -133,6 +133,7 @@ type Page = {
   pageSize: number;
   present: number;
   lastSyncedAt: string | null;
+  deskShift: string;
   totalAllShifts?: number;
 };
 
@@ -363,6 +364,34 @@ describe("the paging contract", () => {
     expect(page.total).toBe(10);
     expect(page.present).toBe(7);
     expect(page.page).toBe(9);
+  });
+
+  /* `?page=1e15` is a whole number to the validator but an OFFSET the database
+     cannot take: it used to be a 500. */
+  test("an absurd page is an empty page with the true total, not a 500", async () => {
+    for (const absurd of ["1e15", "1e17", "1e300", "9007199254740991"]) {
+      const page = await list(
+        `date=on.${DAY}&roster=all&pageSize=100&page=${absurd}`
+      );
+      expect(page.rows).toEqual([]);
+      expect(page.total).toBe(10);
+      expect(page.present).toBe(7);
+    }
+  });
+
+  test("it says which shift the desk is asking about, by the site's clock", async () => {
+    const page = await list(`date=on.${DAY}&roster=all`);
+    expect(page.deskShift).toBe(
+      deskShift(new Date()).shift === "day" ? "D" : "N"
+    );
+    // Whatever Roster says: the field is the default's meaning, not the filter.
+    expect(
+      (
+        await list(
+          `date=on.${DAY}&roster=in.${page.deskShift === "D" ? "N" : "D"}`
+        )
+      ).deskShift
+    ).toBe(page.deskShift);
   });
 
   test("a reversed or over-62-day range is 422 invalid_range, on the list and the export", async () => {

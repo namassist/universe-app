@@ -8,8 +8,8 @@ import { id } from "@/lib/i18n/id";
 import {
   attendanceFilterFields,
   attendanceStatusLabels,
-  rosterNow,
   rosterRaw,
+  rosterShownCode,
 } from "./attendance-filters";
 
 const fields = (withNow = false) =>
@@ -155,9 +155,40 @@ describe("the register pills", () => {
 });
 
 describe("Roster's helpers", () => {
-  test("rosterNow is D before noon and N from noon", () => {
-    expect(rosterNow(new Date(2026, 11, 14, 11, 59))).toBe("D");
-    expect(rosterNow(new Date(2026, 11, 14, 12, 0))).toBe("N");
+  /* "Now" is the site's clock, which the API reports as `deskShift`: the
+     browser's own hours must never decide it. */
+  test("the pill names the desk shift the API reported, not the browser's clock", () => {
+    const named = (now?: "D" | "N") =>
+      pillItems(
+        attendanceFilterFields(id, { today: "2026-12-14", now, withNow: true }),
+        attendanceListState.parse(new URLSearchParams("")).filters
+      )[1]!.parts.values;
+    expect(named("D")).toEqual(["D · sekarang"]);
+    expect(named("N")).toEqual(["N · sekarang"]);
+    // Before the first answer there is no shift to name: "sekarang" alone.
+    expect(named(undefined)).toEqual(["Sekarang"]);
+  });
+
+  test("the empty state names the shifts the filter leaves, by its operator", () => {
+    const shown = (query: string, desk: "D" | "N") =>
+      rosterShownCode(
+        attendanceListState.parse(new URLSearchParams(query)).filters.roster,
+        desk
+      );
+    // The default, and "now" written out, are the desk shift.
+    expect(shown("", "D")).toBe("D");
+    expect(shown("roster=in.now", "N")).toBe("N");
+    expect(shown("roster=in.N", "D")).toBe("N");
+    // None of: the shift that is left, never the one that was excluded.
+    expect(shown("roster=notin.D", "D")).toBe("N");
+    expect(shown("roster=notin.N", "N")).toBe("D");
+    expect(shown("roster=notin.now", "D")).toBe("N");
+    expect(shown("roster=notin.now", "N")).toBe("D");
+    // Both, or nothing usable (the API reads that as the default).
+    expect(shown("roster=in.D,N", "D")).toBe("D, N");
+    expect(shown("roster=notin.D,N", "D")).toBe("—");
+    expect(shown("roster=in.X", "N")).toBe("N");
+    expect(shown("roster=all", "D")).toBe("D, N");
   });
 
   test("both shifts chosen is Semua", () => {

@@ -25,8 +25,8 @@ import { errorMessage, fetchFile } from "@/lib/api";
 import {
   attendanceFilterFields,
   attendanceStatusLabels,
-  rosterNow,
   rosterRaw,
+  rosterShownCode,
 } from "@/lib/attendance-filters";
 import {
   attendanceQuery,
@@ -276,7 +276,10 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
     () => attendanceFilterFields(t, { today, scoped, choices }),
     [t, today, scoped, choices]
   );
-  /* The pills name Roster's default as the shift now. */
+  /* The pills name Roster's default as the shift now: the site's clock, which
+     the API answers as `deskShift`, not the browser's (the two can sit in
+     different zones). */
+  const deskShift = listQ.data?.deskShift;
   const pillFields = React.useMemo(
     () =>
       attendanceFilterFields(t, {
@@ -284,9 +287,9 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
         scoped,
         choices,
         withNow: true,
-        now: rosterNow(),
+        now: deskShift,
       }),
-    [t, today, scoped, choices]
+    [t, today, scoped, choices, deskShift]
   );
   const shownFilters = scoped
     ? Object.fromEntries(
@@ -321,10 +324,9 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
   const allShifts = listQ.data?.totalAllShifts ?? 0;
   const rosterOnly = rows.length === 0 && allShifts > 0;
   const rosterFilter = state.filters.roster;
-  const rosterCode =
-    rosterFilter?.type === "choice" && rosterFilter.values[0] !== "now"
-      ? rosterFilter.values.join(", ")
-      : rosterNow();
+  /* The shifts the filter leaves in the list, by its operator: `notin.D`
+     leaves N. The default is the API's desk shift. */
+  const rosterCode = rosterShownCode(rosterFilter, deskShift ?? "D");
   const narrowed =
     state.q !== "" ||
     state.page > 1 ||
