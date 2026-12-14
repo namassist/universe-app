@@ -609,7 +609,7 @@ export const en: Dict = {
   dspMonRotateHelp:
     "How long each page of 4 fleets stays on screen before the next.",
   dspPagesWord: "pages",
-  dspLayoutCol: "Type",
+  dspFleetCol: "Fleet",
   dspLayoutSlideShort: "Slideshow",
   dspSound: "Play timeline sounds",
   dspSoundHint:

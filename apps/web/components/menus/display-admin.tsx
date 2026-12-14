@@ -81,6 +81,22 @@ import { useToast } from "@/components/ui/toast";
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
 
+/** Codes shown in a list row before the rest fold into "+N". */
+const CODES_SHOWN = 3;
+
+/** The first few codes of a wall's picks, the rest folded, the whole list for
+ *  the tooltip, so a wall of twenty units does not stretch its row. */
+function foldCodes(codes: string[]): { text: string; full: string } {
+  const rest = codes.length - CODES_SHOWN;
+  return {
+    text:
+      rest > 0
+        ? `${codes.slice(0, CODES_SHOWN).join(" · ")} · +${rest}`
+        : codes.join(" · "),
+    full: codes.join(" · "),
+  };
+}
+
 /**
  * The display device registry, backed by `/v1/devices`.
  *
@@ -216,25 +232,6 @@ export function DisplayAdminMenu({
     queryClient.invalidateQueries({ queryKey: wallsKey(kind) });
 
   /* ------------------------------------------------------------ mutations */
-
-  const setActive = useMutation({
-    mutationFn: async (input: { device: DeviceRow; active: boolean }) => {
-      const { error } = await api.v1
-        .devices({ id: input.device.id })
-        .patch({ active: input.active });
-      if (error) throw error;
-    },
-    onSuccess: async (_d, input) => {
-      await invalidate();
-      pushToast(
-        input.active ? "success" : "info",
-        input.active ? t.stAktif : t.stNonaktif,
-        input.device.name
-      );
-    },
-    onError: (error) =>
-      pushToast("error", t.thStatus, errorMessage(error, t.loginErr)),
-  });
 
   const del = useMutation({
     mutationFn: async (device: DeviceRow) => {
@@ -397,7 +394,12 @@ export function DisplayAdminMenu({
               <tr>
                 <TableHead>{t.dspName}</TableHead>
                 {kind === "fleet" ? (
-                  <TableHead>{t.dspLayoutCol}</TableHead>
+                  <>
+                    <TableHead>{t.dspSubject}</TableHead>
+                    <TableHead>{t.dspLayout}</TableHead>
+                    <TableHead>{t.dspCardLayout}</TableHead>
+                    <TableHead>{t.dspFleetCol}</TableHead>
+                  </>
                 ) : null}
                 <TableHead>{t.dspConn}</TableHead>
                 <TableHead>{t.thStatus}</TableHead>
@@ -415,73 +417,82 @@ export function DisplayAdminMenu({
                       four on a slideshow is two minutes before it comes back
                       round. Empty means every fleet on both. */}
                   {kind === "fleet" ? (
-                    <TableCell>
-                      {d.subject === "unit" ? (
-                        <>
-                          <Badge variant="info">{t.dspSubjectUnit}</Badge>{" "}
-                        </>
-                      ) : null}
-                      <Badge
-                        variant={isMonitorLayout(d.layout) ? "info" : "neutral"}
-                      >
-                        {d.layout === "monitor-4"
-                          ? t.dspLayoutMon4Short
-                          : d.layout === "monitor-2"
-                            ? t.dspLayoutMon2Short
-                            : t.dspLayoutSlideShort}
-                      </Badge>{" "}
-                      <Badge variant="neutral">
-                        {d.cardLayout === "identity"
-                          ? t.dspCardIdentity
-                          : t.dspCardOverlay}
-                      </Badge>
-                      {BUILT_IN_FLEET_DEVICE_IDS.includes(d.id) ||
-                      d.subject === "unit" ? (
-                        <>
-                          {" "}
-                          <Badge variant="neutral">
-                            {d.slideGrid === "6x3"
-                              ? t.dspSlideGrid3
-                              : t.dspSlideGrid2}
-                          </Badge>
-                        </>
-                      ) : null}
-                      <div className="mt-1 font-mono text-xs text-(--text-tertiary)">
-                        {d.subject === "unit"
-                          ? `${fmt(t.dspUnitCount, { n: d.unitIds.length })} · ${d.unitCodes.join(" · ")}`
-                          : d.fleetIds.length
-                            ? d.fleetIds
-                                .map((id) => fleetById.get(id)?.leaderCode)
-                                .filter(Boolean)
-                                .join(" · ")
-                            : t.dspFleetAllNote}
-                      </div>
-                    </TableCell>
+                    <>
+                      <TableCell>
+                        <Badge
+                          variant={d.subject === "unit" ? "info" : "neutral"}
+                        >
+                          {d.subject === "unit"
+                            ? t.dspSubjectUnit
+                            : t.dspSubjectFleet}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={
+                            isMonitorLayout(d.layout) ? "info" : "neutral"
+                          }
+                        >
+                          {d.layout === "monitor-4"
+                            ? t.dspLayoutMon4Short
+                            : d.layout === "monitor-2"
+                              ? t.dspLayoutMon2Short
+                              : t.dspLayoutSlideShort}
+                        </Badge>
+                        {BUILT_IN_FLEET_DEVICE_IDS.includes(d.id) ||
+                        d.subject === "unit" ? (
+                          <>
+                            {" "}
+                            <Badge variant="neutral">
+                              {d.slideGrid === "6x3"
+                                ? t.dspSlideGrid3
+                                : t.dspSlideGrid2}
+                            </Badge>
+                          </>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="neutral">
+                          {d.cardLayout === "identity"
+                            ? t.dspCardIdentity
+                            : t.dspCardOverlay}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {(() => {
+                          const codes =
+                            d.subject === "unit"
+                              ? d.unitCodes
+                              : d.fleetIds
+                                  .map((id) => fleetById.get(id)?.leaderCode)
+                                  .filter((c): c is string => Boolean(c));
+                          const { text, full } = foldCodes(codes);
+                          return (
+                            <div
+                              title={full || undefined}
+                              className="font-mono text-xs text-(--text-tertiary)"
+                            >
+                              {d.subject === "unit"
+                                ? `${fmt(t.dspUnitCount, { n: d.unitIds.length })} · ${text}`
+                                : d.fleetIds.length
+                                  ? text
+                                  : t.dspFleetAllNote}
+                            </div>
+                          );
+                        })()}
+                      </TableCell>
+                    </>
                   ) : null}
                   {/* Derived from last_seen_at, not asserted by the row. */}
                   <TableCell>
                     <Badge variant={d.online ? "success" : "danger"} dot>
                       {d.online ? t.cmOnline : t.cmOffline}
                     </Badge>
-                    <div className="mt-1 font-mono text-xs text-(--text-tertiary)">
-                      {d.lastSeenLabel}
-                    </div>
                   </TableCell>
                   <TableCell>
                     <Badge variant={d.active ? "success" : "danger"} dot>
                       {d.active ? t.stAktif : t.stNonaktif}
                     </Badge>
-                    {canW ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActive.mutate({ device: d, active: !d.active })
-                        }
-                        className="mt-1 block cursor-pointer text-xs text-(--text-tertiary) hover:text-(--text-primary)"
-                      >
-                        {d.active ? t.umOff : t.umOn}
-                      </button>
-                    ) : null}
                   </TableCell>
                   <TableCell>
                     <div className="flex gap-2">
