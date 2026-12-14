@@ -38,6 +38,8 @@ let deptAdmin: string;
 let noGrant: string;
 let correctionViewer: string;
 let rosterViewer: string;
+let attendanceViewer: string;
+let tiketViewer: string;
 
 async function makeUser(scope: "all" | "dept", grants: string[]) {
   const [role] = await db
@@ -133,6 +135,8 @@ beforeAll(async () => {
   noGrant = await makeUser("all", ["mess"]);
   correctionViewer = await makeUser("all", ["roster-correction"]);
   rosterViewer = await makeUser("all", ["roster-data"]);
+  attendanceViewer = await makeUser("all", ["attendance"]);
+  tiketViewer = await makeUser("all", ["tiket"]);
 });
 
 afterAll(async () => {
@@ -271,5 +275,43 @@ describe("GET /master/:kind/options", () => {
       200
     );
     expect((await get("/master/mess/options", rosterViewer)).status).toBe(403);
+  });
+
+  test("attendance view alone opens Departemen, Jabatan and Perusahaan, for Attendance's filters, and nothing else", async () => {
+    for (const kind of ["departemen", "jabatan", "perusahaan"])
+      expect(
+        (await get(`/master/${kind}/options`, attendanceViewer)).status
+      ).toBe(200);
+    const rows = (await (
+      await get("/master/jabatan/options", attendanceViewer)
+    ).json()) as { id: string }[];
+    expect(rows.map((r) => r.id)).toContain(activePositionId);
+    // The choices are the catalogues' own rows, not just an open door.
+    for (const [kind, id] of [
+      ["departemen", activeDeptId],
+      ["perusahaan", companyId],
+    ] as const) {
+      const options = (await (
+        await get(`/master/${kind}/options`, attendanceViewer)
+      ).json()) as { id: string }[];
+      expect(options.map((o) => o.id)).toContain(id);
+    }
+    expect((await get("/master/mess/options", attendanceViewer)).status).toBe(
+      403
+    );
+    // The lists stay behind their own grants.
+    expect((await get("/master/departemen", attendanceViewer)).status).toBe(
+      403
+    );
+  });
+
+  test("tiket view alone opens Departemen, for the Tiket filter, and nothing else", async () => {
+    expect((await get("/master/departemen/options", tiketViewer)).status).toBe(
+      200
+    );
+    for (const kind of ["jabatan", "mess", "perusahaan"])
+      expect((await get(`/master/${kind}/options`, tiketViewer)).status).toBe(
+        403
+      );
   });
 });

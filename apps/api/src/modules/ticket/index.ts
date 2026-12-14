@@ -11,14 +11,33 @@
  * reprint sends those same bytes to the printer a second time.
  */
 
-import { and, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { Elysia, t } from "elysia";
+
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
+  parseFilters,
+  parseSort,
+  TICKET_FILTER_SPEC,
+  TICKET_MAX_RANGE_DAYS,
+  TICKET_SORT_SPEC,
+  type TicketFilterField,
+} from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { db, schema } from "../../db/index";
 import { ErrorSchema, TicketListSchema } from "../../libs/schemas";
+import { nikInScope } from "../auth/service";
+import { isRangeInvalid, resolveFtwRange } from "../readiness/service";
 import { reprintTicket } from "./issue";
+import { ticketPage } from "./list";
 import { env } from "../../env";
+
+const invalidRange = {
+  code: "invalid_range",
+  message: `Rentang tanggal terbalik atau lebih dari ${TICKET_MAX_RANGE_DAYS} hari`,
+};
 
 export const ticketRoutes = new Elysia({
   prefix: "/tickets",
@@ -26,164 +45,73 @@ export const ticketRoutes = new Elysia({
 })
   .use(requireAuth)
 
+  /**
+   * One page of the ticket list (ADR-0012, ADR-0013). Tanggal is relative in
+   * the URL and resolved here against the site's clock; a reversed or over-long
+   * range is refused rather than read as today. The caller's scope is a where
+   * clause on the slip's NIK, so a department-scoped account is limited on the
+   * page, the total and the counts alike.
+   */
   .get(
     "/",
-    async ({ query }) => {
-      const date = query.date ?? new Date().toISOString().slice(0, 10);
-
-      /*
-       * Filtered in the database, not in the browser.
-       *
-       * The counts under the table have to answer "how many failed in *my*
-       * department" — the question somebody opens this screen with — and a
-       * filter applied after the five hundred row cut would count a different
-       * set than it shows.
-       */
-      const needle = query.q?.trim();
-      const where = [
-        eq(schema.tickets.date, date),
-        ...(query.shift ? [eq(schema.tickets.shift, query.shift)] : []),
-        ...(query.status ? [eq(schema.tickets.status, query.status)] : []),
-        ...(query.department
-          ? [eq(schema.departments.name, query.department)]
-          : []),
-        /* `role` lives in the stored fields rather than a column: it is part
-           of the slip, and the slip is what a reprint reproduces. Tickets
-           issued before the line existed carry none, and match nothing. */
-        ...(query.role
-          ? [sql`${schema.tickets.fields}->>'role' = ${query.role}`]
-          : []),
-        ...(needle
-          ? [
-              or(
-                ilike(schema.tickets.nik, `%${needle}%`),
-                ilike(schema.employees.name, `%${needle}%`)
-              )!,
-            ]
-          : []),
-      ];
-
-      const rows = await db
-        .select({
-          id: schema.tickets.id,
-          nik: schema.tickets.nik,
-          name: schema.employees.name,
-          department: schema.departments.name,
-          shift: schema.tickets.shift,
-          status: schema.tickets.status,
-          preview: schema.tickets.preview,
-          fields: schema.tickets.fields,
-          attempts: schema.tickets.attempts,
-          lastError: schema.tickets.lastError,
-          issuedAt: schema.tickets.createdAt,
-          machine: schema.fingerprintMachines.name,
-          ip: schema.tickets.ip,
-          printer: schema.printers.name,
-        })
-        .from(schema.tickets)
-        .leftJoin(
-          schema.employees,
-          eq(schema.employees.nik, schema.tickets.nik)
-        )
-        .leftJoin(
-          schema.departments,
-          eq(schema.departments.id, schema.employees.departmentId)
-        )
-        .leftJoin(
-          schema.fingerprintMachines,
-          eq(schema.fingerprintMachines.ip, schema.tickets.ip)
-        )
-        .leftJoin(
-          schema.printers,
-          eq(schema.printers.id, schema.tickets.printerId)
-        )
-        .where(and(...where))
-        .orderBy(desc(schema.tickets.createdAt))
-        .limit(500);
-
-      /* The picker's options come from the whole day, not from the filtered
-         rows — otherwise choosing a department empties the list you would use
-         to choose a different one. */
-      const departments = await db
-        .selectDistinct({ name: schema.departments.name })
-        .from(schema.tickets)
-        .innerJoin(
-          schema.employees,
-          eq(schema.employees.nik, schema.tickets.nik)
-        )
-        .innerJoin(
-          schema.departments,
-          eq(schema.departments.id, schema.employees.departmentId)
-        )
-        .where(eq(schema.tickets.date, date))
-        .orderBy(schema.departments.name);
-
-      const shaped = rows.map((r) => {
-        const fields = r.fields as {
-          at: string;
-          seat: { unit: string } | null;
-          role?: "standing" | "spare";
-        };
-        return {
-          id: r.id,
-          nik: r.nik,
-          name: r.name ?? null,
-          department: r.department ?? null,
-          shift: r.shift,
-          /* Null on a slip printed before the line existed, which the screen
-             shows as a dash rather than guessing. */
-          role: fields.role ?? null,
-          status: r.status,
-          at: fields.at,
-          unit: fields.seat?.unit ?? null,
-          machine: r.machine ?? r.ip,
-          printer: r.printer ?? null,
-          attempts: r.attempts,
-          lastError: r.lastError,
-          preview: r.preview,
-          issuedAt: r.issuedAt.toISOString(),
-        };
-      });
-
+    async ({ query, principal, status }) => {
+      if (isRangeInvalid(query.date)) return status(422, invalidRange);
+      const filters = parseFilters(
+        TICKET_FILTER_SPEC,
+        (name) => query[name as TicketFilterField]
+      );
+      const page = Math.min(query.page ?? 1, MAX_PAGE);
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const result = await ticketPage(
+        {
+          range: resolveFtwRange(filters.date, new Date()),
+          q: query.q,
+          filters,
+          sort: parseSort(TICKET_SORT_SPEC, query.sort),
+        },
+        await nikInScope(principal, schema.tickets.nik),
+        { page, pageSize }
+      );
       return {
-        date,
-        printed: shaped.filter((r) => r.status === "printed").length,
-        failed: shaped.filter((r) => r.status === "failed").length,
-        dry: shaped.filter((r) => r.status === "dry").length,
+        rows: result.rows,
+        total: result.total,
+        page,
+        pageSize,
+        printed: result.printed,
+        failed: result.failed,
+        dry: result.dry,
         printing: env.TICKET_PRINTING,
-        departments: departments.map((d) => d.name),
-        rows: shaped,
       };
     },
     {
       auth: { menu: "tiket", mode: "view" },
-      /*
-       * `t.Union([t.Literal(…)])` on every optional enum, never
-       * `t.Optional(t.UnionEnum([…]))`.
-       *
-       * The latter injects the *first* member when the field is absent, which
-       * is the footgun the repo's own AGENTS.md warns about. Here it silently
-       * filtered an unfiltered request to `status=printed`, `role=standing`,
-       * `shift=day` — a list that looked like a short morning rather than a
-       * broken query.
-       */
+      /* Every filter is a string in the grammar's `operator.value` form; the
+         parser drops what is malformed, so a bad value never reaches SQL and
+         never becomes a default the caller did not ask for. */
       query: t.Object({
-        date: t.Optional(t.String()),
-        /** NIK or name, matched loosely — it is typed at a counter. */
+        /** NIK or name, matched loosely: it is typed at a counter. */
         q: t.Optional(t.String()),
+        date: t.Optional(t.String()),
         department: t.Optional(t.String()),
-        role: t.Optional(t.Union([t.Literal("standing"), t.Literal("spare")])),
-        shift: t.Optional(t.Union([t.Literal("day"), t.Literal("night")])),
-        status: t.Optional(
-          t.Union([t.Literal("printed"), t.Literal("failed"), t.Literal("dry")])
-        ),
+        role: t.Optional(t.String()),
+        shift: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        printer: t.Optional(t.String()),
+        sort: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
       response: {
         200: TicketListSchema,
         401: ErrorSchema,
         403: ErrorSchema,
+        422: ErrorSchema,
       },
-      detail: { summary: "Tickets issued on one date" },
+      detail: {
+        summary: "A page of issued tickets",
+        description:
+          "Paged (ADR-0012): no unbounded mode. `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`), resolved against the site's clock. `department` and `printer` (ids), `role` (`standing`, `spare`; also `empty` and `notempty`), `shift` (`day`, `night`) and `status` (`printed`, `failed`, `dry`) are `in.<values>` or `notin.<values>`. Fields combine with AND; a malformed value is ignored. `q` matches name and NIK. `sort` is `at.asc` or `at.desc`; absent is the default order (day newest first, then failed, dry, printed, then the newest tap, then id). `printed`, `failed` and `dry` count the whole filtered set. The caller's scope narrows the page, the total and the counts, and fails closed.",
+      },
     }
   )
 
@@ -224,6 +152,36 @@ export const ticketRoutes = new Elysia({
         403: ErrorSchema,
       },
       detail: { summary: "Active printers a reprint may be sent to" },
+    }
+  )
+
+  /**
+   * The choices of Tiket's Printer filter: every printer, switched off or not.
+   * The filter matches `tickets.printer_id` for any slip, and a slip printed on
+   * a printer since switched off must still be findable and named. The reprint
+   * dialog keeps `/printers`, which is active-only. Same grant as `/printers`
+   * (`tiket` view); nothing on the printer registry is widened. Declared
+   * before any `/:id` route.
+   */
+  .get(
+    "/printers/options",
+    () =>
+      db
+        .select({ id: schema.printers.id, name: schema.printers.name })
+        .from(schema.printers)
+        .orderBy(schema.printers.name),
+    {
+      auth: { menu: "tiket", mode: "view" },
+      response: {
+        200: t.Array(t.Object({ id: t.String(), name: t.String() })),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Selection list of every printer, for the Printer filter",
+        description:
+          "Slim (`id`, `name`), every printer, active or not: a slip may sit on one that is switched off. A reprint chooses from `GET /v1/tickets/printers`, which is active-only.",
+      },
     }
   )
 

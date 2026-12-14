@@ -150,8 +150,11 @@ function AsyncSelect<T = unknown>({
     setOpen(false);
   }
   function onKey(e: React.KeyboardEvent) {
-    if (e.key === "Escape") setOpen(false);
-    else if (e.key === "ArrowDown") {
+    if (e.key === "Escape") {
+      /* closes the list only, not the dialog behind it */
+      e.stopPropagation();
+      setOpen(false);
+    } else if (e.key === "ArrowDown") {
       e.preventDefault();
       setHi((i) => Math.min(i + 1, shown.length - 1));
     } else if (e.key === "ArrowUp") {

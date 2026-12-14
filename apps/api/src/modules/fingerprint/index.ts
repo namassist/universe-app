@@ -138,6 +138,39 @@ export const fingerprintMachineRoutes = new Elysia({
   )
 
   /**
+   * The selection list Attendance's Mesin filter picks from (spec #183): id and
+   * name of every registered machine, readable with `attendance` view as well
+   * as the registry's own grant, so the filter does not widen the registry's.
+   * Declared before any `/:id` route.
+   */
+  .get(
+    "/options",
+    async () => {
+      const rows = await db
+        .select({
+          id: schema.fingerprintMachines.id,
+          name: schema.fingerprintMachines.name,
+        })
+        .from(schema.fingerprintMachines)
+        .orderBy(asc(schema.fingerprintMachines.name));
+      return rows;
+    },
+    {
+      auth: { menu: ["mesin-fingerprint", "attendance"], mode: "view" },
+      response: {
+        200: t.Array(t.Object({ id: t.String(), name: t.String() })),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Selection list of the fingerprint machines",
+        description:
+          "Slim (`id`, `name`), every registered machine, active or not: an old tap may sit on one that is switched off.",
+      },
+    }
+  )
+
+  /**
    * What the monitoring TV renders.
    *
    * Declared before any `/:id` route so the literal segment is never parsed as

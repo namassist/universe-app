@@ -42,7 +42,7 @@ src/
     operations-center/ # index.ts (/v1/ops): its own shared-password sessions (session.ts), request
                   # metrics (metrics.ts), the overview, the scheduler's stage log and the
                   # running muster's stages (D14); service.ts is what the rest takes; test/
-    ticket/       # index.ts (/v1/tickets), printers.ts, id-card.ts (/v1/id-card); service.ts:
+    ticket/       # index.ts (/v1/tickets), list.ts (its one paged query), printers.ts, id-card.ts (/v1/id-card); service.ts:
                   # issue.ts (a slip), rules.ts, escpos.ts + printer.ts (the print path),
                   # printer-check.ts; card.ts / cards.ts assemble an ID card; test/
     readiness/    # service.ts: ingest.ts (source → snapshot, ingest windows), derive-readings.ts
@@ -375,3 +375,53 @@ summary }`. Params: `q` (name and NIK), `date` (`on.<day>` or
 - `GET /v1/master/:kind/options` also opens `departemen` and `jabatan` with
   `roster-data` view, and `departemen` with `roster-correction` view, without
   widening any catalogue grant.
+
+## #184 Attendance: one query
+
+`GET /v1/attendance` answers `{ rows, total, page, pageSize, present,
+lastSyncedAt, totalAllShifts? }`; the old `from`/`to` and the unbounded read are
+gone. It takes `q`, `date`, `roster`, `status`, `department`, `position`,
+`company`, `machine`, `sort`, `page` and `pageSize` (`ATTENDANCE_FILTER_SPEC` and
+`ATTENDANCE_SORT_SPEC` in `packages/contracts`). `GET /v1/attendance/export`
+takes the same without paging. `GET /v1/me/attendance` is unchanged and still
+reads `attendanceRows` (`rows.ts`).
+
+- `readiness/attendance-clock.ts` resolves Roster against `now`: `in.now` and the
+  default are `deskShift` (D before noon, N from noon), tested across noon and
+  midnight in `test/attendance-clock.test.ts`. Tanggal reuses `ftw-clock.ts`
+  (`resolveFtwRange`, `isRangeInvalid`).
+- `readiness/attendance-list.ts` builds the one statement: the taps source (the
+  arrival from the shift's own column, via a lateral join to the roster day in
+  force) and the no-shows source joined with `UNION ALL`, then a layer adding the
+  machine (by the arrival's address), `late` (against `finger-in` of the shift),
+  `status` (the SQL form of `attendanceStatusOf`; `attendance-list.test.ts`
+  checks the two agree on every row) and its rank. The page carries the total and
+  `present` as window counts; a page past the end, and `totalAllShifts`, read the
+  same view through `attendanceTotals`. Scope is a where clause on both sources.
+- Choice clauses use `choiceClause` / `oneOf` / `idIn` in `libs/filter-where.ts`,
+  shared with Monitoring FTW (moved out of `ftw-list.ts`). New filters are one
+  `and` in `pillsOf`.
+- Plan on the production copy (2026-12-14): one day (1,817 rows) 27 ms in the
+  database, 84 ms end to end; 61 days (63,618 rows) about 0.6 to 1.2 s for the
+  first page. The plans use `finger_readings_date_idx`, `roster_days_date_code_idx`
+  and `roster_days_employee_date_idx`; no index was added.
+- `GET /v1/master/:kind/options` also opens `departemen`, `jabatan` and
+  `perusahaan` with `attendance` view, and `GET /v1/fingerprint-machines/options`
+  (`id`, `name`, every machine) opens with `attendance` or `mesin-fingerprint`
+  view, without widening any grant.
+
+## #184, #185 review fix (2026-12-14)
+
+- `GET /v1/attendance` also answers `deskShift` (`D` or `N`): the shift Roster's
+  `in.now` resolved to on the site's clock. `resolveRosterNarrowing`
+  (`packages/contracts`) is the one rule; `resolveAttendanceRosters` is it at
+  `deskRosterCode(now)`.
+- `page` on `GET /v1/attendance` and `GET /v1/tickets` is clamped to `MAX_PAGE`
+  (1,000,000, `packages/contracts`), so the OFFSET always fits; a page past the
+  end is an empty page with the true total.
+- `ticket/list.ts` reads `choiceClause`, `oneOf` (`libs/filter-where.ts`) and
+  `isUuid` (`libs/uuid.ts`), and takes `total` from a `count(*)`, not from the
+  sum of the three statuses.
+- `GET /v1/tickets/printers/options` (`id`, `name`, every printer, `tiket` view)
+  is the Printer filter's list; `GET /v1/tickets/printers` stays active-only for
+  the reprint dialog.

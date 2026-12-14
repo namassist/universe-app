@@ -18,6 +18,8 @@ import { pageFields, pageOf } from "./page";
 import {
   ACCESS_MODES,
   ACCOUNT_IMPORT_FIELDS,
+  ATTENDANCE_SHIFT_CODES,
+  ATTENDANCE_STATUSES,
   BLOOD_TYPES,
   CARD_LAYOUTS,
   DEVICE_KINDS,
@@ -659,6 +661,8 @@ const LiveEventSchema = t.Object({
 /** One issued ticket, as the ticket tab lists it. */
 const TicketRowSchema = t.Object({
   id: t.String(),
+  /** The day of the muster the slip belongs to, `YYYY-MM-DD`: a list can span days. */
+  date: t.String(),
   nik: t.String(),
   name: t.Nullable(t.String()),
   department: t.Nullable(t.String()),
@@ -684,16 +688,18 @@ const TicketRowSchema = t.Object({
   issuedAt: t.String(),
 });
 
+/**
+ * One page of the ticket list (ADR-0012). `printed`, `failed` and `dry` count
+ * the whole filtered set, not this page, and not a cut of it.
+ */
 export const TicketListSchema = t.Object({
-  date: t.String(),
+  rows: t.Array(TicketRowSchema),
+  ...pageFields(),
   printed: t.Integer(),
   failed: t.Integer(),
   dry: t.Integer(),
   /** Whether tickets are actually sent to printers on this deployment. */
   printing: t.Boolean(),
-  /** Every department with a ticket today — the picker's options, unfiltered. */
-  departments: t.Array(t.String()),
-  rows: t.Array(TicketRowSchema),
 });
 
 export const LiveLogSchema = t.Object({
@@ -2219,6 +2225,25 @@ export const AttendanceReadingSchema = t.Object({
 export const AttendanceListSchema = t.Object({
   rows: t.Array(AttendanceReadingSchema),
   lastSyncedAt: t.Nullable(t.String()),
+});
+
+/** A row of the Attendance screen: the reading plus how it classifies (`ATTENDANCE_STATUSES`). */
+export const AttendanceRowSchema = t.Object({
+  ...AttendanceReadingSchema.properties,
+  status: t.UnionEnum([...ATTENDANCE_STATUSES]),
+});
+
+/** A page of Attendance (ADR-0012): `present` and the empty state's count beside the paging fields. */
+export const AttendancePageSchema = t.Object({
+  rows: t.Array(AttendanceRowSchema),
+  ...pageFields(),
+  /** The rows with a tap, over the whole filtered set. */
+  present: t.Integer(),
+  lastSyncedAt: t.Nullable(t.String()),
+  /** The shift the desk is asking about now, by the site's clock: what Roster's default (`in.now`) resolved to. */
+  deskShift: t.UnionEnum([...ATTENDANCE_SHIFT_CODES]),
+  /** Only when `rows` is empty and Roster narrows the result: the total of the same request across every shift. */
+  totalAllShifts: t.Optional(t.Integer()),
 });
 
 /* ------------------------------------------------- the readiness walls */

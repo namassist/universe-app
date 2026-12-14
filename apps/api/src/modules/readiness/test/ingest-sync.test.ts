@@ -543,7 +543,7 @@ describe("the attendance list", () => {
     try {
       const res = await send(
         "GET",
-        `/attendance/?from=${D1}&to=${D1}`,
+        `/attendance/?date=on.${D1}&roster=all&pageSize=25`,
         viewer.cookie
       );
       expect(res.status).toBe(200);

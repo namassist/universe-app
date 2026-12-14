@@ -31,11 +31,17 @@ export const halfNow = (now = new Date()): FtwHalf =>
       .join(":")
   );
 
-/** `all` when both halves are chosen: the explicit "every shift", never `in.1,2`. */
+/**
+ * `all` when both halves are chosen: the explicit "every shift", never
+ * `in.1,2`. The editor opens on the default's own value, `now`, which is not
+ * one of its options; choosing a half beside it drops it, so `in.now,2` is
+ * never written.
+ */
 export const shiftRaw = (operator: string, value: string): string => {
-  const halves = value.split(",").filter(Boolean);
+  const halves = value.split(",").filter((h) => h && h !== "now");
+  if (!halves.length) return `${operator}.now`;
   const both = FTW_HALVES.every((h) => halves.includes(h));
-  return operator === "in" && both ? "all" : `${operator}.${value}`;
+  return operator === "in" && both ? "all" : `${operator}.${halves.join(",")}`;
 };
 
 /** The register's catalogues the choice pills pick from (their selection lists). */

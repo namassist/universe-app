@@ -1,41 +1,64 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import {
-  ChevronDown,
-  ChevronsUpDown,
-  ChevronUp,
-  Download,
-  RefreshCcw,
-  Search,
-} from "lucide-react";
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { Clock, Download, RefreshCcw, Search } from "lucide-react";
+
+import {
+  ATTENDANCE_FILTER_SPEC,
+  draftRaw,
+  PAGE_SIZES,
+  parseFilter,
+  type AttendanceFilterField,
+  type AttendanceStatus,
+  type PageSize,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
-import { errorMessage, fetchBlob } from "@/lib/api";
-import { useI18n } from "@/lib/i18n";
+import { errorMessage, fetchFile } from "@/lib/api";
+import {
+  attendanceFilterFields,
+  attendanceStatusLabels,
+  rosterRaw,
+  rosterShownCode,
+} from "@/lib/attendance-filters";
+import {
+  attendanceQuery,
+  attendanceListState as list,
+  type AttendanceListState,
+} from "@/lib/attendance-url-state";
+import { localToday } from "@/lib/employees-filters";
+import { menuSections, pillItems } from "@/lib/filters";
+import { fmt, useI18n } from "@/lib/i18n";
+import { fingerprintMachineOptionsQueryOptions } from "@/lib/queries/fingerprint-machines";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
+  attendanceKey,
   attendanceQueryOptions,
   syncAttendance,
+  type AttendanceRow,
 } from "@/lib/queries/readiness";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { useRole } from "@/components/providers/role-context";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
   Fresh,
   PageTitle,
   Panel,
   PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
+import { SortHead } from "@/components/ui/sort-head";
 import { StateBox } from "@/components/ui/state-box";
 import {
   IOCell,
@@ -52,177 +75,117 @@ import { useToast } from "@/components/ui/toast";
 
 /**
  * One row per shift the morning is accountable for: every IN tap, plus every
- * rostered `D`/`N` that nobody tapped for.
+ * rostered `D`/`N` that nobody tapped for, paged by the server (ADR-0012) with
+ * its state in the URL (ADR-0013).
  *
  * The second half is the point. Driven by taps alone, a scheduled operator who
- * never tapped had no row at all — invisible on the one screen whose job is to
+ * never tapped had no row at all, invisible on the one screen whose job is to
  * notice them. Check-out is not shown: it was only ever here because a reading
  * is keyed by (nik, date), so a night shift's 06:00 checkout arrived as a row
  * with no arrival and needed explaining away.
  *
  * What a tap *means* against a shift (unfit, spare, replaced) still needs the
- * allocation engine and arrives with the Actual tab — this screen does not
- * guess. It reports two contradictions and stops there: scheduled and absent,
- * or present and not scheduled.
+ * allocation engine and arrives with the Actual tab: this screen does not
+ * guess. It reports two contradictions and stops there: scheduled and absent
+ * (a No-show), or present and not scheduled (an Off-roster tap).
  */
 
-const isoDate = (d: Date) => {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-
-const MAX_SPAN_DAYS = 62;
-
-/**
- * The shift the screen opens on, read off the wall clock at noon — the same
- * boundary the IN tap itself is split at. Open it in the morning and you are
- * looking at the day shift that has just started; open it in the afternoon and
- * you are looking at the night shift that is about to.
- *
- * Only the *starting* value. Nothing re-runs it, so a board left open across
- * noon keeps whatever the operator last chose instead of changing under them.
- */
-const shiftNow = (): "D" | "N" => (new Date().getHours() < 12 ? "D" : "N");
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
 
 /** "YYYY-MM-DD HH:MM:SS" → "HH:MM", for the in/out cells. */
 const clock = (at: string | null) => (at ? at.slice(11, 16) : undefined);
 
-type SortKey = "date" | "in";
-type SortDir = "asc" | "desc";
-type Sort = { key: SortKey; dir: SortDir } | null;
-
-/** Latest first on every column here — a tap's interesting end is the late one. */
-const FIRST_DIR: SortDir = "desc";
-
-const nextSort = (current: Sort, key: SortKey): Sort => {
-  if (!current || current.key !== key) return { key, dir: FIRST_DIR };
-  if (current.dir === FIRST_DIR) return { key, dir: "asc" };
-  return null;
+/** The badge colour of each status: red for the one that can leave a unit empty, amber for the contradictions. */
+const STATUS_BADGE: Record<AttendanceStatus, BadgeVariant> = {
+  "no-show": "danger",
+  late: "warning",
+  "off-roster": "warning",
+  unknown: "neutral",
+  "on-time": "success",
 };
-
-type AttRow = {
-  firstInAt: string | null;
-  late: boolean | null;
-  rosterCode: string | null;
-};
-
-/**
- * Tapped in on a day the roster does not schedule — the highlighted anomaly.
- *
- * A null `rosterCode` is deliberately not one: two thirds of the taps come
- * from NIKs we hold no roster for and never will, and flagging them would
- * report a gap in our own records as though it were their contradiction.
- */
-const isMismatch = (r: AttRow): boolean =>
-  !!r.firstInAt &&
-  r.rosterCode !== null &&
-  r.rosterCode !== "D" &&
-  r.rosterCode !== "N";
-
-/**
- * Reading order: worst first (owner, 2026-08-30).
- *
- *   no tap → late → roster mismatch → unknowable → on time
- *
- * A rostered shift with no tap leads, because it is the only row here that can
- * leave a unit without an operator at 05:30. That reverses the previous
- * ordering, which sorted every row without an IN tap to the bottom — correct
- * then, when 410 of them were the night shift going home and no fault of
- * anyone's. Those rows no longer exist, and what is left in that bucket is
- * exactly the fault the old one was hiding.
- *
- * "Unknowable" sits between the anomalies and a clean tap: the NIK matches no
- * employee here, so we cannot fault them — but nor have we cleared them, and
- * ranking it with "on time" would quietly assert we had.
- */
-const severity = (r: AttRow): number =>
-  !r.firstInAt
-    ? 0
-    : r.late === true
-      ? 1
-      : isMismatch(r)
-        ? 2
-        : r.late === null
-          ? 3
-          : 4;
-
-function SortHead({
-  label,
-  sortKey,
-  sort,
-  onSort,
-  className,
-}: {
-  label: React.ReactNode;
-  sortKey: SortKey;
-  sort: Sort;
-  onSort: (key: SortKey) => void;
-  className?: string;
-}) {
-  const active = sort?.key === sortKey ? sort.dir : null;
-  return (
-    <TableHead
-      className={className}
-      aria-sort={
-        active ? (active === "asc" ? "ascending" : "descending") : "none"
-      }
-    >
-      <button
-        type="button"
-        onClick={() => onSort(sortKey)}
-        className="inline-flex cursor-pointer items-center gap-1.5 uppercase hover:text-(--color-primary-bright)"
-      >
-        {label}
-        {active === "asc" ? (
-          <ChevronUp className="size-3.5" />
-        ) : active === "desc" ? (
-          <ChevronDown className="size-3.5" />
-        ) : (
-          <ChevronsUpDown className="size-3.5 text-(--text-tertiary)" />
-        )}
-      </button>
-    </TableHead>
-  );
-}
 
 export function AttendanceMenu({ mode }: { mode: AccessMode }) {
   const { t, lang } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
+  const { scope } = useRole();
+  const statusLabel = attendanceStatusLabels(t);
 
-  const today = isoDate(new Date());
-  /* Today only: the screen is read to act on this morning, and a wider range
-     is a question you go and ask rather than the one you arrive with. */
-  const [from, setFrom] = React.useState(today);
-  const [to, setTo] = React.useState(today);
-  const [dept, setDept] = React.useState("");
-  const [company, setCompany] = React.useState("");
-  const [statusF, setStatusF] = React.useState("");
-  /* Only D and N are offered. The other twenty-seven codes describe why
-     somebody is *not* on shift, and a screen about who turned up this morning
-     has no question they answer. Opens on the shift in progress rather than on
-     everything: both shifts at once is a report, and this is a board. */
-  const [rosterF, setRosterF] = React.useState<string>(shiftNow);
-  const [q, setQ] = React.useState("");
-  const [sort, setSort] = React.useState<Sort>(null);
-  const [exporting, setExporting] = React.useState(false);
+  /* The URL is the one source of truth for what the screen shows, read through
+     the parser the route's prefetch uses so both build the same query key
+     (ADR-0012). */
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { page, pageSize } = state;
 
-  const spanOk =
-    from <= to &&
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-      86_400_000 <
-      MAX_SPAN_DAYS;
+  /* The native `history.replaceState`, which Next syncs into `useSearchParams`
+     without a server round trip; `null` state, as Next skips the sync for one
+     carrying its own marker. */
+  const update = React.useCallback((next: AttendanceListState) => {
+    const qs = list.serialize(next);
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
 
-  const deptsQ = useQuery(masterOptionsQueryOptions("departemen"));
+  /* The search box keeps what is typed; only the debounced value reaches the
+     URL. `lastQ` tells our own write apart from Back or a link changing `q`. */
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  /* No automatic refetch: the list does not reshuffle while it is read, and a
+     list left open across noon keeps the shift it opened on. The app-wide
+     refetch on returning to the tab stays. */
   const listQ = useQuery({
-    ...attendanceQueryOptions(from, to),
-    enabled: spanOk,
+    ...attendanceQueryOptions(attendanceQuery(state)),
+    placeholderData: keepPreviousData,
   });
+  const rows = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
+  const total = listQ.data?.total ?? 0;
+  const present = listQ.data?.present ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  /* A page past the end lands on the new last page; until it does, the
+     skeleton stands in for the empty state. */
+  const pastEnd =
+    !!listQ.data && !listQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  /* The next page is fetched ahead of the click that asks for it. */
+  React.useEffect(() => {
+    if (listQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      attendanceQueryOptions(attendanceQuery(list.withPage(state, page + 1)))
+    );
+  }, [queryClient, state, page, pageCount, listQ.isPlaceholderData]);
 
   const sync = useMutation({
     mutationFn: syncAttendance,
     onSuccess: (result) => {
-      void queryClient.invalidateQueries({ queryKey: ["attendance"] });
+      void queryClient.invalidateQueries({ queryKey: attendanceKey });
       /* What the sync actually found. Every pass upserts the whole window, so
          `upserted` is near-constant and a pull that brought thirty new taps
          looked identical to one that brought none. */
@@ -238,75 +201,30 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
       pushToast("error", t.navR4, errorMessage(error, t.attLoadErr)),
   });
 
-  // Memoized because `companyOptions` depends on it: a fresh array literal on
-  // every render would rebuild that list on every keystroke in the search box.
-  const all = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
+  const [exporting, setExporting] = React.useState(false);
 
-  const needle = q.trim().toLowerCase();
-  const rows = all
-    .filter((r) => {
-      if (dept && r.department !== dept) return false;
-      if (company && r.company !== company) return false;
-      if (rosterF && r.rosterCode !== rosterF) return false;
-      if (statusF === "late" && r.late !== true) return false;
-      if (statusF === "no-tap" && r.firstInAt) return false;
-      if (statusF === "mismatch" && !isMismatch(r)) return false;
-      if (statusF === "on-time" && r.late !== false) return false;
-      if (!needle) return true;
-      return (
-        (r.name ?? "").toLowerCase().includes(needle) || r.nik.includes(needle)
-      );
-    })
-    /* Newest day first, then worst first inside it — the same bargain the Fit
-       To Work list strikes, for the same reason: a missed tap from six days
-       ago must not sit above this morning's. A chosen column replaces that
-       ordering rather than layering on top of it. */
-    .sort((a, b) => {
-      const byName = (a.name ?? "").localeCompare(b.name ?? "");
-      if (!sort)
-        return (
-          b.date.localeCompare(a.date) || severity(a) - severity(b) || byName
-        );
-      const dir = sort.dir === "asc" ? 1 : -1;
-      if (sort.key === "date")
-        return a.date.localeCompare(b.date) * dir || byName;
-      const av = a.firstInAt;
-      const bv = b.firstInAt;
-      // A row with no tap has nothing to sort by, so it sits at the end
-      // whichever way the column points rather than crowding the top.
-      if (!av || !bv) return av ? -1 : bv ? 1 : byName;
-      return av.localeCompare(bv) * dir || byName;
-    });
-  const pg = usePagination(rows);
-
-  const companyOptions = React.useMemo(
-    () =>
-      [...new Set(all.flatMap((r) => (r.company ? [r.company] : [])))].sort(),
-    [all]
-  );
-
-  /**
-   * Exports what is on screen, not what is in the table — every active filter
-   * travels with the request.
-   */
+  /** Every row the search and filters match, in the list's order, from the API. */
   async function exportSheet() {
     setExporting(true);
     try {
-      const params = new URLSearchParams({ from, to });
-      if (company) params.set("company", company);
-      if (dept) params.set("department", dept);
-      if (rosterF) params.set("roster", rosterF);
-      if (statusF) params.set("status", statusF);
-      if (q.trim()) params.set("q", q.trim());
-      const blob = await fetchBlob(`/v1/attendance/export?${params}`);
+      // fetchFile, not Eden: Treaty decodes an unrecognised body as text and
+      // mangles the workbook past recovery (lib/api.ts).
+      const qs = list.toExportQuery(state);
+      const { blob, filename } = await fetchFile(
+        `/v1/attendance/export${qs ? `?${qs}` : ""}`
+      );
+      const name = filename ?? "absensi.xlsx";
       const url = URL.createObjectURL(blob);
-      const name = `absensi-${from}${from === to ? "" : `-sd-${to}`}.xlsx`;
       const a = document.createElement("a");
       a.href = url;
       a.download = name;
       a.click();
       URL.revokeObjectURL(url);
-      pushToast("success", t.toastExportT, `${name} · ${rows.length} baris`);
+      pushToast(
+        "success",
+        t.toastExportT,
+        `${name} · ${total} ${t.attExportRows}`
+      );
     } catch (error) {
       pushToast(
         "error",
@@ -317,7 +235,6 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
       setExporting(false);
     }
   }
-  const presentN = rows.filter((r) => r.firstInAt).length;
 
   const loc = lang === "en" ? "en-GB" : "id-ID";
   const dLabel = (iso: string) =>
@@ -334,8 +251,96 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
       })
     : "—";
 
+  /* The browser's calendar marks today in the picker and bounds it; the API
+     decides what "today" and "now" are for the list. */
+  const today = localToday();
+  /* The registers the pills choose from: the catalogues' selection lists and
+     the machines', all readable with the `attendance` grant. */
+  const departments = useQuery(masterOptionsQueryOptions("departemen"));
+  const positions = useQuery(masterOptionsQueryOptions("jabatan"));
+  const companies = useQuery(masterOptionsQueryOptions("perusahaan"));
+  const machines = useQuery(fingerprintMachineOptionsQueryOptions());
+  const choices = React.useMemo(() => {
+    const opts = (data?: readonly { id: string; name: string }[]) =>
+      (data ?? []).map((o) => ({ value: o.id, label: o.name }));
+    return {
+      department: opts(departments.data),
+      position: opts(positions.data),
+      company: opts(companies.data),
+      machine: opts(machines.data),
+    };
+  }, [departments.data, positions.data, companies.data, machines.data]);
+  /* A department-scoped caller is not offered Departemen. */
+  const scoped = scope !== "all";
+  const filterFields = React.useMemo(
+    () => attendanceFilterFields(t, { today, scoped, choices }),
+    [t, today, scoped, choices]
+  );
+  /* The pills name Roster's default as the shift now: the site's clock, which
+     the API answers as `deskShift`, not the browser's (the two can sit in
+     different zones). */
+  const deskShift = listQ.data?.deskShift;
+  const pillFields = React.useMemo(
+    () =>
+      attendanceFilterFields(t, {
+        today,
+        scoped,
+        choices,
+        withNow: true,
+        now: deskShift,
+      }),
+    [t, today, scoped, choices, deskShift]
+  );
+  const shownFilters = scoped
+    ? Object.fromEntries(
+        Object.entries(state.filters).filter(([k]) => k !== "department")
+      )
+    : state.filters;
+  const filterItems = pillItems(pillFields, shownFilters);
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    resetOne: (field: string) => fmt(t.fltResetOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+
+  /* Roster narrows the empty list on its own: the clock chose it, not the
+     reader. The API says what every shift would show. */
+  const allShifts = listQ.data?.totalAllShifts ?? 0;
+  const rosterOnly = rows.length === 0 && allShifts > 0;
+  const rosterFilter = state.filters.roster;
+  /* The shifts the filter leaves in the list, by its operator: `notin.D`
+     leaves N. The default is the API's desk shift. */
+  const rosterCode = rosterShownCode(rosterFilter, deskShift ?? "D");
+  const narrowed =
+    state.q !== "" ||
+    state.page > 1 ||
+    Object.keys(state.filters).some((k) => k !== "roster" && k !== "date") ||
+    (rosterFilter?.type === "choice" && rosterFilter.values[0] !== "now") ||
+    rosterFilter?.type === "all";
+
+  const isOff = (r: AttendanceRow) => r.status === "off-roster";
+
   return (
     <div className="flex flex-col gap-6">
+      {/* The sync sits above the freshness line it governs: pressing it is
+          what moves that clock. Export sits at the right end of the search row,
+          with the other actions over the rows. */}
       <PageTitle
         title={t.navR4}
         sub={
@@ -346,28 +351,16 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
         }
       >
         <div className="flex flex-col items-end gap-2">
-          {/* Both act on the data as a whole, and Sync is what moves the clock
-              below it — a filter changes only the view. */}
-          <div className="flex items-center gap-2">
+          {mode === "manage" ? (
             <Button
               variant="secondary"
-              onClick={exportSheet}
-              disabled={exporting || !rows.length}
+              onClick={() => sync.mutate()}
+              disabled={sync.isPending}
             >
-              <Download />
-              {t.export}
+              <RefreshCcw className={cn(sync.isPending && "animate-spin")} />
+              {t.ftwSync}
             </Button>
-            {mode === "manage" ? (
-              <Button
-                variant="secondary"
-                onClick={() => sync.mutate()}
-                disabled={sync.isPending}
-              >
-                <RefreshCcw className={cn(sync.isPending && "animate-spin")} />
-                {t.ftwSync}
-              </Button>
-            ) : null}
-          </div>
+          ) : null}
           <Fresh>
             {t.dataAsOf}&nbsp;
             <b className="font-mono text-(--text-secondary)">{syncedLabel}</b>
@@ -376,146 +369,102 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        {/* Two rows, because five filters and a search box no longer fit on
-            one. The search keeps the title's line — it is the one control you
-            reach for without having decided anything yet — and the filters
-            that narrow the set sit together below it, in the order they are
-            usually decided: which morning, whose department, which shift,
-            what went wrong. */}
-        <Toolbar className="mb-3">
-          <ToolbarTitle>{t.attLog}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            if (!field) return;
+            const raw =
+              key === "roster"
+                ? rosterRaw(draft.operator, draft.value)
+                : draftRaw(draft.operator, draft.value);
+            const next =
+              raw === "all"
+                ? ({ type: "all" } as const)
+                : parseFilter(
+                    field.type,
+                    raw,
+                    ATTENDANCE_FILTER_SPEC[key as AttendanceFilterField]
+                  );
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-[240px]"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.searchEmp}
               aria-label={t.searchEmp}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-          </ToolbarGroup>
-        </Toolbar>
-
-        <ToolbarGroup className="mb-5 justify-start">
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="att-from"
-              className="text-xs text-(--text-tertiary)"
+          }
+          actions={
+            <Button
+              variant="secondary"
+              onClick={exportSheet}
+              disabled={exporting || !total}
             >
-              {t.lblDate}
-            </label>
-            <Input
-              id="att-from"
-              type="date"
-              className="w-[160px] font-mono"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-            <span className="text-(--text-tertiary)">–</span>
-            <Input
-              id="att-to"
-              type="date"
-              className="w-[160px] font-mono"
-              aria-label={t.lblDateTo}
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </div>
-          <Select
-            aria-label={t.allDepts}
-            wrapperClassName="w-[180px]"
-            value={dept}
-            onChange={(e) => setDept(e.target.value)}
-          >
-            <option value="">{t.allDepts}</option>
-            {(deptsQ.data ?? []).map((d) => (
-              <option key={d.id}>{d.name}</option>
-            ))}
-          </Select>
-          <Select
-            aria-label={t.allRoster}
-            wrapperClassName="w-[150px]"
-            value={rosterF}
-            onChange={(e) => setRosterF(e.target.value)}
-          >
-            <option value="">{t.allRoster}</option>
-            <option value="D">{`D — ${t.rcD}`}</option>
-            <option value="N">{`N — ${t.rcN}`}</option>
-          </Select>
-          <Select
-            aria-label={t.allStatus}
-            wrapperClassName="w-[170px]"
-            value={statusF}
-            onChange={(e) => setStatusF(e.target.value)}
-          >
-            <option value="">{t.allStatus}</option>
-            <option value="no-tap">{t.attNoTap}</option>
-            <option value="mismatch">{t.attMismatch}</option>
-            <option value="late">{t.attLate}</option>
-            <option value="on-time">{t.attOnTime}</option>
-          </Select>
-          {/* Last, and only when there is a choice: one company on site is the
-              usual case, and a select with a single option is furniture. It
-              sits after the four that are always here so their order stays
-              the same on the sites where it does appear. */}
-          {companyOptions.length > 1 ? (
-            <Select
-              aria-label={t.allCompanies}
-              wrapperClassName="w-[200px]"
-              value={company}
-              onChange={(e) => setCompany(e.target.value)}
-            >
-              <option value="">{t.allCompanies}</option>
-              {companyOptions.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-          ) : null}
-        </ToolbarGroup>
+              <Download />
+              {t.export}
+            </Button>
+          }
+        />
 
-        {listQ.isPending && spanOk ? (
+        {listQ.isPending || pastEnd ? (
           <TableSkeleton rows={8} />
         ) : listQ.isError ? (
           <StateBox
-            icon={<Search className="text-(--color-primary-bright)" />}
+            icon={<Search className="text-primary-bright" />}
             title={t.attLoadErr}
             body={errorMessage(listQ.error, t.attLoadErr)}
           />
-        ) : pg.rows.length ? (
+        ) : rows.length ? (
           <Table>
             <TableHeader>
               <tr>
                 <TableHead>{t.thEmp}</TableHead>
                 <SortHead
                   label={t.lblDate}
-                  sortKey="date"
-                  sort={sort}
-                  onSort={(k) => setSort((cur) => nextSort(cur, k))}
+                  column="date"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
                 />
                 <TableHead className="max-xl:hidden">{t.thDept}</TableHead>
                 <TableHead className="max-lg:hidden">{t.thPos}</TableHead>
                 <TableHead>{t.thRoster}</TableHead>
                 <SortHead
                   label={t.thIn}
-                  sortKey="in"
-                  sort={sort}
-                  onSort={(k) => setSort((cur) => nextSort(cur, k))}
+                  column="in"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
                 />
+                <TableHead>{t.thStatus}</TableHead>
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((r) => (
+              {rows.map((r) => (
                 <TableRow
                   key={`${r.nik}-${r.date}`}
                   /* The contradiction is between two cells, so the tint sits on
-                     the row that holds both rather than on either one. Faint —
+                     the row that holds both rather than on either one. Faint:
                      it marks the row for a second look, and the badges say
                      which way to look. */
-                  className={cn(isMismatch(r) && "bg-[rgba(255,159,10,.07)]")}
+                  className={cn(isOff(r) && "bg-[rgba(255,159,10,.07)]")}
                 >
                   {/* Name over NIK in one cell, as everywhere else a person is
                       listed: the NIK is how you confirm you have the right
                       person, not a column anybody scans on its own. It carries
-                      the row when the name does not — an unknown NIK still
+                      the row when the name does not: an unknown NIK still
                       identifies the tap. */}
                   <TableCell
                     className={cn(!r.name && "text-(--text-tertiary)")}
@@ -532,12 +481,12 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
                     {r.position ?? "—"}
                   </TableCell>
                   <TableCell>
-                    {/* Amber on a mismatch, and only when we actually hold a
-                        roster for them: a dash means we have nothing to
+                    {/* Amber on an off-roster tap, and only when we actually
+                        hold a roster for them: a dash means we have nothing to
                         contradict, which is our gap, not their anomaly. */}
                     <Badge
-                      variant={isMismatch(r) ? "warning" : "info"}
-                      dot={isMismatch(r)}
+                      variant={isOff(r) ? "warning" : "info"}
+                      dot={isOff(r)}
                     >
                       {r.rosterCode ?? "–"}
                     </Badge>
@@ -567,37 +516,74 @@ export function AttendanceMenu({ mode }: { mode: AccessMode }) {
                         machine={r.firstInMachine ?? undefined}
                       />
                     ) : (
-                      /* Rostered for a shift and never seen. Red, because this
-                         is the row that can leave a unit without an operator. */
-                      <Badge variant="danger" dot>
-                        {t.attNoTap}
-                      </Badge>
+                      "—"
                     )}
+                  </TableCell>
+                  <TableCell>
+                    {/* A no-show is red: this is the row that can leave a unit
+                        without an operator. */}
+                    <Badge variant={STATUS_BADGE[r.status]} dot>
+                      {statusLabel[r.status]}
+                    </Badge>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
+        ) : rosterOnly ? (
+          /* The shift the clock chose is what emptied the list, so the screen
+             says so and offers the way out, instead of looking like missing
+             data. */
+          <StateBox
+            icon={<Clock className="text-primary-bright" />}
+            title={fmt(t.attNoRosterT, { code: rosterCode })}
+            body={t.attNoRosterB}
+          >
+            <Button
+              variant="secondary"
+              onClick={() =>
+                update(list.withFilter(state, "roster", { type: "all" }))
+              }
+            >
+              {t.attShowAll} ({allShifts})
+            </Button>
+          </StateBox>
         ) : (
           <StateBox
-            icon={<Search className="text-(--color-primary-bright)" />}
+            icon={<Search className="text-primary-bright" />}
             title={t.noResTitle}
             body={t.attEmptyB}
-          />
+          >
+            {narrowed ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={() => {
+                  lastQ.current = "";
+                  setQInput("");
+                  update(list.resetView(state));
+                }}
+              >
+                {t.empResetF}
+              </Button>
+            ) : null}
+          </StateBox>
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.attSumLog} · <b>{presentN}</b> {t.attSumD}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.attSumLog}{" "}
+            · <b>{present}</b> {t.attSumD}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(list.withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>

@@ -488,3 +488,89 @@ Tanggal and Dibuat are `SortHead` buttons (`components/ui/sort-head.tsx`, shared
 with Monitoring FTW) writing `sort=<column>.<direction>` through the shared list
 state; a third click returns to the default order, which is not written. The
 sort change returns to page 1.
+
+## #184 Attendance: server paging and URL state
+
+`/attendance` is an async server component like `/fit-to-work`: it parses the
+URL through `attendanceListState` (`lib/attendance-url-state.ts`, the shared
+list state over `ATTENDANCE_FILTER_SPEC` and `ATTENDANCE_SORT_SPEC`) and
+`prefetchAttendance` (`lib/attendance-prefetch.ts`) fills the page and the
+filters' choices (the Departemen, Jabatan and Perusahaan selection lists and
+the fingerprint machines'). The screen and the prefetch build the query key from
+`attendanceQuery(state)`, and `attendance-prefetch.test.ts` holds the two
+together. Tanggal and Roster are relative in the URL and in the key; the API
+resolves them.
+
+`attendanceFilterFields` (`lib/attendance-filters.ts`) declares Tanggal, Roster,
+Status, Departemen (hidden for a department-scoped caller, whose pill is also
+dropped from a hand-edited URL), Jabatan, Perusahaan and Mesin. The
+pill names Roster's default as the shift the API reported (`deskShift` in the
+list answer: the site's clock, not the browser's; "Sekarang" alone until the
+first answer; the editor never offers it), the empty state's title is
+`rosterShownCode(filter, deskShift)` (the shifts the filter leaves, by its
+operator), both through `resolveRosterNarrowing` in `packages/contracts`, which
+the API narrows by, and
+`rosterRaw` writes both shifts as `all` and drops the default's own `now` when a
+shift is chosen beside it (`in.now,N` is never written; `shiftRaw` for Monitoring
+FTW got the same fix). `attendanceStatusLabels` gives the five status words for
+the badge and the filter. Tanggal and Jam masuk are `SortHead` buttons. The empty
+state offers `roster=all` from `totalAllShifts`. Export goes through
+`fetchFile` with `list.toExportQuery(state)`.
+
+## #187 Attendance register pills
+
+The four register pills are `attendanceFilterFields`' choice fields fed by
+`choices` (`AttendanceFilterChoices`): the three catalogues' selection lists and
+the fingerprint machines', read with the `attendance` grant and prefetched by
+`prefetchAttendance`. A pill exists before its choices load (empty options), so
+a link that names one reads the same before and after. Only Departemen is
+`hidden` for a caller whose scope is not `all`; Jabatan, Perusahaan and Mesin are
+offered to everyone. `attendance-filters.test.ts` holds the operators, the
+options, the scope rule and the pill text.
+
+## #185 Tiket list state
+
+`/tiket` is an async server component like `/fit-to-work`: it parses the URL
+through `ticketListState` (`lib/ticket-url-state.ts`, the shared list state over
+`TICKET_FILTER_SPEC` and `TICKET_SORT_SPEC`), prefetches the page, the printers
+and the Departemen selection list through `prefetchTickets`
+(`lib/ticket-prefetch.ts`) and hydrates `TicketsMenu`. The prefetch and the
+screen build the same key from `ticketQuery(state)` and `ticketsQueryOptions`
+(`lib/queries/tickets.ts`, root key `["tickets"]`, which a reprint invalidates);
+Tanggal stays relative in it, and the API resolves it on the site's clock.
+`ticketFilterFields` (`lib/ticket-filters.ts`) lists Tanggal, Departemen, Tipe,
+Shift, Status and Printer; Departemen is `hidden` for a department-scoped
+caller (`useRole().scope`), and the menu also drops a hand-edited `department`
+from the pills it shows, since the API narrows to the caller's department
+regardless. Jam absen is a `SortHead`. The reprint dialog's printer select
+reads the active printers (`ticketPrintersQueryOptions`); the Printer pill reads
+every printer, switched off or not (`ticketPrinterOptionsQueryOptions`,
+`GET /v1/tickets/printers/options`), since a slip may sit on one. Neither list
+polls: `ticketsQueryOptions` has no refetch interval, as Monitoring FTW's has
+none (spec #183).
+
+## #188 Attendance column sort
+
+Tanggal and Jam masuk are `SortHead` buttons over `ATTENDANCE_SORT_SPEC`, read
+by `attendanceListState` (`lib/attendance-url-state.ts`) through the shared list
+state: three clicks (latest first, reverse, default), the default never written,
+a sort change returns to page 1, and `toExportQuery` carries the sort so the
+export follows it. No new code: the state and the headers arrived with #184.
+
+## #189 Tiket pills and the Jam sort
+
+Nothing new in the architecture: the four pills and the sort are the ones
+`ticketFilterFields` and `ticketListState` already declare (see `## #185`).
+What this ticket pins down, in `lib/ticket-*.test.ts` and in the browser:
+
+- The Departemen and Printer choices are two reads the menu makes beside the
+  page (`masterOptionsQueryOptions("departemen")` and
+  `ticketPrintersQueryOptions()`); both are prefetched by `prefetchTickets`, so
+  the pills open with their options already in the cache, and both are open to
+  `tiket` view alone.
+- Departemen is `hidden` for a department-scoped caller, and the menu filters a
+  hand-edited `department` out of the pills it renders.
+- Only Tipe offers "kosong" / "tidak kosong": the choice builder reads
+  `nullable` from `TICKET_FILTER_SPEC`.
+- Jam is the only `SortHead`; its three clicks are `at.desc`, `at.asc`, then no
+  `sort` parameter.

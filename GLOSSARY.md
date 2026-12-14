@@ -99,6 +99,18 @@ _Avoid_: Shift siang, shift malam (for this idea)
 A fingerprint attendance event at a booth.
 _Avoid_: Scan, absen
 
+**No-show** (_Tidak tap_):
+A person rostered `D` or `N` for a day with no IN tap for that shift.
+_Avoid_: Absent, mangkir
+
+**Off-roster tap** (_Roster tidak cocok_):
+An IN tap on a day whose roster code is neither `D` nor `N`. A tap with no roster at all is not one.
+_Avoid_: Beda roster, roster mismatch
+
+**Late tap** (_Terlambat_):
+An IN tap at or after the `finger-in` deadline of the person's rostered shift. Without a roster `D` or `N` it cannot be judged, and is neither late nor on time.
+_Avoid_: Tap telat, Telat (the FTW's word)
+
 ### Organisation
 
 **Company**:

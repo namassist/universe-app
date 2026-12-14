@@ -3050,7 +3050,6 @@ the pairing-link and delete dialogs stay dialogs on the list.
   asks before a refresh or a closed tab. A form changed and changed back is
   clean, a clean form never prompts, and the listener is removed before the
   post-save navigation.
-  ||||||| 31028b1
 
 ## #169 Monitoring FTW: server paging and URL state
 
@@ -4981,3 +4980,302 @@ and the URL state read it through `parseSort`.
   and an arrow; the other columns do not sort. The header is the shared
   `SortHead` (`components/ui/sort-head.tsx`), also used by Monitoring FTW.
 - No API shape changed, so the OpenAPI baseline is unchanged.
+
+## #184 Attendance: server paging, search, Tanggal, Roster and Status
+
+Part of spec #183. Attendance (`/attendance`) is paged by the server and keeps
+its view in the URL, as the other migrated lists do (ADR-0012, ADR-0013). It
+used to download every row of the range (up to 62 days, about 100,000 rows) and
+filter, sort and page them in the browser.
+
+### List standards
+
+- **Paging.** `GET /v1/attendance` answers `{ rows, total, page, pageSize,
+present, lastSyncedAt, deskShift, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
+  unbounded mode, a page past the end empty with the true total. The URL holds
+  the search, filters, sort, page and page size; the first page arrives with the
+  HTML; no automatic refresh (the refetch on returning to the tab stays).
+- **One row per shift** (unchanged in meaning). Every IN tap in the range, and
+  every person rostered `D` or `N` in the roster in force with no IN tap for
+  that shift (a No-show). The arrival tap is read from the shift's own column
+  (the morning one for `D`, the afternoon one for `N`), never "whichever is
+  set": a night shift's 06:20 wrong-button tap is not its arrival, and a day
+  shift with only an afternoon tap is a No-show. With no `D`/`N` to ask (no
+  roster, or a day-off code) there is no shift and so no own column; the morning
+  tap stands, else the afternoon's. An OUT-only reading is not a row.
+- **Search** matches the name and the NIK.
+- **Tanggal** is always applied (default `today`), with the presets Hari ini,
+  Kemarin, 7 hari and 30 hari, one day or a range of at most 62 days; the
+  presets stay relative in a saved link and are resolved by the API against the
+  site's clock. Its x returns to Hari ini. A reversed or longer range is
+  `422 invalid_range`.
+- **Roster** (`D`, `N`) is always applied. Its default is the shift the desk is
+  asking about, the API's `deskShift` (D before noon, N from noon, site time),
+  shown as "D · sekarang" from the `deskShift` the response carries; its x returns to that default. **Semua** (`roster=all`)
+  is the explicit "every shift" and includes the taps with no roster or a day-off
+  code. The default stays what it was when the page opened: a list left open
+  across noon does not change under the reader.
+- **Status** (any of / none of): Tidak tap (`no-show`), Roster tidak cocok
+  (`off-roster`), Terlambat (`late`), Tepat waktu (`on-time`), Tidak diketahui
+  (`unknown`: a tap that nobody can judge, because there is no `D`/`N` roster
+  to judge it against, which is not an off-roster tap).
+- **Departemen, Jabatan, Perusahaan** (register ids) and **Mesin** (a fingerprint
+  machine, matched on the address of the row's arrival tap; a No-show has none,
+  so it never matches "any of" and "none of" keeps it). Perusahaan is offered
+  even on a site with one company. The choices come from the catalogues'
+  selection lists and the machine registry, both readable with `attendance`
+  view (no catalogue or registry grant was widened).
+- **Order.** Day newest first, then No-show, Late tap, Off-roster tap, Unknown,
+  On time, then name, then NIK. Tanggal and Jam masuk sort (latest first on the
+  first click, reversed on the second, the default on the third); rows with no
+  tap sit last under Jam masuk whichever way it points; name, NIK and day break
+  every tie.
+- **Footer.** "Menampilkan a–b dari n shift, p sudah tap masuk": `p` is the rows
+  with a tap over the whole filtered set, not the page.
+- **Empty state.** When Roster alone empties the list, the response carries
+  `totalAllShifts` (the same request with Roster lifted) and the screen says how
+  many rows every shift holds, with a button that writes `roster=all`. Any other
+  empty list is the ordinary "no results".
+- **Export** sits at the right end of the search row and writes every row that
+  matches the search, filters and sort, in the list's order, with the same
+  columns as before; the keterangan is the glossary's words (Tidak tap, Roster
+  tidak cocok, Terlambat, Tepat waktu, Tidak diketahui). The file name keeps its
+  dates (`absensi-<from>[-sd-<to>].xlsx`). Sync and "Data per" stay in the page
+  title; a holder of `attendance` view only reads and exports but cannot Sync.
+- **Scope.** A department-scoped account is limited on the page, the total,
+  `present`, the empty state's count and the export, and is never offered a
+  Departemen pill.
+- **One status classification** (`attendanceStatusOf` and the rank, in
+  `packages/contracts`): the query's `case`, the export and the badge read it.
+  The "is it a mismatch" rule used to be written twice.
+- **Labels** in both languages: Tidak tap / No-show, Roster tidak cocok /
+  Off-roster tap, Terlambat / Late tap, Tepat waktu / On time, Tidak diketahui /
+  Unknown. A Status column carries them; an off-roster tap stays tinted with its
+  code amber, a No-show stays red.
+- **A deadline that is not configured** reads as "cannot judge": a tap on `D` or
+  `N` with no `finger-in` stage for that shift is Tidak diketahui, neither late
+  nor on time (the board refuses such a gate for the same reason).
+- Not changed: the phone's `GET /v1/me/attendance`, the attendance wall, how a
+  tap is judged late, and the readings rebuild behind Sync.
+
+**Review fix 2026-12-14 (PR #190).**
+
+- **The site's clock names the shift, not the browser's.** The pill's "D ·
+  sekarang" and the empty state's title used to read the browser's hours, so a
+  laptop in another time zone named the wrong shift. `GET /v1/attendance` now
+  answers `deskShift` (`D` or `N`, always present), the shift its own `in.now`
+  resolved to, and the screen renders that (before the first answer the pill
+  reads "Sekarang" alone). The empty state's title names the shifts the filter
+  leaves in the list, by its operator: with `roster=notin.D` it says roster `N`,
+  never the excluded one. Both the API and the browser read the filter through
+  one rule in `packages/contracts` (`resolveRosterNarrowing`).
+- **An absurd `page` is an empty page.** `page` is read as at most 1,000,000
+  (`MAX_PAGE`), so `?page=1e17` answers an empty page with the true total and
+  `present` instead of failing with a 500 on the OFFSET.
+
+## #187 Attendance: Departemen, Jabatan, Perusahaan and Mesin
+
+Part of spec #183. The four register pills of Attendance, on top of #184's
+list. Most of the wiring landed with #184 (the declaration, the pills, the
+choices, the grants); this ticket holds them to their acceptance criteria with
+tests on the HTTP seam and a pass in the browser, in both themes.
+
+- **Departemen, Jabatan, Perusahaan** (register ids, "any of" or "none of")
+  choose from the catalogues' selection lists, not from what a day happened to
+  hold. "None of" keeps a tap whose NIK the register does not know. Perusahaan
+  is offered whenever the reader wants it, even on a site with one company.
+  Departemen is never offered to a department-scoped account: the pill is not in
+  its menu, and a hand-edited `department` in its link is not shown as a pill
+  and can only ever narrow the list further (a department that is not its own
+  gives an empty list, never another department's rows).
+- **Mesin** (any of / none of) is a fingerprint machine of the registry, matched
+  on the address of the row's arrival tap, the shift's own column. A No-show has
+  no tap and so no machine: it never matches "any of" and "none of" keeps it,
+  with the taps from an address the registry does not hold.
+- **Grants.** A holder of `attendance` view alone is offered the choices of all
+  four pills: the catalogues' selection lists and the machines' are served under
+  `attendance` view. No catalogue or registry grant is widened: the catalogues'
+  lists stay behind their own grants.
+- **Export.** `GET /v1/attendance/export` applies the four filters like the
+  rest, with the same scope.
+- Not changed: the grammar, the routes and the OpenAPI baseline.
+
+## #185 Tiket: paged by the server, scoped, with Tanggal, Status and their state in the URL
+
+Part of spec #183. Tiket (`/tiket`) is paged by the server (ADR-0012), filtered
+by field pills in the one grammar (ADR-0013), and keeps its view in the URL, as
+Monitoring FTW does. It answers one question: did this person's slip come out
+of the printer, and if not, print it again.
+
+- **Paging.** `GET /v1/tickets` answers `{ rows, total, page, pageSize,
+printed, failed, dry, printing }`: 5, 10 or 25 rows to a page in the screen
+  (the API takes up to 100), ten by default, no unbounded mode, a page past the
+  end empty with the true total. The 500-row cap is gone: every slip of a day
+  (about 1,150 on the production copy) can be reached.
+- **The three counts** cover the whole filtered set, not the page and not a
+  cut of it. The footer reads "Menampilkan 1-10 dari 1178 tiket · 842 tercetak
+  · 168 gagal · 168 kering". The `departments` list is gone (Departemen reads
+  the catalogue); each row gains `date`, shown under its time, for a range.
+- **Search** matches name and NIK, the characters `%` and `_` meaning
+  themselves.
+- **Tanggal** is always applied and defaults to Hari ini, resolved by the API
+  from the site's clock, not the browser's (the old screen sent the browser's
+  UTC date, which is yesterday before 07:00 on site). The presets are Hari ini,
+  Kemarin, 7 hari and 30 hari, plus one day or a range of at most 62 days;
+  relative values stay relative in a saved link. Its pill is always shown and
+  its x returns it to Hari ini. A reversed or over-long `between` range is 422
+  `invalid_range`; the browser never sends one.
+- **Pills**, each "any of" or "none of", combined with AND, each field once, a
+  malformed value ignored: **Departemen** (the catalogue, through the slip's
+  NIK), **Tipe** (Tetap, Spare, and "kosong" for slips printed before the line
+  existed; "none of Spare" keeps them), **Shift** (Siang, Malam; no default),
+  **Status** (Tercetak, Gagal, Cetak kering) and **Printer** (every
+  printer, switched off or not; "none of" keeps a slip with no printer). The declaration is
+  `TICKET_FILTER_SPEC` in `packages/contracts`.
+- **Order.** Day newest first, then failed, dry, printed, then the tap time
+  newest first, then the slip's id as the stable key. **Jam absen** sorts
+  (`sort=at.desc` on the first click, `at.asc` on the second, the default order
+  on the third, never written), by tap time across days, ties on id.
+- **Scope: who sees what changes.** A department-scoped account now sees only
+  its department's slips, on the page, in the total and in the counts, by the
+  same fail-closed rule as Attendance and Monitoring FTW (`nikInScope` over the
+  slip's NIK): a slip whose NIK the register does not hold is visible only to an
+  `all` account, and a self-scoped account sees its own slips. Until now Tiket
+  answered every department to every account that held the menu. A scoped
+  account is never offered a Departemen pill, and a Departemen written into the
+  URL by hand cannot widen what it sees. This needed a security review of the
+  new scope.
+- **Choices.** Departemen reads the catalogue's selection list, which `tiket`
+  view now opens (that one catalogue, nothing else: Jabatan, Mess and the rest
+  still answer 403 to a Tiket-only account). Printer reads
+  `GET /v1/tickets/printers/options` (every printer: the filter matches the
+  printer a slip was sent to, and an old slip may sit on one since switched
+  off), under the same `tiket` view; the reprint dialog still reads the
+  active-only `GET /v1/tickets/printers`.
+- **Unchanged.** Lihat still opens the slip inline; Cetak ulang (needs
+  `tiket` manage, refused 403 without it) still defaults to the printer the slip
+  first went to; the notice that printing is switched off stays above the table.
+  There is no refetch interval (the list no longer reshuffles while it is read,
+  and spec #183 rules an automatic refresh out for both new lists, as for
+  Monitoring FTW); the app-wide refetch on returning to the tab stays.
+- **Indexes.** No index was added. On the production copy (2026-12-01, 39,754
+  slips) a day is read through the existing `tickets_date_shift_idx` in under
+  1 ms (page) and 0.2 ms (counts); the widest range Tanggal allows (62 days,
+  nearly the whole table) counts in about 10 ms, 20 ms with a search, and the
+  department-scoped page in 2 ms. The `fields->>'at'` sort over 62 days sorts
+  38,929 rows in about 13 ms.
+- **Review fix 2026-12-14 (PR #190).** An absurd `page` (`?page=1e17`) is read
+  as at most 1,000,000 and answers an empty page with the true total and the
+  counts, not a 500. The paging `total` is the filtered set's `count(*)`, not
+  the sum of the three statuses, so a row of a status the screen does not name
+  could never be lost from it (today the column holds only those three, and a
+  database enum keeps it so). The Printer pill's choices came from the
+  active-only reprint list, so a slip printed on a since-switched-off printer
+  could be neither selected nor named: they now come from
+  `GET /v1/tickets/printers/options` (every printer, `id` and `name`, `tiket`
+  view). The list keeps no refetch interval: spec #183 excludes an automatic
+  refresh.
+- **Tests.** The HTTP tests (`apps/api/src/modules/ticket/test/index.test.ts`,
+  explicit dates, 520 slips on one day) cover the paging past 500 with the true
+  total, the three counts over the filtered set, search, every pill and
+  operator, a range newest first, the default order, Jam both ways, the stable
+  tie-break, 401, 403, a department-scoped account on page, total and counts,
+  a self-scoped account, and reprint refused without manage. The Departemen
+  choice read is in `apps/api/src/modules/master/test/options.test.ts`; the URL
+  state, the filter fields, the declaration and the prefetch key are tested in
+  `apps/web/lib/ticket-*.test.ts`.
+- **Checked in headless Brave** (light and dark): Tanggal's x, a range, Status
+  and the counts, the Jam sort, search, Back and a refresh, a malformed URL, a
+  page past the end, the slip preview, the reprint dialog (its refusal with
+  printing off), and a department-scoped account whose menu offers Tipe, Shift,
+  Status and Printer but no Departemen.
+
+## #186 Tiket: searchable printer list in the reprint dialog
+
+Part of #183 (Tiket user story 56).
+
+- The reprint dialog's printer field is the shared `AsyncSelect` with its
+  options given in place: it filters in the browser and sends no request. Typing
+  narrows the list by the printer's name, its machine or its IP.
+- The first option is still the printer the slip first went to, with that
+  printer's name; leaving it untouched reprints there (no `printerId` is sent).
+  Picking another sends that printer's id, as before.
+- A printer shows as `Machine · Name` (the name alone when the machine carries
+  the same name) with its IP beside it.
+- Escape inside the open list closes the list only, not the dialog behind it.
+- No API shape changed, so the OpenAPI baseline is unchanged.
+
+## #188 Attendance column sort
+
+Part of spec #183. Tanggal and Jam masuk sort the whole Attendance list on the
+server (ADR-0012, column-sort amendment), through `sort=<column>.<asc|desc>` in
+the URL and on `GET /v1/attendance` and `GET /v1/attendance/export`. The
+declaration is `ATTENDANCE_SORT_SPEC` in `packages/contracts` (`date`, `in`),
+declared with the paging in #184; this ticket checked it end to end.
+
+- **Clicks.** The first click on either column is latest first (`date.desc`,
+  `in.desc`), a second reverses it, a third returns to the default order (day,
+  then Tidak tap, Terlambat, Roster tidak cocok, Tidak diketahui, Tepat waktu,
+  then name), which is never written to the URL. A click on the other column
+  starts it at its own first direction.
+- **No tap last.** Under Jam masuk the rows with no tap (a No-show) sit at the
+  end whichever way the column points.
+- **Ties** break on name, then NIK (then the day), in both directions, so equal
+  rows never swap places between refreshes: two people with one name and one
+  tap time come out in NIK order under `in.asc`, `in.desc`, `date.asc` and
+  `date.desc` alike.
+- **Paging.** A sort change returns to page 1. The sort survives Hapus semua
+  and the empty state's reset. A malformed sort is the default order.
+- **Export** follows the sort: the workbook's rows are in the order of the
+  unpaged list.
+- The two headers are the shared `SortHead` buttons with `aria-sort` and an
+  arrow; the other columns do not sort. Checked in headless Brave in both
+  themes: the three clicks, the sort change from page 2 landing on page 1, a
+  refresh and a visit elsewhere and back keeping the sort (the list replaces
+  history, so Back leaves the page rather than stepping through sorts).
+- No API shape changed, so the OpenAPI baseline is unchanged.
+
+## #189 Tiket: Departemen, Tipe, Shift and Printer pills and the Jam sort
+
+Part of spec #183 (Tiket user stories 46, 47, 48, 50, 52 and 53). The
+declaration, the query and the screen for these pills and the sort were built
+with the list in #185 (the filter declaration, `ticket/list.ts` and the menu
+cannot be half-delivered), so this ticket is where each one is held to its
+acceptance criteria and checked in a browser. It changes no route, no response
+shape and no behaviour of the list; it adds one test.
+
+- **Departemen** (any of / none of): the department catalogue's choices, matched
+  through the slip's NIK, so the choices do not depend on the day. It is never
+  offered to a department-scoped account, and a `department` written into the
+  URL by hand shows no pill and cannot widen what that account sees.
+- **Tipe** (Tetap, Spare): any of, none of, and "kosong" (`role=empty`), which
+  finds slips printed before the line existed. "None of Spare" keeps them, as
+  they are not spares; "not empty" is the slips that carry a kind.
+- **Shift** (Siang, Malam): any of and none of, with no default.
+- **Printer** (any of / none of): the printer the slip was sent to, its choices
+  from `GET /v1/tickets/printers/options` (every printer, switched off or not;
+  review fix 2026-12-14). "None of" keeps a slip with no printer.
+- **Jam** sorts by the tap time (`sort=at.desc` on the first click, `at.asc` on
+  the second, the default order on the third, never written), across days, with
+  the slip's id breaking ties, so equal rows keep their place between requests
+  and across page boundaries.
+- **The counts follow the filters.** Tercetak, gagal and kering in the footer
+  count the whole filtered set under every pill above, not the page.
+- **Who can read the choices.** An account holding only `tiket` view reads both
+  the Departemen choices (the one catalogue the grant opens) and the printers
+  (`GET /v1/tickets/printers/options` for the filter, `GET
+/v1/tickets/printers` for the reprint dialog, both refused 403 without the
+  grant).
+- **Tests.** The HTTP tests (`apps/api/src/modules/ticket/test/index.test.ts`)
+  hold each pill with each operator (Tipe empty included), the counts under a
+  filter, the Jam sort both ways, the tie-break, a page boundary, and, added
+  here, the printer choices for a `tiket`-view-only account and their refusal
+  without the grant. The declaration, URL state, pill fields and prefetch key
+  are tested in `apps/web/lib/ticket-*.test.ts`.
+- **Checked in headless Brave** (light and dark, 400 fixture slips on two days
+  in the worktree's own database): each pill added from "Tambah filter", its
+  operator switched, the URL and footer counts following, the pill rows showing
+  only the chosen department, kind, shift or printer; Jam through its three
+  clicks; a refresh keeping the view; a department-scoped account whose menu
+  offers Tipe, Shift, Status and Printer but no Departemen.
+- The OpenAPI baseline is unchanged: no route moved.
