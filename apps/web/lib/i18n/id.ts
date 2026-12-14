@@ -605,7 +605,7 @@ export const id = {
   dspMonRotate: "Durasi per halaman (detik)",
   dspMonRotateHelp: "Lama tiap halaman berisi 4 fleet tampil sebelum berganti.",
   dspPagesWord: "halaman",
-  dspLayoutCol: "Tipe",
+  dspFleetCol: "Fleet",
   dspLayoutSlideShort: "Slideshow",
   dspSound: "Putar suara timeline",
   dspSoundHint:
