@@ -89,6 +89,9 @@ const FTW_OPTION_KINDS: readonly MasterKind[] = [
 /** The one catalogue Koreksi Roster's Departemen filter chooses from, readable with `roster-correction` view. */
 const ROSTER_CORRECTION_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
 
+/** Roster Data's Departemen filter, readable with `roster-data` view. */
+const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
+
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
 const duplicate = (name: string) => ({
@@ -145,9 +148,15 @@ export const masterRoutes = new Elysia({
       const forCorrectionFilter =
         ROSTER_CORRECTION_OPTION_KINDS.includes(params.kind) &&
         permissions["roster-correction"] !== undefined;
+      /* Roster Data's Departemen filter (spec #174): `roster-data` view opens
+         that one choice, nothing else. */
+      const forRosterDataFilter =
+        ROSTER_DATA_OPTION_KINDS.includes(params.kind) &&
+        permissions["roster-data"] !== undefined;
       if (
         !forFtwFilter &&
         !forCorrectionFilter &&
+        !forRosterDataFilter &&
         !holds(permissions, params.kind, "view")
       )
         return status(403, forbidden(params.kind));
@@ -155,7 +164,12 @@ export const masterRoutes = new Elysia({
     },
     {
       auth: {
-        menu: [...MASTER_MENUS, "fit-to-work", "roster-correction"],
+        menu: [
+          ...MASTER_MENUS,
+          "fit-to-work",
+          "roster-correction",
+          "roster-data",
+        ],
         mode: "view",
       },
       params: t.Object({ kind: MasterKindSchema }),

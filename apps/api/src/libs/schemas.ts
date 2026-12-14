@@ -1963,6 +1963,11 @@ export const RosterDocumentSchema = t.Object({
   createdAt: t.String(),
 });
 
+export const RosterDocumentPageSchema = pageOf(RosterDocumentSchema);
+
+/** A month that has a roster document in the caller's scope, `YYYY-MM`. */
+export const RosterPeriodSchema = t.Object({ month: t.String() });
+
 /**
  * One person's row in a document's grid.
  *
