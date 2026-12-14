@@ -33,7 +33,7 @@ import {
 } from "@/lib/queries/roster-corrections";
 import {
   rosterCorrectionFilterFields,
-  statusRaw,
+  statusFilterRaw,
 } from "@/lib/roster-correction-filters";
 import {
   rosterCorrectionListState as list,
@@ -285,7 +285,7 @@ export function RosterCorrectionMenu({ mode }: { mode: AccessMode }) {
             if (!field) return;
             const raw =
               key === "status"
-                ? statusRaw(draft.operator, draft.value)
+                ? statusFilterRaw(draft.operator, draft.value)
                 : draftRaw(draft.operator, draft.value);
             const next =
               raw === "all"

@@ -8,6 +8,7 @@ import {
 } from "@universe/contracts";
 
 import {
+  calendarLabels,
   dateOperatorsAllow,
   datePresetOptions,
   operatorsFor,
@@ -18,7 +19,7 @@ import type { Dict } from "@/lib/i18n/id";
 import { rosterCodeOption } from "@/lib/roster-data";
 
 /** `all` when every status is chosen: the explicit Semua, never `in.active,withdrawn`. */
-export const statusRaw = (operator: string, value: string): string => {
+export const statusFilterRaw = (operator: string, value: string): string => {
   const chosen = value.split(",").filter(Boolean);
   const every = ROSTER_CORRECTION_STATUSES.every((s) => chosen.includes(s));
   return operator === "in" && every ? "all" : `${operator}.${value}`;
@@ -96,17 +97,7 @@ export function rosterCorrectionFilterFields(
       date: {
         presets: datePresetOptions(spec.date.presets, label),
         today: opts.today,
-        labels: {
-          months: t.calMonths.split(","),
-          days: t.calDays.split(","),
-          prev: t.calPrev,
-          next: t.calNext,
-          hint: {
-            start: t.calHintStart,
-            end: t.calHintEnd,
-            apply: t.calHintApply,
-          },
-        },
+        labels: calendarLabels(t),
       },
     },
     {

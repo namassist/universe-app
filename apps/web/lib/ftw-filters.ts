@@ -13,6 +13,7 @@ import {
 } from "@universe/contracts";
 
 import {
+  calendarLabels,
   dateOperatorsAllow,
   datePresetOptions,
   operatorsFor,
@@ -174,17 +175,7 @@ export function ftwFilterFields(
         max: opts.today,
         maxRangeDays: FTW_MAX_RANGE_DAYS,
         rangeTooLong: (days) => fmt(t.fltRangeTooLong, { n: days }),
-        labels: {
-          months: t.calMonths.split(","),
-          days: t.calDays.split(","),
-          prev: t.calPrev,
-          next: t.calNext,
-          hint: {
-            start: t.calHintStart,
-            end: t.calHintEnd,
-            apply: t.calHintApply,
-          },
-        },
+        labels: calendarLabels(t),
       },
       default: { operator: "today", value: "" },
     },

@@ -15,15 +15,12 @@ import {
   desc,
   gte,
   ilike,
-  inArray,
   isNotNull,
   isNull,
   lte,
-  notInArray,
   or,
   type SQL,
 } from "drizzle-orm";
-import type { PgColumn } from "drizzle-orm/pg-core";
 import {
   isRosterCode,
   isRosterCorrectionStatus,
@@ -38,6 +35,7 @@ import {
 } from "@universe/contracts";
 
 import { schema } from "../../db/index";
+import { choiceWhere } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
 import { isUuid } from "../../libs/uuid";
 import { localDate } from "../muster/service";
@@ -114,29 +112,6 @@ export function correctionStatuses(
       ? (["active", "withdrawn"] as const).filter((s) => !listed.includes(s))
       : [...new Set(listed)];
   return kept.length === 2 ? null : kept;
-}
-
-/**
- * A choice pill as any of / none of `column`. Values `valid` refuses are
- * dropped and a pill left with none is ignored, so a mistyped id never reaches
- * a uuid cast. On a nullable column `empty` and `notempty` read the null, and
- * `notin` keeps the rows that hold nothing.
- */
-function choiceWhere(
-  column: PgColumn,
-  filter: Filter | undefined,
-  valid: (value: string) => boolean,
-  nullable = false
-): SQL | undefined {
-  if (filter?.type !== "choice") return undefined;
-  if (filter.operator === "empty") return isNull(column);
-  if (filter.operator === "notempty") return isNotNull(column);
-  const values = filter.values.filter(valid);
-  if (!values.length) return undefined;
-  if (filter.operator === "in") return inArray(column, values);
-  return nullable
-    ? or(isNull(column), notInArray(column, values))
-    : notInArray(column, values);
 }
 
 /**

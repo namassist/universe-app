@@ -6,6 +6,7 @@ import {
 } from "@universe/contracts";
 
 import {
+  calendarLabels,
   dateOperatorsAllow,
   datePresetOptions,
   operatorsFor,
@@ -103,17 +104,7 @@ export function rosterDetailFilterFields(
             }
           : {}),
         rangeTooLong: (days) => fmt(t.fltRangeTooLong, { n: days }),
-        labels: {
-          months: t.calMonths.split(","),
-          days: t.calDays.split(","),
-          prev: t.calPrev,
-          next: t.calNext,
-          hint: {
-            start: t.calHintStart,
-            end: t.calHintEnd,
-            apply: t.calHintApply,
-          },
-        },
+        labels: calendarLabels(t),
       },
     },
     choice("position", t.fltPosition, opts.positions ?? []),

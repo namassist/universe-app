@@ -894,6 +894,21 @@ describe("the correction list", () => {
     expect((await list(`${page}`)).total).toBe(4);
   });
 
+  test("the search takes % _ and \\ literally, never as pattern syntax", async () => {
+    for (const needle of ["%", "_", "\\", "P%", "P_"]) {
+      const response = await send(
+        "GET",
+        `/roster-corrections?q=${encodeURIComponent(needle)}`,
+        manager
+      );
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as Page;
+      expect(
+        body.rows.filter((r) => Object.values(who).some((w) => w.nik === r.nik))
+      ).toEqual([]);
+    }
+  });
+
   test("Tanggal: one day, a range, a range ahead, and a malformed one is no narrowing", async () => {
     expect((await list(`date=on.${D2}`)).names).toEqual(["P2", "P1"]);
     expect((await list(`date=between.${D1},${D2}`)).names).toEqual([
