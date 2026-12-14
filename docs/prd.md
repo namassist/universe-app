@@ -4982,6 +4982,83 @@ and the URL state read it through `parseSort`.
   `SortHead` (`components/ui/sort-head.tsx`), also used by Monitoring FTW.
 - No API shape changed, so the OpenAPI baseline is unchanged.
 
+## #184 Attendance: server paging, search, Tanggal, Roster and Status
+
+Part of spec #183. Attendance (`/attendance`) is paged by the server and keeps
+its view in the URL, as the other migrated lists do (ADR-0012, ADR-0013). It
+used to download every row of the range (up to 62 days, about 100,000 rows) and
+filter, sort and page them in the browser.
+
+### List standards
+
+- **Paging.** `GET /v1/attendance` answers `{ rows, total, page, pageSize,
+present, lastSyncedAt, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
+  unbounded mode, a page past the end empty with the true total. The URL holds
+  the search, filters, sort, page and page size; the first page arrives with the
+  HTML; no automatic refresh (the refetch on returning to the tab stays).
+- **One row per shift** (unchanged in meaning). Every IN tap in the range, and
+  every person rostered `D` or `N` in the roster in force with no IN tap for
+  that shift (a No-show). The arrival tap is read from the shift's own column
+  (the morning one for `D`, the afternoon one for `N`), never "whichever is
+  set": a night shift's 06:20 wrong-button tap is not its arrival, and a day
+  shift with only an afternoon tap is a No-show. With no `D`/`N` to ask (no
+  roster, or a day-off code) there is no shift and so no own column; the morning
+  tap stands, else the afternoon's. An OUT-only reading is not a row.
+- **Search** matches the name and the NIK.
+- **Tanggal** is always applied (default `today`), with the presets Hari ini,
+  Kemarin, 7 hari and 30 hari, one day or a range of at most 62 days; the
+  presets stay relative in a saved link and are resolved by the API against the
+  site's clock. Its x returns to Hari ini. A reversed or longer range is
+  `422 invalid_range`.
+- **Roster** (`D`, `N`) is always applied. Its default is the shift the desk is
+  asking about, the API's `deskShift` (D before noon, N from noon, site time),
+  shown as "D · sekarang"; its x returns to that default. **Semua** (`roster=all`)
+  is the explicit "every shift" and includes the taps with no roster or a day-off
+  code. The default stays what it was when the page opened: a list left open
+  across noon does not change under the reader.
+- **Status** (any of / none of): Tidak tap (`no-show`), Roster tidak cocok
+  (`off-roster`), Terlambat (`late`), Tepat waktu (`on-time`), Tidak diketahui
+  (`unknown`: a tap that nobody can judge, because there is no `D`/`N` roster
+  to judge it against, which is not an off-roster tap).
+- **Departemen, Jabatan, Perusahaan** (register ids) and **Mesin** (a fingerprint
+  machine, matched on the address of the row's arrival tap; a No-show has none,
+  so it never matches "any of" and "none of" keeps it). Perusahaan is offered
+  even on a site with one company. The choices come from the catalogues'
+  selection lists and the machine registry, both readable with `attendance`
+  view (no catalogue or registry grant was widened).
+- **Order.** Day newest first, then No-show, Late tap, Off-roster tap, Unknown,
+  On time, then name, then NIK. Tanggal and Jam masuk sort (latest first on the
+  first click, reversed on the second, the default on the third); rows with no
+  tap sit last under Jam masuk whichever way it points; name, NIK and day break
+  every tie.
+- **Footer.** "Menampilkan a–b dari n shift, p sudah tap masuk": `p` is the rows
+  with a tap over the whole filtered set, not the page.
+- **Empty state.** When Roster alone empties the list, the response carries
+  `totalAllShifts` (the same request with Roster lifted) and the screen says how
+  many rows every shift holds, with a button that writes `roster=all`. Any other
+  empty list is the ordinary "no results".
+- **Export** sits at the right end of the search row and writes every row that
+  matches the search, filters and sort, in the list's order, with the same
+  columns as before; the keterangan is the glossary's words (Tidak tap, Roster
+  tidak cocok, Terlambat, Tepat waktu, Tidak diketahui). The file name keeps its
+  dates (`absensi-<from>[-sd-<to>].xlsx`). Sync and "Data per" stay in the page
+  title; a holder of `attendance` view only reads and exports but cannot Sync.
+- **Scope.** A department-scoped account is limited on the page, the total,
+  `present`, the empty state's count and the export, and is never offered a
+  Departemen pill.
+- **One status classification** (`attendanceStatusOf` and the rank, in
+  `packages/contracts`): the query's `case`, the export and the badge read it.
+  The "is it a mismatch" rule used to be written twice.
+- **Labels** in both languages: Tidak tap / No-show, Roster tidak cocok /
+  Off-roster tap, Terlambat / Late tap, Tepat waktu / On time, Tidak diketahui /
+  Unknown. A Status column carries them; an off-roster tap stays tinted with its
+  code amber, a No-show stays red.
+- **A deadline that is not configured** reads as "cannot judge": a tap on `D` or
+  `N` with no `finger-in` stage for that shift is Tidak diketahui, neither late
+  nor on time (the board refuses such a gate for the same reason).
+- Not changed: the phone's `GET /v1/me/attendance`, the attendance wall, how a
+  tap is judged late, and the readings rebuild behind Sync.
+
 ## #185 Tiket: paged by the server, scoped, with Tanggal, Status and their state in the URL
 
 Part of spec #183. Tiket (`/tiket`) is paged by the server (ADR-0012), filtered

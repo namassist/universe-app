@@ -77,6 +77,12 @@ describe("the Shift editor and the clock", () => {
     expect(shiftRaw("notin", "1,2")).toBe("notin.1,2");
   });
 
+  test("the default's own value is dropped when a half is chosen beside it", () => {
+    expect(shiftRaw("in", "now,2")).toBe("in.2");
+    expect(shiftRaw("in", "now,1,2")).toBe("all");
+    expect(shiftRaw("in", "now")).toBe("in.now");
+  });
+
   test("the half now follows noon", () => {
     expect(halfNow(new Date(2026, 11, 14, 11, 59))).toBe("1");
     expect(halfNow(new Date(2026, 11, 14, 12, 0))).toBe("2");

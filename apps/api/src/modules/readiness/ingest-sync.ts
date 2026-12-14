@@ -16,8 +16,13 @@
 
 import type { SQL } from "drizzle-orm";
 import {
+  ATTENDANCE_FILTER_SPEC,
+  ATTENDANCE_SORT_SPEC,
   DEFAULT_PAGE_SIZE,
   FTW_FILTER_SPEC,
+  FTW_MAX_RANGE_DAYS,
+  type AttendanceFilterField,
+  type AttendanceStatus,
   type FtwFilterField,
   FTW_SORT_SPEC,
   parseFilters,
@@ -32,13 +37,21 @@ import { schema } from "../../db/index";
 import { ingestDates, syncFtwReadings } from "./ingest";
 import { deriveDate } from "./derive-readings";
 import {
-  AttendanceListSchema,
+  AttendancePageSchema,
   ErrorSchema,
   FtwPageSchema,
   IngestSyncResultSchema,
   IngestSyncStatusSchema,
 } from "../../libs/schemas";
-import { attendanceRows, lastSyncedAt } from "./rows";
+import { lastSyncedAt } from "./rows";
+import {
+  attendanceAllRows,
+  attendancePage,
+  attendanceTotals,
+  type AttendanceListFilter,
+  type AttendanceListItem,
+} from "./attendance-list";
+import { resolveAttendanceRosters } from "./attendance-clock";
 import {
   ftwAllRows,
   ftwPage,
@@ -144,17 +157,10 @@ const ftwScope = (principal: SessionPrincipal) =>
 const attendanceScope = (principal: SessionPrincipal) =>
   readingScope(principal, schema.fingerReadings.nik);
 
-const MAX_RANGE_DAYS = 62;
-
 const invalidRange = {
   code: "invalid_range",
-  message: `Rentang tanggal terbalik atau lebih dari ${MAX_RANGE_DAYS} hari`,
+  message: `Rentang tanggal terbalik atau lebih dari ${FTW_MAX_RANGE_DAYS} hari`,
 };
-
-function rangeDays(from: string, to: string): number {
-  const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
-  return ms / (24 * 60 * 60 * 1000) + 1;
-}
 
 /** The search and every pill (`FTW_FILTER_SPEC`), as the list and the export read them. */
 const filterQuery = {
@@ -189,11 +195,6 @@ function ftwFilterOf(
     sort: parseSort(FTW_SORT_SPEC, query.sort),
   };
 }
-
-const RangeQuerySchema = t.Object({
-  from: t.String({ format: "date" }),
-  to: t.String({ format: "date" }),
-});
 
 export const fitToWorkSyncRoutes = new Elysia({
   prefix: "/fit-to-work",
@@ -332,24 +333,6 @@ export const fitToWorkSyncRoutes = new Elysia({
     }
   );
 
-/**
- * Tapped in on a day the roster does not schedule — the anomaly the screen
- * highlights (owner, 2026-08-30).
- *
- * A null `rosterCode` is deliberately *not* a mismatch. Two thirds of the taps
- * come from NIKs with no employee record at all, and never will have a roster;
- * flagging them would light up most of the screen every morning to report a
- * gap in our own records rather than anything about the person who tapped.
- */
-const isMismatch = (r: {
-  firstInAt: string | null;
-  rosterCode: string | null;
-}): boolean =>
-  !!r.firstInAt &&
-  r.rosterCode !== null &&
-  r.rosterCode !== "D" &&
-  r.rosterCode !== "N";
-
 /** The attendance export's columns, in the order a reader scans them. */
 const ATTENDANCE_EXPORT_COLUMNS = [
   "nik",
@@ -366,11 +349,16 @@ const ATTENDANCE_EXPORT_COLUMNS = [
   "keterangan",
 ] as const;
 
-type AttendanceExportRow = Awaited<ReturnType<typeof attendanceRows>>[number];
+/** The glossary's words for the keterangan column, by status. */
+const ATTENDANCE_KETERANGAN: Record<AttendanceStatus, string> = {
+  "no-show": "Tidak tap",
+  late: "Terlambat",
+  "off-roster": "Roster tidak cocok",
+  unknown: "Tidak diketahui",
+  "on-time": "Tepat waktu",
+};
 
-async function attendanceWorkbook(
-  rows: AttendanceExportRow[]
-): Promise<Buffer> {
+async function attendanceWorkbook(rows: AttendanceListItem[]): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("absensi");
   ws.columns = ATTENDANCE_EXPORT_COLUMNS.map((key) => ({
@@ -394,13 +382,41 @@ async function attendanceWorkbook(
       // Blank rather than "TIDAK" when unknowable: an empty cell reads as "no
       // answer", which is the truth when the roster does not say.
       telat: r.late === null ? "" : r.late ? "YA" : "TIDAK",
-      keterangan: !r.firstInAt
-        ? `Dijadwalkan ${r.rosterCode} tapi tidak tap`
-        : isMismatch(r)
-          ? `Tap masuk tapi roster ${r.rosterCode}`
-          : "",
+      keterangan: ATTENDANCE_KETERANGAN[r.status],
     });
   return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+/** The search and every pill (`ATTENDANCE_FILTER_SPEC`), as the list and the export read them. */
+const attendanceFilterQuery = {
+  q: t.Optional(t.String()),
+  roster: t.Optional(t.String()),
+  status: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  position: t.Optional(t.String()),
+  company: t.Optional(t.String()),
+  machine: t.Optional(t.String()),
+  date: t.Optional(t.String()),
+};
+
+/** The list's and the export's request as a filter, relative values resolved at `now`. */
+function attendanceFilterOf(
+  query: { q?: string; sort?: string } & Partial<
+    Record<AttendanceFilterField, string>
+  >,
+  now: Date
+): AttendanceListFilter {
+  const filters = parseFilters(
+    ATTENDANCE_FILTER_SPEC,
+    (name) => query[name as AttendanceFilterField]
+  );
+  return {
+    range: resolveFtwRange(filters.date, now),
+    roster: resolveAttendanceRosters(filters.roster, now),
+    q: query.q,
+    filters,
+    sort: parseSort(ATTENDANCE_SORT_SPEC, query.sort),
+  };
 }
 
 export const attendanceSyncRoutes = new Elysia({
@@ -409,60 +425,76 @@ export const attendanceSyncRoutes = new Elysia({
 })
   .use(requireAuth)
 
+  /**
+   * One page of Attendance (ADR-0012, ADR-0013). Tanggal and Roster are
+   * relative in the URL and resolved here against the site's clock; a reversed
+   * or over-long range is refused rather than read as the default.
+   */
   .get(
     "/",
     async ({ query, principal, status }) => {
-      const { from, to } = query;
-      const span = rangeDays(from, to);
-      if (span < 1 || span > MAX_RANGE_DAYS) return status(422, invalidRange);
-
+      if (isRangeInvalid(query.date)) return status(422, invalidRange);
+      const filter = attendanceFilterOf(query, new Date());
+      const scope = await attendanceScope(principal);
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const { rows, total, present } = await attendancePage(filter, scope, {
+        page,
+        pageSize,
+      });
       return {
-        rows: await attendanceRows(from, to, await attendanceScope(principal)),
+        rows,
+        total,
+        page,
+        pageSize,
+        present,
         lastSyncedAt: await lastSyncedAt(schema.fingerReadings),
+        // The empty state's count: only when Roster is what narrows it.
+        ...(rows.length === 0 && total === 0 && filter.roster
+          ? {
+              totalAllShifts: (
+                await attendanceTotals({ ...filter, roster: null }, scope)
+              ).total,
+            }
+          : {}),
       };
     },
     {
       auth: { menu: "attendance", mode: "view" },
-      query: RangeQuerySchema,
+      query: t.Object({
+        ...attendanceFilterQuery,
+        sort: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
       response: {
-        200: AttendanceListSchema,
+        200: AttendancePageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
         422: ErrorSchema,
       },
-      detail: { summary: "Fingerprint tap snapshots for a date range" },
+      detail: {
+        summary: "A page of fingerprint taps and no-shows",
+        description:
+          "Paged (ADR-0012): no unbounded mode. One row per shift: every IN tap, and every person rostered `D` or `N` with no IN for that shift (a no-show). `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `roster` is `in.D`, `in.N`, `all` (every row, taps with no roster or a day-off code included) or the default, the desk shift the site is in now (D before noon, N from noon). `status` (`no-show`, `late`, `off-roster`, `unknown`, `on-time`), `department`, `position` and `company` (register ids) and `machine` (a fingerprint machine's id, matched on the arrival tap's address; a no-show has none) are `in.<values>` or `notin.<values>`. Fields combine with AND; a malformed value is ignored. `sort` is `date` or `in` with `.asc` or `.desc` (rows with no tap stay last); malformed or absent is the default order: day newest first, then no-show, late, off-roster, unknown, on-time, then name and NIK. `present` counts the rows with a tap over the whole filtered set. `totalAllShifts` is present only when `rows` is empty and Roster narrows the result.",
+      },
     }
   )
 
-  /** The taps as a spreadsheet — the screen's filters travel with it. */
+  /**
+   * The same rows as the list, unpaged and in its order, as a spreadsheet:
+   * search, Tanggal, Roster, the pills and the sort travel with it.
+   */
   .get(
     "/export",
     async ({ query, principal, status }) => {
-      const { from, to } = query;
-      const span = rangeDays(from, to);
-      if (span < 1 || span > MAX_RANGE_DAYS) return status(422, invalidRange);
-
-      const rows = (
-        await attendanceRows(from, to, await attendanceScope(principal))
-      ).filter((r) => {
-        if (query.company && r.company !== query.company) return false;
-        if (query.department && r.department !== query.department) return false;
-        if (query.roster && r.rosterCode !== query.roster) return false;
-        if (query.status === "late" && r.late !== true) return false;
-        if (query.status === "no-tap" && r.firstInAt) return false;
-        if (query.status === "mismatch" && !isMismatch(r)) return false;
-        if (query.status === "on-time" && r.late !== false) return false;
-        if (query.q) {
-          const needle = query.q.toLowerCase();
-          if (
-            !(r.name ?? "").toLowerCase().includes(needle) &&
-            !r.nik.includes(needle)
-          )
-            return false;
-        }
-        return true;
-      });
-
+      if (isRangeInvalid(query.date)) return status(422, invalidRange);
+      const filter = attendanceFilterOf(query, new Date());
+      const rows = await attendanceAllRows(
+        filter,
+        await attendanceScope(principal)
+      );
+      const { from, to } = filter.range;
       const name = `absensi-${from}${from === to ? "" : `-sd-${to}`}.xlsx`;
       return new Response(new Uint8Array(await attendanceWorkbook(rows)), {
         headers: {
@@ -474,20 +506,14 @@ export const attendanceSyncRoutes = new Elysia({
     {
       auth: { menu: "attendance", mode: "view" },
       query: t.Object({
-        from: t.String(),
-        to: t.String(),
-        company: t.Optional(t.String()),
-        department: t.Optional(t.String()),
-        roster: t.Optional(t.String()),
-        /** "late" | "no-tap" | "mismatch" | "on-time" — the screen's. */
-        status: t.Optional(t.String()),
-        q: t.Optional(t.String()),
+        ...attendanceFilterQuery,
+        sort: t.Optional(t.String()),
       }),
       detail: {
-        summary: "Export the filtered attendance taps as a spreadsheet",
+        summary: "Export the matching attendance rows as a spreadsheet",
         responses: {
           200: {
-            description: "An .xlsx of exactly the rows the screen is showing",
+            description: "An .xlsx of every row the list matches, in its order",
             content: {
               [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
             },

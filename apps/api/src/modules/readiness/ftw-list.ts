@@ -16,7 +16,6 @@
 
 import { and, inArray, sql, type SQL } from "drizzle-orm";
 import {
-  type Filter,
   type Filters,
   type EmployeeStatus,
   type RosterCode,
@@ -35,7 +34,9 @@ import {
 } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
+import { choiceClause, idIn, oneOf } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
+import { isUuid } from "../../libs/uuid";
 import { rosterDayInForce } from "../roster/service";
 import { daysBefore, type FtwRange } from "./ftw-clock";
 import { ftwObligedWhere } from "./ftw-obliged";
@@ -232,52 +233,11 @@ async function gates() {
   return { day, night };
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const oneOf =
-  <T extends string>(list: readonly T[]) =>
-  (v: string): v is T =>
-    (list as readonly string[]).includes(v);
-
-/**
- * A choice pill as any of / none of its values (ADR-0013). Values `valid`
- * refuses are dropped and a pill left with none is ignored. `none of` keeps the
- * rows the predicate cannot answer for (a person the register does not hold),
- * and `empty` / `notempty` read `isEmpty` on a nullable field.
- */
-function choiceClause(
-  filter: Filter | undefined,
-  valid: (value: string) => boolean,
-  predicate: (value: string) => SQL,
-  isEmpty?: SQL
-): SQL | undefined {
-  if (filter?.type !== "choice") return undefined;
-  if (isEmpty && filter.operator === "empty") return isEmpty;
-  if (isEmpty && filter.operator === "notempty") return sql`not (${isEmpty})`;
-  if (filter.operator !== "in" && filter.operator !== "notin") return undefined;
-  const values = filter.values.filter(valid);
-  if (!values.length) return undefined;
-  const any = sql`(${sql.join(values.map(predicate), sql` or `)})`;
-  return filter.operator === "in" ? any : sql`not coalesce(${any}, false)`;
-}
-
-/** A register id column of the union, matched as text. */
-const idIn = (column: string) => (value: string) =>
-  sql`${sql.raw(column)} = ${value}`;
-
 function pillsOf(filters: Filters = {}): (SQL | undefined)[] {
   return [
-    choiceClause(
-      filters.department,
-      (v) => UUID.test(v),
-      idIn("v.department_id")
-    ),
-    choiceClause(filters.position, (v) => UUID.test(v), idIn("v.position_id")),
-    choiceClause(
-      filters.mess,
-      (v) => UUID.test(v),
-      idIn("v.mess_id"),
-      sql`v.mess is null`
-    ),
+    choiceClause(filters.department, isUuid, idIn("v.department_id")),
+    choiceClause(filters.position, isUuid, idIn("v.position_id")),
+    choiceClause(filters.mess, isUuid, idIn("v.mess_id"), sql`v.mess is null`),
     choiceClause(filters.employeeStatus, oneOf(FTW_EMPLOYEE_STATUSES), (v) =>
       v === "standby"
         ? sql`(v.employee_status = 'standby' and not v.induction_hold)`

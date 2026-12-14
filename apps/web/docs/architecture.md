@@ -489,6 +489,29 @@ with Monitoring FTW) writing `sort=<column>.<direction>` through the shared list
 state; a third click returns to the default order, which is not written. The
 sort change returns to page 1.
 
+## #184 Attendance: server paging and URL state
+
+`/attendance` is an async server component like `/fit-to-work`: it parses the
+URL through `attendanceListState` (`lib/attendance-url-state.ts`, the shared
+list state over `ATTENDANCE_FILTER_SPEC` and `ATTENDANCE_SORT_SPEC`) and
+`prefetchAttendance` (`lib/attendance-prefetch.ts`) fills the page and the
+filters' choices (the Departemen, Jabatan and Perusahaan selection lists and
+the fingerprint machines'). The screen and the prefetch build the query key from
+`attendanceQuery(state)`, and `attendance-prefetch.test.ts` holds the two
+together. Tanggal and Roster are relative in the URL and in the key; the API
+resolves them.
+
+`attendanceFilterFields` (`lib/attendance-filters.ts`) declares Tanggal, Roster,
+Status, Departemen (hidden for a department-scoped caller, whose pill is also
+dropped from a hand-edited URL), Jabatan, Perusahaan and Mesin. `rosterNow()`
+names Roster's default on the pill only (the editor never offers it), and
+`rosterRaw` writes both shifts as `all` and drops the default's own `now` when a
+shift is chosen beside it (`in.now,N` is never written; `shiftRaw` for Monitoring
+FTW got the same fix). `attendanceStatusLabels` gives the five status words for
+the badge and the filter. Tanggal and Jam masuk are `SortHead` buttons. The empty
+state offers `roster=all` from `totalAllShifts`. Export goes through
+`fetchFile` with `list.toExportQuery(state)`.
+
 ## #185 Tiket list state
 
 `/tiket` is an async server component like `/fit-to-work`: it parses the URL

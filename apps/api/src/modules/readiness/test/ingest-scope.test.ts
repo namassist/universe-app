@@ -116,7 +116,7 @@ async function niksInWorkbook(path: string, cookie: string) {
 
 const ftwQuery = `date=on.${DAY}&shift=all`;
 const ftwList = `/fit-to-work/?${ftwQuery}`;
-const attendanceList = `/attendance/?from=${DAY}&to=${DAY}`;
+const attendanceList = `/attendance/?date=on.${DAY}&roster=all`;
 
 beforeAll(async () => {
   const [company] = await db
@@ -311,7 +311,7 @@ describe("a self-scoped caller", () => {
       [ME]
     );
     expect(
-      await niksInWorkbook(`/attendance/export?from=${DAY}&to=${DAY}`, me)
+      await niksInWorkbook(`/attendance/export?date=on.${DAY}&roster=all`, me)
     ).toEqual([ME]);
   });
 
