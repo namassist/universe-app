@@ -333,6 +333,8 @@ describe("Departemen choices under roster-data view alone", () => {
     expect(rows.some((r) => r.id === deptA)).toBe(true);
   });
   test("no other catalogue opens with it", async () => {
-    expect((await get("/master/jabatan/options", selfOnly)).status).toBe(403);
+    // Jabatan opens too since #179 (Roster Detail's filter); the rest do not.
+    for (const kind of ["mess", "perusahaan", "kelas-unit"])
+      expect((await get(`/master/${kind}/options`, selfOnly)).status).toBe(403);
   });
 });

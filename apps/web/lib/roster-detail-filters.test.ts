@@ -72,3 +72,63 @@ describe("Roster Detail's pills", () => {
     );
   });
 });
+
+describe("Roster Detail's choice fields", () => {
+  const all = (opts: Parameters<typeof rosterDetailFilterFields>[1] = {}) =>
+    rosterDetailFilterFields(id, { month: "2026-12-01", ...opts });
+  const keys = (opts?: Parameters<typeof rosterDetailFilterFields>[1]) =>
+    all(opts).map((f) => f.key);
+
+  test("Jabatan, Kode roster and Dikoreksi follow Tanggal, in that order", () => {
+    expect(keys({ active: true })).toEqual([
+      "date",
+      "position",
+      "code",
+      "corrected",
+    ]);
+  });
+
+  test("Dikoreksi is not offered on an archived document", () => {
+    expect(keys({ active: false })).toEqual(["date", "position", "code"]);
+    expect(keys()).toEqual(["date", "position", "code"]);
+  });
+
+  test("each offers any of and none of only", () => {
+    for (const f of all({ active: true }).slice(1))
+      expect(f.operators.map((o) => o.value)).toEqual(["in", "notin"]);
+  });
+
+  test("Jabatan lists what it is given; Dikoreksi is Ya and Tidak", () => {
+    const positions = [{ value: "p1", label: "Operator" }];
+    const [, position, code, corrected] = all({ positions, active: true });
+    expect(position!.options).toEqual(positions);
+    expect(code!.options!.map((o) => o.value)).toContain("N");
+    expect(corrected!.options).toEqual([
+      { value: "yes", label: "Ya" },
+      { value: "no", label: "Tidak" },
+    ]);
+  });
+
+  test("a pill for each reads in the reader's words", () => {
+    const withAll = (query: string) =>
+      pillItems(
+        all({
+          active: true,
+          positions: [{ value: "p1", label: "Operator" }],
+        }),
+        rosterDetailList.parse(new URLSearchParams(query)).filters
+      );
+    const [p] = withAll("position=notin.p1");
+    expect(p!.parts.values).toEqual(["Operator"]);
+    expect(withAll("corrected=in.yes")[0]!.parts.values).toEqual(["Ya"]);
+    expect(withAll("code=in.N")[0]!.parts.values[0]).toContain("N");
+  });
+
+  test("a Dikoreksi in the URL of an archived document shows no pill", () => {
+    const items = pillItems(
+      all({ active: false }),
+      rosterDetailList.parse(new URLSearchParams("corrected=in.yes")).filters
+    );
+    expect(items).toEqual([]);
+  });
+});

@@ -43,3 +43,16 @@ describe("Roster Detail's query keys", () => {
     ]).toEqual(["roster-document", ID]);
   });
 });
+
+describe("Roster Detail's filter parameters in the key", () => {
+  test("Jabatan, Kode roster and Dikoreksi make another key", () => {
+    for (const extra of ["position=in.a", "code=in.N", "corrected=in.yes"])
+      expect(screenKey(`p=${ID}&${extra}`)).not.toEqual(screenKey(`p=${ID}`));
+  });
+
+  test("the route and the screen still meet at one key", () => {
+    expect(routeKey({ p: ID, code: "notin.N", corrected: "in.no" })).toEqual(
+      screenKey(`p=${ID}&code=notin.N&corrected=in.no`)
+    );
+  });
+});
