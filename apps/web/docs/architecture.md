@@ -528,3 +528,11 @@ caller (`useRole().scope`), and the menu also drops a hand-edited `department`
 from the pills it shows, since the API narrows to the caller's department
 regardless. Jam absen is a `SortHead`. The reprint dialog's printer select
 reads the same printers query the Printer pill does.
+
+## #188 Attendance column sort
+
+Tanggal and Jam masuk are `SortHead` buttons over `ATTENDANCE_SORT_SPEC`, read
+by `attendanceListState` (`lib/attendance-url-state.ts`) through the shared list
+state: three clicks (latest first, reverse, default), the default never written,
+a sort change returns to page 1, and `toExportQuery` carries the sort so the
+export follows it. No new code: the state and the headers arrived with #184.

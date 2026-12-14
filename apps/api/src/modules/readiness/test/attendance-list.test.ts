@@ -25,6 +25,8 @@ const DAY = "1998-04-10";
 const PREVIOUS = "1998-04-09";
 const EMPTY_DAY = "1998-04-20";
 const MONTH = "1998-04-01";
+/** Two people with one name and one tap time: only the NIK tells them apart. */
+const TWINS_DAY = "1998-04-12";
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Absen ${uid()}`;
@@ -43,6 +45,8 @@ const N = {
   kilo: "99090012", // D the day before, no reading: a no-show
   lima: "99090013", // D, only a PM tap: a no-show
   admin: "99090011", // the dept caller's own record
+  twinHigh: "99090021", // same name and tap time as twinLow, a higher NIK
+  twinLow: "99090020",
 };
 const ALL = Object.values(N);
 /** Department A; the dept-scoped caller reads only these. */
@@ -221,6 +225,9 @@ beforeAll(async () => {
     [N.kilo, "Kilo", "A"],
     [N.lima, "Lima", "B"],
     [N.admin, "Admin", "A"],
+    // Inserted high NIK first, so an order by insertion cannot pass for one by NIK.
+    [N.twinHigh, "Twin", "A"],
+    [N.twinLow, "Twin", "A"],
   ];
   const employees = await db
     .insert(schema.employees)
@@ -289,6 +296,12 @@ beforeAll(async () => {
     tap(N.juliet, { firstInPmAt: `${DAY} 18:00:00`, firstInPmIp: IP_2 }),
     // Rostered D, but only the afternoon tap: the day shift was not seen.
     tap(N.lima, { firstInPmAt: `${DAY} 13:00:00`, firstInPmIp: IP_1 }),
+    ...[N.twinHigh, N.twinLow].map((nik) => ({
+      nik,
+      date: TWINS_DAY,
+      firstInAt: `${TWINS_DAY} 05:15:00`,
+      firstInIp: IP_1,
+    })),
   ]);
 });
 
@@ -742,6 +755,18 @@ describe("order and sort", () => {
       N.golf,
       N.lima,
     ]);
+  });
+
+  test("equal rows are broken by name and then NIK, in both directions of both sorts", async () => {
+    const twins = (sort: string) =>
+      list(`date=on.${TWINS_DAY}&roster=all&sort=${sort}`);
+    for (const sort of ["in.desc", "in.asc", "date.desc", "date.asc"]) {
+      // Same name, same tap time, same day: the NIK is the last word, and it
+      // does not flip with the direction.
+      expect(niks(await twins(sort))).toEqual([N.twinLow, N.twinHigh]);
+    }
+    // And across days: the same day, so the tie-break is stable between calls.
+    expect(niks(await twins("in.asc"))).toEqual(niks(await twins("in.asc")));
   });
 
   test("a malformed sort is the default order", async () => {

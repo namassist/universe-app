@@ -5148,3 +5148,33 @@ Part of #183 (Tiket user story 56).
   the same name) with its IP beside it.
 - Escape inside the open list closes the list only, not the dialog behind it.
 - No API shape changed, so the OpenAPI baseline is unchanged.
+
+## #188 Attendance column sort
+
+Part of spec #183. Tanggal and Jam masuk sort the whole Attendance list on the
+server (ADR-0012, column-sort amendment), through `sort=<column>.<asc|desc>` in
+the URL and on `GET /v1/attendance` and `GET /v1/attendance/export`. The
+declaration is `ATTENDANCE_SORT_SPEC` in `packages/contracts` (`date`, `in`),
+declared with the paging in #184; this ticket checked it end to end.
+
+- **Clicks.** The first click on either column is latest first (`date.desc`,
+  `in.desc`), a second reverses it, a third returns to the default order (day,
+  then Tidak tap, Terlambat, Roster tidak cocok, Tidak diketahui, Tepat waktu,
+  then name), which is never written to the URL. A click on the other column
+  starts it at its own first direction.
+- **No tap last.** Under Jam masuk the rows with no tap (a No-show) sit at the
+  end whichever way the column points.
+- **Ties** break on name, then NIK (then the day), in both directions, so equal
+  rows never swap places between refreshes: two people with one name and one
+  tap time come out in NIK order under `in.asc`, `in.desc`, `date.asc` and
+  `date.desc` alike.
+- **Paging.** A sort change returns to page 1. The sort survives Hapus semua
+  and the empty state's reset. A malformed sort is the default order.
+- **Export** follows the sort: the workbook's rows are in the order of the
+  unpaged list.
+- The two headers are the shared `SortHead` buttons with `aria-sort` and an
+  arrow; the other columns do not sort. Checked in headless Brave in both
+  themes: the three clicks, the sort change from page 2 landing on page 1, a
+  refresh and a visit elsewhere and back keeping the sort (the list replaces
+  history, so Back leaves the page rather than stepping through sorts).
+- No API shape changed, so the OpenAPI baseline is unchanged.
