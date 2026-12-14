@@ -246,7 +246,7 @@ nowhere.
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never
-  add one. The fit-to-work menu, its history sub-page, and the attendance
+  add one. The fit-to-work menu and the attendance
   menu read the readiness snapshots via `lib/queries/readiness.ts` —
   date-range queries plus a manage-mode manual sync, with `lastSyncedAt`
   shown as the page's freshness stamp.
