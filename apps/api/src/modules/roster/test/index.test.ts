@@ -194,7 +194,7 @@ describe("the whole month", () => {
 
 describe("a span of it", () => {
   test("narrows the grid to that day's column", async () => {
-    const g = await grid({ from: D1, to: D1 });
+    const g = await grid({ date: `on.${D1}` });
 
     expect(g.days).toEqual([D1]);
     // Still the grid's own shape — one column, codes still positional against
@@ -207,17 +207,17 @@ describe("a span of it", () => {
   });
 
   test("counts that day and not the one beside it", async () => {
-    expect(counts(await grid({ from: D1, to: D1 }))).toEqual({
+    expect(counts(await grid({ date: `on.${D1}` }))).toEqual({
       D: 3,
       N: 2,
       OFF: 1,
       CR: 1,
     });
-    expect(counts(await grid({ from: D2, to: D2 }))).toEqual({ N: 1, OFF: 1 });
+    expect(counts(await grid({ date: `on.${D2}` }))).toEqual({ N: 1, OFF: 1 });
   });
 
   test("rows are the people rostered that day, nobody else", async () => {
-    const g = await grid({ from: D2, to: D2 });
+    const g = await grid({ date: `on.${D2}` });
 
     expect(g.total).toBe(2);
     expect(g.rows.map((r) => r.nik).sort()).toEqual(["990500001", "990500002"]);
@@ -226,8 +226,8 @@ describe("a span of it", () => {
   /* The reason the tally is its own query. Page two of a day would otherwise
      report the two people on it as the whole shift. */
   test("the tally does not move when the page does", async () => {
-    const first = await grid({ from: D1, to: D1, pageSize: "2", page: "1" });
-    const second = await grid({ from: D1, to: D1, pageSize: "2", page: "2" });
+    const first = await grid({ date: `on.${D1}`, pageSize: "2", page: "1" });
+    const second = await grid({ date: `on.${D1}`, pageSize: "2", page: "2" });
 
     expect(first.rows).toHaveLength(2);
     expect(second.rows).toHaveLength(2);
@@ -238,14 +238,14 @@ describe("a span of it", () => {
   /* And the reason it is not simply the whole document either: the table and
      the number under it have to be about the same rows. */
   test("a search narrows the tally with the table", async () => {
-    const g = await grid({ from: D1, to: D1, q: "990500004" });
+    const g = await grid({ date: `on.${D1}`, q: "990500004" });
 
     expect(g.total).toBe(1);
     expect(counts(g)).toEqual({ N: 1 });
   });
 
   test("a day the document has nothing for is empty, not an error", async () => {
-    const g = await grid({ from: "1999-07-28", to: "1999-07-28" });
+    const g = await grid({ date: "on.1999-07-28" });
 
     expect(g.days).toEqual(["1999-07-28"]);
     expect(g.rows).toEqual([]);
@@ -254,7 +254,7 @@ describe("a span of it", () => {
   });
 
   test("two days are two columns and one tally over both", async () => {
-    const g = await grid({ from: D1, to: D2 });
+    const g = await grid({ date: `between.${D1},${D2}` });
 
     expect(g.days).toEqual([D1, D2]);
     // Everything on the first day and the second, and nothing from the third.
@@ -262,39 +262,59 @@ describe("a span of it", () => {
     expect(g.total).toBe(7);
   });
 
-  /* Independent bounds: the two halves of "the rest of the week" and
-     "everything up to the 15th" are the same question from two ends. */
-  test("a lone `from` runs to the end of the month", async () => {
-    const g = await grid({ from: D2 });
-
-    expect(g.days[0]).toBe(D2);
-    expect(g.days).toHaveLength(30);
-    expect(counts(g)).toEqual({ N: 1, OFF: 1, AL: 1 });
-  });
-
-  test("a lone `to` runs from the start of it", async () => {
-    const g = await grid({ to: D1 });
-
-    expect(g.days).toEqual([D1]);
-    expect(counts(g)).toEqual({ D: 3, N: 2, OFF: 1, CR: 1 });
-  });
-
-  /* Clamped rather than refused. A bound outside a document that holds one
-     month can only mean that month's edge, and saying so beats a 400 the
-     screen would have to translate. */
-  test("bounds outside the month are pulled back to it", async () => {
-    const g = await grid({ from: "1999-06-01", to: "1999-08-31" });
+  /* The span is clamped to the document's month, not refused: a bound outside
+     a document that holds one month can only mean that month's edge. */
+  test("a span reaching outside the month is pulled back to it", async () => {
+    const g = await grid({ date: "between.1999-06-01,1999-08-31" });
 
     expect(g.days).toHaveLength(31);
     expect(counts(g)).toEqual({ D: 3, N: 3, OFF: 2, CR: 1, AL: 1 });
   });
 
-  test("a `to` before its `from` holds nothing, and says so", async () => {
-    const g = await grid({ from: D3, to: D1 });
+  test("a span starting before the month runs from its first day", async () => {
+    const g = await grid({ date: `between.1999-06-20,${D2}` });
 
-    expect(g.days).toEqual([]);
-    expect(g.rows).toEqual([]);
-    expect(g.total).toBe(0);
-    expect(g.summary).toEqual([]);
+    expect(g.days).toEqual([D1, D2]);
+  });
+
+  test("a span ending after the month runs to its last day", async () => {
+    const g = await grid({ date: "between.1999-07-30,1999-08-05" });
+
+    expect(g.days).toEqual(["1999-07-30", "1999-07-31"]);
+  });
+
+  /* The grammar orders a `between`, so the wrong way round reads as the span
+     between the same two days; what stays empty is a span that clamps to
+     nothing. */
+  test("a span written the wrong way round is the same span", async () => {
+    const g = await grid({ date: `between.${D3},${D1}` });
+
+    expect(g.days).toEqual([D1, D2, D3]);
+  });
+
+  test("a span wholly outside the month holds nothing, and says so", async () => {
+    for (const date of ["between.1999-08-01,1999-08-09", "on.1999-06-30"]) {
+      const g = await grid({ date });
+
+      expect(g.days).toEqual([]);
+      expect(g.rows).toEqual([]);
+      expect(g.total).toBe(0);
+      expect(g.summary).toEqual([]);
+    }
+  });
+
+  test("a malformed or preset date reads as the whole month", async () => {
+    for (const date of ["today", "on.not-a-date", "between.1999-07-01"]) {
+      const g = await grid({ date });
+
+      expect(g.days).toHaveLength(31);
+      expect(g.total).toBe(7);
+    }
+  });
+
+  test("the retired from and to parameters no longer narrow the grid", async () => {
+    const g = await grid({ from: D1, to: D1 });
+
+    expect(g.days).toHaveLength(31);
   });
 });
