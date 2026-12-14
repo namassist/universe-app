@@ -141,7 +141,7 @@ afterAll(async () => {
 
 describe("the selection list", () => {
   test("the Attendance and registry grants both read it; slim, in name order", async () => {
-    const created = await create({ name: `${tag} PILIHAN`, ip: ipOf(31) });
+    const created = await create({ name: `${tag} PILIHAN`, ip: ipOf(201) });
     const row = (await created.json()) as Machine;
     const attendance = await makeUser("view", "attendance");
 

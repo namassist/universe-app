@@ -38,6 +38,7 @@ let deptAdmin: string;
 let noGrant: string;
 let correctionViewer: string;
 let rosterViewer: string;
+let attendanceViewer: string;
 
 async function makeUser(scope: "all" | "dept", grants: string[]) {
   const [role] = await db
@@ -133,6 +134,7 @@ beforeAll(async () => {
   noGrant = await makeUser("all", ["mess"]);
   correctionViewer = await makeUser("all", ["roster-correction"]);
   rosterViewer = await makeUser("all", ["roster-data"]);
+  attendanceViewer = await makeUser("all", ["attendance"]);
 });
 
 afterAll(async () => {
@@ -271,5 +273,23 @@ describe("GET /master/:kind/options", () => {
       200
     );
     expect((await get("/master/mess/options", rosterViewer)).status).toBe(403);
+  });
+
+  test("attendance view alone opens Departemen, Jabatan and Perusahaan, for Attendance's filters, and nothing else", async () => {
+    for (const kind of ["departemen", "jabatan", "perusahaan"])
+      expect(
+        (await get(`/master/${kind}/options`, attendanceViewer)).status
+      ).toBe(200);
+    const rows = (await (
+      await get("/master/jabatan/options", attendanceViewer)
+    ).json()) as { id: string }[];
+    expect(rows.map((r) => r.id)).toContain(activePositionId);
+    expect((await get("/master/mess/options", attendanceViewer)).status).toBe(
+      403
+    );
+    // The lists stay behind their own grants.
+    expect((await get("/master/departemen", attendanceViewer)).status).toBe(
+      403
+    );
   });
 });

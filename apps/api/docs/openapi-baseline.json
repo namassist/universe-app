@@ -337,24 +337,119 @@
     },
     "/v1/attendance/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode. One row per shift: every IN tap, and every person rostered `D` or `N` with no IN for that shift (a no-show). `date` is Tanggal (`today`, `yesterday`, `last.7`, `last.30`, `on.<day>` or `between.<from>,<to>`, at most 62 days; default `today`); `roster` is `in.D`, `in.N`, `all` (every row, taps with no roster or a day-off code included) or the default, the desk shift the site is in now (D before noon, N from noon). `status` (`no-show`, `late`, `off-roster`, `unknown`, `on-time`), `department`, `position` and `company` (register ids) and `machine` (a fingerprint machine's id, matched on the arrival tap's address; a no-show has none) are `in.<values>` or `notin.<values>`. Fields combine with AND; a malformed value is ignored. `sort` is `date` or `in` with `.asc` or `.desc` (rows with no tap stay last); malformed or absent is the default order: day newest first, then no-show, late, off-roster, unknown, on-time, then name and NIK. `present` counts the rows with a tap over the whole filtered set. `totalAllShifts` is present only when `rows` is empty and Roster narrows the result.",
         "operationId": "getV1Attendance",
         "parameters": [
           {
             "in": "query",
-            "name": "from",
-            "required": true,
+            "name": "q",
+            "required": false,
             "schema": {
-              "format": "date",
               "type": "string"
             }
           },
           {
             "in": "query",
-            "name": "to",
-            "required": true,
+            "name": "roster",
+            "required": false,
             "schema": {
-              "format": "date",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "position",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "machine",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
@@ -374,6 +469,42 @@
                         }
                       ],
                       "nullable": true
+                    },
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "present": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     },
                     "rows": {
                       "items": {
@@ -482,6 +613,17 @@
                               }
                             ],
                             "nullable": true
+                          },
+                          "status": {
+                            "default": "no-show",
+                            "enum": [
+                              "no-show",
+                              "late",
+                              "off-roster",
+                              "unknown",
+                              "on-time"
+                            ],
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -495,15 +637,44 @@
                           "firstInAt",
                           "firstInIp",
                           "firstInMachine",
-                          "late"
+                          "late",
+                          "status"
                         ],
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "totalAllShifts": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     }
                   },
                   "required": [
                     "rows",
+                    "total",
+                    "page",
+                    "pageSize",
+                    "present",
                     "lastSyncedAt"
                   ],
                   "type": "object"
@@ -579,7 +750,7 @@
             "description": "Response for status 422"
           }
         },
-        "summary": "Fingerprint tap snapshots for a date range",
+        "summary": "A page of fingerprint taps and no-shows",
         "tags": [
           "attendance"
         ]
@@ -1105,31 +1276,7 @@
         "parameters": [
           {
             "in": "query",
-            "name": "from",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "company",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "department",
+            "name": "q",
             "required": false,
             "schema": {
               "type": "string"
@@ -1153,7 +1300,47 @@
           },
           {
             "in": "query",
-            "name": "q",
+            "name": "department",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "position",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "company",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "machine",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
             "required": false,
             "schema": {
               "type": "string"
@@ -1170,7 +1357,7 @@
                 }
               }
             },
-            "description": "An .xlsx of exactly the rows the screen is showing"
+            "description": "An .xlsx of every row the list matches, in its order"
           },
           "401": {
             "description": "No session"
@@ -1182,7 +1369,7 @@
             "description": "Range too wide or inverted"
           }
         },
-        "summary": "Export the filtered attendance taps as a spreadsheet",
+        "summary": "Export the matching attendance rows as a spreadsheet",
         "tags": [
           "attendance"
         ]
@@ -13250,6 +13437,87 @@
           }
         },
         "summary": "Machine status for the monitoring TV",
+        "tags": [
+          "fingerprint"
+        ]
+      }
+    },
+    "/v1/fingerprint-machines/options": {
+      "get": {
+        "description": "Slim (`id`, `name`), every registered machine, active or not: an old tap may sit on one that is switched off.",
+        "operationId": "getV1Fingerprint-machinesOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 401"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 403"
+          }
+        },
+        "summary": "Selection list of the fingerprint machines",
         "tags": [
           "fingerprint"
         ]

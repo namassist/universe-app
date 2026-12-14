@@ -3,9 +3,8 @@ import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /**
- * The two readiness snapshots. Monitoring FTW is paged by the server; the
- * attendance screen still reads a date range and filters it client-side. A
- * manual sync invalidates a whole family by prefix.
+ * The two readiness snapshots, both paged by the server. A manual sync
+ * invalidates a whole family by prefix.
  */
 
 /**
@@ -52,13 +51,45 @@ export type FtwList = Awaited<
 >;
 export type FtwRow = FtwList["rows"][number];
 
-export const attendanceKey = (from: string, to: string) =>
-  ["attendance", from, to] as const;
+/**
+ * The list query Attendance asks for: search, the filters and paging in the
+ * API's own parameter names (ADR-0012). Tanggal and Roster stay relative
+ * (`today`, `in.now`): the API resolves them against the site's clock. Built
+ * from the parsed URL state by `attendanceQuery`, on the server and in the
+ * browser.
+ */
+export type AttendanceQuery = {
+  q?: string;
+  roster?: string;
+  status?: string;
+  department?: string;
+  position?: string;
+  company?: string;
+  machine?: string;
+  date?: string;
+  sort?: string;
+  page: number;
+  pageSize: number;
+};
 
-export const attendanceQueryOptions = (from: string, to: string) =>
+/** The root of every Attendance read, for a sync to invalidate. */
+export const attendanceKey = ["attendance"] as const;
+
+export const attendanceListKey = (query: AttendanceQuery) =>
+  [...attendanceKey, "list", query] as const;
+
+/**
+ * One page of Attendance, never the range. The route passes the server's
+ * client, so the prefetch and the screen share one key and one `queryFn`.
+ */
+export const attendanceQueryOptions = (
+  query: AttendanceQuery,
+  client: ApiClient = api
+) =>
   queryOptions({
-    queryKey: attendanceKey(from, to),
-    queryFn: () => unwrap(api.v1.attendance.get({ query: { from, to } })),
+    queryKey: attendanceListKey(query),
+    queryFn: ({ signal }) =>
+      unwrap(client.v1.attendance.get({ query, fetch: { signal } })),
   });
 
 export type AttendanceList = Awaited<

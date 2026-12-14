@@ -556,6 +556,13 @@ describe("Roster", () => {
     expect(all.total).toBe(10);
   });
 
+  test("both shifts listed narrow to the rostered rows, not to Semua", async () => {
+    const page = await list(`date=on.${DAY}&roster=in.D,N&pageSize=25`);
+    expect(sorted(page)).toEqual(
+      these(N.alfa, N.bravo, N.charlie, N.lima, N.foxtrot, N.golf, N.juliet)
+    );
+  });
+
   test("none of D keeps the other shift, the off-day codes and the unrostered", async () => {
     const page = await list(`date=on.${DAY}&roster=notin.D&pageSize=25`);
     expect(sorted(page)).toEqual(

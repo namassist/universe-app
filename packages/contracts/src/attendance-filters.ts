@@ -80,18 +80,18 @@ export const ATTENDANCE_MAX_RANGE_DAYS = 62;
  * machine's id, matched on the address of the row's arrival tap.
  */
 export const ATTENDANCE_FILTER_SPEC = {
-  roster: { type: "choice", default: "in.now" },
-  status: { type: "choice" },
-  department: { type: "choice" },
-  position: { type: "choice" },
-  company: { type: "choice" },
-  machine: { type: "choice" },
   date: {
     type: "date",
     presets: ["today", "yesterday", "last.7", "last.30"],
     default: "today",
     maxRangeDays: ATTENDANCE_MAX_RANGE_DAYS,
   },
+  roster: { type: "choice", default: "in.now" },
+  status: { type: "choice" },
+  department: { type: "choice" },
+  position: { type: "choice" },
+  company: { type: "choice" },
+  machine: { type: "choice" },
 } as const satisfies FilterSpec;
 
 export type AttendanceFilterField = keyof typeof ATTENDANCE_FILTER_SPEC;
