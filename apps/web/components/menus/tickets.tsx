@@ -13,7 +13,13 @@ import {
   ticketsQueryOptions,
   type TicketFilters,
 } from "@/lib/queries/tickets";
+import {
+  ORIGIN_PRINTER,
+  printerFromChoice,
+  reprintPrinterOptions,
+} from "@/lib/reprint-printers";
 import { cn } from "@/lib/utils";
+import { AsyncSelect } from "@/components/ui/async-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -247,21 +253,18 @@ export function TicketsMenu({ mode }: { mode: AccessMode }) {
             label={t.cmPrinter}
             htmlFor="tk-reprint-printer"
           >
-            <Select
+            <AsyncSelect
               id="tk-reprint-printer"
-              value={printerChoice}
-              onChange={(e) => setPrinterChoice(e.target.value)}
-            >
-              <option value="">
-                {t.tkOrigin}
-                {reprintFor?.printer ? ` (${reprintFor.printer})` : ""}
-              </option>
-              {(printersQ.data ?? []).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.machine ?? p.name} — {p.ip}
-                </option>
-              ))}
-            </Select>
+              value={printerChoice || ORIGIN_PRINTER}
+              options={reprintPrinterOptions(
+                printersQ.data ?? [],
+                t.tkOrigin,
+                reprintFor?.printer ?? null
+              )}
+              onChange={(o) =>
+                setPrinterChoice(printerFromChoice(o?.value ?? ORIGIN_PRINTER))
+              }
+            />
           </Field>
           <DialogActions>
             <Button
