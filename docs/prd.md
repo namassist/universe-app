@@ -3127,6 +3127,48 @@ server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
 - **Malformed.** An unknown column or direction falls back to the colour order.
 - The headers show the active direction with `aria-sort` and an arrow.
 
+## #177 Koreksi Roster list
+
+Part of spec #174. Koreksi Roster (`/roster-correction`) is paged by the server
+and keeps its view in the URL, as the other migrated lists do (ADR-0012,
+ADR-0013). `GET /v1/roster-corrections` answers `{ rows, total, page, pageSize }`
+(5, 10 or 25 rows, default 10); the 500-row cap and the unbounded read are
+gone, so every correction is reachable by paging. The first page arrives with
+the HTML. The page and the count run in the database.
+
+- **Search** matches the person's name and NIK.
+- **Tanggal** is the corrected day: one day or a range from a calendar, or the
+  relative preset Hari ini (`date=today`), which the API resolves against the
+  site's clock so a saved link keeps meaning today. It has no default: the old
+  "from seven days ago" hid the corrections made for days ahead (719 of the
+  994 in the production copy, up to eight days ahead). The calendar reaches
+  future days.
+- **Status** is Aktif or Dibatalkan (`active`, `withdrawn`) and has a default,
+  `in.active`: the pill is always shown, its x returns it to Aktif, and
+  choosing both writes `status=all`, the explicit Semua. A withdrawal from a
+  row works as before; the withdrawn correction leaves the default list and is
+  found under Dibatalkan.
+- **Default order:** corrected day newest first, then the time the correction
+  was made, newest first, then id. The API also accepts `sort=date.<dir>` and
+  `sort=createdAt.<dir>` (first click newest first, ties in the default order,
+  then id); the column headers that use it come with the column-sort ticket.
+- **Departemen** (the person's department), **Kode baru**, **Kode lama** and
+  **Dibuat oleh** are in the filter declaration and the API, "any of" or "none
+  of"; Kode lama also "empty" (a day the source never carried). Their menu
+  entries are on the screen with this ticket: more fields are one entry in
+  `ROSTER_CORRECTION_FILTER_SPEC`, one case in the API's `correction-list.ts`
+  and one field in `roster-correction-filters.ts`.
+- **Scope.** A department-scoped account sees only its department's
+  corrections, on the page and in the total, and is never offered a Departemen
+  pill. `GET /v1/roster-corrections/creators` lists the accounts that made a
+  correction of someone in the caller's scope (Dibuat oleh's choices), and
+  `GET /v1/master/departemen/options` also opens with `roster-correction` view
+  for Departemen's choices.
+- **Tambah koreksi** carries the list's current URL as `returnTo`.
+- **Query plan.** On the production copy every variant of the list (search,
+  Status, Tanggal, either sort) answers in about a millisecond or two from
+  `roster_corrections_date_idx` and the employee key; no index was added.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV

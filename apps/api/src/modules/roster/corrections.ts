@@ -23,20 +23,14 @@
  * roster from then on; seating the person today is a manual placement.
  */
 
-import {
-  and,
-  desc,
-  eq,
-  gte,
-  ilike,
-  inArray,
-  isNull,
-  lte,
-  or,
-} from "drizzle-orm";
+import { and, asc, count, eq, ilike, inArray, isNull, or } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
-import type { RosterCode, SessionPrincipal } from "@universe/contracts";
+import {
+  DEFAULT_PAGE_SIZE,
+  type RosterCode,
+  type SessionPrincipal,
+} from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
@@ -44,10 +38,17 @@ import { db, isUniqueViolation, schema } from "../../db/index";
 import { reconcileInductionHolds } from "../allocation/service";
 import { announceRosterChanges, safely } from "../notice/service";
 import { rosterDayInForce } from "./in-force";
+import {
+  correctionFilterOf,
+  correctionOrder,
+  correctionWhere,
+} from "./correction-list";
 import { localDate } from "../muster/service";
 import {
   ErrorSchema,
   RosterCodeSchema,
+  RosterCorrectionCreatorSchema,
+  RosterCorrectionPageSchema,
   RosterCorrectionSchema,
   ValidationIssuesSchema,
 } from "../../libs/schemas";
@@ -61,8 +62,6 @@ const creator = alias(schema.users, "correction_creator");
 const revoker = alias(schema.users, "correction_revoker");
 
 const LIVE_INDEX = "roster_corrections_live_idx";
-/** The list is a working screen, not an archive; the newest are what matter. */
-const LIST_LIMIT = 500;
 /** A picker, not a register: enough to find somebody by name or NIK. */
 const PEOPLE_LIMIT = 20;
 
@@ -201,38 +200,76 @@ export const rosterCorrectionRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal }) => {
-      const needle = query.q?.trim();
-      const rows = await correctionQuery()
-        .where(
-          and(
-            await scopeOf(principal),
-            query.from ? gte(fix.date, query.from) : undefined,
-            query.to ? lte(fix.date, query.to) : undefined,
-            needle
-              ? or(
-                  ilike(emp.nik, `%${needle}%`),
-                  ilike(emp.name, `%${needle}%`)
-                )
-              : undefined
-          )
-        )
-        .orderBy(desc(fix.date), desc(fix.createdAt))
-        .limit(LIST_LIMIT);
-      return rows.map(toWire);
+      const filter = correctionFilterOf(query, new Date());
+      const where = and(await scopeOf(principal), correctionWhere(filter));
+      const page = query.page ?? 1;
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const [rows, [counted]] = await Promise.all([
+        correctionQuery()
+          .where(where)
+          .orderBy(...correctionOrder(filter.sort))
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db
+          .select({ n: count() })
+          .from(fix)
+          .innerJoin(emp, eq(emp.id, fix.employeeId))
+          .where(where),
+      ]);
+      return { rows: rows.map(toWire), total: counted?.n ?? 0, page, pageSize };
     },
     {
       auth: { menu: "roster-correction", mode: "view" },
       query: t.Object({
         q: t.Optional(t.String()),
-        from: t.Optional(t.String({ format: "date" })),
-        to: t.Optional(t.String({ format: "date" })),
+        date: t.Optional(t.String()),
+        department: t.Optional(t.String()),
+        status: t.Optional(t.String()),
+        toCode: t.Optional(t.String()),
+        fromCode: t.Optional(t.String()),
+        createdBy: t.Optional(t.String()),
+        sort: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
       response: {
-        200: t.Array(RosterCorrectionSchema),
+        200: RosterCorrectionPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "Roster corrections, newest day first" },
+      detail: {
+        summary: "A page of roster corrections",
+        description:
+          "Paged (ADR-0012): no unbounded mode. `q` matches name and NIK. `date` is Tanggal, the corrected day (`today`, resolved on the site's clock, `on.<day>` or `between.<from>,<to>`); it has no default. `status` is `in.active`, `in.withdrawn`, `notin.<value>` or `all`; the default is `in.active`. `department` and `createdBy` (ids), `toCode` and `fromCode` (roster codes) are `in.<values>` or `notin.<values>`; `fromCode` also `empty` and `notempty`. Fields combine with AND; a malformed value is ignored. `sort` is `date` or `createdAt` with `.asc` or `.desc`; the default order is the corrected day, then the time it was made, newest first.",
+      },
+    }
+  )
+
+  /*
+   * The accounts that made a correction of someone in the caller's scope:
+   * Dibuat oleh's choices, so it never offers an account whose corrections
+   * the caller cannot see. Declared before any `/:id` route.
+   */
+  .get(
+    "/creators",
+    async ({ principal }) =>
+      db
+        .selectDistinct({ id: creator.id, name: creator.name })
+        .from(fix)
+        .innerJoin(emp, eq(emp.id, fix.employeeId))
+        .innerJoin(creator, eq(creator.id, fix.createdBy))
+        .where(await scopeOf(principal))
+        .orderBy(asc(creator.name), asc(creator.id)),
+    {
+      auth: { menu: "roster-correction", mode: "view" },
+      response: {
+        200: t.Array(RosterCorrectionCreatorSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: {
+        summary: "Accounts that made a correction in the caller's scope",
+      },
     }
   )
 
