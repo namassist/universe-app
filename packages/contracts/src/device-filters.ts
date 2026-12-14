@@ -1,13 +1,17 @@
 import type { FilterSpec } from "./filters";
 import type { DeviceKind } from "./session";
 
+/** A guard for the values of a const tuple: one for every device filter. */
+function isOneOf<const T extends readonly string[]>(values: T) {
+  return (value: string): value is T[number] =>
+    (values as readonly string[]).includes(value);
+}
+
 /** The values of the wall lists' Status filter (switched on or off). */
 export const DEVICE_STATUSES = ["active", "inactive"] as const;
 export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
 
-export function isDeviceStatus(value: string): value is DeviceStatus {
-  return (DEVICE_STATUSES as readonly string[]).includes(value);
-}
+export const isDeviceStatus = isOneOf(DEVICE_STATUSES);
 
 /**
  * The values of the Koneksi filter: the row's own `online` flag, read as a
@@ -17,9 +21,7 @@ export function isDeviceStatus(value: string): value is DeviceStatus {
 export const DEVICE_CONNECTIONS = ["online", "offline"] as const;
 export type DeviceConnection = (typeof DEVICE_CONNECTIONS)[number];
 
-export function isDeviceConnection(value: string): value is DeviceConnection {
-  return (DEVICE_CONNECTIONS as readonly string[]).includes(value);
-}
+export const isDeviceConnection = isOneOf(DEVICE_CONNECTIONS);
 
 /**
  * How recent a heartbeat must be for a wall to count as online. The one
@@ -31,9 +33,7 @@ export const DEVICE_ONLINE_WINDOW_SECONDS = 3 * 60;
 export const DEVICE_SOUNDS = ["yes", "no"] as const;
 export type DeviceSound = (typeof DEVICE_SOUNDS)[number];
 
-export function isDeviceSound(value: string): value is DeviceSound {
-  return (DEVICE_SOUNDS as readonly string[]).includes(value);
-}
+export const isDeviceSound = isOneOf(DEVICE_SOUNDS);
 
 /**
  * The filter fields of `GET /v1/devices` (ADR-0013), by query parameter, in
@@ -70,9 +70,9 @@ export const DEVICE_FILTER_FIELDS_OF_KIND = {
  */
 export function deviceFilterSpecOf(kind: DeviceKind): FilterSpec {
   const offered: readonly DeviceFilterField[] =
-    kind === "fleet"
-      ? DEVICE_FILTER_FIELDS_OF_KIND.fleet
-      : DEVICE_FILTER_FIELDS_OF_KIND.att;
+    DEVICE_FILTER_FIELDS_OF_KIND[
+      kind as keyof typeof DEVICE_FILTER_FIELDS_OF_KIND
+    ] ?? DEVICE_FILTER_FIELDS_OF_KIND.att;
   return Object.fromEntries(
     offered.map((field) => [field, DEVICE_FILTER_SPEC[field]])
   );

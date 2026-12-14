@@ -107,29 +107,35 @@ export function DisplayAdminMenu({
   const nav = useNavigation();
   const canW = mode === "manage";
   /* The filters this kind of wall offers: the state drops the others. */
-  const list = wallListStateOf(kind);
+  const list = React.useMemo(() => wallListStateOf(kind), [kind]);
 
   /* The URL is the one source of truth for what the screen shows. It is read
      through the same parser the route's prefetch uses, so both build the same
      query key (ADR-0012). */
   const searchParams = useSearchParams();
-  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const state = React.useMemo(
+    () => list.parse(searchParams),
+    [list, searchParams]
+  );
   const { page, pageSize } = state;
 
   /* Written with the native `history.replaceState`, which Next syncs into
      `useSearchParams` without a server round trip; `router.replace` would
      re-run the route's prefetch on every change. `replace`, not `push`: Back
      leaves the screen, and coming back lands on the URL that holds the view. */
-  const update = React.useCallback((next: WallListState) => {
-    const qs = list.serialize(next);
-    // `null`, not `window.history.state`: Next's patched `replaceState` skips
-    // the sync into `useSearchParams` for a state carrying its own marker.
-    window.history.replaceState(
-      null,
-      "",
-      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
-    );
-  }, []);
+  const update = React.useCallback(
+    (next: WallListState) => {
+      const qs = list.serialize(next);
+      // `null`, not `window.history.state`: Next's patched `replaceState` skips
+      // the sync into `useSearchParams` for a state carrying its own marker.
+      window.history.replaceState(
+        null,
+        "",
+        qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+      );
+    },
+    [list]
+  );
 
   /* The search box keeps what is typed; only the debounced value reaches the
      URL. `lastQ` tells our own write apart from Back or a link changing `q`. */
@@ -149,7 +155,7 @@ export function DisplayAdminMenu({
       update(list.withSearch(state, next));
     }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [qInput, state, update]);
+  }, [list, qInput, state, update]);
 
   /* The previous page stays on screen while the next loads. The 30-second
      refetch (in the query options) keeps Online/Offline true. */
@@ -176,7 +182,7 @@ export function DisplayAdminMenu({
     list.isPastEnd(state, total);
   React.useEffect(() => {
     if (pastEnd) update(list.clampPage(state, total));
-  }, [pastEnd, state, total, update]);
+  }, [list, pastEnd, state, total, update]);
 
   /* The next page is fetched ahead of the click that asks for it. */
   React.useEffect(() => {
@@ -184,7 +190,15 @@ export function DisplayAdminMenu({
     void queryClient.prefetchQuery(
       wallsQueryOptions(wallsQuery(kind, list.withPage(state, page + 1)))
     );
-  }, [queryClient, kind, state, page, pageCount, devicesQ.isPlaceholderData]);
+  }, [
+    list,
+    queryClient,
+    kind,
+    state,
+    page,
+    pageCount,
+    devicesQ.isPlaceholderData,
+  ]);
 
   /* The real formations, from Fleet Settings. Only a fleet wall has anything
      to point at, so the other three kinds never ask. */
