@@ -409,3 +409,19 @@ reads `attendanceRows` (`rows.ts`).
   `perusahaan` with `attendance` view, and `GET /v1/fingerprint-machines/options`
   (`id`, `name`, every machine) opens with `attendance` or `mesin-fingerprint`
   view, without widening any grant.
+
+## #184, #185 review fix (2026-12-14)
+
+- `GET /v1/attendance` also answers `deskShift` (`D` or `N`): the shift Roster's
+  `in.now` resolved to on the site's clock. `resolveRosterNarrowing`
+  (`packages/contracts`) is the one rule; `resolveAttendanceRosters` is it at
+  `deskRosterCode(now)`.
+- `page` on `GET /v1/attendance` and `GET /v1/tickets` is clamped to `MAX_PAGE`
+  (1,000,000, `packages/contracts`), so the OFFSET always fits; a page past the
+  end is an empty page with the true total.
+- `ticket/list.ts` reads `choiceClause`, `oneOf` (`libs/filter-where.ts`) and
+  `isUuid` (`libs/uuid.ts`), and takes `total` from a `count(*)`, not from the
+  sum of the three statuses.
+- `GET /v1/tickets/printers/options` (`id`, `name`, every printer, `tiket` view)
+  is the Printer filter's list; `GET /v1/tickets/printers` stays active-only for
+  the reprint dialog.

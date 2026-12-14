@@ -4991,7 +4991,7 @@ filter, sort and page them in the browser.
 ### List standards
 
 - **Paging.** `GET /v1/attendance` answers `{ rows, total, page, pageSize,
-present, lastSyncedAt, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
+present, lastSyncedAt, deskShift, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
   unbounded mode, a page past the end empty with the true total. The URL holds
   the search, filters, sort, page and page size; the first page arrives with the
   HTML; no automatic refresh (the refetch on returning to the tab stays).
@@ -5011,7 +5011,7 @@ present, lastSyncedAt, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
   `422 invalid_range`.
 - **Roster** (`D`, `N`) is always applied. Its default is the shift the desk is
   asking about, the API's `deskShift` (D before noon, N from noon, site time),
-  shown as "D · sekarang"; its x returns to that default. **Semua** (`roster=all`)
+  shown as "D · sekarang" from the `deskShift` the response carries; its x returns to that default. **Semua** (`roster=all`)
   is the explicit "every shift" and includes the taps with no roster or a day-off
   code. The default stays what it was when the page opened: a list left open
   across noon does not change under the reader.
@@ -5057,6 +5057,21 @@ present, lastSyncedAt, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
   nor on time (the board refuses such a gate for the same reason).
 - Not changed: the phone's `GET /v1/me/attendance`, the attendance wall, how a
   tap is judged late, and the readings rebuild behind Sync.
+
+**Review fix 2026-12-14 (PR #190).**
+
+- **The site's clock names the shift, not the browser's.** The pill's "D ·
+  sekarang" and the empty state's title used to read the browser's hours, so a
+  laptop in another time zone named the wrong shift. `GET /v1/attendance` now
+  answers `deskShift` (`D` or `N`, always present), the shift its own `in.now`
+  resolved to, and the screen renders that (before the first answer the pill
+  reads "Sekarang" alone). The empty state's title names the shifts the filter
+  leaves in the list, by its operator: with `roster=notin.D` it says roster `N`,
+  never the excluded one. Both the API and the browser read the filter through
+  one rule in `packages/contracts` (`resolveRosterNarrowing`).
+- **An absurd `page` is an empty page.** `page` is read as at most 1,000,000
+  (`MAX_PAGE`), so `?page=1e17` answers an empty page with the true total and
+  `present` instead of failing with a 500 on the OFFSET.
 
 ## #187 Attendance: Departemen, Jabatan, Perusahaan and Mesin
 
@@ -5114,8 +5129,8 @@ printed, failed, dry, printing }`: 5, 10 or 25 rows to a page in the screen
   malformed value ignored: **Departemen** (the catalogue, through the slip's
   NIK), **Tipe** (Tetap, Spare, and "kosong" for slips printed before the line
   existed; "none of Spare" keeps them), **Shift** (Siang, Malam; no default),
-  **Status** (Tercetak, Gagal, Cetak kering) and **Printer** (the printers a
-  reprint may go to; "none of" keeps a slip with no printer). The declaration is
+  **Status** (Tercetak, Gagal, Cetak kering) and **Printer** (every
+  printer, switched off or not; "none of" keeps a slip with no printer). The declaration is
   `TICKET_FILTER_SPEC` in `packages/contracts`.
 - **Order.** Day newest first, then failed, dry, printed, then the tap time
   newest first, then the slip's id as the stable key. **Jam absen** sorts
@@ -5132,19 +5147,34 @@ printed, failed, dry, printing }`: 5, 10 or 25 rows to a page in the screen
   new scope.
 - **Choices.** Departemen reads the catalogue's selection list, which `tiket`
   view now opens (that one catalogue, nothing else: Jabatan, Mess and the rest
-  still answer 403 to a Tiket-only account). Printer reads the existing
-  `GET /v1/tickets/printers`.
+  still answer 403 to a Tiket-only account). Printer reads
+  `GET /v1/tickets/printers/options` (every printer: the filter matches the
+  printer a slip was sent to, and an old slip may sit on one since switched
+  off), under the same `tiket` view; the reprint dialog still reads the
+  active-only `GET /v1/tickets/printers`.
 - **Unchanged.** Lihat still opens the slip inline; Cetak ulang (needs
   `tiket` manage, refused 403 without it) still defaults to the printer the slip
   first went to; the notice that printing is switched off stays above the table.
-  There is no refetch interval (the list no longer reshuffles while it is read);
-  the app-wide refetch on returning to the tab stays.
+  There is no refetch interval (the list no longer reshuffles while it is read,
+  and spec #183 rules an automatic refresh out for both new lists, as for
+  Monitoring FTW); the app-wide refetch on returning to the tab stays.
 - **Indexes.** No index was added. On the production copy (2026-12-01, 39,754
   slips) a day is read through the existing `tickets_date_shift_idx` in under
   1 ms (page) and 0.2 ms (counts); the widest range Tanggal allows (62 days,
   nearly the whole table) counts in about 10 ms, 20 ms with a search, and the
   department-scoped page in 2 ms. The `fields->>'at'` sort over 62 days sorts
   38,929 rows in about 13 ms.
+- **Review fix 2026-12-14 (PR #190).** An absurd `page` (`?page=1e17`) is read
+  as at most 1,000,000 and answers an empty page with the true total and the
+  counts, not a 500. The paging `total` is the filtered set's `count(*)`, not
+  the sum of the three statuses, so a row of a status the screen does not name
+  could never be lost from it (today the column holds only those three, and a
+  database enum keeps it so). The Printer pill's choices came from the
+  active-only reprint list, so a slip printed on a since-switched-off printer
+  could be neither selected nor named: they now come from
+  `GET /v1/tickets/printers/options` (every printer, `id` and `name`, `tiket`
+  view). The list keeps no refetch interval: spec #183 excludes an automatic
+  refresh.
 - **Tests.** The HTTP tests (`apps/api/src/modules/ticket/test/index.test.ts`,
   explicit dates, 520 slips on one day) cover the paging past 500 with the true
   total, the three counts over the filtered set, search, every pill and
@@ -5223,7 +5253,8 @@ shape and no behaviour of the list; it adds one test.
   they are not spares; "not empty" is the slips that carry a kind.
 - **Shift** (Siang, Malam): any of and none of, with no default.
 - **Printer** (any of / none of): the printer the slip was sent to, its choices
-  from `GET /v1/tickets/printers`. "None of" keeps a slip with no printer.
+  from `GET /v1/tickets/printers/options` (every printer, switched off or not;
+  review fix 2026-12-14). "None of" keeps a slip with no printer.
 - **Jam** sorts by the tap time (`sort=at.desc` on the first click, `at.asc` on
   the second, the default order on the third, never written), across days, with
   the slip's id breaking ties, so equal rows keep their place between requests
@@ -5232,7 +5263,9 @@ shape and no behaviour of the list; it adds one test.
   count the whole filtered set under every pill above, not the page.
 - **Who can read the choices.** An account holding only `tiket` view reads both
   the Departemen choices (the one catalogue the grant opens) and the printers
-  (`GET /v1/tickets/printers`, refused 403 without the grant).
+  (`GET /v1/tickets/printers/options` for the filter, `GET
+/v1/tickets/printers` for the reprint dialog, both refused 403 without the
+  grant).
 - **Tests.** The HTTP tests (`apps/api/src/modules/ticket/test/index.test.ts`)
   hold each pill with each operator (Tipe empty included), the counts under a
   filter, the Jam sort both ways, the tie-break, a page boundary, and, added

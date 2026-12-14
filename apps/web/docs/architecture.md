@@ -503,8 +503,13 @@ resolves them.
 
 `attendanceFilterFields` (`lib/attendance-filters.ts`) declares Tanggal, Roster,
 Status, Departemen (hidden for a department-scoped caller, whose pill is also
-dropped from a hand-edited URL), Jabatan, Perusahaan and Mesin. `rosterNow()`
-names Roster's default on the pill only (the editor never offers it), and
+dropped from a hand-edited URL), Jabatan, Perusahaan and Mesin. The
+pill names Roster's default as the shift the API reported (`deskShift` in the
+list answer: the site's clock, not the browser's; "Sekarang" alone until the
+first answer; the editor never offers it), the empty state's title is
+`rosterShownCode(filter, deskShift)` (the shifts the filter leaves, by its
+operator), both through `resolveRosterNarrowing` in `packages/contracts`, which
+the API narrows by, and
 `rosterRaw` writes both shifts as `all` and drops the default's own `now` when a
 shift is chosen beside it (`in.now,N` is never written; `shiftRaw` for Monitoring
 FTW got the same fix). `attendanceStatusLabels` gives the five status words for
@@ -538,7 +543,11 @@ Shift, Status and Printer; Departemen is `hidden` for a department-scoped
 caller (`useRole().scope`), and the menu also drops a hand-edited `department`
 from the pills it shows, since the API narrows to the caller's department
 regardless. Jam absen is a `SortHead`. The reprint dialog's printer select
-reads the same printers query the Printer pill does.
+reads the active printers (`ticketPrintersQueryOptions`); the Printer pill reads
+every printer, switched off or not (`ticketPrinterOptionsQueryOptions`,
+`GET /v1/tickets/printers/options`), since a slip may sit on one. Neither list
+polls: `ticketsQueryOptions` has no refetch interval, as Monitoring FTW's has
+none (spec #183).
 
 ## #188 Attendance column sort
 
