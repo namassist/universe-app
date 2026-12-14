@@ -67,6 +67,18 @@ A person's code for a day. `D` is day shift, `N` is night shift; anything else (
 The sleep-based verdict on whether an operator is fit to start.
 _Avoid_: Fatigue check
 
+**Unfiled FTW** (_Belum lapor_):
+A person who owes an FTW, is rostered `D` or `N` on a day, and has no upload for that date at any hour.
+_Avoid_: Belum upload, missing FTW
+
+**Late upload** (_Telat_):
+An FTW sent at or after the deadline of its upload half. It is still an upload, never an unfiled FTW, but the board refuses it.
+_Avoid_: Terlambat lapor
+
+**Upload half** (_Shift 1_, _Shift 2_):
+The half of the day an FTW was sent in: 00:00–11:59 or 12:00–23:59. It says when someone filed, not which shift they work.
+_Avoid_: Shift siang, shift malam (for this idea)
+
 **Tap**:
 A fingerprint attendance event at a booth.
 _Avoid_: Scan, absen

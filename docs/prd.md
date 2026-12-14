@@ -507,7 +507,7 @@ fill the gap from the spare pool.
   `ftwObliged` rule — and has no upload for that date at any hour; a late
   upload is an upload, flagged late, not a missing one. Such a row carries
   `rosterShift`, and is placed in Shift 1 or 2 by it, since it has no send
-  time. These rows are what the fit-to-work wall counts as "Belum upload", so
+  time. These rows are what the fit-to-work wall counts as "Belum lapor", so
   the two screens agree (2026-09-17 day: 12 on both). The FTW history page
   shows them too, as the days an operator did not file.
 - **Attendance** comes from Nakula's raw tap log (`tbl_absen_all`), reduced to
