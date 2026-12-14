@@ -3169,6 +3169,35 @@ the HTML. The page and the count run in the database.
   Status, Tanggal, either sort) answers in about a millisecond or two from
   `roster_corrections_date_idx` and the employee key; no index was added.
 
+## #180 Koreksi Roster filters
+
+Part of spec #174. The four remaining Koreksi Roster pills (Departemen, Kode
+baru, Kode lama, Dibuat oleh) were built with the list in #177; this ticket
+audited them against its criteria and added the browser checks.
+
+- **Departemen**: any of / none of the person's department, from the
+  department catalogue. A department-scoped account is not offered the pill
+  (and the list is already limited to its department).
+- **Kode baru**: any of / none of over the roster codes.
+- **Kode lama**: any of / none of / empty (`fromCode=empty`, a day the source
+  never carried) and not empty. "None of" keeps the empty days.
+- **Dibuat oleh**: any of / none of over accounts, listed by name from
+  `GET /v1/roster-corrections/creators` (`roster-correction` view, ordered by
+  name, scoped like the list: an account that only made corrections outside
+  the caller's department is not offered). Two accounts can share a name; they
+  are two choices.
+- **Grants.** A holder of only `roster-correction` view reads
+  `GET /v1/master/departemen/options` (and no other catalogue's options).
+- **Declaration.** `ROSTER_CORRECTION_FILTER_SPEC` in `packages/contracts`,
+  tested in `apps/web/lib/roster-correction-filter-spec.test.ts`; the HTTP
+  tests of each filter and operator, the scoped list and the creators read are
+  in `apps/api/src/modules/roster/test/corrections.test.ts`.
+- **Checked in headless Brave** (light and dark), on the production copy:
+  each pill with any of and none of, Kode lama empty (no empty days in that
+  data, so zero rows), a combination, a reload, and a department-scoped
+  account whose menu offers Tanggal, Kode baru, Kode lama and Dibuat oleh but
+  no Departemen.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV
