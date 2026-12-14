@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 
 import { getQueryClient } from "@/lib/query-client";
+import { siteToday } from "@/lib/roster-correction-form-rules";
 import { prefetchRosterDetail } from "@/lib/roster-detail-prefetch";
 import {
   parseRosterDetail,
@@ -25,7 +26,7 @@ export default async function Page({
     <HydrationBoundary state={dehydrate(queryClient)}>
       {/* useSearchParams in the screen needs a boundary for the build. */}
       <Suspense>
-        <RosterDetail />
+        <RosterDetail today={siteToday(new Date())} />
       </Suspense>
     </HydrationBoundary>
   );

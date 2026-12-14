@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { rosterDaysQueryOptions } from "@/lib/queries/roster";
 import { rosterDetailKeys } from "@/lib/roster-detail-prefetch";
 import {
+  forDocument,
   parseRosterDetail,
   rosterDetailQuery,
 } from "@/lib/roster-detail-url-state";
@@ -54,5 +55,20 @@ describe("Roster Detail's filter parameters in the key", () => {
     expect(routeKey({ p: ID, code: "notin.N", corrected: "in.no" })).toEqual(
       screenKey(`p=${ID}&code=notin.N&corrected=in.no`)
     );
+  });
+});
+
+describe("Dikoreksi on an archived document", () => {
+  test("is not carried in the query: the key is the bare grid's", () => {
+    const state = parseRosterDetail({ p: ID, corrected: "in.yes" }).state;
+    const bare = parseRosterDetail({ p: ID }).state;
+    expect(rosterDetailKeys(ID, state, false).days).toEqual(
+      rosterDetailKeys(ID, bare, false).days
+    );
+    expect(rosterDetailKeys(ID, state, true).days).not.toEqual(
+      rosterDetailKeys(ID, bare, true).days
+    );
+    expect(forDocument(state, false).filters.corrected).toBeUndefined();
+    expect(forDocument(state, true)).toBe(state);
   });
 });

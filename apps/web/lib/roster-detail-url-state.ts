@@ -38,6 +38,20 @@ export const rosterDetailList = createListState<PageSize>({
 export const rosterDetailQuery = (state: RosterDetailState): RosterGridQuery =>
   rosterDetailList.toFilters(state) as RosterGridQuery;
 
+/**
+ * The state a document's grid is read with. Dikoreksi is the active
+ * document's filter: on an archived one (`active` false) a hand-edited
+ * `corrected` is dropped, so the query key is the bare grid's and no pill shows.
+ */
+export function forDocument(
+  state: RosterDetailState,
+  active: boolean
+): RosterDetailState {
+  if (active || !state.filters.corrected) return state;
+  const { corrected: _dropped, ...filters } = state.filters;
+  return { ...state, filters };
+}
+
 /** What identifies the screen beside the grid's own state: the document and the way back. */
 export type RosterDetailPlace = {
   /** The document's id (`p`); empty when the link carries none. */
