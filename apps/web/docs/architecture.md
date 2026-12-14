@@ -512,6 +512,17 @@ the badge and the filter. Tanggal and Jam masuk are `SortHead` buttons. The empt
 state offers `roster=all` from `totalAllShifts`. Export goes through
 `fetchFile` with `list.toExportQuery(state)`.
 
+## #187 Attendance register pills
+
+The four register pills are `attendanceFilterFields`' choice fields fed by
+`choices` (`AttendanceFilterChoices`): the three catalogues' selection lists and
+the fingerprint machines', read with the `attendance` grant and prefetched by
+`prefetchAttendance`. A pill exists before its choices load (empty options), so
+a link that names one reads the same before and after. Only Departemen is
+`hidden` for a caller whose scope is not `all`; Jabatan, Perusahaan and Mesin are
+offered to everyone. `attendance-filters.test.ts` holds the operators, the
+options, the scope rule and the pill text.
+
 ## #185 Tiket list state
 
 `/tiket` is an async server component like `/fit-to-work`: it parses the URL

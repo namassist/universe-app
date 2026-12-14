@@ -641,6 +641,43 @@ describe("the other filters", () => {
     );
   });
 
+  test("each of the four, with each operator, through the same list", async () => {
+    // [parameter, an id, the rows it matches]; none of is the complement.
+    const cases: [string, string, string[]][] = [
+      ["department", ids.deptA, [N.alfa, N.bravo, N.charlie, N.echo, N.juliet]],
+      ["position", ids.posB, [N.delta, N.foxtrot, N.golf, N.lima]],
+      [
+        "company",
+        ids.company,
+        [
+          N.alfa,
+          N.bravo,
+          N.charlie,
+          N.delta,
+          N.echo,
+          N.foxtrot,
+          N.golf,
+          N.juliet,
+          N.lima,
+        ],
+      ],
+      ["machine", machine2, [N.bravo, N.echo, N.juliet]],
+    ];
+    const everyone = niks(await on()).sort();
+    for (const [param, id, matches] of cases) {
+      const any = sorted(await on(`${param}=in.${id}`));
+      const none = sorted(await on(`${param}=notin.${id}`));
+      expect(any).toEqual(these(...matches));
+      expect(none).toEqual(everyone.filter((n) => !matches.includes(n)));
+    }
+  });
+
+  test("Jabatan none of keeps the other position and the tap the register does not know", async () => {
+    expect(sorted(await on(`position=notin.${ids.posA}`))).toEqual(
+      these(N.delta, N.foxtrot, N.golf, N.lima, N.india)
+    );
+  });
+
   test("Mesin matches the machine of the arrival tap; a no-show never matches any of", async () => {
     expect(sorted(await on(`machine=in.${machine1}`))).toEqual(
       // Foxtrot's own (PM) tap was on machine 1; golf is a no-show.
@@ -804,6 +841,29 @@ describe("the export", () => {
     );
   });
 
+  test("it applies Departemen, Jabatan, Perusahaan and Mesin, any of and none of", async () => {
+    const cookie = await manpower();
+    const exported = async (extra: string) =>
+      (await workbook(`/attendance/export?${exportQuery(extra)}`, cookie)).rows
+        .map((r) => r.nik)
+        .sort();
+    for (const filter of [
+      `department=in.${ids.deptB}`,
+      `department=notin.${ids.deptB}`,
+      `position=in.${ids.posA}`,
+      `position=notin.${ids.posA}`,
+      `company=in.${ids.company}`,
+      `company=notin.${ids.company}`,
+      `machine=in.${machine1}`,
+      // The no-shows stay: they have no machine.
+      `machine=notin.${machine1}`,
+      `department=in.${ids.deptA}&machine=in.${machine2}`,
+    ])
+      expect(await exported(filter)).toEqual(sorted(await on(filter)));
+    expect(await exported(`machine=in.${machine1}`)).not.toContain(N.charlie);
+    expect(await exported(`machine=notin.${machine1}`)).toContain(N.charlie);
+  });
+
   test("the file name keeps the dates, resolved from the request", async () => {
     const cookie = await manpower();
     expect(
@@ -860,6 +920,29 @@ describe("grants and scope", () => {
       admin
     );
     expect(rows.map((r) => r.nik).sort()).toEqual(sorted(page));
+  });
+
+  test("a department-scoped account cannot filter its way out of its department", async () => {
+    const admin = await caller("dept", N.admin);
+    const own = these(N.alfa, N.bravo, N.charlie, N.echo, N.juliet);
+    const read = (query: string) =>
+      list(`date=on.${DAY}&roster=all&pageSize=25&${query}`, admin);
+    // Asking for the other department is an empty list, not a leak.
+    expect((await read(`department=in.${ids.deptB}`)).total).toBe(0);
+    // Excluding its own, or every company but its own, leaves nothing either.
+    expect((await read(`department=notin.${ids.deptA}`)).total).toBe(0);
+    expect((await read(`company=notin.${ids.company}`)).total).toBe(0);
+    // Jabatan and Mesin narrow inside the department.
+    expect(sorted(await read(`position=in.${ids.posA}`))).toEqual(own);
+    expect((await read(`position=in.${ids.posB}`)).total).toBe(0);
+    expect(sorted(await read(`machine=in.${machine2}`))).toEqual(
+      these(N.bravo, N.echo, N.juliet)
+    );
+    const { rows } = await workbook(
+      `/attendance/export?date=on.${DAY}&roster=all&department=in.${ids.deptB}`,
+      admin
+    );
+    expect(rows).toEqual([]);
   });
 
   test("the scope also bounds the empty state's count", async () => {

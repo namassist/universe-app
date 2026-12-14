@@ -5059,6 +5059,33 @@ present, lastSyncedAt, totalAllShifts? }`: 5, 10 or 25 rows (default 10), no
 - Not changed: the phone's `GET /v1/me/attendance`, the attendance wall, how a
   tap is judged late, and the readings rebuild behind Sync.
 
+## #187 Attendance: Departemen, Jabatan, Perusahaan and Mesin
+
+Part of spec #183. The four register pills of Attendance, on top of #184's
+list. Most of the wiring landed with #184 (the declaration, the pills, the
+choices, the grants); this ticket holds them to their acceptance criteria with
+tests on the HTTP seam and a pass in the browser, in both themes.
+
+- **Departemen, Jabatan, Perusahaan** (register ids, "any of" or "none of")
+  choose from the catalogues' selection lists, not from what a day happened to
+  hold. "None of" keeps a tap whose NIK the register does not know. Perusahaan
+  is offered whenever the reader wants it, even on a site with one company.
+  Departemen is never offered to a department-scoped account: the pill is not in
+  its menu, and a hand-edited `department` in its link is not shown as a pill
+  and can only ever narrow the list further (a department that is not its own
+  gives an empty list, never another department's rows).
+- **Mesin** (any of / none of) is a fingerprint machine of the registry, matched
+  on the address of the row's arrival tap, the shift's own column. A No-show has
+  no tap and so no machine: it never matches "any of" and "none of" keeps it,
+  with the taps from an address the registry does not hold.
+- **Grants.** A holder of `attendance` view alone is offered the choices of all
+  four pills: the catalogues' selection lists and the machines' are served under
+  `attendance` view. No catalogue or registry grant is widened: the catalogues'
+  lists stay behind their own grants.
+- **Export.** `GET /v1/attendance/export` applies the four filters like the
+  rest, with the same scope.
+- Not changed: the grammar, the routes and the OpenAPI baseline.
+
 ## #185 Tiket: paged by the server, scoped, with Tanggal, Status and their state in the URL
 
 Part of spec #183. Tiket (`/tiket`) is paged by the server (ADR-0012), filtered

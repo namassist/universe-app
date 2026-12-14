@@ -286,6 +286,16 @@ describe("GET /master/:kind/options", () => {
       await get("/master/jabatan/options", attendanceViewer)
     ).json()) as { id: string }[];
     expect(rows.map((r) => r.id)).toContain(activePositionId);
+    // The choices are the catalogues' own rows, not just an open door.
+    for (const [kind, id] of [
+      ["departemen", activeDeptId],
+      ["perusahaan", companyId],
+    ] as const) {
+      const options = (await (
+        await get(`/master/${kind}/options`, attendanceViewer)
+      ).json()) as { id: string }[];
+      expect(options.map((o) => o.id)).toContain(id);
+    }
     expect((await get("/master/mess/options", attendanceViewer)).status).toBe(
       403
     );

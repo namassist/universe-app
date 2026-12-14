@@ -87,6 +87,73 @@ describe("Attendance's pills", () => {
   });
 });
 
+describe("the register pills", () => {
+  const choices = {
+    department: [
+      { value: "d1", label: "Produksi" },
+      { value: "d2", label: "Hauling" },
+    ],
+    position: [{ value: "p1", label: "Operator" }],
+    company: [{ value: "c1", label: "PT Maju" }],
+    machine: [
+      { value: "m1", label: "Mesin Gerbang" },
+      { value: "m2", label: "Mesin Kantor" },
+    ],
+  };
+  const withChoices = (opts: { scoped?: boolean } = {}) =>
+    attendanceFilterFields(id, {
+      today: "2026-12-14",
+      now: "D",
+      choices,
+      ...opts,
+    });
+  const field = (key: string, opts: { scoped?: boolean } = {}) =>
+    withChoices(opts).find((f) => f.key === key)!;
+
+  test("each offers its own choices, from the registers, any of and none of only", () => {
+    for (const key of ["department", "position", "company", "machine"]) {
+      const f = field(key);
+      expect(f.type).toBe("choice");
+      expect(f.options).toEqual(choices[key as keyof typeof choices]);
+      expect(f.operators.map((o) => o.value)).toEqual(["in", "notin"]);
+      expect(f.default).toBeUndefined();
+    }
+  });
+
+  test("before the registers have loaded the pills exist with no choices", () => {
+    for (const key of ["department", "position", "company", "machine"])
+      expect(fields().find((f) => f.key === key)!.options).toEqual([]);
+  });
+
+  test("Jabatan, Perusahaan and Mesin are offered whoever asks; Departemen is hidden only when scoped", () => {
+    for (const scoped of [false, true]) {
+      for (const key of ["position", "company", "machine"])
+        expect(field(key, { scoped }).hidden).toBeUndefined();
+    }
+    expect(field("department", { scoped: true }).hidden).toBe(true);
+    expect(field("department").hidden).toBeUndefined();
+  });
+
+  test("a pill reads the chosen names, with its operator", () => {
+    const shown = (query: string) =>
+      pillItems(
+        withChoices(),
+        attendanceListState.parse(new URLSearchParams(query)).filters
+      ).filter((p) => !["date", "roster"].includes(p.key));
+    const [machine] = shown("machine=in.m1,m2");
+    expect(machine!.key).toBe("machine");
+    expect(machine!.operator).toBe("in");
+    expect(machine!.parts.values).toEqual(["Mesin Gerbang", "Mesin Kantor"]);
+    const [company] = shown("company=notin.c1");
+    expect(company!.operator).toBe("notin");
+    expect(company!.parts.values).toEqual(["PT Maju"]);
+    expect(shown("department=in.d1&position=in.p1").map((p) => p.key)).toEqual([
+      "department",
+      "position",
+    ]);
+  });
+});
+
 describe("Roster's helpers", () => {
   test("rosterNow is D before noon and N from noon", () => {
     expect(rosterNow(new Date(2026, 11, 14, 11, 59))).toBe("D");
