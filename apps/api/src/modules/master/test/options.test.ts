@@ -248,13 +248,13 @@ describe("GET /master/:kind/options", () => {
     expect(rows.map((r) => r.id)).toContain(activePositionId);
   });
 
-  test("roster-data view alone opens Jabatan, for Roster Detail's filter, and nothing else", async () => {
+  test("roster-data view alone opens Departemen and Jabatan, for the roster filters, and nothing else", async () => {
     const res = await get("/master/jabatan/options", rosterViewer);
     expect(res.status).toBe(200);
     const rows = (await res.json()) as { id: string }[];
     expect(rows.map((r) => r.id)).toContain(activePositionId);
     expect((await get("/master/departemen/options", rosterViewer)).status).toBe(
-      403
+      200
     );
     expect((await get("/master/mess/options", rosterViewer)).status).toBe(403);
   });

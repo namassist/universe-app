@@ -54,7 +54,7 @@ src/
     external-sources/ # read-only adapters (ADR-0007): nakula.ts (taps), savera.ts (FTW
                   # verdicts), unggul.ts (roster), fingerprint*.ts (machines), nik.ts (NIK
                   # normalisation, the cross-system join key); service.ts is the public face
-    roster/       # index.ts (/v1/roster), corrections.ts, employees.ts (/v1/employees);
+    roster/       # index.ts (/v1/roster: paged list, /periods, grid), corrections.ts, employees.ts (/v1/employees);
                   # service.ts: roster in force (in-force.ts), sync.ts, registered-niks.ts,
                   # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook; test/
     fleet/        # index.ts (/v1/fleets), units.ts (/v1/units, bus schedules), unit-status.ts;

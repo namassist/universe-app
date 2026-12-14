@@ -41212,11 +41212,12 @@
     },
     "/v1/roster/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. Filters are `operator.value` (ADR-0013); Status defaults to `in.aktif` and `all` is both. Order: month newest first, department A-Z, id.",
         "operationId": "getV1Roster",
         "parameters": [
           {
             "in": "query",
-            "name": "q",
+            "name": "department",
             "required": false,
             "schema": {
               "type": "string"
@@ -41224,15 +41225,7 @@
           },
           {
             "in": "query",
-            "name": "departmentId",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "month",
+            "name": "period",
             "required": false,
             "schema": {
               "type": "string"
@@ -41243,11 +41236,47 @@
             "name": "status",
             "required": false,
             "schema": {
-              "enum": [
-                "aktif",
-                "arsip"
-              ],
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
@@ -41256,103 +41285,150 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "dayCount": {
-                        "anyOf": [
-                          {
-                            "default": 0,
-                            "format": "integer",
-                            "type": "string"
-                          },
-                          {
-                            "type": "integer"
-                          }
-                        ]
-                      },
-                      "departmentId": {
-                        "type": "string"
-                      },
-                      "departmentName": {
-                        "type": "string"
-                      },
-                      "employeeCount": {
-                        "anyOf": [
-                          {
-                            "default": 0,
-                            "format": "integer",
-                            "type": "string"
-                          },
-                          {
-                            "type": "integer"
-                          }
-                        ]
-                      },
-                      "fileName": {
-                        "type": "string"
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "month": {
-                        "type": "string"
-                      },
-                      "source": {
-                        "enum": [
-                          "upload",
-                          "unggul"
-                        ],
-                        "type": "string"
-                      },
-                      "status": {
-                        "default": "aktif",
-                        "enum": [
-                          "aktif",
-                          "arsip"
-                        ],
-                        "type": "string"
-                      },
-                      "uploadedById": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "uploadedByName": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      }
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     },
-                    "required": [
-                      "id",
-                      "departmentId",
-                      "departmentName",
-                      "month",
-                      "fileName",
-                      "uploadedById",
-                      "uploadedByName",
-                      "status",
-                      "source",
-                      "employeeCount",
-                      "dayCount",
-                      "createdAt"
-                    ],
-                    "type": "object"
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "dayCount": {
+                            "anyOf": [
+                              {
+                                "default": 0,
+                                "format": "integer",
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "departmentId": {
+                            "type": "string"
+                          },
+                          "departmentName": {
+                            "type": "string"
+                          },
+                          "employeeCount": {
+                            "anyOf": [
+                              {
+                                "default": 0,
+                                "format": "integer",
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              }
+                            ]
+                          },
+                          "fileName": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "month": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "enum": [
+                              "upload",
+                              "unggul"
+                            ],
+                            "type": "string"
+                          },
+                          "status": {
+                            "default": "aktif",
+                            "enum": [
+                              "aktif",
+                              "arsip"
+                            ],
+                            "type": "string"
+                          },
+                          "uploadedById": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "uploadedByName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "departmentId",
+                          "departmentName",
+                          "month",
+                          "fileName",
+                          "uploadedById",
+                          "uploadedByName",
+                          "status",
+                          "source",
+                          "employeeCount",
+                          "dayCount",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -41403,7 +41479,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "List roster documents, newest month first",
+        "summary": "A page of roster documents, newest month first",
         "tags": [
           "roster"
         ]
@@ -41602,6 +41678,83 @@
           }
         },
         "summary": "The roster in force for a date — active documents only",
+        "tags": [
+          "roster"
+        ]
+      }
+    },
+    "/v1/roster/periods": {
+      "get": {
+        "description": "Any status, archived included, newest first. Roster Data's Periode choices.",
+        "operationId": "getV1RosterPeriods",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "month": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "month"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 401"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 403"
+          }
+        },
+        "summary": "The months that have a roster document in scope",
         "tags": [
           "roster"
         ]

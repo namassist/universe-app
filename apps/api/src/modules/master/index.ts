@@ -86,6 +86,12 @@ const FTW_OPTION_KINDS: readonly MasterKind[] = [
   "mess",
 ];
 
+/** Roster Data's Departemen and Roster Detail's Jabatan filters, readable with `roster-data` view. */
+const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = [
+  "departemen",
+  "jabatan",
+];
+
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
 const duplicate = (name: string) => ({
@@ -137,13 +143,14 @@ export const masterRoutes = new Elysia({
       const forFtwFilter =
         FTW_OPTION_KINDS.includes(params.kind) &&
         permissions["fit-to-work"] !== undefined;
-      /* Roster Detail's Jabatan filter (spec #174): the `roster-data` view
-         grant opens that one choice list. */
-      const forRosterFilter =
-        params.kind === "jabatan" && permissions["roster-data"] !== undefined;
+      /* Roster Data's Departemen filter and Roster Detail's Jabatan filter
+         (spec #174): `roster-data` view opens those choices, nothing else. */
+      const forRosterDataFilter =
+        ROSTER_DATA_OPTION_KINDS.includes(params.kind) &&
+        permissions["roster-data"] !== undefined;
       if (
         !forFtwFilter &&
-        !forRosterFilter &&
+        !forRosterDataFilter &&
         !holds(permissions, params.kind, "view")
       )
         return status(403, forbidden(params.kind));
