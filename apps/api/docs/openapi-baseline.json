@@ -42172,19 +42172,9 @@
           },
           {
             "in": "query",
-            "name": "from",
+            "name": "date",
             "required": false,
             "schema": {
-              "format": "date",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "to",
-            "required": false,
-            "schema": {
-              "format": "date",
               "type": "string"
             }
           },
@@ -42219,12 +42209,12 @@
                   "type": "string"
                 },
                 {
-                  "maximum": 200,
+                  "maximum": 100,
                   "minimum": 1,
                   "type": "integer"
                 }
               ],
-              "maximum": 200,
+              "maximum": 100,
               "minimum": 1
             }
           }

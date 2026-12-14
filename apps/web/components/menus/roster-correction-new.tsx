@@ -14,7 +14,17 @@ import {
   rosterCorrectionsRoot,
   type RosterCorrectionPerson,
 } from "@/lib/queries/roster-corrections";
+import {
+  firstInvalidEntryField,
+  isBatchDirty,
+  issuesByEntry,
+  ROSTER_CORRECTION_PATH,
+  validateEntry,
+  type EntryErrors,
+  type EntryField,
+} from "@/lib/roster-correction-form-rules";
 import { rosterCodeLabel } from "@/lib/roster-data";
+import { useDirtyGuard } from "@/lib/use-dirty-guard";
 import { useNavigation } from "@/lib/use-navigation";
 import { useRole } from "@/components/providers/role-context";
 import { AsyncSelect, type AsyncOption } from "@/components/ui/async-select";
@@ -48,8 +58,6 @@ import {
 } from "@/components/ui/table";
 import { useToast } from "@/components/ui/toast";
 
-const LIST_HREF = "/roster-correction";
-
 type Entry = {
   nik: string;
   name: string;
@@ -57,28 +65,6 @@ type Entry = {
   code: RosterCode;
   reason: string;
 };
-
-/** The site's calendar day, `YYYY-MM-DD` — the browser is on site time. */
-const today = () => new Date().toLocaleDateString("sv-SE");
-
-/**
- * The API names a refused entry by index (`entries.3.code`), so a submission
- * of twelve comes back as twelve rows that can each say what is wrong with
- * them rather than one sentence about "an entry".
- */
-function issuesByEntry(error: unknown): Map<number, string> {
-  const byEntry = new Map<number, string>();
-  const issues = (error as { value?: { issues?: unknown } })?.value?.issues;
-  if (!Array.isArray(issues)) return byEntry;
-  for (const raw of issues) {
-    const issue = raw as { field?: unknown; message?: unknown };
-    if (typeof issue.field !== "string" || typeof issue.message !== "string")
-      continue;
-    const match = /^entries\.(\d+)\./.exec(issue.field);
-    if (match) byEntry.set(Number(match[1]), issue.message);
-  }
-  return byEntry;
-}
 
 /**
  * A new correction submission: one date, several people.
@@ -89,7 +75,16 @@ function issuesByEntry(error: unknown): Map<number, string> {
  * refused entry is marked on its row and nothing is written until it is
  * fixed or removed.
  */
-export function RosterCorrectionNew() {
+export function RosterCorrectionNew({
+  today,
+  returnTo = ROSTER_CORRECTION_PATH,
+}: {
+  /** The site's calendar day, decided in the server render. */
+  today: string;
+  /** The list view to go back to: already through the safe-return function. */
+  returnTo?: string;
+}) {
+  const LIST_HREF = returnTo;
   const { t } = useI18n();
   const { pushToast } = useToast();
   const { access } = useRole();
@@ -106,11 +101,19 @@ export function RosterCorrectionNew() {
   const [code, setCode] = React.useState<RosterCode>("D");
   /* Kept between entries: a morning's call-ins usually share one reason. */
   const [reason, setReason] = React.useState("");
-  const [errs, setErrs] = React.useState<{
-    person?: string;
-    reason?: boolean;
-  }>({});
+  const [errs, setErrs] = React.useState<EntryErrors>({});
   const [reviewOpen, setReviewOpen] = React.useState(false);
+  const [left, setLeft] = React.useState<"save" | "back" | null>(null);
+
+  /* A refresh or a closed tab asks while there is a batch or a half-typed
+     entry; `unguard` takes the listener off before the post-save move. */
+  const unguard = useDirtyGuard(
+    isBatchDirty({
+      entryCount: entries.length,
+      hasPerson: person !== null,
+      reason,
+    })
+  );
 
   /* What each listed day reads now, for the date as it stands — asked again
      when the date changes, so a list built for one day never shows another's
@@ -147,6 +150,9 @@ export function RosterCorrectionNew() {
   );
 
   const save = useMutation({
+    // TanStack pauses a mutation while the browser reports offline, which
+    // would leave the button busy; the request is made regardless.
+    networkMode: "always",
     mutationFn: async () => {
       const { data, error } = await api.v1["roster-corrections"].post({
         date,
@@ -160,13 +166,15 @@ export function RosterCorrectionNew() {
       return data;
     },
     onSuccess: async (rows) => {
+      unguard();
       await queryClient.invalidateQueries({ queryKey: rosterCorrectionsRoot });
       pushToast(
         "success",
         t.rcnSaved,
         fmt(t.rcnSavedB, { n: rows.length, date })
       );
-      nav.push(LIST_HREF);
+      setLeft("save");
+      nav.replace(LIST_HREF);
     },
     onError: (error) => {
       setReviewOpen(false);
@@ -177,22 +185,35 @@ export function RosterCorrectionNew() {
         t.rcnNotSaved,
         byEntry.size
           ? fmt(t.rcnFixN, { n: byEntry.size })
-          : errorMessage(error, t.loginErr)
+          : errorMessage(error, t.efNetworkErr)
       );
     },
   });
 
   if (access("roster-correction") !== "manage") notFound();
 
+  /** Focus the field and bring it into view. */
+  function focusEntryField(key: EntryField) {
+    const el = document.getElementById(
+      key === "person" ? "rcn-person" : "rcn-reason"
+    );
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+  }
+
   function addEntry() {
     const text = reason.trim();
-    const dupe = person && entries.some((e) => e.nik === person.nik);
-    const next = {
-      person: !person ? t.rcnPickPerson : dupe ? t.rcnDupe : undefined,
-      reason: text.length < 3,
-    };
-    setErrs(next);
-    if (!person || next.person || next.reason) return;
+    const found = validateEntry({
+      personNik: person?.nik ?? null,
+      batchNiks: entries.map((e) => e.nik),
+      reason: text,
+    });
+    setErrs(found);
+    const first = firstInvalidEntryField(found);
+    if (first || !person) {
+      if (first) focusEntryField(first);
+      return;
+    }
     setEntries((prev) => [
       ...prev,
       {
@@ -218,8 +239,11 @@ export function RosterCorrectionNew() {
       <PageTitle title={t.shRcNew} sub={t.rcnSub}>
         <Button
           variant="ghost"
-          pending={nav.isPending(LIST_HREF)}
-          onClick={() => nav.push(LIST_HREF)}
+          pending={left === "back" && nav.isPending(LIST_HREF)}
+          onClick={() => {
+            setLeft("back");
+            nav.replace(LIST_HREF);
+          }}
         >
           <ArrowLeft />
           {t.back}
@@ -240,7 +264,7 @@ export function RosterCorrectionNew() {
               type="date"
               value={date}
               onChange={(e) => {
-                setDate(e.target.value || today());
+                setDate(e.target.value || today);
                 setIssues(new Map());
               }}
             />
@@ -250,7 +274,9 @@ export function RosterCorrectionNew() {
             htmlFor="rcn-person"
             required
             error={!!errs.person}
-            errorMessage={errs.person}
+            errorMessage={
+              errs.person === "duplicate" ? t.rcnDupe : t.rcnPickPerson
+            }
           >
             <AsyncSelect<RosterCorrectionPerson>
               id="rcn-person"
@@ -269,7 +295,10 @@ export function RosterCorrectionNew() {
               searchPlaceholder={t.rcnPersonSearch}
               emptyText={t.rcnNoPerson}
               load={loadPeople}
-              onChange={(option) => setPerson(option?.row ?? null)}
+              onChange={(option) => {
+                setPerson(option?.row ?? null);
+                setErrs((prev) => ({ ...prev, person: undefined }));
+              }}
             />
           </Field>
           <Field label={t.rcnChangeTo} htmlFor="rcn-code">
@@ -297,7 +326,10 @@ export function RosterCorrectionNew() {
               placeholder={t.rcnReasonPh}
               value={reason}
               maxLength={500}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setErrs((prev) => ({ ...prev, reason: undefined }));
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -417,7 +449,9 @@ export function RosterCorrectionNew() {
               button stays busy until that page arrives. */}
           <Button
             disabled={save.isPending}
-            pending={!save.isPending && nav.isPending(LIST_HREF)}
+            pending={
+              !save.isPending && left === "save" && nav.isPending(LIST_HREF)
+            }
             onClick={() => save.mutate()}
           >
             {t.rcnSaveAll}
