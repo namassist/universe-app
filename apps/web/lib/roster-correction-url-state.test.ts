@@ -112,6 +112,37 @@ describe("Koreksi Roster's URL state", () => {
     expect(list.serialize(s)).toBe("");
   });
 
+  test("Dibuat's sort cycles newest first, oldest first, default", () => {
+    let s = parse("");
+    s = list.withSort(s, "createdAt");
+    expect(list.serialize(s)).toBe("sort=createdAt.desc");
+    s = list.withSort(s, "createdAt");
+    expect(list.serialize(s)).toBe("sort=createdAt.asc");
+    s = list.withSort(s, "createdAt");
+    expect(list.serialize(s)).toBe("");
+  });
+
+  test("a click on the other column starts it at its first direction", () => {
+    const s = list.withSort(parse("sort=date.asc"), "createdAt");
+    expect(list.serialize(s)).toBe("sort=createdAt.desc");
+  });
+
+  test("a sort change from page 3 writes no page, and the default sort is never written", () => {
+    const s = list.withSort(parse("page=3&sort=date.asc"), "date");
+    expect(s.sort).toBeNull();
+    expect(s.page).toBe(1);
+    expect(list.serialize(s)).toBe("");
+    expect(list.serialize(parse("sort=date.desc&page=2"))).toBe(
+      "sort=date.desc&page=2"
+    );
+  });
+
+  test("a malformed sort is the default order", () => {
+    for (const raw of ["date.up", "createdAt", "nik.asc", "date.asc.x", "."]) {
+      expect(parse(`sort=${raw}`).sort).toBeNull();
+    }
+  });
+
   test("Hapus semua clears the pills and keeps the search; the reset keeps page size and sort", () => {
     const s = parse("q=a&toCode=in.D&status=all&pageSize=5&sort=date.asc");
     expect(list.serialize(list.withoutFilters(s))).toBe(
