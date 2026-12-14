@@ -575,7 +575,7 @@ describe("who owes a filing", () => {
   });
 
   /* Standby is given no unit (owner, 2026-09-03), so he owes no filing and
-     would otherwise stand on the wall as "Belum upload FTW" all muster. */
+     would otherwise stand on the wall as "Belum lapor FTW" all muster. */
   test("an employee on standby is left out", async () => {
     const dt = await code("DT5", true);
     const nik = await operator("ZZ90000008", [dt], true, "standby");

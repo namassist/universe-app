@@ -1894,7 +1894,7 @@ export const id = {
   rpdOpNoEquip:
     "Operator yang sudah finger dan FTW-nya oke, tetapi tidak mendapat unit",
   rpdOpNoFtw:
-    "Operator terjadwal yang sudah finger, tetapi FTW-nya tidak lolos atau belum upload",
+    "Operator terjadwal yang sudah finger, tetapi FTW-nya tidak lolos atau belum lapor",
   rpdOpNoFinger: "Operator terjadwal yang tidak tap atau terlambat tap",
   rpdFinal: "Hasil akhir alokasi: setiap operator dan unitnya",
   rpdInduction:
@@ -1932,7 +1932,7 @@ export const id = {
   wlaOut: "Keluar",
   wlaAwait: "Menunggu scan",
   /* --- display wall: fit to work --- */
-  wlwNone: "Belum upload FTW",
+  wlwNone: "Belum lapor FTW",
   wlwFail: "Tidak Lolos FTW",
   wlwRest: "Istirahat",
   wlwFit: "Lolos FTW",
@@ -1947,7 +1947,7 @@ export const id = {
     "{shown} dari {need} yang perlu dilihat, dari {total} orang wajib FTW",
   wlwNeed: "{need} perlu dilihat dari {total} orang wajib FTW",
   wlwAllocFail: "Tidak Lolos Alokasi",
-  wlwNoUpload: "Belum Upload",
+  wlwNoUpload: "Belum lapor",
   wlwOperator: "Operator",
   wlwOrg: "Perusahaan / Posisi / Dept",
   wlwCall: "Keputusan",
