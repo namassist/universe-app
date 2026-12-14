@@ -5071,3 +5071,45 @@ Part of #183 (Tiket user story 56).
   the same name) with its IP beside it.
 - Escape inside the open list closes the list only, not the dialog behind it.
 - No API shape changed, so the OpenAPI baseline is unchanged.
+
+## #189 Tiket: Departemen, Tipe, Shift and Printer pills and the Jam sort
+
+Part of spec #183 (Tiket user stories 46, 47, 48, 50, 52 and 53). The
+declaration, the query and the screen for these pills and the sort were built
+with the list in #185 (the filter declaration, `ticket/list.ts` and the menu
+cannot be half-delivered), so this ticket is where each one is held to its
+acceptance criteria and checked in a browser. It changes no route, no response
+shape and no behaviour of the list; it adds one test.
+
+- **Departemen** (any of / none of): the department catalogue's choices, matched
+  through the slip's NIK, so the choices do not depend on the day. It is never
+  offered to a department-scoped account, and a `department` written into the
+  URL by hand shows no pill and cannot widen what that account sees.
+- **Tipe** (Tetap, Spare): any of, none of, and "kosong" (`role=empty`), which
+  finds slips printed before the line existed. "None of Spare" keeps them, as
+  they are not spares; "not empty" is the slips that carry a kind.
+- **Shift** (Siang, Malam): any of and none of, with no default.
+- **Printer** (any of / none of): the printer the slip was sent to, its choices
+  from `GET /v1/tickets/printers`. "None of" keeps a slip with no printer.
+- **Jam** sorts by the tap time (`sort=at.desc` on the first click, `at.asc` on
+  the second, the default order on the third, never written), across days, with
+  the slip's id breaking ties, so equal rows keep their place between requests
+  and across page boundaries.
+- **The counts follow the filters.** Tercetak, gagal and kering in the footer
+  count the whole filtered set under every pill above, not the page.
+- **Who can read the choices.** An account holding only `tiket` view reads both
+  the Departemen choices (the one catalogue the grant opens) and the printers
+  (`GET /v1/tickets/printers`, refused 403 without the grant).
+- **Tests.** The HTTP tests (`apps/api/src/modules/ticket/test/index.test.ts`)
+  hold each pill with each operator (Tipe empty included), the counts under a
+  filter, the Jam sort both ways, the tie-break, a page boundary, and, added
+  here, the printer choices for a `tiket`-view-only account and their refusal
+  without the grant. The declaration, URL state, pill fields and prefetch key
+  are tested in `apps/web/lib/ticket-*.test.ts`.
+- **Checked in headless Brave** (light and dark, 400 fixture slips on two days
+  in the worktree's own database): each pill added from "Tambah filter", its
+  operator switched, the URL and footer counts following, the pill rows showing
+  only the chosen department, kind, shift or printer; Jam through its three
+  clicks; a refresh keeping the view; a department-scoped account whose menu
+  offers Tipe, Shift, Status and Printer but no Departemen.
+- The OpenAPI baseline is unchanged: no route moved.

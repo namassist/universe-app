@@ -735,6 +735,25 @@ describe("grants", () => {
  * whose NIK the register does not hold belongs to nobody but an `all` caller.
  */
 describe("scope", () => {
+  /* The Printer pill's choices: a holder of Tiket view alone needs no grant
+     on the printer registry to read them. */
+  test("an account with Tiket view only reads the printer choices", async () => {
+    const cookie = await makeUser({ mode: "view" });
+    const response = await app.handle(
+      new Request("http://localhost/tickets/printers", { headers: { cookie } })
+    );
+    expect(response.status).toBe(200);
+    expect(Array.isArray(await response.json())).toBe(true);
+  });
+
+  test("an account with no grant on Tiket is refused the printer choices", async () => {
+    const cookie = await makeUser({ mode: null });
+    const response = await app.handle(
+      new Request("http://localhost/tickets/printers", { headers: { cookie } })
+    );
+    expect(response.status).toBe(403);
+  });
+
   test("a department-scoped account sees its department's slips on the page, the total and the counts", async () => {
     const cookie = await makeUser({ scope: "dept", nik: SLIP.A, mode: "view" });
     const body = await list({ date: BOTH }, cookie);
