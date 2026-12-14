@@ -1,12 +1,14 @@
 import {
-  DATE_PRESETS,
   EMPLOYEE_FILTER_SPEC,
+  EXPIRY_DATE_PRESETS,
   type EmployeeFilterField,
   type FilterSpec,
   type FilterType,
 } from "@universe/contracts";
 
 import {
+  dateOperatorsAllow,
+  datePresetOptions,
   operatorsFor,
   type FilterFieldDef,
   type FilterOption,
@@ -166,7 +168,9 @@ export function registerFilterFields(
           },
           f.type === "choice"
             ? (op) => !(op in CHOICE_EMPTY_LABELS) || isNullable(f.key)
-            : undefined
+            : f.type === "date"
+              ? dateOperatorsAllow(EXPIRY_DATE_PRESETS)
+              : undefined
         ),
         ...(f.type === "choice" || f.type === "set"
           ? { options: options[f.key] ?? [] }
@@ -182,10 +186,7 @@ export function registerFilterFields(
         ...field,
         months,
         date: {
-          presets: DATE_PRESETS.map((value) => ({
-            value,
-            label: label(value),
-          })),
+          presets: datePresetOptions(EXPIRY_DATE_PRESETS, label),
           today,
           labels: {
             months: t.calMonths.split(","),

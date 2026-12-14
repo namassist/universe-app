@@ -24,13 +24,28 @@ export type TextFilter = {
   value: string;
 };
 
-/** Value-less presets: relative to today, so a saved link stays relative. */
-export const DATE_PRESETS = [
+/**
+ * Value-less presets relative to today, so a saved link stays relative. The
+ * expiry presets look ahead (`within.N`) or at the empty column; the past ones
+ * (2026-12-14) look back from today, today included (`last.7` is today and the
+ * six days before). A field declares which of them it offers.
+ */
+export const EXPIRY_DATE_PRESETS = [
   "expired",
   "within.7",
   "within.30",
   "within.60",
   "empty",
+] as const;
+export const PAST_DATE_PRESETS = [
+  "today",
+  "yesterday",
+  "last.7",
+  "last.30",
+] as const;
+export const DATE_PRESETS = [
+  ...EXPIRY_DATE_PRESETS,
+  ...PAST_DATE_PRESETS,
 ] as const;
 export const DATE_OPERATORS = ["on", "between", ...DATE_PRESETS] as const;
 export type DatePreset = (typeof DATE_PRESETS)[number];
@@ -72,9 +87,18 @@ export type SetFilter = {
   values: string[];
 };
 
+/**
+ * The explicit "no narrowing" of a field that has a default (`shift=all`): it
+ * removes a default that would otherwise come back. Written as the bare word
+ * `all`, and valid only on a field that declares a default.
+ */
+export type AllFilter = { type: "all" };
+
 /** An applied filter. */
-export type Filter = TextFilter | ChoiceFilter | DateFilter | SetFilter;
-export type FilterType = Filter["type"];
+export type Filter =
+  TextFilter | ChoiceFilter | DateFilter | SetFilter | AllFilter;
+/** A field's type: what a screen declares; `all` is never a field's type. */
+export type FilterType = Exclude<Filter["type"], "all">;
 
 /** The operators a field type offers, in the order a menu lists them. */
 export const OPERATORS_BY_TYPE = {
@@ -84,17 +108,36 @@ export const OPERATORS_BY_TYPE = {
   set: SET_OPERATORS,
 } as const satisfies Record<FilterType, readonly string[]>;
 
+/** One filterable field, as a screen declares it. */
+export type FilterField = {
+  type: FilterType;
+  nullable?: boolean;
+  /**
+   * A date field's value-less presets. Left out, the field offers the expiry
+   * presets, as every date field did before past presets existed; a preset it
+   * does not declare is malformed.
+   */
+  presets?: readonly DatePreset[];
+  /**
+   * What applies when the parameter is absent, as a parameter value
+   * (`today`, `in.now`). It may be relative: the grammar never resolves it,
+   * the API does. A field with a default is always applied, and also accepts
+   * `all` (not on a date field with a maximum range: it would be unbounded).
+   */
+  default?: string;
+  /** A date field's longest `between`, in days, both ends counted. */
+  maxRangeDays?: number;
+};
+
 /** What a screen declares: its filterable fields, by parameter name. */
-export type FilterSpec = Readonly<
-  Record<string, { type: FilterType; nullable?: boolean }>
->;
+export type FilterSpec = Readonly<Record<string, FilterField>>;
 
 /** Applied filters by field name; a field appears at most once. */
 export type Filters = Record<string, Filter>;
 
 type Codec<F extends Filter> = {
   /** `raw` is the parameter value; null when it is malformed. */
-  parse: (raw: string) => F | null;
+  parse: (raw: string, field?: FilterField) => F | null;
   format: (filter: F) => string;
 };
 
@@ -116,6 +159,10 @@ function splitOperator(raw: string): [string, string] | null {
 const isDatePreset = (s: string): s is DatePreset =>
   (DATE_PRESETS as readonly string[]).includes(s);
 
+/** The presets a field offers: its declared list, else the expiry presets. */
+const presetsOf = (field?: FilterField): readonly DatePreset[] =>
+  field?.presets ?? EXPIRY_DATE_PRESETS;
+
 /** A real calendar date in `YYYY-MM-DD` form (no 30 Feb). */
 export function isIsoDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
@@ -123,9 +170,15 @@ export function isIsoDate(s: string): boolean {
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === s;
 }
 
-/** The preset's day count: `within.30` is 30. */
+/** Days from `from` to `to` (ISO dates), both ends counted. */
+export function inclusiveDays(from: string, to: string): number {
+  const ms = Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`);
+  return Math.round(ms / 86_400_000) + 1;
+}
+
+/** The preset's day count: `within.30` is 30, `last.7` is 7. */
 export const presetDays = (preset: DatePreset): number =>
-  Number(preset.slice("within.".length));
+  Number(preset.slice(preset.indexOf(".") + 1));
 
 const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
   text: {
@@ -138,8 +191,11 @@ const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
     format: (f) => `${f.operator}.${f.value}`,
   },
   date: {
-    parse: (raw) => {
-      if (isDatePreset(raw)) return { type: "date", operator: raw, value: "" };
+    parse: (raw, field) => {
+      if (isDatePreset(raw))
+        return presetsOf(field).includes(raw)
+          ? { type: "date", operator: raw, value: "" }
+          : null;
       const parts = splitOperator(raw);
       if (!parts) return null;
       if (parts[0] === "on")
@@ -151,6 +207,8 @@ const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
         if (rest.length || !from || !to || !isIsoDate(from) || !isIsoDate(to))
           return null;
         const [a, b] = from <= to ? [from, to] : [to, from];
+        if (field?.maxRangeDays && inclusiveDays(a, b) > field.maxRangeDays)
+          return null;
         return { type: "date", operator: "between", value: `${a},${b}` };
       }
       return null;
@@ -203,57 +261,76 @@ const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
 
 /** The filter's value as the editor holds it: text and dates as stored, a choice as ids. */
 export const filterValueText = (filter: Filter): string =>
-  filter.type === "text" || filter.type === "date"
-    ? filter.value
-    : filter.values.join(",");
+  filter.type === "all"
+    ? ""
+    : filter.type === "text" || filter.type === "date"
+      ? filter.value
+      : filter.values.join(",");
 
 /** An operator and an editor's value back to a parameter value. */
 export const draftRaw = (operator: string, value: string): string =>
   value ? `${operator}.${value}` : operator;
 
 /** One parameter value to a filter of `type`, or null when it is malformed. */
-export function parseFilter(type: FilterType, raw: string): Filter | null {
-  return CODECS[type].parse(raw);
+export function parseFilter(
+  type: FilterType,
+  raw: string,
+  field?: FilterField
+): Filter | null {
+  return CODECS[type].parse(raw, field);
 }
 
 /** A filter back to its parameter value. */
 export function formatFilter(filter: Filter): string {
+  if (filter.type === "all") return "all";
   return (CODECS[filter.type] as Codec<Filter>).format(filter);
 }
 
+/** Whether `all` is valid on `field`: it has a default, and no maximum range bounds it. */
+const acceptsAll = (field: FilterField): boolean =>
+  field.default !== undefined && !field.maxRangeDays;
+
 /**
  * Reads every field `spec` declares through `read` (a URL's or a query's
- * lookup). Fields it does not declare are never asked for.
+ * lookup). Fields it does not declare are never asked for. A field with a
+ * default is always in the result: its default when the parameter is absent or
+ * malformed, `{ type: "all" }` when the reader asked for `all`.
  */
 export function parseFilters(
   spec: FilterSpec,
   read: (name: string) => string | undefined
 ): Filters {
   const out: Filters = {};
-  for (const [name, { type, nullable }] of Object.entries(spec)) {
+  for (const [name, field] of Object.entries(spec)) {
     const raw = read(name);
-    const filter = raw === undefined ? null : parseFilter(type, raw);
-    if (!filter) continue;
+    let filter: Filter | null = null;
+    if (raw === "all" && acceptsAll(field)) filter = { type: "all" };
+    else if (raw !== undefined) filter = parseFilter(field.type, raw, field);
     // `empty` / `notempty` mean nothing on a column that is never empty.
     if (
-      filter.type === "choice" &&
+      filter?.type === "choice" &&
       isChoiceOperator(filter.operator) &&
       !filter.values.length &&
-      !nullable
+      !field.nullable
     )
-      continue;
-    out[name] = filter;
+      filter = null;
+    if (!filter && field.default !== undefined)
+      filter = parseFilter(field.type, field.default, field);
+    if (filter) out[name] = filter;
   }
   return out;
 }
 
-/** Applied filters as `[name, value]` pairs, in the spec's order. */
+/** Applied filters as `[name, value]` pairs, in the spec's order, defaults left out. */
 export function serializeFilters(
   spec: FilterSpec,
   filters: Filters
 ): [string, string][] {
-  return Object.keys(spec).flatMap((name) => {
+  return Object.entries(spec).flatMap(([name, field]) => {
     const filter = filters[name];
-    return filter ? [[name, formatFilter(filter)] as [string, string]] : [];
+    if (!filter) return [];
+    const value = formatFilter(filter);
+    // A filter at its default is not written: absent means the default.
+    return value === field.default ? [] : [[name, value] as [string, string]];
   });
 }

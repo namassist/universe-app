@@ -3,7 +3,12 @@
 import * as React from "react";
 import { Plus, X } from "lucide-react";
 
-import type { FilterFieldDef, PillParts } from "@/lib/filters";
+import {
+  dateRangeError,
+  type FilterDraft,
+  type FilterFieldDef,
+  type PillItem,
+} from "@/lib/filters";
 import { cn } from "@/lib/utils";
 
 import { Button } from "./button";
@@ -33,6 +38,7 @@ import { Select } from "./select";
 
 /** Whether a draft says enough to apply. A date preset needs no value. */
 function isComplete(field: FilterFieldDef, d: FilterDraft): boolean {
+  if (dateRangeError(field, d)) return false;
   if (field.type === "date")
     return (
       field.date?.presets.some((p) => p.value === d.operator) ||
@@ -42,18 +48,13 @@ function isComplete(field: FilterFieldDef, d: FilterDraft): boolean {
   return d.value.trim() !== "";
 }
 
-/** What an editor hands back; a choice's value is its ids, comma-joined. */
-export type FilterDraft = { operator: string; value: string };
+export type { FilterDraft };
 
 /**
  * An applied filter. `text` is its whole sentence (tooltip, screen readers);
  * `parts` is what the pill draws.
  */
-export type FilterItem = FilterDraft & {
-  key: string;
-  text: string;
-  parts: PillParts;
-};
+export type FilterItem = PillItem;
 
 export type FilterBarLabels = {
   add: string;
@@ -68,6 +69,8 @@ export type FilterBarLabels = {
   activeFilters: string;
   /** Aria label for a pill's ×, from the field's label. */
   removeOne: (field: string) => string;
+  /** Aria label for the × of a field with a default, which resets it. */
+  resetOne?: (field: string) => string;
   /** Aria label for a pill's body, from the field's label. */
   editOne: (field: string) => string;
   /** Copy for a choice field's checkbox list. */
@@ -217,6 +220,7 @@ function FilterEditor({
   const [value, setValue] = React.useState(initial?.value ?? "");
   const noValue = field.operators.find((o) => o.value === operator)?.noValue;
   const empty = !isComplete(field, { operator, value });
+  const rangeError = isDate ? dateRangeError(field, { operator, value }) : null;
   const submit = () => {
     if (!empty) onApply({ operator, value: noValue ? "" : value.trim() });
   };
@@ -272,8 +276,13 @@ function FilterEditor({
           )}
         </>
       )}
+      {rangeError ? (
+        <p role="alert" className="text-[13px] text-(--badge-danger-text)">
+          {rangeError}
+        </p>
+      ) : null}
       <div className="flex items-center justify-end gap-2">
-        {onRemove ? (
+        {onRemove && !field.default ? (
           <Button variant="ghost" size="sm" onClick={onRemove}>
             {labels.remove}
           </Button>
@@ -415,7 +424,11 @@ function FilterPill({
       </button>
       <button
         type="button"
-        aria-label={labels.removeOne(field.label)}
+        aria-label={
+          item.resettable && labels.resetOne
+            ? labels.resetOne(field.label)
+            : labels.removeOne(field.label)
+        }
         onClick={onRemove}
         className="grid size-7 flex-none cursor-pointer place-items-center rounded-full text-(--text-secondary) hover:text-(--text-primary) focus-visible:outline-2 focus-visible:outline-primary [&_svg]:size-3.5"
       >

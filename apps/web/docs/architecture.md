@@ -349,6 +349,13 @@ parameterised by kind, as the list is:
 - The unit picker takes the `id` the form focuses and the error text it shows
   (the API's own words when it refused).
 
+## #167 Filter grammar: past presets and fields with a default
+
+The shared grammar (`packages/contracts/src/filters.ts`) and the shared pill builder (`lib/filters.ts`) gain what Monitoring FTW needs, with no screen changed (ADR-0013, amendment 2026-12-14).
+
+- A `FilterSpec` field may declare `presets` (a date field's value-less presets; none means the expiry presets), `default` (a parameter value such as `today` or `in.now`, applied when the parameter is absent) and `maxRangeDays`. `parseFilters` returns a field's default when its parameter is absent or malformed, and `{ type: "all" }` for `all` (valid only with a default, never on a field with a maximum range); `serializeFilters` leaves a default out.
+- `pillItems(fields, filters)` is the one place a filter becomes a pill (all seven migrated screens use it). A `FilterFieldDef` with a `default` is always listed, never offered by the menu, and its pill is `resettable`: the screen's remove handler deletes the parameter, which returns the default. `dateRangeError` makes the date editor refuse a range over `date.maxRangeDays` with the field's message, and `datePresetOptions` / `dateOperatorsAllow` limit the calendar and the operator list to the declared presets.
+
 ## Related docs
 
 - `schema.md` — the data shapes web consumes and where they come from
