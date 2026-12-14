@@ -488,3 +488,20 @@ Tanggal and Dibuat are `SortHead` buttons (`components/ui/sort-head.tsx`, shared
 with Monitoring FTW) writing `sort=<column>.<direction>` through the shared list
 state; a third click returns to the default order, which is not written. The
 sort change returns to page 1.
+
+## #185 Tiket list state
+
+`/tiket` is an async server component like `/fit-to-work`: it parses the URL
+through `ticketListState` (`lib/ticket-url-state.ts`, the shared list state over
+`TICKET_FILTER_SPEC` and `TICKET_SORT_SPEC`), prefetches the page, the printers
+and the Departemen selection list through `prefetchTickets`
+(`lib/ticket-prefetch.ts`) and hydrates `TicketsMenu`. The prefetch and the
+screen build the same key from `ticketQuery(state)` and `ticketsQueryOptions`
+(`lib/queries/tickets.ts`, root key `["tickets"]`, which a reprint invalidates);
+Tanggal stays relative in it, and the API resolves it on the site's clock.
+`ticketFilterFields` (`lib/ticket-filters.ts`) lists Tanggal, Departemen, Tipe,
+Shift, Status and Printer; Departemen is `hidden` for a department-scoped
+caller (`useRole().scope`), and the menu also drops a hand-edited `department`
+from the pills it shows, since the API narrows to the caller's department
+regardless. Jam absen is a `SortHead`. The reprint dialog's printer select
+reads the same printers query the Printer pill does.

@@ -492,7 +492,6 @@ function TicketsView({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t.lblDate}</TableHead>
               <SortHead
                 label={t.tkThAt}
                 column="at"
@@ -516,11 +515,13 @@ function TicketsView({
               return (
                 <React.Fragment key={r.id}>
                   <TableRow>
-                    <TableCell className="font-mono whitespace-nowrap">
-                      {dLabel(r.date)}
-                    </TableCell>
+                    {/* The day under the time: a list can span days, and a
+                        column of its own would squeeze the rest. */}
                     <TableCell className="font-mono tabular-nums">
                       {r.at.slice(11, 19)}
+                      <span className="block text-xs whitespace-nowrap text-(--text-tertiary)">
+                        {dLabel(r.date)}
+                      </span>
                     </TableCell>
                     <TableCell className="font-mono tabular-nums">
                       {r.nik}
@@ -600,7 +601,7 @@ function TicketsView({
                   </TableRow>
                   {open === r.id ? (
                     <TableRow>
-                      <TableCell colSpan={11}>
+                      <TableCell colSpan={10}>
                         {/* The slip itself — readable without a printer, which
                             is the only way to review one until there is one. */}
                         <pre className="overflow-x-auto rounded-chip bg-(--fill-subtle) p-3 font-mono text-[12px] leading-relaxed">
