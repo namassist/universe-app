@@ -425,3 +425,14 @@ reads `attendanceRows` (`rows.ts`).
 - `GET /v1/tickets/printers/options` (`id`, `name`, every printer, `tiket` view)
   is the Printer filter's list; `GET /v1/tickets/printers` stays active-only for
   the reprint dialog.
+
+## #193 Status Unit pills and sort
+
+- `GET /v1/unit-status/list` also takes `type`, `class` (catalogue ids, checked
+  by `isUuid`) and `role` (`UNIT_ROLES`): `formation` is `isFleetConfigured`,
+  `support` is `fleet_support` outside every formation, `none` is neither.
+- `sort=updated.asc|desc` (`UNIT_STATUS_SORT_SPEC`) orders by each unit's
+  latest `unit_status_history.created_at`, `nulls last`, then code and id. The
+  correlated `max` is answered by `unit_status_history_unit_created_idx`.
+- `GET /v1/master/:kind/options` also opens `jenis-unit` and `kelas-unit` with
+  `unit-status` view (`UNIT_STATUS_OPTION_KINDS`); no grant was widened.

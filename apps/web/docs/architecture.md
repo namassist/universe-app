@@ -584,10 +584,18 @@ hydrates `UnitStatusMenu`. Both sides build the key with `unitStatusQuery` and
 `unitStatusListQueryOptions` (`lib/queries/unit-status.ts`). Every unit status
 read sits under the root key `["unit-status"]`, so one invalidation after a
 status change refreshes the list, its counts and a unit's history.
-`unitStatusFilterFields` (`lib/unit-status-filters.ts`) declares the Status
-pill from `UNIT_STATUS_FILTER_SPEC`; its choices are the contracts'
-`UNIT_STATUSES`, so nothing is fetched for them. "Data per" is the list's
-`readAt` through `siteClock`.
+`unitStatusFilterFields` (`lib/unit-status-filters.ts`) declares the pills from
+`UNIT_STATUS_FILTER_SPEC`; Status's choices are the contracts'
+`UNIT_STATUSES`. "Data per" is the list's `readAt` through `siteClock`.
+
+## #193 Status Unit pills and sort
+
+Jenis Unit and Kelas Unit choose from `masterOptionsQueryOptions("jenis-unit")`
+and `("kelas-unit")`, which `prefetchUnitStatus` reads beside the page
+(`UNIT_STATUS_CATALOGUES`) and the API serves under `unit-status` view. Peran's
+choices are the contracts' `UNIT_ROLES`, shown under Lainnya. Update terakhir
+is the one `SortHead`: `unitStatusListState` carries `sort` through
+`UNIT_STATUS_SORT_SPEC`.
 
 ## #196 Fleet selection list
 

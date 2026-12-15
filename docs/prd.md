@@ -3154,6 +3154,23 @@ the Ubah Status dialog follow in their own tickets.
 - **The phone is unchanged.** It keeps reading the unpaged list and each unit's
   history; the web's paged list is a route beside them.
 
+## #193 Status Unit pills and the Update terakhir sort
+
+Part of spec #191, on top of _#192 Status Unit list_.
+
+- **Jenis Unit** and **Kelas Unit** (any of / none of) choose from the unit
+  type and unit class catalogues' active entries. `unit-status` view opens those
+  two selection lists; no catalogue grant is widened.
+- **Peran** (any of / none of), under Lainnya. **Formasi**: the unit leads or
+  hauls for a formation, active or not. **Support**: a support unit that is in
+  no formation. **Tanpa fleet**: in no formation and not support. Every unit has
+  exactly one of the three.
+- **Update terakhir** sorts by the unit's latest status change: newest first on
+  the first click, oldest first on the second, the default order on the third.
+  Units that never changed come last both ways; equal times are read by unit
+  code. The sort is in the URL, returns to page 1, and stays when the search or
+  a filter changes.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV
