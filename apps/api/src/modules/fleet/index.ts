@@ -273,7 +273,8 @@ type CompositionRefusal = {
   code: string;
   message: string;
   field: "leaderUnitId" | "unitIds" | "transports";
-  /** For `transports`: the unit whose ride it is. */
+  /** For `transports`: the unit whose ride it is, which is the key the body
+      gave. */
   unitId?: string;
 };
 
@@ -353,6 +354,20 @@ export async function refuseComposition(input: {
       "leader_is_member",
       "Unit pemimpin tidak bisa sekaligus menjadi anggota fleet-nya sendiri"
     );
+
+  /* A ride is written onto the unit its key names, so a key from outside the
+     formation would set or clear somebody else's. A `null` is a write too, and
+     this runs before any query, which a key that is no uuid would fail. */
+  const outsider = Object.keys(input.transports ?? {}).find(
+    (id) => id !== leaderUnitId && !unitIds.includes(id)
+  );
+  if (outsider !== undefined)
+    return {
+      code: "ride_outside_fleet",
+      field: "transports",
+      unitId: outsider,
+      message: "Angkutan hanya untuk pemimpin dan anggota fleet ini",
+    };
 
   // Every unit named — leader, transport, members — must exist. One query, and
   // the refusal names what is missing rather than which constraint would fire.
@@ -737,9 +752,12 @@ const fleetBody = {
   /**
    * Which vehicle carries each unit's crew, keyed by unit id — the leader's
    * included. Absent means "leave it as it is"; an entry with `null` clears it.
+   * A key that is neither the leader nor a member is refused
+   * (`refuseComposition`), so a write never reaches another unit's ride.
    *
    * Per unit rather than one for the formation, because transport is reassigned
    * daily and two units of one fleet can legitimately ride different vehicles.
+   * A key that is neither the leader nor a member is refused.
    */
   transports: t.Optional(
     t.Record(t.String(), t.Nullable(t.String({ format: "uuid" })))

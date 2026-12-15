@@ -1253,7 +1253,7 @@ describe("a composition refusal names its field", () => {
     composition: {
       leaderUnitId: string;
       unitIds: string[];
-      transports?: Record<string, string>;
+      transports?: Record<string, string | null>;
     },
     status: number,
     body: Record<string, unknown>
@@ -1379,6 +1379,47 @@ describe("a composition refusal names its field", () => {
         message: "Unit transport yang dipilih tidak ada di master",
       }
     );
+  });
+
+  /* `transports` is keyed by unit id: a key that is neither the leader nor a
+     member would set or clear another unit's ride. */
+  test("a ride keyed by a unit outside the formation: refused, nothing written", async () => {
+    const outsider = await unit("O");
+    await createFleet({
+      leaderUnitId: outsider.id,
+      workArea: pit,
+      unitIds: [(await unit("OH")).id],
+      transports: { [outsider.id]: busUnit.id },
+    });
+    const loose = await unit("LO");
+
+    for (const [key, ride] of [
+      [outsider.id, null],
+      [outsider.id, busUnit2.id],
+      [loose.id, busUnit.id],
+      ["bukan-uuid", busUnit.id],
+      ["bukan-uuid", null],
+    ] as const)
+      await refused(
+        {
+          leaderUnitId: free.id,
+          unitIds: [freeHauler.id],
+          transports: { [key]: ride },
+        },
+        422,
+        {
+          code: "ride_outside_fleet",
+          field: "transports",
+          unitId: key,
+          message: "Angkutan hanya untuk pemimpin dan anggota fleet ini",
+        }
+      );
+
+    const list = await send("GET", `/fleets?q=${outsider.code}`, admin.cookie);
+    const { rows } = (await list.json()) as {
+      rows: { leaderTransportUnitId: string | null }[];
+    };
+    expect(rows.map((r) => r.leaderTransportUnitId)).toEqual([busUnit.id]);
   });
 
   /* The bounds are the body schema's, whose issues the whole API flattens, so
