@@ -4,7 +4,6 @@ import * as React from "react";
 import { useSearchParams } from "next/navigation";
 import {
   keepPreviousData,
-  useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -21,14 +20,13 @@ import {
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
-import { api, errorMessage, isStatus } from "@/lib/api";
+import { errorMessage, isStatus } from "@/lib/api";
 import { menuSections, pillItems } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
   unitStatusHistoryQueryOptions,
-  unitStatusKey,
   unitStatusListQueryOptions,
   unitStatusUnitQueryOptions,
   type UnitStatusRow,
@@ -44,24 +42,16 @@ import {
   type UnitStatusListState,
 } from "@/lib/unit-status-url-state";
 import { cn } from "@/lib/utils";
+import { UnitStatusDialog } from "@/components/menus/unit-status-dialog";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogIcon,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Drawer,
   DrawerClose,
   Timeline,
   TimelineItem,
 } from "@/components/ui/drawer";
-import { Field } from "@/components/ui/field";
 import { FilterBar } from "@/components/ui/filter-bar";
-import { Textarea } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -71,7 +61,6 @@ import {
   PanelFoot,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Select } from "@/components/ui/select";
 import { SortHead } from "@/components/ui/sort-head";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -84,7 +73,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
-import { useToast } from "@/components/ui/toast";
 
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
@@ -129,7 +117,6 @@ const locOf = (u: UnitStatusRow) => u.location ?? "—";
  */
 export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
-  const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const canW = mode === "manage";
 
@@ -245,8 +232,6 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   }
 
   const [dlg, setDlg] = React.useState<UnitStatusRow | null>(null);
-  const [newSt, setNewSt] = React.useState<UnitStatus>("ready");
-  const [reason, setReason] = React.useState("");
 
   /* The drawer's unit is the URL's, read on its own: a link may name one that
      is not on this page. A row that is stands in until the read answers. */
@@ -268,44 +253,6 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   }, [unknownUnit, state, update]);
   const drawerOpen = !!unit && !unknownUnit && (!!unitQ.data || unitQ.isError);
   const closeDrawer = () => update(list.withUnit(state, undefined));
-
-  const save = useMutation({
-    mutationFn: async (input: {
-      code: string;
-      status: UnitStatus;
-      reason: string;
-    }) => {
-      const result = await api.v1["unit-status"]({ code: input.code }).post({
-        status: input.status,
-        reason: input.reason,
-      });
-      if (result.error) throw result.error;
-      return result.data;
-    },
-    onSuccess: async (_d, input) => {
-      // The list, its counts and every history sit under one root.
-      await queryClient.invalidateQueries({ queryKey: unitStatusKey });
-      pushToast(
-        "success",
-        `${input.code} → ${t[UNIT_STATUS_LABEL[input.status]]}`,
-        t.toastStD
-      );
-      setDlg(null);
-    },
-    onError: (error) =>
-      pushToast("error", t.usDlgT, errorMessage(error, t.loginErr)),
-  });
-
-  function openDialog(row: UnitStatusRow) {
-    setNewSt(row.status);
-    setReason("");
-    setDlg(row);
-  }
-
-  function saveStatus() {
-    if (!dlg || !reason.trim()) return;
-    save.mutate({ code: dlg.code, status: newSt, reason: reason.trim() });
-  }
 
   return (
     /* Room beside the open drawer, so the list and its pages stay in reach. */
@@ -410,7 +357,7 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
                           <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => openDialog(u)}
+                            onClick={() => setDlg(u)}
                           >
                             {t.btnChangeSt}
                           </Button>
@@ -515,52 +462,10 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
         )}
       </Drawer>
 
-      {/* Dialog ubah status */}
-      <Dialog open={!!dlg} onClose={() => setDlg(null)} labelledBy="us-st-t">
-        <DialogIcon variant="warning">
-          <Wrench />
-        </DialogIcon>
-        <DialogTitle id="us-st-t">
-          {t.usDlgT} {dlg?.code}
-        </DialogTitle>
-        <DialogBody>{t.usDlgB}</DialogBody>
-        <Field label={t.lblNewSt} htmlFor="st-new" required className="mt-4">
-          <Select
-            id="st-new"
-            value={newSt}
-            onChange={(e) => setNewSt(e.target.value as UnitStatus)}
-          >
-            <option value="ready">{t.cmReady}</option>
-            <option value="breakdown">{t.cmBreakdown}</option>
-            <option value="standby">{t.cmStandby}</option>
-          </Select>
-        </Field>
-        <Field
-          label={t.lblReason2}
-          htmlFor="st-reason"
-          required
-          helper={t.helpReasonSt}
-          className="mt-4"
-        >
-          <Textarea
-            id="st-reason"
-            placeholder={t.phReasonSt}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </Field>
-        <DialogActions>
-          <Button variant="ghost" onClick={() => setDlg(null)}>
-            {t.btnCancel}
-          </Button>
-          <Button
-            onClick={saveStatus}
-            disabled={!reason.trim() || save.isPending}
-          >
-            {t.btnSaveSt}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <UnitStatusDialog
+        unit={dlg && (rows.find((r) => r.id === dlg.id) ?? dlg)}
+        onClose={() => setDlg(null)}
+      />
     </div>
   );
 }
