@@ -37,10 +37,12 @@ fill the gap from the spare pool.
   on write rather than by storing an area on the fleet as well. Support units
   are not one formation, so they may each work somewhere different.
 - **Transport is per unit and changes daily.** Two units of one formation may
-  legitimately ride different vehicles. The dialog edits one value for a whole
-  formation; when its units already differ it opens on "leave as they are" and
-  submits no transport at all, so an edit about something else cannot flatten
-  them. Type is route-enforced: BUS or MANHAUL TRUCK.
+  legitimately ride different vehicles. The formation's form (#199) offers each
+  unit's ride on its own row, the leader's included, opening on what the unit
+  rides now, so an edit about something else cannot flatten them; "samakan
+  semua" copies the leader's to every unit. A save states the ride of every unit
+  in the formation and of no other. Type is route-enforced: BUS or MANHAUL
+  TRUCK.
 - The work location is **free text**, not a catalogue (owner, 2026-09-03).
   Pits open and close within days, so a master list of them would grow without
   bound and be mostly dead rows. Two consequences are accepted knowingly:
@@ -3133,8 +3135,8 @@ server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
 
 Part of spec #191. Status Unit (`/unit-status`) is paged by the server and
 keeps its view in the URL, as the other migrated lists do (ADR-0012,
-ADR-0013). The other pills, the Update terakhir sort, the drawer's address and
-the Ubah Status dialog follow in their own tickets.
+ADR-0013). The other pills and the Update terakhir sort are under #193, the
+drawer's address under #194 and the Ubah Status dialog under #195, below.
 
 - **Default view.** Every active unit, no filter, 10 rows (5, 10 or 25). The
   first page arrives with the HTML. Search, the Status pill, page and page size
@@ -5381,7 +5383,8 @@ ADR-0012 sense). Nothing on screen changes.
 
 Part of spec #191. Setting Fleet follows the list and filter standards
 (ADR-0012, ADR-0013): the server pages it and the URL holds its view. The
-add/edit dialog, the viewers and the support dialog are unchanged.
+support and no-fleet viewers are unchanged; the support dialog is under #201
+and the add and edit form under #199 and #200, below.
 
 - **Default view.** Page 1, 10 formations (5, 10 or 25 offered), no search, no
   filter: a bare `/fleet-setting`. The first page arrives with the HTML. Back, a
@@ -5462,8 +5465,9 @@ is gone.
 - **Simpan** marks a missing leader, a missing work area and too few members on
   their fields and focuses the first; a twenty-first member is refused on the
   Unit field as it is ticked. A leader or member another admin took meanwhile
-  is marked on its picker; any other refusal of the API is a toast in its own
-  words. A failed save keeps everything typed and the button usable.
+  is marked on its picker. Any other refusal of the API is marked on the field
+  it names (#200, below), and is otherwise a toast in its own words. A failed
+  save keeps everything typed and the button usable.
 - **Unsaved changes** are confirmed before a refresh, a closed tab or Batal.
   There is no "Simpan & tambah lagi".
 - **Return.** Save and Batal go back to the list as it was (search, Status,
@@ -5480,17 +5484,22 @@ Part of spec #191, on top of _#199 Setting Fleet: the fleet form on its own
 pages_. A refused create or edit now lands on the field it is about, in the
 API's own words.
 
-| Refusal                                    | `code`                                                    | Shown on         |
-| ------------------------------------------ | --------------------------------------------------------- | ---------------- |
-| The leader ticked as its own member        | `leader_is_member`                                        | Leader           |
-| The leader hauls for another formation     | `leader_in_fleet`                                         | Leader           |
-| The leader already leads another formation | `fleet_exists` (409)                                      | Leader           |
-| Members haul for another formation, named  | `members_in_fleet`                                        | Unit             |
-| A member leads another formation, named    | `members_lead_fleet`                                      | Unit             |
-| Too few or too many members                | `validation_failed`                                       | Unit             |
-| A ride that is not a BUS or MANHAUL TRUCK  | `ride_not_vehicle`                                        | That unit's ride |
-| A leader, member or ride gone from master  | `leader_not_found`, `members_not_found`, `ride_not_found` | A toast          |
+| Refusal                                                                            | `code`                                                    | Shown on         |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------- |
+| The leader ticked as its own member                                                | `leader_is_member`                                        | Leader           |
+| The leader hauls for another formation                                             | `leader_in_fleet`                                         | Leader           |
+| The leader already leads another formation                                         | `fleet_exists` (409)                                      | Leader           |
+| Members haul for another formation, named                                          | `members_in_fleet`                                        | Unit             |
+| A member leads another formation, named                                            | `members_lead_fleet`                                      | Unit             |
+| Too few or too many members                                                        | `validation_failed`                                       | Unit             |
+| A bound checked after repeated ids are dropped, unreachable while the minimum is 1 | `members_out_of_bounds`                                   | Unit             |
+| A ride that is not a BUS or MANHAUL TRUCK                                          | `ride_not_vehicle`                                        | That unit's ride |
+| A ride keyed by a unit outside the formation                                       | `ride_outside_fleet`                                      | A toast          |
+| A leader, member or ride gone from master                                          | `leader_not_found`, `members_not_found`, `ride_not_found` | A toast          |
 
+- **`transports` is keyed by the formation's own units.** A key that is neither
+  the leader nor a member is refused, a `null` value included, so a save never
+  sets or clears another unit's ride. The form never sends one.
 - **`POST /v1/fleets`** and **`PATCH /v1/fleets/:id`**: the composition
   refusals are 422 with a code of their own and `field`, the body field at fault
   (`leaderUnitId`, `unitIds` or `transports`); a `transports` refusal also
