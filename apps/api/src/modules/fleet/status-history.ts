@@ -16,6 +16,7 @@
 import { inArray } from "drizzle-orm";
 
 import { schema, type Transaction } from "../../db/index";
+import { actorColumns, type Actor } from "../../libs/actor";
 import { statusOf } from "./service";
 
 /** The reason a fleet import commit leaves. */
@@ -24,8 +25,9 @@ export const IMPORT_REASON = "Import fleet";
 export const FORM_REASON = "Fleet Setting";
 
 /**
- * Run `write` inside `tx` and append a history row, with `reason`, for each of
- * `unitIds` whose status differs afterwards.
+ * Run `write` inside `tx` and append a history row, with `reason` and the
+ * `actor` who saved the screen (#204), for each of `unitIds` whose status
+ * differs afterwards.
  *
  * The units are locked before they are read, so a change saved meanwhile from
  * Status Unit is compared against, not overwritten unseen. Locked in id order,
@@ -35,6 +37,7 @@ export async function recordingStatusChanges<T>(
   tx: Transaction,
   unitIds: readonly string[],
   reason: string,
+  actor: Actor,
   write: () => Promise<T>
 ): Promise<T> {
   const ids = [...new Set(unitIds)];
@@ -61,7 +64,12 @@ export async function recordingStatusChanges<T>(
     .where(inArray(schema.units.id, ids));
   const changed = after
     .filter((u) => before.get(u.id) !== statusOf(u))
-    .map((u) => ({ unitId: u.id, status: statusOf(u), reason }));
+    .map((u) => ({
+      unitId: u.id,
+      status: statusOf(u),
+      reason,
+      ...actorColumns(actor),
+    }));
   if (changed.length) await tx.insert(schema.unitStatusHistory).values(changed);
 
   return result;

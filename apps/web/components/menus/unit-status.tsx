@@ -22,6 +22,7 @@ import {
 import type { AccessMode } from "@/lib/access";
 import { errorMessage, isStatus } from "@/lib/api";
 import { menuSections, pillItems } from "@/lib/filters";
+import { withActor } from "@/lib/history-actor";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
 import { masterOptionsQueryOptions } from "@/lib/queries/master";
@@ -449,7 +450,7 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
                 dotColor={statusDotColor[h.status]}
                 when={whenOf(h.createdAt)}
                 what={t[UNIT_STATUS_LABEL[h.status]]}
-                why={h.reason}
+                why={withActor(t, h.reason, h.actorName)}
               />
             ))}
           </Timeline>

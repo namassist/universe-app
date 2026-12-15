@@ -78,10 +78,10 @@ import {
 import {
   FA_PLAN_MAX_OPS,
   PLAN_DEFAULT_LOCK,
-  planActorOf,
   recordPlanChanges,
   skillNamesByEmployee,
 } from "./plan";
+import { actorColumns, actorOf } from "../../libs/actor";
 import { XLSX_TYPE } from "../../libs/mime";
 
 const digger = alias(schema.units, "leader_unit");
@@ -1140,7 +1140,7 @@ export const fleetAllocationRoutes = new Elysia({
           message: "File tidak berisi pasangan unit-operator",
         });
 
-      const actor = planActorOf(principal);
+      const actor = actorOf(principal);
       try {
         await db.transaction(async (tx) => {
           // Serialises with Reset (and another import) on the default itself;
@@ -1154,8 +1154,7 @@ export const fleetAllocationRoutes = new Elysia({
             .values({
               // Shown on the toolbar; a name past this is noise, not a name.
               fileName: body.file.name.slice(0, MAX_FILE_NAME),
-              actorUserId: actor?.id ?? null,
-              actorName: actor?.name ?? null,
+              ...actorColumns(actor),
             })
             .returning({ id: schema.fleetPlanDefaultImports.id });
           await tx.insert(schema.fleetPlanDefaults).values(
@@ -1262,7 +1261,7 @@ export const fleetAllocationRoutes = new Elysia({
   .post(
     "/plan/reset",
     async ({ status, principal }) => {
-      const actor = planActorOf(principal);
+      const actor = actorOf(principal);
       const moved: PlanChangeFact[] = [];
       try {
         const result = await db.transaction(async (tx) => {
@@ -1424,7 +1423,7 @@ export const fleetAllocationRoutes = new Elysia({
               },
             ],
             "board",
-            planActorOf(principal),
+            actorOf(principal),
             moved
           );
           return { refusal: null };
@@ -1537,7 +1536,7 @@ export const fleetAllocationRoutes = new Elysia({
             },
           ],
           "board",
-          planActorOf(principal),
+          actorOf(principal),
           moved
         );
       });

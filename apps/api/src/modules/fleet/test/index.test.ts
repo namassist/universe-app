@@ -1568,7 +1568,11 @@ describe("a status the form changes is kept in the unit's history", () => {
       admin.cookie
     );
     expect(response.status).toBe(200);
-    return (await response.json()) as { status: string; reason: string }[];
+    return (await response.json()) as {
+      status: string;
+      reason: string;
+      actorName: string | null;
+    }[];
   }
 
   test("creating a fleet around a broken unit records it ready again", async () => {
@@ -1586,7 +1590,11 @@ describe("a status the form changes is kept in the unit's history", () => {
     });
 
     expect(await history(broken.code)).toEqual([
-      expect.objectContaining({ status: "ready", reason: "Fleet Setting" }),
+      expect.objectContaining({
+        status: "ready",
+        reason: "Fleet Setting",
+        actorName: tag,
+      }),
     ]);
     // The leader was ready and stays ready: no change, no history.
     expect(await history(leader.code)).toEqual([]);
@@ -1610,7 +1618,11 @@ describe("a status the form changes is kept in the unit's history", () => {
 
     for (const unit of [leader, hauler])
       expect(await history(unit.code)).toEqual([
-        expect.objectContaining({ status: "standby", reason: "Fleet Setting" }),
+        expect.objectContaining({
+          status: "standby",
+          reason: "Fleet Setting",
+          actorName: tag,
+        }),
       ]);
   });
 });

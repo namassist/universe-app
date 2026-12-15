@@ -1149,6 +1149,8 @@ export const UnitStatusHistorySchema = t.Object({
   id: t.String(),
   status: UnitStatusSchema,
   reason: t.String(),
+  /** Who made the change; null on a change older than #204. */
+  actorName: t.Nullable(t.String()),
   createdAt: t.String(),
 });
 

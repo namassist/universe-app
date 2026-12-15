@@ -210,7 +210,18 @@ fill the gap from the spare pool.
   file rewrites every unit it names, and "ready, again" is not history. The
   unit register no longer sets a status at all: a new unit is ready, and
   `POST`/`PATCH /v1/units` ignore `standby` and `breakdown` (contract change).
-  Who made a change is not recorded yet, from any screen (#204).
+- **Every change names who made it** (#204, 2026-12-15). The history row keeps
+  the user who saved the Ubah Status dialog, committed the fleet import or
+  saved the Fleet Setting form, whichever screen it was; the reason stays what
+  it was (`Import fleet` stays the reason, the person is a separate fact). The
+  actor is kept as the PLAN history keeps it: a name beside a user reference
+  that is cleared when the user is removed, so removing a user never blocks or
+  rewrites the trail and the name still says who it was. The history drawer
+  reads "<reason> · oleh <name>". Rows written before #204 have no actor and
+  are not backfilled, since who made them is not known; they show the reason
+  alone, with no "unknown". `GET /v1/unit-status/:code/history` gains
+  `actorName` (string or null) on every entry: an additive change, so the
+  phone's unit status history keeps working and may show it or ignore it.
 - A unit's displayed location is **its own** `work_area`. Members of a
   formation all carry their leader's, so the reading is unchanged for them —
   what changed is that a unit outside every formation now has one too.

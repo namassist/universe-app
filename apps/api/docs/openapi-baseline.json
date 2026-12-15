@@ -48179,6 +48179,17 @@
                 "schema": {
                   "items": {
                     "properties": {
+                      "actorName": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "nullable": true
+                      },
                       "createdAt": {
                         "type": "string"
                       },
@@ -48202,6 +48213,7 @@
                       "id",
                       "status",
                       "reason",
+                      "actorName",
                       "createdAt"
                     ],
                     "type": "object"

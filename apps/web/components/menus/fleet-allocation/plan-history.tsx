@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import { withActor } from "@/lib/history-actor";
 import { useI18n, type Dict } from "@/lib/i18n";
 import {
   planHistoryQueryOptions,
@@ -46,7 +47,7 @@ function howOf(t: Dict, row: PlanHistoryRow) {
           : row.source === "generate"
             ? t.faHistSrcGenerate
             : t.faHistSrcMigration;
-  return row.actorName ? `${source} · ${t.faHistBy} ${row.actorName}` : source;
+  return withActor(t, source, row.actorName);
 }
 
 /**

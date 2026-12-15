@@ -1137,7 +1137,9 @@ export const fleetPlanDefaults = pgTable(
  * this table is the answer to "since when, and why", which the flags cannot
  * hold. `reason` is `notNull` because the route refuses a change without one:
  * a breakdown with no stated cause is a row the morning meeting cannot act
- * on. Append-only by convention — nothing updates or deletes a history row.
+ * on. Append-only by convention — nothing updates or deletes a history row
+ * (removing its actor clears `actor_user_id`, by the foreign key, and nothing
+ * else).
  */
 export const unitStatusHistory = pgTable(
   "unit_status_history",
@@ -1148,6 +1150,14 @@ export const unitStatusHistory = pgTable(
       .references(() => units.id, { onDelete: "restrict" }),
     status: unitStatus("status").notNull(),
     reason: text("reason").notNull(),
+    /* Who made the change (#204), whichever screen it came from. A name kept
+       beside a nullable user reference, like `fleet_plan_history`: removing a
+       user never governs the trail, and the name still says who it was. Rows
+       older than the columns have neither — who made them is not known. */
+    actorUserId: uuid("actor_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    actorName: text("actor_name"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

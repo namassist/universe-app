@@ -82,7 +82,9 @@ by hand to a generated migration is in `docs/rules.md` #9.
   those two flags appends here in the same transaction: Status Unit's dialog
   with the typed reason, the fleet import and the Fleet Setting form through
   `recordingStatusChanges` (`modules/fleet/status-history.ts`), only for a
-  unit whose status changed.
+  unit whose status changed. Each row keeps its actor (#204) like
+  `fleet_plan_history`: `actor_user_id` (set null) beside `actor_name`, both
+  null on rows older than the columns.
 - `fleet_plan_slots` — the standing PLAN pairings. `employee_id` unique (an
   operator holds one unit); max-2-per-unit and the Day/Night pair rule are
   route-enforced (they need the roster, which the table cannot see).

@@ -1240,7 +1240,6 @@ export const en: Dict = {
   faHistSrcReset: "by reset to default",
   faHistSrcGenerate: "by Generate",
   faHistSrcMigration: "already paired when the history began",
-  faHistBy: "by",
   udbSerial: "Serial no.",
   udbErrCodeReq: "Unit code is required.",
   udbErrCodeTaken: "This unit code is already registered.",
@@ -1291,6 +1290,8 @@ export const en: Dict = {
   usRoleSupport: "Support",
   usRoleNone: "No fleet",
   histTitle: "Status history",
+  /** A history entry and who made it; the entry alone when nobody is known. */
+  histWithActor: "{text} · by {name}",
   usDlgT: "Change status of",
   usDlgB: "The change is recorded in the unit history with your name and time.",
   lblNewSt: "New status",

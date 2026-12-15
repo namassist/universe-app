@@ -1236,7 +1236,6 @@ export const id = {
   faHistSrcReset: "lewat reset ke default",
   faHistSrcGenerate: "lewat Generate",
   faHistSrcMigration: "sudah terpasang saat riwayat mulai dicatat",
-  faHistBy: "oleh",
   udbSerial: "No. seri",
   udbErrCodeReq: "Kode unit wajib diisi.",
   udbErrCodeTaken: "Kode unit ini sudah terdaftar.",
@@ -1288,6 +1287,8 @@ export const id = {
   usRoleSupport: "Support",
   usRoleNone: "Tanpa fleet",
   histTitle: "Riwayat status",
+  /** A history entry and who made it; the entry alone when nobody is known. */
+  histWithActor: "{text} · oleh {name}",
   usDlgT: "Ubah status",
   usDlgB: "Perubahan tercatat di riwayat unit dengan nama Anda dan waktu.",
   lblNewSt: "Status baru",
