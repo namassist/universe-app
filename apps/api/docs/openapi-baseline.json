@@ -48136,6 +48136,9 @@
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "unitId": {
+                      "type": "string"
                     }
                   },
                   "required": [

@@ -50,6 +50,7 @@ import { literalPattern } from "../../libs/like";
 import { isUuid } from "../../libs/uuid";
 import {
   ErrorSchema,
+  RefusalSchema,
   UnitStatusHistorySchema,
   UnitStatusPageSchema,
   UnitStatusRowSchema,
@@ -76,17 +77,6 @@ const unchanged = {
   message: "Unit sudah berstatus itu",
   field: "status",
 };
-
-/* A plain string for `field`: `UnionEnum` would fill in its first value when
-   absent. */
-const RefusalSchema = t.Object({
-  code: t.String(),
-  message: t.String(),
-  field: t.Optional(t.String()),
-  issues: t.Optional(
-    t.Array(t.Object({ field: t.String(), message: t.String() }))
-  ),
-});
 
 /**
  * The unit a path names by code. Postgres refuses a NUL in a text value, so no

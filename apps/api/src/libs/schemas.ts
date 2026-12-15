@@ -1347,6 +1347,22 @@ export const FieldRefusalSchema = t.Object({
   ),
 });
 
+/**
+ * A route-own 422 that names the one field it is about, or a schema failure,
+ * whose `issues` name theirs. `unitId` says whose row, for a field there is one
+ * of per unit. `field` is a plain string: `UnionEnum` would fill in its first
+ * value when absent.
+ */
+export const RefusalSchema = t.Object({
+  code: t.String(),
+  message: t.String(),
+  field: t.Optional(t.String()),
+  unitId: t.Optional(t.String()),
+  issues: t.Optional(
+    t.Array(t.Object({ field: t.String(), message: t.String() }))
+  ),
+});
+
 /* ---------------------------------------------------------- display content */
 
 export const RunTextSchema = t.Object({

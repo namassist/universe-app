@@ -80,6 +80,7 @@ import {
   FleetSchema,
   FleetSupportResultSchema,
   NoFleetSchema,
+  RefusalSchema,
 } from "../../libs/schemas";
 import { flagWhere } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
@@ -284,18 +285,6 @@ const tooFewMembers: CompositionRefusal = {
   field: "unitIds",
   message: "Fleet butuh minimal satu unit anggota",
 };
-
-/* A plain string for `field`: `UnionEnum` would fill in its first value when
-   absent. `issues` is the schema's own refusal, which shares the status. */
-const RefusalSchema = t.Object({
-  code: t.String(),
-  message: t.String(),
-  field: t.Optional(t.String()),
-  unitId: t.Optional(t.String()),
-  issues: t.Optional(
-    t.Array(t.Object({ field: t.String(), message: t.String() }))
-  ),
-});
 
 /**
  * Everything a create or edit has to agree with, checked in one place.
