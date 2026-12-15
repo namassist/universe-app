@@ -435,6 +435,24 @@ describe("one unit is read for the history drawer", () => {
     }
   });
 
+  /* Postgres cannot hold a NUL, so no unit has one in its code: the answer is
+     "no such unit", never a 500. It is not stripped, or a write would land on
+     the unit the rest of the code names. */
+  test("a code with a NUL byte names no unit, on any of the three routes", async () => {
+    const path = `/unit-status/${hauler.code}%00`;
+    for (const response of [
+      await send("GET", path, viewer.cookie),
+      await send("GET", `${path}/history`, viewer.cookie),
+      await send("POST", path, admin.cookie, {
+        status: "breakdown",
+        reason: "tidak boleh tercatat",
+      }),
+    ]) {
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ code: "unit_not_found" });
+    }
+  });
+
   test("it needs the unit-status grant", async () => {
     expect((await read(hauler.code, "")).status).toBe(401);
     expect((await read(hauler.code, stranger.cookie)).status).toBe(403);
@@ -645,6 +663,11 @@ describe("the web's list is searched by the server", () => {
   test("a term that looks like a pattern is meant literally", async () => {
     expect(await found(`${listFixtures.tag}-_`)).toBe(0);
     expect(await found(`${listFixtures.tag}%A`)).toBe(0);
+  });
+
+  /* Postgres refuses a NUL in a text value, so none is ever sent to it. */
+  test("a NUL byte in the term is dropped", async () => {
+    expect(await found(`${listFixtures.tag}\0`)).toBe(12);
   });
 });
 

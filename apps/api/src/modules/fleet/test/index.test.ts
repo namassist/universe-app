@@ -559,6 +559,11 @@ describe("the list of formations", () => {
     expect(await found(`${prefix} NOWHERE`)).toEqual([]);
   });
 
+  /* Postgres refuses a NUL in a text value, so none is ever sent to it. */
+  test("a NUL byte in the term is dropped", async () => {
+    expect(await found(`${prefix}-HB\0`)).toEqual(["B"]);
+  });
+
   test("Status narrows to the formations switched on or off", async () => {
     const statused = async (status: string) =>
       leadersOf(await list({ q: prefix, status })).map((code) =>

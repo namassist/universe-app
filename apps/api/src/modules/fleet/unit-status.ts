@@ -88,6 +88,14 @@ const RefusalSchema = t.Object({
   ),
 });
 
+/**
+ * The unit a path names by code. Postgres refuses a NUL in a text value, so no
+ * code holds one: such a path names no unit rather than failing the query. Not
+ * stripped, or a write would land on the unit the rest of the path names.
+ */
+const codeIs = (code: string): SQL =>
+  code.includes("\0") ? sql`false` : eq(schema.units.code, code);
+
 /** A unit as the status screens read it, whichever units a caller asks for. */
 function unitRowsQuery() {
   return db
@@ -338,7 +346,7 @@ export const unitStatusRoutes = new Elysia({
     async ({ params, status }) => {
       const [row] = await toStatusRows(
         await unitRowsQuery().where(
-          and(eq(schema.units.code, params.code), eq(schema.units.active, true))
+          and(codeIs(params.code), eq(schema.units.active, true))
         )
       );
       return row ?? status(404, notFound);
@@ -362,7 +370,7 @@ export const unitStatusRoutes = new Elysia({
       const [unit] = await db
         .select({ id: schema.units.id })
         .from(schema.units)
-        .where(eq(schema.units.code, params.code))
+        .where(codeIs(params.code))
         .limit(1);
       if (!unit) return status(404, notFound);
 
@@ -409,7 +417,7 @@ export const unitStatusRoutes = new Elysia({
             breakdown: schema.units.breakdown,
           })
           .from(schema.units)
-          .where(eq(schema.units.code, params.code))
+          .where(codeIs(params.code))
           .limit(1)
           .for("update");
         if (!unit) return "missing";

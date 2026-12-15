@@ -1,6 +1,10 @@
-/** `%`, `_` and `\` are pattern syntax to `ilike`; a search means them literally. */
+/**
+ * `%`, `_` and `\` are pattern syntax to `ilike`; a search means them literally.
+ * A NUL byte is dropped: Postgres refuses it in any text value, so sending one
+ * on would fail the query.
+ */
 const escapeLike = (needle: string) =>
-  needle.replace(/[\\%_]/g, (c) => `\\${c}`);
+  needle.replaceAll("\0", "").replace(/[\\%_]/g, (c) => `\\${c}`);
 
 /** A search term as an `ilike` contains-pattern. */
 export const literalPattern = (needle: string) => `%${escapeLike(needle)}%`;
