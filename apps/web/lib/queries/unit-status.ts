@@ -3,13 +3,17 @@ import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /**
- * The list query Status Unit asks for: search, the filters and paging in the
- * API's own parameter names (ADR-0012). Built from the parsed URL state by
+ * The list query Status Unit asks for: search, the filters, the sort and paging
+ * in the API's own parameter names (ADR-0012). Built from the parsed URL state by
  * `unitStatusQuery`, on the server and in the browser.
  */
 export type UnitStatusListQuery = {
   q?: string;
   status?: string;
+  type?: string;
+  class?: string;
+  role?: string;
+  sort?: string;
   page: number;
   pageSize: number;
 };

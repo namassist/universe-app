@@ -16,6 +16,7 @@ describe("Status Unit's URL state", () => {
       filters: {},
       page: 1,
       pageSize: 10,
+      sort: null,
     });
     expect(serialize(parse(""))).toBe("");
   });
@@ -29,14 +30,45 @@ describe("Status Unit's URL state", () => {
         },
         page: 3,
         pageSize: 25,
+        sort: null,
       }
     );
   });
 
   test("malformed and unknown parameters read as defaults", () => {
     expect(
-      parse("status=breakdown&page=0&pageSize=50&filter=breakdown")
+      parse(
+        "status=breakdown&type=x&role=none&sort=code.asc&page=0&pageSize=50&filter=breakdown"
+      )
     ).toEqual(parse(""));
+  });
+
+  test("Jenis, Kelas, Peran and the sort round-trip", () => {
+    const qs =
+      "type=in.t1&class=notin.c1%2Cc2&role=in.support%2Cnone&sort=updated.asc";
+    expect(serialize(parse(qs))).toBe(qs);
+  });
+
+  test("a click on Update terakhir: newest, oldest, the default order", () => {
+    const click = (state: ReturnType<typeof parse>) =>
+      unitStatusListState.withSort(state, "updated");
+    const first = click(parse("page=3"));
+    expect(serialize(first)).toBe("sort=updated.desc");
+    expect(serialize(click(first))).toBe("sort=updated.asc");
+    expect(serialize(click(click(first)))).toBe("");
+  });
+
+  test("a new filter or search keeps the sort, and so does the reset", () => {
+    const state = parse("sort=updated.desc&status=in.ready&page=4");
+    for (const next of [
+      unitStatusListState.withSearch(state, "dt"),
+      unitStatusListState.withoutFilters(state),
+      unitStatusListState.resetView(state),
+    ])
+      expect(next).toMatchObject({
+        sort: { column: "updated", direction: "desc" },
+        page: 1,
+      });
   });
 
   test("a view round-trips, defaults omitted", () => {
@@ -62,9 +94,19 @@ describe("Status Unit's URL state", () => {
   });
 
   test("the API is asked for what the URL says", () => {
-    expect(unitStatusQuery(parse("q=dt&status=in.standby&page=2"))).toEqual({
+    expect(
+      unitStatusQuery(
+        parse(
+          "q=dt&status=in.standby&type=in.t1&class=in.c1&role=in.none&sort=updated.desc&page=2"
+        )
+      )
+    ).toEqual({
       q: "dt",
       status: "in.standby",
+      type: "in.t1",
+      class: "in.c1",
+      role: "in.none",
+      sort: "updated.desc",
       page: 2,
       pageSize: 10,
     });

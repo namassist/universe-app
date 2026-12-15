@@ -25,6 +25,7 @@ import { api, errorMessage } from "@/lib/api";
 import { menuSections, pillItems } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
+import { masterOptionsQueryOptions } from "@/lib/queries/master";
 import {
   unitStatusHistoryQueryOptions,
   unitStatusKey,
@@ -69,6 +70,7 @@ import {
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
+import { SortHead } from "@/components/ui/sort-head";
 import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
@@ -120,8 +122,8 @@ const locOf = (u: UnitStatusRow) => u.location ?? "—";
  * and since when.
  *
  * The URL is the one source of truth for what the screen shows (ADR-0012,
- * ADR-0013): the server pages, searches and filters the list, and every state
- * change replaces the history entry.
+ * ADR-0013): the server pages, searches, filters and sorts the list, and every
+ * state change replaces the history entry.
  */
 export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
@@ -198,7 +200,18 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
     );
   }, [queryClient, state, page, pageCount, listQ.isPlaceholderData]);
 
-  const filterFields = React.useMemo(() => unitStatusFilterFields(t), [t]);
+  /* The catalogues Jenis and Kelas choose from, readable with the
+     `unit-status` grant. */
+  const types = useQuery(masterOptionsQueryOptions("jenis-unit"));
+  const classes = useQuery(masterOptionsQueryOptions("kelas-unit"));
+  const filterFields = React.useMemo(() => {
+    const opts = (data?: readonly { id: string; name: string }[]) =>
+      (data ?? []).map((o) => ({ value: o.id, label: o.name }));
+    return unitStatusFilterFields(t, {
+      type: opts(types.data),
+      class: opts(classes.data),
+    });
+  }, [t, types.data, classes.data]);
   const filterItems = pillItems(filterFields, state.filters);
   const filterLabels = {
     add: t.fltAdd,
@@ -278,15 +291,6 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
     save.mutate({ code: dlg.code, status: newSt, reason: reason.trim() });
   }
 
-  const heads = [
-    t.thUnitCode,
-    t.thType,
-    t.thStatus,
-    t.thLoc,
-    t.thLastUpd,
-    t.thAct,
-  ];
-
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={t.navUnitStatus} sub={t.usSub}>
@@ -347,15 +351,17 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
             <Table>
               <TableHeader>
                 <tr>
-                  {heads.map((h, i) => (
-                    <TableHead
-                      key={h}
-                      className={i === 3 ? "max-xl:hidden" : undefined}
-                      style={i === 5 ? { width: 220 } : undefined}
-                    >
-                      {h}
-                    </TableHead>
-                  ))}
+                  <TableHead>{t.thUnitCode}</TableHead>
+                  <TableHead>{t.thType}</TableHead>
+                  <TableHead>{t.thStatus}</TableHead>
+                  <TableHead className="max-xl:hidden">{t.thLoc}</TableHead>
+                  <SortHead
+                    label={t.thLastUpd}
+                    column="updated"
+                    sort={state.sort}
+                    onSort={(column) => update(list.withSort(state, column))}
+                  />
+                  <TableHead style={{ width: 220 }}>{t.thAct}</TableHead>
                 </tr>
               </TableHeader>
               <TableBody>

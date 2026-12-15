@@ -40,6 +40,7 @@ let correctionViewer: string;
 let rosterViewer: string;
 let attendanceViewer: string;
 let tiketViewer: string;
+let unitStatusViewer: string;
 
 async function makeUser(scope: "all" | "dept", grants: string[]) {
   const [role] = await db
@@ -137,6 +138,7 @@ beforeAll(async () => {
   rosterViewer = await makeUser("all", ["roster-data"]);
   attendanceViewer = await makeUser("all", ["attendance"]);
   tiketViewer = await makeUser("all", ["tiket"]);
+  unitStatusViewer = await makeUser("all", ["unit-status"]);
 });
 
 afterAll(async () => {
@@ -313,5 +315,20 @@ describe("GET /master/:kind/options", () => {
       expect((await get(`/master/${kind}/options`, tiketViewer)).status).toBe(
         403
       );
+  });
+
+  test("unit-status view alone opens Jenis and Kelas, for the Status Unit filters, and nothing else", async () => {
+    for (const kind of ["jenis-unit", "kelas-unit"])
+      expect(
+        (await get(`/master/${kind}/options`, unitStatusViewer)).status
+      ).toBe(200);
+    for (const kind of ["model-unit", "merk-unit", "departemen"])
+      expect(
+        (await get(`/master/${kind}/options`, unitStatusViewer)).status
+      ).toBe(403);
+    // The lists stay behind their own grants.
+    expect((await get("/master/jenis-unit", unitStatusViewer)).status).toBe(
+      403
+    );
   });
 });
