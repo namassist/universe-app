@@ -218,14 +218,17 @@ function FleetFields({
   }
 
   function toggleUnit(id: string) {
+    // Unticking the leader also answers "a leader cannot be its own member".
+    const cleared: FleetFieldKey[] =
+      id === f.leaderUnitId ? ["units", "leader"] : ["units"];
     if (f.unitIds.includes(id))
       change(
         { ...f, unitIds: f.unitIds.filter((other) => other !== id) },
-        "units"
+        ...cleared
       );
     else if (f.unitIds.length >= FLEET_MAX_UNITS)
       setErrors((prev) => ({ ...prev, units: "tooMany" }));
-    else change({ ...f, unitIds: [...f.unitIds, id] }, "units");
+    else change({ ...f, unitIds: [...f.unitIds, id] }, ...cleared);
   }
 
   function errorText(key: FleetFieldKey): string | undefined {
@@ -497,58 +500,67 @@ function FleetFields({
                     <div className="rounded-control border border-(--divider) bg-(--fill-subtle) p-1.5">
                       {riders.map((id) => {
                         const ride = f.rides[id] ?? "";
+                        const key: FleetFieldKey = `ride:${id}`;
                         return (
-                          <div
+                          <Field
                             key={id}
-                            className="flex items-center gap-3 px-2 py-1.5 max-sm:flex-wrap"
+                            className="gap-1 px-2 py-1.5"
+                            error={errors[key] !== undefined}
+                            errorMessage={errorText(key)}
                           >
-                            <span className="w-[120px] shrink-0 font-mono text-sm font-semibold">
-                              {codeOf.get(id)}
-                            </span>
-                            {id === f.leaderUnitId ? (
-                              <Badge variant="info">{t.flLeaderTag}</Badge>
-                            ) : null}
-                            <span className="min-w-0 flex-1 truncate text-xs text-(--text-tertiary)">
-                              {typeOf.get(id) ?? "—"}
-                            </span>
-                            <Select
-                              id={controlId(`ride:${id}`)}
-                              aria-label={`${t.flBus} · ${codeOf.get(id)}`}
-                              wrapperClassName="w-[220px] shrink-0 max-sm:w-full"
-                              className="h-9"
-                              value={ride}
-                              onChange={(e) =>
-                                change(
-                                  {
-                                    ...f,
-                                    rides: {
-                                      ...f.rides,
-                                      [id]: e.target.value,
-                                    },
-                                  },
-                                  `ride:${id}`
-                                )
-                              }
-                            >
-                              <option value="">
-                                {groups.length ? t.flNoTransport : t.flNoBusYet}
-                              </option>
-                              {/* A ride the formation holds that is no longer
-                                  offered keeps its code. */}
-                              {ride && !rideable.has(ride) ? (
-                                <option value={ride}>{codeOf.get(ride)}</option>
+                            <div className="flex items-center gap-3 max-sm:flex-wrap">
+                              <span className="w-[120px] shrink-0 font-mono text-sm font-semibold">
+                                {codeOf.get(id)}
+                              </span>
+                              {id === f.leaderUnitId ? (
+                                <Badge variant="info">{t.flLeaderTag}</Badge>
                               ) : null}
-                              {groups.map((g) => (
-                                <optgroup key={g.name} label={g.name}>
-                                  {g.units.map((u) => (
-                                    <option key={u.id} value={u.id}>
-                                      {u.code}
-                                    </option>
-                                  ))}
-                                </optgroup>
-                              ))}
-                            </Select>
-                          </div>
+                              <span className="min-w-0 flex-1 truncate text-xs text-(--text-tertiary)">
+                                {typeOf.get(id) ?? "—"}
+                              </span>
+                              <Select
+                                id={controlId(key)}
+                                aria-label={`${t.flBus} · ${codeOf.get(id)}`}
+                                wrapperClassName="w-[220px] shrink-0 max-sm:w-full"
+                                className="h-9"
+                                value={ride}
+                                onChange={(e) =>
+                                  change(
+                                    {
+                                      ...f,
+                                      rides: {
+                                        ...f.rides,
+                                        [id]: e.target.value,
+                                      },
+                                    },
+                                    key
+                                  )
+                                }
+                              >
+                                <option value="">
+                                  {groups.length
+                                    ? t.flNoTransport
+                                    : t.flNoBusYet}
+                                </option>
+                                {/* A ride the formation holds that is no longer
+                                    offered keeps its code. */}
+                                {ride && !rideable.has(ride) ? (
+                                  <option value={ride}>
+                                    {codeOf.get(ride)}
+                                  </option>
+                                ) : null}
+                                {groups.map((g) => (
+                                  <optgroup key={g.name} label={g.name}>
+                                    {g.units.map((u) => (
+                                      <option key={u.id} value={u.id}>
+                                        {u.code}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                ))}
+                              </Select>
+                            </div>
+                          </Field>
                         );
                       })}
                     </div>

@@ -20800,7 +20800,31 @@
                     "code": {
                       "type": "string"
                     },
+                    "field": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "unitId": {
                       "type": "string"
                     }
                   },
@@ -23200,7 +23224,31 @@
                     "code": {
                       "type": "string"
                     },
+                    "field": {
+                      "type": "string"
+                    },
+                    "issues": {
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
+                      "type": "string"
+                    },
+                    "unitId": {
                       "type": "string"
                     }
                   },

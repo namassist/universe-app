@@ -5473,3 +5473,30 @@ is gone.
 - **`GET /v1/fleets/:id`** answers one formation in the list's row shape. View
   on `fleet-setting` only (`display-fleet` is refused); 404 `fleet_not_found`
   for a disbanded one.
+
+## #200 Setting Fleet: composition refusals on their fields
+
+Part of spec #191, on top of _#199 Setting Fleet: the fleet form on its own
+pages_. A refused create or edit now lands on the field it is about, in the
+API's own words.
+
+| Refusal                                    | `code`                                                    | Shown on         |
+| ------------------------------------------ | --------------------------------------------------------- | ---------------- |
+| The leader ticked as its own member        | `leader_is_member`                                        | Leader           |
+| The leader hauls for another formation     | `leader_in_fleet`                                         | Leader           |
+| The leader already leads another formation | `fleet_exists` (409)                                      | Leader           |
+| Members haul for another formation, named  | `members_in_fleet`                                        | Unit             |
+| A member leads another formation, named    | `members_lead_fleet`                                      | Unit             |
+| Too few or too many members                | `validation_failed`                                       | Unit             |
+| A ride that is not a BUS or MANHAUL TRUCK  | `ride_not_vehicle`                                        | That unit's ride |
+| A leader, member or ride gone from master  | `leader_not_found`, `members_not_found`, `ride_not_found` | A toast          |
+
+- **`POST /v1/fleets`** and **`PATCH /v1/fleets/:id`**: the composition
+  refusals are 422 with a code of their own and `field`, the body field at fault
+  (`leaderUnitId`, `unitIds` or `transports`); a `transports` refusal also
+  carries `unitId`, the unit whose ride it is. They used to be
+  `validation_failed` with no field. The messages are unchanged. The bounds are
+  the body schema's refusal, whose `issues` name `unitIds`.
+- **Anything else** is a toast. Everything typed is kept either way.
+- **The fleet import** runs the same composition check and keeps reading its
+  message: its preview is unchanged.

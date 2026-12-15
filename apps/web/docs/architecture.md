@@ -683,3 +683,11 @@ hrefs that carry it. The form holds unit ids, not codes.
 The list removes a formation's cached one-row read before opening its edit
 page: a copy from an earlier visit would otherwise seed the form before the
 hydration boundary replaces it, and a save would write old values back.
+
+## #200 Fleet composition refusals
+
+`lib/fleets-form-rules.ts` maps the API's composition codes: the leader's to
+`leader`, the members' to `units`, and `ride_not_vehicle` to `ride:<unit id>`
+from the body's `unitId` (one field per unit, which the shared code-to-field
+table cannot name). The `*_not_found` codes are left unmapped, so they are a
+toast. Each ride row is a `Field` of its own, which draws that unit's error.

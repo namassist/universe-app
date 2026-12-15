@@ -286,18 +286,60 @@ describe("where an API refusal belongs", () => {
     });
   });
 
-  test("what names no field is said as a whole, in the API's words", () => {
+  const refusal = (value: Record<string, unknown>) =>
+    apiFieldErrors({ status: 422, value });
+  const onField = (field: string, message: string) => ({
+    fieldErrors: { [field]: { message } },
+    formError: null,
+  });
+
+  test("a refused leader on Leader, in the API's words", () => {
+    for (const code of ["leader_is_member", "leader_in_fleet"])
+      expect(
+        refusal({ code, field: "leaderUnitId", message: "ditolak" })
+      ).toEqual(onField("leader", "ditolak"));
+  });
+
+  test("refused members on Unit, naming the units", () => {
+    for (const code of [
+      "members_in_fleet",
+      "members_lead_fleet",
+      "members_out_of_bounds",
+    ])
+      expect(
+        refusal({ code, field: "unitIds", message: "Unit DT1, DT2 ditolak" })
+      ).toEqual(onField("units", "Unit DT1, DT2 ditolak"));
+  });
+
+  test("a ride that is no vehicle on that unit's Angkutan", () => {
     expect(
-      apiFieldErrors({
-        status: 422,
-        value: {
-          code: "validation_failed",
-          message: "1 unit anggota tidak ada di master",
-        },
+      refusal({
+        code: "ride_not_vehicle",
+        field: "transports",
+        unitId: "dt1",
+        message: "Unit EX9 bukan BUS atau MANHAUL TRUCK",
       })
-    ).toEqual({
+    ).toEqual(onField("ride:dt1", "Unit EX9 bukan BUS atau MANHAUL TRUCK"));
+  });
+
+  test("a unit gone from master is said as a whole", () => {
+    for (const [code, field] of [
+      ["leader_not_found", "leaderUnitId"],
+      ["members_not_found", "unitIds"],
+      ["ride_not_found", "transports"],
+    ])
+      expect(
+        refusal({ code, field, unitId: "dt1", message: "tidak ada" })
+      ).toEqual({ fieldErrors: {}, formError: { message: "tidak ada" } });
+  });
+
+  test("so is anything else that names no field", () => {
+    expect(
+      refusal({ code: "validation_failed", message: "Isian ditolak" })
+    ).toEqual({ fieldErrors: {}, formError: { message: "Isian ditolak" } });
+    expect(refusal({ code: "ride_not_vehicle", message: "x" })).toEqual({
       fieldErrors: {},
-      formError: { message: "1 unit anggota tidak ada di master" },
+      formError: { message: "x" },
     });
     expect(apiFieldErrors(new TypeError("Failed to fetch"))).toEqual({
       fieldErrors: {},

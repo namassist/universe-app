@@ -268,11 +268,39 @@ const notFound = { code: "fleet_not_found", message: "Fleet tidak ditemukan" };
 
 const invalid = (message: string) => ({ code: "validation_failed", message });
 
+/** Why a composition was refused, and the body field it is about. */
+type CompositionRefusal = {
+  code: string;
+  message: string;
+  field: "leaderUnitId" | "unitIds" | "transports";
+  /** For `transports`: the unit whose ride it is. */
+  unitId?: string;
+};
+
+/** The bounds, when a list that passed the schema still has too few units. */
+const tooFewMembers: CompositionRefusal = {
+  code: "members_out_of_bounds",
+  field: "unitIds",
+  message: "Fleet butuh minimal satu unit anggota",
+};
+
+/* A plain string for `field`: `UnionEnum` would fill in its first value when
+   absent. `issues` is the schema's own refusal, which shares the status. */
+const RefusalSchema = t.Object({
+  code: t.String(),
+  message: t.String(),
+  field: t.Optional(t.String()),
+  unitId: t.Optional(t.String()),
+  issues: t.Optional(
+    t.Array(t.Object({ field: t.String(), message: t.String() }))
+  ),
+});
+
 /**
  * Everything a create or edit has to agree with, checked in one place.
  *
- * Returns the refusal message, or null when the composition is sound. The
- * caller passes its own fleet id on edit so the checks do not refuse a fleet
+ * Returns the refusal, or null when the composition is sound. The routes send
+ * it as it is; the import reads its message alone. The caller passes its own fleet id on edit so the checks do not refuse a fleet
  * for holding the units it already holds — and the spreadsheet import passes
  * *every* fleet its file replaces, so two rows may trade a hauler without
  * either being refused for membership the same upload dissolves.
@@ -281,21 +309,50 @@ export async function refuseComposition(input: {
   leaderUnitId: string;
   unitIds: string[];
   /**
-   * Every distinct vehicle the write assigns as transport, for the type check.
+   * The vehicle each unit is assigned, keyed by unit id, for the existence and
+   * type checks.
    *
-   * A list rather than one value: transport is per unit since 2026-09-04, so a
+   * A map rather than one value: transport is per unit since 2026-09-04, so a
    * formation can legitimately name several — and the refusal has to be able
-   * to say which one is not a vehicle.
+   * to say whose ride is wrong.
    */
-  transportUnitIds?: string[];
+  transports?: Record<string, string | null>;
   selfIds?: string[];
-}): Promise<string | null> {
+}): Promise<CompositionRefusal | null> {
   const { leaderUnitId, unitIds } = input;
-  const transportUnitIds = [...new Set(input.transportUnitIds ?? [])];
+  const rides = Object.entries(input.transports ?? {}).filter(
+    (ride): ride is [string, string] => ride[1] !== null
+  );
+  const transportUnitIds = [...new Set(rides.map(([, vehicle]) => vehicle))];
   const selfIds = input.selfIds ?? [];
+  const onLeader = (code: string, message: string): CompositionRefusal => ({
+    code,
+    field: "leaderUnitId",
+    message,
+  });
+  const onMembers = (code: string, message: string): CompositionRefusal => ({
+    code,
+    field: "unitIds",
+    message,
+  });
+  /* The first unit riding that vehicle, in the order the body names them, which
+     is the order the form lists them. */
+  const onRide = (
+    code: string,
+    vehicleId: string,
+    message: string
+  ): CompositionRefusal => ({
+    code,
+    field: "transports",
+    unitId: rides.find(([, vehicle]) => vehicle === vehicleId)![0],
+    message,
+  });
 
   if (unitIds.includes(leaderUnitId))
-    return "Unit pemimpin tidak bisa sekaligus menjadi anggota fleet-nya sendiri";
+    return onLeader(
+      "leader_is_member",
+      "Unit pemimpin tidak bisa sekaligus menjadi anggota fleet-nya sendiri"
+    );
 
   // Every unit named — leader, transport, members — must exist. One query, and
   // the refusal names what is missing rather than which constraint would fire.
@@ -311,19 +368,33 @@ export async function refuseComposition(input: {
     .where(inArray(schema.units.id, askedIds));
   const byId = new Map(found.map((u) => [u.id, u]));
   if (!byId.has(leaderUnitId))
-    return "Unit pemimpin yang dipilih tidak ada di master";
-  const missingTransport = transportUnitIds.filter((id) => !byId.has(id));
-  if (missingTransport.length)
-    return "Unit transport yang dipilih tidak ada di master";
+    return onLeader(
+      "leader_not_found",
+      "Unit pemimpin yang dipilih tidak ada di master"
+    );
+  const missingTransport = transportUnitIds.find((id) => !byId.has(id));
+  if (missingTransport)
+    return onRide(
+      "ride_not_found",
+      missingTransport,
+      "Unit transport yang dipilih tidak ada di master"
+    );
   const missing = unitIds.filter((id) => !byId.has(id));
   if (missing.length)
-    return `${missing.length} unit anggota tidak ada di master`;
+    return onMembers(
+      "members_not_found",
+      `${missing.length} unit anggota tidak ada di master`
+    );
 
   const notVehicle = transportUnitIds.find(
     (id) => !isFleetTransportType(byId.get(id)!.typeName)
   );
   if (notVehicle)
-    return `Unit ${byId.get(notVehicle)!.code} bukan ${FLEET_TRANSPORT_TYPES_TEXT}`;
+    return onRide(
+      "ride_not_vehicle",
+      notVehicle,
+      `Unit ${byId.get(notVehicle)!.code} bukan ${FLEET_TRANSPORT_TYPES_TEXT}`
+    );
 
   // Exclusivity, named. The leader may not haul for anyone, and a member may
   // not already haul elsewhere or lead a fleet of its own. The unique indexes
@@ -344,10 +415,16 @@ export async function refuseComposition(input: {
         : inArray(schema.fleetUnits.unitId, memberIds)
     );
   if (taken.some((r) => r.unitId === leaderUnitId))
-    return `Unit ${byId.get(leaderUnitId)!.code} sudah menjadi anggota fleet lain`;
+    return onLeader(
+      "leader_in_fleet",
+      `Unit ${byId.get(leaderUnitId)!.code} sudah menjadi anggota fleet lain`
+    );
   const takenMembers = taken.filter((r) => unitIds.includes(r.unitId));
   if (takenMembers.length)
-    return `Unit ${takenMembers.map((r) => r.code).join(", ")} sudah menjadi anggota fleet lain`;
+    return onMembers(
+      "members_in_fleet",
+      `Unit ${takenMembers.map((r) => r.code).join(", ")} sudah menjadi anggota fleet lain`
+    );
 
   const leaders = await db
     .select({ id: schema.fleets.id, leaderUnitId: schema.fleets.leaderUnitId })
@@ -355,9 +432,12 @@ export async function refuseComposition(input: {
     .where(inArray(schema.fleets.leaderUnitId, unitIds));
   const leading = leaders.filter((l) => !selfIds.includes(l.id));
   if (leading.length)
-    return `Unit ${leading
-      .map((l) => byId.get(l.leaderUnitId)?.code ?? "?")
-      .join(", ")} memimpin fleet lain dan tidak bisa menjadi anggota`;
+    return onMembers(
+      "members_lead_fleet",
+      `Unit ${leading
+        .map((l) => byId.get(l.leaderUnitId)?.code ?? "?")
+        .join(", ")} memimpin fleet lain dan tidak bisa menjadi anggota`
+    );
 
   return null;
 }
@@ -448,10 +528,6 @@ async function releaseFleetUnits(
     .set({ workArea: null, transportUnitId: null })
     .where(inArray(schema.units.id, ids));
 }
-
-/** The vehicles a transport map actually names, for the type check. */
-const transportsNamed = (map?: Record<string, string | null>) =>
-  Object.values(map ?? {}).filter((id): id is string => id !== null);
 
 /** Distinct ids in submitted order — a doubled selection is not two haulers. */
 const distinct = (ids: string[]) => [...new Set(ids)];
@@ -593,9 +669,7 @@ async function parseFleetImport(
     const refusal = await refuseComposition({
       leaderUnitId: row.leaderUnitId,
       unitIds: row.unitIds,
-      transportUnitIds: Object.values(row.transports).filter(
-        (id): id is string => id !== null
-      ),
+      transports: row.transports,
       selfIds: replacedIds,
     });
     if (refusal) {
@@ -603,7 +677,7 @@ async function parseFleetImport(
         row: String(row.preview.row),
         nik: row.preview.leader,
         emp: row.preview.units.join(", "),
-        issue: refusal,
+        issue: refusal.message,
         badgeVariant: "danger",
         badge: "Error",
       });
@@ -1029,15 +1103,14 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
     "/",
     async ({ body, status }) => {
       const unitIds = distinct(body.unitIds);
-      if (unitIds.length < FLEET_MIN_UNITS)
-        return status(422, invalid("Fleet butuh minimal satu unit anggota"));
+      if (unitIds.length < FLEET_MIN_UNITS) return status(422, tooFewMembers);
 
       const refusal = await refuseComposition({
         leaderUnitId: body.leaderUnitId,
         unitIds,
-        transportUnitIds: transportsNamed(body.transports),
+        transports: body.transports,
       });
-      if (refusal) return status(422, invalid(refusal));
+      if (refusal) return status(422, refusal);
 
       try {
         const id = await db.transaction(async (tx) => {
@@ -1086,7 +1159,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
         401: ErrorSchema,
         403: ErrorSchema,
         409: ErrorSchema,
-        422: ErrorSchema,
+        422: RefusalSchema,
       },
       detail: { summary: "Create a fleet" },
     }
@@ -1129,16 +1202,15 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
       if (!existing) return status(404, notFound);
 
       const unitIds = distinct(body.unitIds);
-      if (unitIds.length < FLEET_MIN_UNITS)
-        return status(422, invalid("Fleet butuh minimal satu unit anggota"));
+      if (unitIds.length < FLEET_MIN_UNITS) return status(422, tooFewMembers);
 
       const refusal = await refuseComposition({
         leaderUnitId: body.leaderUnitId,
         unitIds,
-        transportUnitIds: transportsNamed(body.transports),
+        transports: body.transports,
         selfIds: [existing.id],
       });
-      if (refusal) return status(422, invalid(refusal));
+      if (refusal) return status(422, refusal);
 
       try {
         // The member list is replaced, not patched: the form submits the
@@ -1194,7 +1266,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
         403: ErrorSchema,
         404: ErrorSchema,
         409: ErrorSchema,
-        422: ErrorSchema,
+        422: RefusalSchema,
       },
       detail: { summary: "Edit a fleet, replacing its member list" },
     }

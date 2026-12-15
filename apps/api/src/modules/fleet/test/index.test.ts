@@ -14,6 +14,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
+import { app as wholeApi } from "../../../app";
 import { redis } from "../../../libs/redis";
 import { fleetsRoutes } from "../index";
 
@@ -1200,5 +1201,223 @@ describe("several formations disband at once", () => {
       ids: [],
     });
     expect(response.status).toBe(422);
+  });
+});
+
+/* ------------------------------------------------------------- refusals */
+
+/**
+ * Each composition refusal carries a code of its own and names the field it is
+ * about (#200), so the form can mark that field. Create and edit share the
+ * check, so each is asked for both.
+ */
+describe("a composition refusal names its field", () => {
+  const prefix = `ZZRF${uid()}`;
+  const unit = (suffix: string, typeId = unitTypeId) =>
+    makeUnit(`${prefix}-${suffix}`, typeId, unitRefs);
+
+  type Unit = { id: string; code: string };
+  let leading: Unit;
+  let held: Unit;
+  let held2: Unit;
+  let free: Unit;
+  let freeHauler: Unit;
+  let editedLeader: Unit;
+  let editedHauler: Unit;
+  let edited = "";
+
+  beforeAll(async () => {
+    leading = await unit("L");
+    held = await unit("H1");
+    held2 = await unit("H2");
+    free = await unit("F");
+    freeHauler = await unit("FH");
+    editedLeader = await unit("E");
+    editedHauler = await unit("EH");
+    await createFleet({
+      leaderUnitId: leading.id,
+      workArea: pit,
+      unitIds: [held.id, held2.id],
+    });
+    edited = (
+      await createFleet({
+        leaderUnitId: editedLeader.id,
+        workArea: pit,
+        unitIds: [editedHauler.id],
+      })
+    ).id;
+  });
+
+  /** The same composition as a create and as an edit of another formation. */
+  async function refused(
+    composition: {
+      leaderUnitId: string;
+      unitIds: string[];
+      transports?: Record<string, string>;
+    },
+    status: number,
+    body: Record<string, unknown>
+  ) {
+    for (const [method, path] of [
+      ["POST", "/fleets"],
+      ["PATCH", `/fleets/${edited}`],
+    ] as const) {
+      const response = await send(method, path, admin.cookie, {
+        workArea: pit,
+        ...composition,
+      });
+      expect(response.status).toBe(status);
+      expect(await response.json()).toEqual(body);
+    }
+  }
+
+  test("a leader ticked as its own member: the leader", async () => {
+    await refused(
+      { leaderUnitId: free.id, unitIds: [free.id, freeHauler.id] },
+      422,
+      {
+        code: "leader_is_member",
+        field: "leaderUnitId",
+        message:
+          "Unit pemimpin tidak bisa sekaligus menjadi anggota fleet-nya sendiri",
+      }
+    );
+  });
+
+  test("a leader hauling for another formation: the leader", async () => {
+    await refused({ leaderUnitId: held.id, unitIds: [freeHauler.id] }, 422, {
+      code: "leader_in_fleet",
+      field: "leaderUnitId",
+      message: `Unit ${held.code} sudah menjadi anggota fleet lain`,
+    });
+  });
+
+  test("a leader already leading another formation", async () => {
+    await refused({ leaderUnitId: leading.id, unitIds: [freeHauler.id] }, 409, {
+      code: "fleet_exists",
+      message: "Unit ini sudah memimpin fleet lain",
+    });
+  });
+
+  test("members hauling for another formation: the units, named", async () => {
+    await refused(
+      { leaderUnitId: free.id, unitIds: [held.id, held2.id, freeHauler.id] },
+      422,
+      {
+        code: "members_in_fleet",
+        field: "unitIds",
+        message: expect.stringMatching(
+          new RegExp(
+            `^Unit (${held.code}, ${held2.code}|${held2.code}, ${held.code}) sudah menjadi anggota fleet lain$`
+          )
+        ) as unknown as string,
+      }
+    );
+  });
+
+  test("a member leading another formation: the units, named", async () => {
+    await refused({ leaderUnitId: free.id, unitIds: [leading.id] }, 422, {
+      code: "members_lead_fleet",
+      field: "unitIds",
+      message: `Unit ${leading.code} memimpin fleet lain dan tidak bisa menjadi anggota`,
+    });
+  });
+
+  test("a ride that is no vehicle: that unit's ride", async () => {
+    await refused(
+      {
+        leaderUnitId: free.id,
+        unitIds: [freeHauler.id],
+        transports: { [free.id]: busUnit.id, [freeHauler.id]: held.id },
+      },
+      422,
+      {
+        code: "ride_not_vehicle",
+        field: "transports",
+        unitId: freeHauler.id,
+        message: `Unit ${held.code} bukan BUS atau MANHAUL TRUCK`,
+      }
+    );
+  });
+
+  test("a leader gone from master names the leader", async () => {
+    await refused(
+      { leaderUnitId: crypto.randomUUID(), unitIds: [freeHauler.id] },
+      422,
+      {
+        code: "leader_not_found",
+        field: "leaderUnitId",
+        message: "Unit pemimpin yang dipilih tidak ada di master",
+      }
+    );
+  });
+
+  test("members gone from master name the members", async () => {
+    await refused(
+      { leaderUnitId: free.id, unitIds: [crypto.randomUUID()] },
+      422,
+      {
+        code: "members_not_found",
+        field: "unitIds",
+        message: "1 unit anggota tidak ada di master",
+      }
+    );
+  });
+
+  test("a ride gone from master names that unit's ride", async () => {
+    await refused(
+      {
+        leaderUnitId: free.id,
+        unitIds: [freeHauler.id],
+        transports: { [free.id]: crypto.randomUUID() },
+      },
+      422,
+      {
+        code: "ride_not_found",
+        field: "transports",
+        unitId: free.id,
+        message: "Unit transport yang dipilih tidak ada di master",
+      }
+    );
+  });
+
+  /* The bounds are the body schema's, whose issues the whole API flattens, so
+     these go through it. */
+  test("too few or too many members: the units", async () => {
+    for (const unitIds of [
+      [],
+      Array.from({ length: 21 }, () => crypto.randomUUID()),
+    ])
+      for (const [method, path] of [
+        ["POST", "/v1/fleets"],
+        ["PATCH", `/v1/fleets/${edited}`],
+      ] as const) {
+        const response = await wholeApi.handle(
+          new Request(`http://localhost${path}`, {
+            method,
+            headers: {
+              cookie: admin.cookie,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              leaderUnitId: free.id,
+              workArea: pit,
+              unitIds,
+            }),
+          })
+        );
+        expect(response.status).toBe(422);
+        expect(await response.json()).toMatchObject({
+          code: "validation_failed",
+          issues: [{ field: "unitIds" }],
+        });
+      }
+  });
+
+  test("a refusal writes nothing", async () => {
+    const response = await send("GET", `/fleets/${edited}`, admin.cookie);
+    const fleet = (await response.json()) as FleetBody;
+    expect(fleet.leaderCode).toBe(editedLeader.code);
+    expect(fleet.units.map((u) => u.code)).toEqual([editedHauler.code]);
   });
 });

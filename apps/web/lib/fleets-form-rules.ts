@@ -167,9 +167,10 @@ export function rideGroups<U extends { code: string; typeName: string }>(
 }
 
 /**
- * What the fleet form declares for the shared form rules. The composition
- * refusals name no field yet, so they are said as a whole (#200 gives them
- * codes that name one).
+ * What the fleet form declares for the shared form rules. The codes for a unit
+ * gone from master (`leader_not_found`, `members_not_found`, `ride_not_found`)
+ * are left out: no picker offers such a unit any more, so they are said as a
+ * whole.
  */
 const FLEET_FORM: Pick<
   FormDeclaration<FleetFieldKey>,
@@ -182,13 +183,45 @@ const FLEET_FORM: Pick<
     active: "active",
   },
   conflicts: { fleet_exists: "leader", unit_in_fleet: "units" },
+  refusals: {
+    leader_is_member: "leader",
+    leader_in_fleet: "leader",
+    members_in_fleet: "units",
+    members_lead_fleet: "units",
+    members_out_of_bounds: "units",
+  },
 };
+
+/**
+ * The unit whose ride a refusal is about, when that is what it refuses. Its
+ * field is one per unit, which a code-to-field table cannot name.
+ */
+function refusedRide(
+  error: unknown
+): { unitId: string; message: string } | null {
+  const { status, value } = (error ?? {}) as {
+    status?: unknown;
+    value?: { code?: unknown; unitId?: unknown; message?: unknown };
+  };
+  return status === 422 &&
+    value?.code === "ride_not_vehicle" &&
+    typeof value.unitId === "string" &&
+    typeof value.message === "string"
+    ? { unitId: value.unitId, message: value.message }
+    : null;
+}
 
 /** Sorts an API refusal into the fleet form's field errors (see the core). */
 export function apiFieldErrors(error: unknown): {
   fieldErrors: FleetFieldErrors;
   formError: FormError | null;
 } {
+  const ride = refusedRide(error);
+  if (ride)
+    return {
+      fieldErrors: { [`ride:${ride.unitId}`]: { message: ride.message } },
+      formError: null,
+    };
   return apiFieldErrorsFor(FLEET_FORM, error);
 }
 
