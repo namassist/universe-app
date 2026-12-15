@@ -45,7 +45,7 @@ export type FleetRow = Awaited<
  */
 export const fleetOptionsQueryOptions = (client: ApiClient = api) =>
   queryOptions({
-    queryKey: ["fleets", "options"] as const,
+    queryKey: [...fleetsKey, "options"] as const,
     queryFn: () => unwrap(client.v1.fleets.options.get()),
   });
 
@@ -55,11 +55,11 @@ export const fleetOptionsQueryOptions = (client: ApiClient = api) =>
  */
 export const fleetQueryOptions = (id: string, client: ApiClient = api) =>
   queryOptions({
-    queryKey: ["fleets", "detail", id] as const,
+    queryKey: [...fleetsKey, "detail", id] as const,
     queryFn: () => unwrap(client.v1.fleets({ id }).get()),
   });
 
-export const noFleetKey = ["fleets", "no-fleet"] as const;
+export const noFleetKey = [...fleetsKey, "no-fleet"] as const;
 
 /**
  * The no-fleet entry — every active unit that belongs to no formation.
@@ -82,6 +82,6 @@ export const noFleetQueryOptions = (client: ApiClient = api) =>
  */
 export const spareRideQueryOptions = (client: ApiClient = api) =>
   queryOptions({
-    queryKey: ["fleets", "spare-ride"] as const,
+    queryKey: [...fleetsKey, "spare-ride"] as const,
     queryFn: () => unwrap(client.v1.fleets["spare-ride"].get()),
   });
