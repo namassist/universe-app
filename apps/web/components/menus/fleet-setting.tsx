@@ -1540,13 +1540,14 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
         <DialogTitle id="flb-t">{t.flBulkDelT}</DialogTitle>
         <DialogBody>
           <b>{selected.length}</b> {t.flSumB} — {t.flBulkDelB}
-          {/* Every selected formation, including those on other pages. */}
-          <ul className="mt-3 max-h-48 list-disc overflow-y-auto pl-5 text-left">
-            {selected.map((f) => (
-              <li key={f.id}>{f.leaderCode}</li>
-            ))}
-          </ul>
         </DialogBody>
+        {/* Every selected formation, including those on other pages. A sibling
+            of the body, which is a paragraph and cannot hold a list. */}
+        <ul className="mt-3 max-h-48 list-disc overflow-y-auto pl-5 text-left font-mono text-sm text-(--text-secondary)">
+          {selected.map((f) => (
+            <li key={f.id}>{f.leaderCode}</li>
+          ))}
+        </ul>
         <DialogActions>
           <Button variant="ghost" onClick={() => setBulkOpen(false)}>
             {t.btnCancel}
