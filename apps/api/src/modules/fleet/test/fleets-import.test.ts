@@ -21,9 +21,12 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { fleetsRoutes } from "../index";
+import { unitStatusRoutes } from "../unit-status";
 import { XLSX_TYPE } from "../../../libs/mime";
 
-const app = new Elysia().use(fleetsRoutes);
+/* Status Unit is mounted beside it for one route: a unit's history, read the
+   way the drawer reads it. */
+const app = new Elysia().use(fleetsRoutes).use(unitStatusRoutes);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji FleetImp ${uid()}`;
@@ -68,9 +71,10 @@ async function makeUser(mode: "view" | "manage") {
     .values({ slug: `zz-fimp-${uid()}`, name: tag, scope: "all" })
     .returning({ id: schema.roles.id });
   made.roles.push(role!.id);
-  await db
-    .insert(schema.rolePermissions)
-    .values([{ roleId: role!.id, menuSlug: "fleet-setting", mode }]);
+  await db.insert(schema.rolePermissions).values([
+    { roleId: role!.id, menuSlug: "fleet-setting", mode },
+    { roleId: role!.id, menuSlug: "unit-status", mode: "view" },
+  ]);
   const [user] = await db
     .insert(schema.users)
     .values({
@@ -239,8 +243,14 @@ afterAll(async () => {
   const ids = [...new Set([...made.fleets, ...fleets.map((f) => f.id)])];
   if (ids.length)
     await db.delete(schema.fleets).where(inArray(schema.fleets.id, ids));
-  if (made.units.length)
+  /* A commit that changes a unit's status leaves it a past, and the key is
+     restrict: a unit with history is deactivated, never deleted. */
+  if (made.units.length) {
+    await db
+      .delete(schema.unitStatusHistory)
+      .where(inArray(schema.unitStatusHistory.unitId, made.units));
     await db.delete(schema.units).where(inArray(schema.units.id, made.units));
+  }
   for (const { table, id } of made.catalogues) {
     const target = {
       classes: schema.unitClasses,
@@ -1359,5 +1369,109 @@ describe("the spare ride endpoint", () => {
       ride: { buses: [busUnit.code], area: `${tag} PONDOK` },
     });
     await db.delete(schema.fleetSpareTransports);
+  });
+});
+
+/* ------------------------------------------------- the status it leaves */
+
+/*
+ * A commit can change a unit's status, and every change is kept as the unit's
+ * history, whichever screen made it (#203). Read through Status Unit's own
+ * history route, the one its drawer reads.
+ */
+describe("a status the commit changes is kept in the unit's history", () => {
+  async function history(code: string) {
+    const response = await get(`/unit-status/${code}/history`, admin.cookie);
+    expect(response.status).toBe(200);
+    return (await response.json()) as { status: string; reason: string }[];
+  }
+
+  const commit = async (rows: (string | null)[][]) => {
+    const response = await postForm(
+      "/fleets/import/commit",
+      admin.cookie,
+      form(await file(rows))
+    );
+    expect(response.status).toBe(200);
+  };
+
+  test("a support row reading BREAKDOWN records the breakdown", async () => {
+    const unit = await makeUnit(`ZZFH1${uid()}`, unitTypeId, unitRefs);
+
+    await commit([
+      ...fleetRows(digger1.code, [hauler1.code]),
+      [unit.code, "BREAKDOWN", null, null],
+    ]);
+
+    expect(await history(unit.code)).toEqual([
+      expect.objectContaining({ status: "breakdown", reason: "Import fleet" }),
+    ]);
+  });
+
+  test("seating a broken unit in a formation records it ready again", async () => {
+    const unit = await makeUnit(`ZZFH2${uid()}`, unitTypeId, unitRefs);
+    await commit([
+      ...fleetRows(digger1.code, [hauler1.code]),
+      [unit.code, "BREAKDOWN", null, null],
+    ]);
+
+    await commit(fleetRows(digger1.code, [hauler1.code, unit.code]));
+
+    expect(await history(unit.code)).toEqual([
+      expect.objectContaining({ status: "ready", reason: "Import fleet" }),
+      expect.objectContaining({ status: "breakdown", reason: "Import fleet" }),
+    ]);
+  });
+
+  test("an area reading STANDBY records the standby, and a place ends it", async () => {
+    const unit = await makeUnit(`ZZFH3${uid()}`, unitTypeId, unitRefs);
+
+    await commit([
+      ...fleetRows(digger1.code, [hauler1.code]),
+      [unit.code, "STANDBY", null, null],
+    ]);
+    await commit([
+      ...fleetRows(digger1.code, [hauler1.code]),
+      [unit.code, `${tag} DISPOSAL`, null, null],
+    ]);
+
+    expect(await history(unit.code)).toEqual([
+      expect.objectContaining({ status: "ready", reason: "Import fleet" }),
+      expect.objectContaining({ status: "standby", reason: "Import fleet" }),
+    ]);
+  });
+
+  test("a formation written STANDBY records the standby on every member", async () => {
+    const leader = await makeUnit(`ZZFH6${uid()}`, unitTypeId, unitRefs);
+    const member = await makeUnit(`ZZFH7${uid()}`, unitTypeId, unitRefs);
+
+    await commit([
+      ...fleetRows(digger1.code, [hauler1.code]),
+      ...fleetRows(leader.code, [member.code], "STANDBY"),
+    ]);
+
+    for (const unit of [leader, member])
+      expect(await history(unit.code)).toEqual([
+        expect.objectContaining({ status: "standby", reason: "Import fleet" }),
+      ]);
+  });
+
+  /* The file rewrites the flags of every unit it names; only a change is
+     history. */
+  test("committing the same file twice records nothing the second time", async () => {
+    const unit = await makeUnit(`ZZFH4${uid()}`, unitTypeId, unitRefs);
+    const working = await makeUnit(`ZZFH5${uid()}`, unitTypeId, unitRefs);
+    const rows = [
+      ...fleetRows(digger1.code, [hauler1.code]),
+      [unit.code, "BREAKDOWN", null, null],
+      [working.code, `${tag} DISPOSAL`, null, null],
+    ];
+
+    await commit(rows);
+    await commit(rows);
+
+    expect(await history(unit.code)).toHaveLength(1);
+    // And a unit the file named but never moved has no history at all.
+    expect(await history(working.code)).toEqual([]);
   });
 });

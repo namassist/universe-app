@@ -497,6 +497,46 @@ describe("order and what counts as a change", () => {
   });
 });
 
+/*
+ * Status Unit is where a status changes, with a reason kept as history; the
+ * register only reports it (#203). A client still sending the old flags is
+ * not refused — they just do nothing.
+ */
+describe("the register does not set a unit's status", () => {
+  test("a unit created or edited with status flags stays ready", async () => {
+    const code = `${tag}STS`;
+    const created = await send("POST", "/units", manage, {
+      code,
+      classId: classA.id,
+      typeId: typ.id,
+      modelId: mdl.id,
+      brandId: brd.id,
+      breakdown: true,
+      standby: true,
+    });
+    expect(created.status).toBe(201);
+    const unit = (await created.json()) as {
+      id: string;
+      breakdown: boolean;
+      standby: boolean;
+    };
+    made.units.push(unit.id);
+    expect(unit).toMatchObject({ breakdown: false, standby: false });
+
+    const edited = await send("PATCH", `/units/${code}`, manage, {
+      serial: "baru",
+      breakdown: true,
+      standby: true,
+    });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({
+      serial: "baru",
+      breakdown: false,
+      standby: false,
+    });
+  });
+});
+
 describe("GET /units/export", () => {
   test("exports the set the search and filters match", async () => {
     const res = await send(

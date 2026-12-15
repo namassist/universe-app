@@ -48667,9 +48667,6 @@
                     "format": "uuid",
                     "type": "string"
                   },
-                  "breakdown": {
-                    "type": "boolean"
-                  },
                   "classId": {
                     "format": "uuid",
                     "type": "string"
@@ -48717,9 +48714,6 @@
                       }
                     ],
                     "nullable": true
-                  },
-                  "standby": {
-                    "type": "boolean"
                   },
                   "typeId": {
                     "format": "uuid",
@@ -48746,9 +48740,6 @@
                     "format": "uuid",
                     "type": "string"
                   },
-                  "breakdown": {
-                    "type": "boolean"
-                  },
                   "classId": {
                     "format": "uuid",
                     "type": "string"
@@ -48796,9 +48787,6 @@
                       }
                     ],
                     "nullable": true
-                  },
-                  "standby": {
-                    "type": "boolean"
                   },
                   "typeId": {
                     "format": "uuid",
@@ -48825,9 +48813,6 @@
                     "format": "uuid",
                     "type": "string"
                   },
-                  "breakdown": {
-                    "type": "boolean"
-                  },
                   "classId": {
                     "format": "uuid",
                     "type": "string"
@@ -48875,9 +48860,6 @@
                       }
                     ],
                     "nullable": true
-                  },
-                  "standby": {
-                    "type": "boolean"
                   },
                   "typeId": {
                     "format": "uuid",
@@ -50534,9 +50516,6 @@
                     "format": "uuid",
                     "type": "string"
                   },
-                  "breakdown": {
-                    "type": "boolean"
-                  },
                   "classId": {
                     "format": "uuid",
                     "type": "string"
@@ -50584,9 +50563,6 @@
                       }
                     ],
                     "nullable": true
-                  },
-                  "standby": {
-                    "type": "boolean"
                   },
                   "typeId": {
                     "format": "uuid",
@@ -50606,9 +50582,6 @@
                     "format": "uuid",
                     "type": "string"
                   },
-                  "breakdown": {
-                    "type": "boolean"
-                  },
                   "classId": {
                     "format": "uuid",
                     "type": "string"
@@ -50656,9 +50629,6 @@
                       }
                     ],
                     "nullable": true
-                  },
-                  "standby": {
-                    "type": "boolean"
                   },
                   "typeId": {
                     "format": "uuid",
@@ -50678,9 +50648,6 @@
                     "format": "uuid",
                     "type": "string"
                   },
-                  "breakdown": {
-                    "type": "boolean"
-                  },
                   "classId": {
                     "format": "uuid",
                     "type": "string"
@@ -50728,9 +50695,6 @@
                       }
                     ],
                     "nullable": true
-                  },
-                  "standby": {
-                    "type": "boolean"
                   },
                   "typeId": {
                     "format": "uuid",

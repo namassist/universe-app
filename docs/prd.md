@@ -200,6 +200,17 @@ fill the gap from the spare pool.
   history timeline (`unit_status_history`), written in the same transaction
   as the flags. The list reports only active units. The web's list is paged by
   the server (see _#192 Status Unit list_).
+- **Every screen that changes a status keeps it** (#203, 2026-12-15). Two other
+  screens move the flags: a fleet import reads BREAKDOWN and STANDBY from its
+  area cells, and seating a unit in a formation, by file or by the Fleet
+  Setting form, ends its breakdown and sets or clears its standby from the
+  formation's area. Each appends a history row in the same transaction as the
+  flags, with the screen as the reason, because nobody typed one: `Import fleet` or
+  `Fleet Setting`. Only a unit whose status actually changed gets a row: the
+  file rewrites every unit it names, and "ready, again" is not history. The
+  unit register no longer sets a status at all: a new unit is ready, and
+  `POST`/`PATCH /v1/units` ignore `standby` and `breakdown` (contract change).
+  Who made a change is not recorded yet, from any screen (#204).
 - A unit's displayed location is **its own** `work_area`. Members of a
   formation all carry their leader's, so the reading is unchanged for them —
   what changed is that a unit outside every formation now has one too.

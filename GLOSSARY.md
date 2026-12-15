@@ -25,7 +25,7 @@ A crewed unit that belongs to no formation, grouped together as Support.
 An active unit in no formation and not support. It is never allocated, only listed so it does not go unnoticed.
 
 **Unit status** (_Status unit_):
-`ready`, `breakdown` or `standby`, the worst one a unit carries. A broken-down unit is never allocated; a standby unit still is. Every change carries a reason and is kept as the unit's history.
+`ready`, `breakdown` or `standby`, the worst one a unit carries. A broken-down unit is never allocated; a standby unit still is. Seating a broken-down unit in a formation ends its breakdown. Every change carries a reason and is kept as the unit's history, whichever screen made it.
 _Avoid_: Employee status (a person's `standby` means planned, never seated)
 
 ### Operators
