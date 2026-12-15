@@ -160,22 +160,33 @@ export function Topbar() {
       >
         <Menu />
       </button>
+      {/* The breadcrumb gives way to the buttons (DESIGN.md, Navigation):
+          left out below `sm`, truncated above it. `shrink-[9999]` makes the
+          group name absorb nearly all of the shortfall before the page name
+          loses any width. */}
       <nav
         aria-label={t.shBreadcrumb}
-        className="flex min-w-0 items-center gap-2 text-sm"
+        className="flex min-w-0 items-center gap-2 text-sm max-sm:hidden"
       >
         {group ? (
           <>
-            <span className="whitespace-nowrap text-(--text-tertiary)">
+            <span
+              title={t[group]}
+              className="min-w-0 shrink-[9999] truncate text-(--text-tertiary)"
+            >
               {t[group]}
             </span>
             <ChevronRight className="size-3.5 flex-none text-(--text-disabled)" />
           </>
         ) : null}
-        <span className="font-semibold whitespace-nowrap">{cur}</span>
+        <span title={cur} className="min-w-0 truncate font-semibold">
+          {cur}
+        </span>
       </nav>
 
-      <div className="ml-auto flex items-center gap-2">
+      {/* Never shrinks: without this the row splits a shortfall between the
+          breadcrumb and these buttons, and the account name wraps. */}
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         {/* bahasa */}
         <DropMenuWrap open={openDrop === "lang"} onClose={close}>
           <button

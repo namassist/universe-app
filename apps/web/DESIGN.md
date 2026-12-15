@@ -478,6 +478,13 @@ the page. With reduced motion the bar stops and fills its track. It is the same
 on a top-level item, a child in a group, a collapsed icon and the off-canvas
 sidebar. The topbar's menu entries are links and close their menu on click.
 
+The topbar's breadcrumb gives way to its buttons, never the reverse. Below
+640px it is not shown, because the page title just under the topbar already
+names the page. From 640px up, a breadcrumb that does not fit ends in an
+ellipsis, the group name shortening first so the page name is the last thing
+cut, and hovering either part shows its full text. The chevron and the
+buttons keep their size at every width.
+
 ### Filters
 
 One pattern for every list screen (ADR-0013). It is `components/ui/filter-bar`,
