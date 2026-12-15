@@ -464,14 +464,11 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
         </PanelFoot>
       </Panel>
 
-      {/* Drawer riwayat status. Escape belongs to the dialog while one is open
-          over it. */}
+      {/* Drawer riwayat status */}
       <Drawer
         open={drawerOpen}
         modal={false}
-        onClose={() => {
-          if (!dlg) closeDrawer();
-        }}
+        onClose={closeDrawer}
         labelledBy="us-dw-t"
       >
         <div className="mb-5 flex items-start justify-between gap-3">

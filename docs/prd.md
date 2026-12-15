@@ -3179,7 +3179,8 @@ Part of spec #191. A unit's history drawer has an address that can be shared.
   entry. The drawer opens for that unit whether or not it is on the page or
   matches the filters, and arrives with the HTML when the link names it.
 - **Closing.** Only its close button and Escape close it, and remove `unit`.
-  Back leaves the screen.
+  Back leaves the screen. With a filter or menu popover, or the status dialog,
+  open over the drawer, Escape closes that first and the drawer the next time.
 - **The list stays usable.** The drawer no longer lays a scrim over the screen:
   search, filters, paging, another row's Riwayat and Ubah Status work while it
   is open, and none of them closes it. It used to close on a click outside. On

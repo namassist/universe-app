@@ -622,5 +622,8 @@ unit, with `retry: false`, and a 404 in the browser removes `unit` from the
 URL.
 
 `Drawer` takes `modal={false}` here: no scrim, so the page beside it stays
-usable and only the close button and Escape close it. The screen ignores that
-Escape while the status dialog is open over the drawer.
+usable and only the close button and Escape close it. A popover or dialog open
+over it gets Escape first. Next hydrates on `document`, where React's own
+handlers, `Dialog` and `DropMenuWrap` all listen, so `stopPropagation` cannot
+order them: they claim the key with `preventDefault`, and `Drawer` listens on
+`window`, which hears it after all of them.
