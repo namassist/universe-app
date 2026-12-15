@@ -62,6 +62,13 @@ export const UNIT_STATUS_RANK = Object.fromEntries(
   UNIT_STATUSES.map((status, rank) => [status, rank])
 ) as Record<UnitStatus, number>;
 
+/**
+ * A unit's part in the formations (Peran), every unit exactly one: it leads or
+ * hauls for a formation, or it is a support unit, or it is in no fleet.
+ */
+export const UNIT_ROLES = ["formation", "support", "none"] as const;
+export type UnitRole = (typeof UNIT_ROLES)[number];
+
 /** What happened to a standing PLAN pairing — an operator put on or taken off. */
 export const PLAN_HISTORY_ACTIONS = ["assigned", "released"] as const;
 export type PlanHistoryAction = (typeof PLAN_HISTORY_ACTIONS)[number];

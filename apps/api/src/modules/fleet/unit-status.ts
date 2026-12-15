@@ -30,18 +30,24 @@ import {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE,
   parseFilters,
+  parseSort,
+  UNIT_ROLES,
   UNIT_STATUS_FILTER_SPEC,
   UNIT_STATUS_RANK,
+  UNIT_STATUS_SORT_SPEC,
   UNIT_STATUSES,
+  type UnitRole,
   type UnitStatus,
   type UnitStatusFilterField,
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
+import { isFleetConfigured } from "../allocation/service";
 import { statusOf } from "./service";
 import { db, schema } from "../../db/index";
-import { choiceClause, oneOf } from "../../libs/filter-where";
+import { choiceClause, choiceWhere, oneOf } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
+import { isUuid } from "../../libs/uuid";
 import {
   ErrorSchema,
   UnitStatusHistorySchema,
@@ -133,6 +139,14 @@ const READS_AS: Record<UnitStatus, SQL> = {
   ready: sql`(not ${standby} and not ${breakdown})`,
 };
 
+/** Each Peran's condition; a formation outranks the support flag. */
+const inFormation = isFleetConfigured(schema.units.id);
+const PLAYS: Record<UnitRole, SQL> = {
+  formation: inFormation,
+  support: sql`(${schema.units.fleetSupport} and not ${inFormation})`,
+  none: sql`(not ${schema.units.fleetSupport} and not ${inFormation})`,
+};
+
 /** The web list's default order: `UNIT_STATUS_RANK` over the same reading. */
 const statusRank = sql`case ${sql.join(
   UNIT_STATUSES.map(
@@ -140,6 +154,24 @@ const statusRank = sql`case ${sql.join(
   ),
   sql` `
 )} end`;
+
+/** When a unit's status last changed; null for one that never did. */
+const lastChange = sql`(select max(${schema.unitStatusHistory.createdAt}) from ${schema.unitStatusHistory} where ${schema.unitStatusHistory.unitId} = ${schema.units.id})`;
+
+/**
+ * The list's order. A sort replaces the worst-first default, and keeps the
+ * units with nothing to compare at the end whichever way it points. The code,
+ * then `id`, keeps equal rows in one order.
+ */
+function listOrder(raw: string | undefined): SQL[] {
+  const sort = parseSort(UNIT_STATUS_SORT_SPEC, raw);
+  const first = !sort
+    ? statusRank
+    : sort.direction === "asc"
+      ? sql`${lastChange} asc nulls last`
+      : sql`${lastChange} desc nulls last`;
+  return [first, asc(schema.units.code), asc(schema.units.id)];
+}
 
 /** How many of the matched units read as `status`. */
 const countOf = (status: UnitStatus) =>
@@ -149,7 +181,9 @@ const countOf = (status: UnitStatus) =>
  * What the web's list shows: the active units the search and the filters
  * match. The page, its total and its counts read this one clause.
  */
-function listWhere(query: { q?: string; status?: string }) {
+function listWhere(
+  query: { q?: string } & Partial<Record<UnitStatusFilterField, string>>
+) {
   const filters = parseFilters(
     UNIT_STATUS_FILTER_SPEC,
     (name) => query[name as UnitStatusFilterField]
@@ -163,6 +197,9 @@ function listWhere(query: { q?: string; status?: string }) {
       oneOf(UNIT_STATUSES),
       (v) => READS_AS[v as UnitStatus]
     ),
+    choiceWhere(schema.units.typeId, filters.type, isUuid),
+    choiceWhere(schema.units.classId, filters.class, isUuid),
+    choiceClause(filters.role, oneOf(UNIT_ROLES), (v) => PLAYS[v as UnitRole]),
     needle
       ? or(
           ilike(schema.units.code, pattern),
@@ -215,8 +252,7 @@ export const unitStatusRoutes = new Elysia({
       const [rows, [totals]] = await Promise.all([
         unitRowsQuery()
           .where(where)
-          // Worst first, then the code; `id` keeps equal rows in one order.
-          .orderBy(statusRank, asc(schema.units.code), asc(schema.units.id))
+          .orderBy(...listOrder(query.sort))
           .limit(pageSize)
           .offset((page - 1) * pageSize),
         /* The same joins as the page: the search reads model and brand. */
@@ -255,6 +291,11 @@ export const unitStatusRoutes = new Elysia({
         q: t.Optional(t.String()),
         // `operator.value` filters (ADR-0013): see `UNIT_STATUS_FILTER_SPEC`.
         status: t.Optional(t.String()),
+        type: t.Optional(t.String()),
+        class: t.Optional(t.String()),
+        role: t.Optional(t.String()),
+        // `updated.asc|desc`; anything else is the default order.
+        sort: t.Optional(t.String()),
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),

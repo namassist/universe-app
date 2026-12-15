@@ -173,6 +173,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await listFixtures.remove();
+  await filterFixtures.remove();
+  await sortFixtures.remove();
   if (made.units.length)
     await db
       .delete(schema.unitStatusHistory)
@@ -655,5 +657,331 @@ describe("the phone's list is not the web's", () => {
     for (const suffix of ["A", "B", "C", "D", "M"])
       expect(rowOf(rows, { code: listFixtures.code(suffix) })).toBeDefined();
     expect(rowOf(rows, { code: listFixtures.code("F") })).toBeUndefined();
+  });
+});
+
+/* ----------------------------------------------- the web's list: the pills */
+
+/**
+ * Four units under a tag of their own, one of each Peran and two of each type
+ * and class: L leads a formation H hauls for, S is a support unit, N is in no
+ * fleet.
+ */
+const filterFixtures = (() => {
+  const P = `ZZSPILL${uid().toUpperCase()}`;
+  const ids = {
+    units: [] as string[],
+    fleets: [] as string[],
+    cls: [] as string[],
+    typ: [] as string[],
+    mdl: "",
+    brd: "",
+  };
+
+  return {
+    tag: P,
+    ids,
+    async create() {
+      for (const n of [1, 2]) {
+        const [cls] = await db
+          .insert(schema.unitClasses)
+          .values({ name: `${P} CLASS ${n}` })
+          .returning({ id: schema.unitClasses.id });
+        const [typ] = await db
+          .insert(schema.unitTypes)
+          .values({ name: `${P} TYPE ${n}` })
+          .returning({ id: schema.unitTypes.id });
+        ids.cls.push(cls!.id);
+        ids.typ.push(typ!.id);
+      }
+      const [mdl] = await db
+        .insert(schema.unitModels)
+        .values({ name: `${P} MODEL` })
+        .returning({ id: schema.unitModels.id });
+      const [brd] = await db
+        .insert(schema.unitBrands)
+        .values({ name: `${P} BRAND` })
+        .returning({ id: schema.unitBrands.id });
+      ids.mdl = mdl!.id;
+      ids.brd = brd!.id;
+
+      const [c1, c2] = ids.cls;
+      const [t1, t2] = ids.typ;
+      const units = [
+        { suffix: "L", classId: c1!, typeId: t1! },
+        { suffix: "H", classId: c1!, typeId: t2! },
+        { suffix: "S", classId: c2!, typeId: t2!, fleetSupport: true },
+        { suffix: "N", classId: c2!, typeId: t1!, breakdown: true },
+      ];
+      for (const { suffix, ...extra } of units) {
+        const [row] = await db
+          .insert(schema.units)
+          .values({
+            code: `${P}-${suffix}`,
+            modelId: ids.mdl,
+            brandId: ids.brd,
+            ...extra,
+          })
+          .returning({ id: schema.units.id });
+        ids.units.push(row!.id);
+      }
+      const [leader, hauler] = ids.units;
+      const [fleet] = await db
+        .insert(schema.fleets)
+        .values({ leaderUnitId: leader! })
+        .returning({ id: schema.fleets.id });
+      ids.fleets.push(fleet!.id);
+      await db
+        .insert(schema.fleetUnits)
+        .values({ fleetId: fleet!.id, unitId: hauler! });
+    },
+    async remove() {
+      if (ids.fleets.length)
+        await db
+          .delete(schema.fleets)
+          .where(inArray(schema.fleets.id, ids.fleets));
+      if (ids.units.length)
+        await db
+          .delete(schema.units)
+          .where(inArray(schema.units.id, ids.units));
+      if (!ids.cls.length) return;
+      await db
+        .delete(schema.unitClasses)
+        .where(inArray(schema.unitClasses.id, ids.cls));
+      await db
+        .delete(schema.unitTypes)
+        .where(inArray(schema.unitTypes.id, ids.typ));
+      await db
+        .delete(schema.unitModels)
+        .where(eq(schema.unitModels.id, ids.mdl));
+      await db
+        .delete(schema.unitBrands)
+        .where(eq(schema.unitBrands.id, ids.brd));
+    },
+  };
+})();
+
+/** Which of the pill fixtures a filter leaves, by suffix, in code order. */
+const narrowedTo = async (filters: string) => {
+  const result = await page(`q=${filterFixtures.tag}&pageSize=25&${filters}`);
+  return result.rows
+    .map((r) => r.code.slice(filterFixtures.tag.length + 1))
+    .sort();
+};
+
+describe("the web's list is narrowed by the Jenis, Kelas and Peran pills", () => {
+  beforeAll(() => filterFixtures.create());
+
+  test("Jenis: any of and none of the unit types", async () => {
+    const [t1, t2] = filterFixtures.ids.typ;
+    expect(await narrowedTo(`type=in.${t1}`)).toEqual(["L", "N"]);
+    expect(await narrowedTo(`type=in.${t1},${t2}`)).toEqual([
+      "H",
+      "L",
+      "N",
+      "S",
+    ]);
+    expect(await narrowedTo(`type=notin.${t1}`)).toEqual(["H", "S"]);
+  });
+
+  test("Kelas: any of and none of the unit classes", async () => {
+    const [c1, c2] = filterFixtures.ids.cls;
+    expect(await narrowedTo(`class=in.${c2}`)).toEqual(["N", "S"]);
+    expect(await narrowedTo(`class=notin.${c2}`)).toEqual(["H", "L"]);
+    expect(await narrowedTo(`class=notin.${c1},${c2}`)).toEqual([]);
+  });
+
+  test("a value that is no catalogue id narrows nothing", async () => {
+    const all = ["H", "L", "N", "S"];
+    for (const bad of ["type=in.truck", "class=notin.x", "type=empty"])
+      expect(await narrowedTo(bad)).toEqual(all);
+  });
+
+  test("the pills combine with AND, and the total and counts follow", async () => {
+    const [t1] = filterFixtures.ids.typ;
+    const [, c2] = filterFixtures.ids.cls;
+    expect(await narrowedTo(`type=in.${t1}&class=in.${c2}`)).toEqual(["N"]);
+    expect(
+      await page(`q=${filterFixtures.tag}&type=in.${t1}&status=in.breakdown`)
+    ).toMatchObject({ total: 1, breakdown: 1, ready: 0, standby: 0 });
+    expect(await page(`q=${filterFixtures.tag}&class=in.${c2}`)).toMatchObject({
+      total: 2,
+      breakdown: 1,
+      ready: 1,
+      standby: 0,
+    });
+  });
+});
+
+describe("the web's list is narrowed by Peran", () => {
+  test("Formasi holds a formation's leader and its hauler", async () => {
+    expect(await narrowedTo("role=in.formation")).toEqual(["H", "L"]);
+  });
+
+  test("Support holds the support unit, Tanpa fleet the unit in neither", async () => {
+    expect(await narrowedTo("role=in.support")).toEqual(["S"]);
+    expect(await narrowedTo("role=in.none")).toEqual(["N"]);
+  });
+
+  test("a unit in a formation is never support, whatever its flag says", async () => {
+    const [, hauler] = filterFixtures.ids.units;
+    const flag = (fleetSupport: boolean) =>
+      db
+        .update(schema.units)
+        .set({ fleetSupport })
+        .where(eq(schema.units.id, hauler!));
+    await flag(true);
+    expect(await narrowedTo("role=in.support")).toEqual(["S"]);
+    expect(await narrowedTo("role=in.formation")).toEqual(["H", "L"]);
+    await flag(false);
+  });
+
+  test("any of several, and none of", async () => {
+    expect(await narrowedTo("role=in.support,none")).toEqual(["N", "S"]);
+    expect(await narrowedTo("role=notin.formation")).toEqual(["N", "S"]);
+    expect(await narrowedTo("role=notin.support")).toEqual(["H", "L", "N"]);
+    expect(await narrowedTo("role=notin.formation,support,none")).toEqual([]);
+  });
+
+  test("a value that is no role narrows nothing", async () => {
+    for (const bad of ["role=formation", "role=in.spare", "role=empty"])
+      expect(await narrowedTo(bad)).toEqual(["H", "L", "N", "S"]);
+  });
+});
+
+/* ----------------------------------------- the web's list: Update terakhir */
+
+/**
+ * Seven units under a tag of their own. A changed twice (the 5th is its
+ * latest), C and D changed at the same moment, E and F never did. F is broken
+ * down, so the default order would read it first.
+ */
+const sortFixtures = (() => {
+  const U = `ZZSSORT${uid().toUpperCase()}`;
+  const ids = { units: [] as string[], cls: "", typ: "", mdl: "", brd: "" };
+  const changes: Record<string, number[]> = {
+    A: [1, 5],
+    B: [4],
+    C: [2],
+    D: [2],
+    E: [],
+    F: [],
+    G: [3],
+  };
+
+  return {
+    tag: U,
+    async create() {
+      const [cls] = await db
+        .insert(schema.unitClasses)
+        .values({ name: `${U} CLASS` })
+        .returning({ id: schema.unitClasses.id });
+      const [typ] = await db
+        .insert(schema.unitTypes)
+        .values({ name: `${U} TYPE` })
+        .returning({ id: schema.unitTypes.id });
+      const [mdl] = await db
+        .insert(schema.unitModels)
+        .values({ name: `${U} MODEL` })
+        .returning({ id: schema.unitModels.id });
+      const [brd] = await db
+        .insert(schema.unitBrands)
+        .values({ name: `${U} BRAND` })
+        .returning({ id: schema.unitBrands.id });
+      ids.cls = cls!.id;
+      ids.typ = typ!.id;
+      ids.mdl = mdl!.id;
+      ids.brd = brd!.id;
+
+      // Inserted out of order, so a tie is broken by the query's own key.
+      for (const suffix of Object.keys(changes).reverse()) {
+        const [row] = await db
+          .insert(schema.units)
+          .values({
+            code: `${U}-${suffix}`,
+            classId: ids.cls,
+            typeId: ids.typ,
+            modelId: ids.mdl,
+            brandId: ids.brd,
+            breakdown: suffix === "F",
+          })
+          .returning({ id: schema.units.id });
+        ids.units.push(row!.id);
+        for (const day of changes[suffix]!)
+          await db.insert(schema.unitStatusHistory).values({
+            unitId: row!.id,
+            status: "ready",
+            reason: "uji urutan",
+            createdAt: new Date(`2026-09-0${day}T08:00:00.000Z`),
+          });
+      }
+    },
+    async remove() {
+      if (ids.units.length) {
+        await db
+          .delete(schema.unitStatusHistory)
+          .where(inArray(schema.unitStatusHistory.unitId, ids.units));
+        await db
+          .delete(schema.units)
+          .where(inArray(schema.units.id, ids.units));
+      }
+      if (!ids.cls) return;
+      await db
+        .delete(schema.unitClasses)
+        .where(eq(schema.unitClasses.id, ids.cls));
+      await db.delete(schema.unitTypes).where(eq(schema.unitTypes.id, ids.typ));
+      await db
+        .delete(schema.unitModels)
+        .where(eq(schema.unitModels.id, ids.mdl));
+      await db
+        .delete(schema.unitBrands)
+        .where(eq(schema.unitBrands.id, ids.brd));
+    },
+  };
+})();
+
+describe("the web's list sorts by Update terakhir", () => {
+  const sorted = async (query = "") => {
+    const result = await page(`q=${sortFixtures.tag}&pageSize=25&${query}`);
+    return result.rows.map((r) => r.code.slice(sortFixtures.tag.length + 1));
+  };
+  const newest = ["A", "B", "G", "C", "D", "E", "F"];
+
+  beforeAll(() => sortFixtures.create());
+
+  test("by the latest change, newest first, unchanged units last", async () => {
+    expect(await sorted("sort=updated.desc")).toEqual(newest);
+  });
+
+  test("reversed, the unchanged units stay last and ties keep their order", async () => {
+    expect(await sorted("sort=updated.asc")).toEqual([
+      "C",
+      "D",
+      "G",
+      "B",
+      "A",
+      "E",
+      "F",
+    ]);
+  });
+
+  test("the pages cut that order without overlap or gap", async () => {
+    const pages = [];
+    for (const n of [1, 2])
+      pages.push(
+        ...(
+          await page(
+            `q=${sortFixtures.tag}&sort=updated.desc&page=${n}&pageSize=5`
+          )
+        ).rows.map((r) => r.code.slice(sortFixtures.tag.length + 1))
+      );
+    expect(pages).toEqual(newest);
+  });
+
+  test("no sort, or a malformed one, is the default order", async () => {
+    const worstFirst = ["F", "A", "B", "C", "D", "E", "G"];
+    expect(await sorted()).toEqual(worstFirst);
+    for (const bad of ["updated", "updated.up", "code.asc"])
+      expect(await sorted(`sort=${bad}`)).toEqual(worstFirst);
   });
 });
