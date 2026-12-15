@@ -618,3 +618,12 @@ through `lib/fleets-prefetch.ts` the page and what its first paint reads beside
 it (no-fleet, spare ride, unit options, the selection list). The bulk selection
 is a set of ids, named for the confirmation from the selection list, since a
 ticked formation need not be on the page shown.
+
+## #201 Tambah ke Support dialog
+
+`lib/support-form-rules.ts` (pure, on the shared form rules) is the dialog's
+rules: what is missing, the rows sent, where an API refusal lands and the first
+wrong field. Its fields are per row (`area:<unit id>`, `ride:<unit id>`, plus
+`units` for the picker), and the API names a row by index
+(`units/1/workArea`), so the declaration is built from the rows that were sent,
+in on-screen order.

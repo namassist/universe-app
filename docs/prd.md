@@ -5366,3 +5366,21 @@ add/edit dialog, the viewers and the support dialog are unchanged.
   `{ rows, total, page, pageSize }`, each row a formation as before. There is no
   unbounded mode: a picker reads `GET /v1/fleets/options` (#196). Grants are
   unchanged (view on `fleet-setting` or `display-fleet`).
+
+## #201 Tambah ke Support on the form standard
+
+Part of spec #191. The dialog behind the Support entry's add button follows the
+create/edit form standard (ADR-0015). What it writes, the route and the Support
+and Tanpa fleet viewers are unchanged.
+
+- **Refused on the field.** Pressing the save button with no unit chosen marks
+  the unit picker; a blank work location is marked on that unit's own row. The
+  first wrong field in on-screen order is focused and scrolled into view, and a
+  field's error clears when that field changes.
+- **The API's refusals** that name a row's location or ride land on that row.
+  The route's own refusals (a unit already in a formation, a ride that is not a
+  BUS or MANHAUL TRUCK, a unit no longer in master) name no field, so they are a
+  toast with the API's message.
+- **The save never gets stuck.** The button is disabled and reads "Menyimpan…"
+  only while the request runs. After a refusal or a network failure the dialog
+  stays open with every chosen unit, location and ride kept.
