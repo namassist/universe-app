@@ -609,6 +609,95 @@ describe("the list of formations", () => {
   });
 });
 
+/**
+ * The Angkutan filter (#198): a formation is judged by every ride in it, the
+ * leader's and each member's.
+ */
+describe("the list of formations by Angkutan", () => {
+  const prefix = `ZZTR${uid()}`;
+  const unit = (suffix: string, typeId = unitTypeId) =>
+    makeUnit(`${prefix}-${suffix}`, typeId, unitRefs);
+
+  /** Vehicle ids: RIDE1 carries A's leader, RIDE2 and RIDE3 carry B. */
+  let ride1 = "";
+  let ride2 = "";
+  let ride3 = "";
+
+  beforeAll(async () => {
+    // A: only the leader has a ride. B: the leader has none and the members
+    // ride different vehicles. C: nobody has a ride.
+    const [leaderA, leaderB, leaderC] = [
+      await unit("A"),
+      await unit("B"),
+      await unit("C"),
+    ];
+    const haulerA = await unit("HA");
+    const haulerB1 = await unit("HB1");
+    const haulerB2 = await unit("HB2");
+    const haulerC = await unit("HC");
+    ride1 = (await unit("RIDE1", busTypeId)).id;
+    ride2 = (await unit("RIDE2", busTypeId)).id;
+    ride3 = (await unit("RIDE3", busTypeId)).id;
+    await createFleet({
+      leaderUnitId: leaderA.id,
+      workArea: `${prefix} AREA`,
+      unitIds: [haulerA.id],
+      transports: { [leaderA.id]: ride1 },
+    });
+    await createFleet({
+      leaderUnitId: leaderB.id,
+      workArea: `${prefix} AREA`,
+      unitIds: [haulerB1.id, haulerB2.id],
+      transports: { [haulerB1.id]: ride2, [haulerB2.id]: ride3 },
+    });
+    await createFleet({
+      leaderUnitId: leaderC.id,
+      workArea: `${prefix} AREA`,
+      unitIds: [haulerC.id],
+    });
+  });
+
+  /** The fixtures `transport` leaves, by their leader's suffix. */
+  const carried = async (transport: string) => {
+    const response = await send(
+      "GET",
+      `/fleets?${new URLSearchParams({ q: prefix, transport })}`,
+      viewer.cookie
+    );
+    expect(response.status).toBe(200);
+    const page = (await response.json()) as {
+      rows: FleetBody[];
+      total: number;
+    };
+    expect(page.total).toBe(page.rows.length);
+    return page.rows.map((f) => f.leaderCode.slice(prefix.length + 1));
+  };
+
+  test("any of: at least one unit rides one of them, the leader included", async () => {
+    expect(await carried(`in.${ride1}`)).toEqual(["A"]);
+    expect(await carried(`in.${ride2}`)).toEqual(["B"]);
+    expect(await carried(`in.${ride3}`)).toEqual(["B"]);
+    expect(await carried(`in.${ride1},${ride3}`)).toEqual(["A", "B"]);
+  });
+
+  test("none of: no unit rides any of them", async () => {
+    expect(await carried(`notin.${ride1}`)).toEqual(["B", "C"]);
+    // One of B's members riding it is enough, whatever the others ride.
+    expect(await carried(`notin.${ride2}`)).toEqual(["A", "C"]);
+    expect(await carried(`notin.${ride1},${ride3}`)).toEqual(["C"]);
+  });
+
+  test("empty and not empty: whether any unit has a ride at all", async () => {
+    expect(await carried("empty")).toEqual(["C"]);
+    expect(await carried("notempty")).toEqual(["A", "B"]);
+  });
+
+  test("an unreadable value is no filter at all, never an error", async () => {
+    for (const transport of ["in.bus-7", "notin.bus-7", "in.", "RIDE1"])
+      expect(await carried(transport)).toEqual(["A", "B", "C"]);
+  });
+});
+
 /* --------------------------------------------------------- selection list */
 
 /**

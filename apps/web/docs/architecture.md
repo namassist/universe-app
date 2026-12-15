@@ -618,3 +618,10 @@ through `lib/fleets-prefetch.ts` the page and what its first paint reads beside
 it (no-fleet, spare ride, unit options, the selection list). The bulk selection
 is a set of ids, named for the confirmation from the selection list, since a
 ticked formation need not be on the page shown.
+
+## #198 Setting Fleet Angkutan pill
+
+`fleetFilterFields(t, units)` (`lib/fleets-filters.ts`) takes the unit options
+the screen already reads and lists the vehicles among them as Angkutan's
+choices; the route prefetches those options, so a linked filter's pill names its
+vehicles on the first paint.

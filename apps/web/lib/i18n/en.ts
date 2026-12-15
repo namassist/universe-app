@@ -1048,6 +1048,7 @@ export const en: Dict = {
   flLoc: "Work location",
   flLocPh: "e.g. Panel East Puncak Utara",
   flBus: "Transport per unit",
+  flTransport: "Transport",
   flLeader: "Leader unit",
   flBusPerUnit:
     "One row per unit. Members of a fleet may ride different vehicles",

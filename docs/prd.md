@@ -5366,3 +5366,20 @@ add/edit dialog, the viewers and the support dialog are unchanged.
   `{ rows, total, page, pageSize }`, each row a formation as before. There is no
   unbounded mode: a picker reads `GET /v1/fleets/options` (#196). Grants are
   unchanged (view on `fleet-setting` or `display-fleet`).
+
+## #198 Setting Fleet Angkutan pill
+
+Part of spec #191, on top of _#197 Setting Fleet list_.
+
+- **Angkutan** filters the formations by their rides. Its choices are the
+  active BUS and MANHAUL TRUCK units, buses first. A formation is judged across
+  every unit in it, the leader included:
+  - **salah satu dari**: at least one unit rides one of the chosen vehicles.
+  - **bukan salah satu dari**: no unit rides any of them.
+  - **kosong**: no unit has a ride.
+  - **tidak kosong**: at least one unit has a ride.
+- It combines with the search and Status, and hides the fixed entries like any
+  other filter.
+- **`GET /v1/fleets`** takes `transport` in the list filter grammar (ADR-0013):
+  `in.<unit ids>`, `notin.<unit ids>`, `empty` or `notempty`. A value it cannot
+  read is ignored.

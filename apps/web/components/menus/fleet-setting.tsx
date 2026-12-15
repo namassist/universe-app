@@ -461,7 +461,10 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
      while a search or a filter is looking for one. */
   const narrowed = fleetsNarrowed(state);
 
-  const filterFields = React.useMemo(() => fleetFilterFields(t), [t]);
+  const filterFields = React.useMemo(
+    () => fleetFilterFields(t, units),
+    [t, units]
+  );
   const filterItems = pillItems(filterFields, state.filters);
   const filterLabels = {
     add: t.fltAdd,

@@ -1,20 +1,40 @@
 import {
   FLEET_FILTER_SPEC,
   FLEET_STATUSES,
+  FLEET_TRANSPORT_TYPE_NAMES,
   type FleetStatus,
 } from "@universe/contracts";
 
 import { operatorsFor, type FilterFieldDef } from "@/lib/filters";
 import type { Dict } from "@/lib/i18n/id";
+import type { UnitOption } from "@/lib/queries/units";
+
+type VehicleOption = Pick<UnitOption, "id" | "code" | "typeName">;
+
+/** The units that can carry a crew, by type in the contract's order. */
+const vehicles = (units: readonly VehicleOption[]) =>
+  FLEET_TRANSPORT_TYPE_NAMES.flatMap((name) =>
+    units.filter((u) => u.typeName.trim().toUpperCase() === name)
+  );
 
 /**
  * The Setting Fleet list's filter fields (ADR-0013): the set and the order
- * come from `FLEET_FILTER_SPEC`. Status is a column of the table; a formation
- * is always one of the two, so it offers only any of / none of.
+ * come from `FLEET_FILTER_SPEC`. Both are columns of the table. A formation is
+ * always active or not, so Status offers only any of / none of; it may have no
+ * ride at all, so Angkutan also offers empty / not empty. `units` are the
+ * active units, of which Angkutan lists the vehicles.
  */
-export function fleetFilterFields(t: Dict): FilterFieldDef[] {
+export function fleetFilterFields(
+  t: Dict,
+  units: readonly VehicleOption[]
+): FilterFieldDef[] {
   const label = (op: string) =>
-    ({ in: t.fltOpIn, notin: t.fltOpNotIn })[op] ?? op;
+    ({
+      in: t.fltOpIn,
+      notin: t.fltOpNotIn,
+      empty: t.fltOpEmpty,
+      notempty: t.fltOpNotEmpty,
+    })[op] ?? op;
   const statusLabels: Record<FleetStatus, string> = {
     active: t.stAktif,
     inactive: t.stNonaktif,
@@ -34,6 +54,14 @@ export function fleetFilterFields(t: Dict): FilterFieldDef[] {
         value,
         label: statusLabels[value],
       })),
+    }),
+    transport: () => ({
+      key: "transport",
+      label: t.flTransport,
+      type: "choice",
+      section: "column",
+      operators: operatorsFor("choice", label),
+      options: vehicles(units).map((u) => ({ value: u.id, label: u.code })),
     }),
   };
   return (

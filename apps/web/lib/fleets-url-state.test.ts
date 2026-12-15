@@ -27,6 +27,21 @@ describe("the Setting Fleet list's URL state", () => {
     });
   });
 
+  test("reads Angkutan's four operators and writes them back", () => {
+    expect(parse("transport=in.b1,b2").filters).toEqual({
+      transport: { type: "choice", operator: "in", values: ["b1", "b2"] },
+    });
+    for (const value of ["in.b1", "notin.b1", "empty", "notempty"])
+      expect(list.serialize(parse(`transport=${value}`))).toBe(
+        `transport=${value}`
+      );
+    expect(fleetsQuery(parse("transport=empty"))).toEqual({
+      transport: "empty",
+      page: 1,
+      pageSize: 10,
+    });
+  });
+
   test("malformed and unknown values read as defaults", () => {
     expect(parse("status=inactive&page=0&pageSize=50&color=red")).toEqual(
       parse("")
@@ -82,6 +97,7 @@ describe("whether the list is narrowed", () => {
     expect(fleetsNarrowed(parse("q=ex"))).toBe(true);
     expect(fleetsNarrowed(parse("status=in.active"))).toBe(true);
     expect(fleetsNarrowed(parse("status=in.active,inactive"))).toBe(true);
+    expect(fleetsNarrowed(parse("transport=empty"))).toBe(true);
   });
 
   test("not by the page or its size, nor by a value it cannot read", () => {

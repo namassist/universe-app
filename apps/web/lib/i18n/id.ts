@@ -1044,6 +1044,7 @@ export const id = {
   flLoc: "Lokasi kerja",
   flLocPh: "mis. Panel East Puncak Utara",
   flBus: "Angkutan per unit",
+  flTransport: "Angkutan",
   flLeader: "Unit pemimpin",
   flBusPerUnit:
     "Satu baris per unit. Anggota fleet boleh naik angkutan berbeda",
