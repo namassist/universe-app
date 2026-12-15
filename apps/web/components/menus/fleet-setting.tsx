@@ -23,6 +23,7 @@ import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
 import { fmt, useI18n } from "@/lib/i18n";
 import {
+  fleetOptionsQueryOptions,
   fleetsKey,
   fleetsQueryOptions,
   noFleetKey,
@@ -120,6 +121,9 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
 
   const fleetsQ = useQuery(fleetsQueryOptions());
   const fleets = React.useMemo(() => fleetsQ.data ?? [], [fleetsQ.data]);
+  /* What each formation holds, for the dialog: the selection list, not the
+     rows above, so it stays whole whatever the list shows. */
+  const formations = useQuery(fleetOptionsQueryOptions()).data ?? [];
 
   /* The two pinned entries. Neither is a fleet — no leader, no members,
      nothing to disband — so both are fetched from the same derived list and
@@ -404,11 +408,11 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
 
   const leaderTypeOf = (code: string) => UNIT_TYPE[code] ?? "—";
   /* unit milik fleet lain disembunyikan */
-  const usedElsewhere = new Set(
-    fleets
-      .filter((f) => f.id !== editId)
-      .flatMap((f) => f.units.map((u) => u.code))
-  );
+  const otherFormations = formations.filter((f) => f.id !== editId);
+  const usedElsewhere = new Set(otherFormations.flatMap((f) => f.unitIds));
+  const leadsElsewhere = new Set(otherFormations.map((f) => f.leaderUnitId));
+  const hauledElsewhere = (code: string) =>
+    usedElsewhere.has(unitIdByCode.get(code) ?? "");
   /* Every unit may lead since 2026-09-04, so this list is the whole register —
      minus anything another formation already holds, as leader *or* as hauler.
      Offering those was a trap the moment excavators stopped being the only
@@ -416,26 +420,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const leaderOpts = Object.keys(UNIT_TYPE)
     .filter(
       (code) =>
-        !usedElsewhere.has(code) &&
-        !fleets.some((f) => f.leaderCode === code && f.id !== editId)
+        !hauledElsewhere(code) &&
+        !leadsElsewhere.has(unitIdByCode.get(code) ?? "")
     )
     .sort();
-  const unitOpts = MEMBER_POOL.filter((c) => !usedElsewhere.has(c)).sort();
+  const unitOpts = MEMBER_POOL.filter((c) => !hauledElsewhere(c)).sort();
   const unitOptsFiltered = unitOpts.filter((c) =>
     c.toUpperCase().includes(unitQ.trim().toUpperCase())
   );
 
-  /* Anything no formation has already claimed. A unit is configured in exactly
-     one place, so a digger or a hauler is not offered here — the API refuses it
-     by name anyway, and offering it would be a trap. */
-  const inAFleet = React.useMemo(
-    () =>
-      new Set([
-        ...fleets.map((f) => f.leaderCode),
-        ...fleets.flatMap((f) => f.units.map((u) => u.code)),
-      ]),
-    [fleets]
-  );
   /** Crewed without a formation: dozers, water trucks, spare diggers. */
   const supportUnits = React.useMemo(
     () => noFleet.filter((u) => u.fleetSupport),
@@ -553,7 +546,8 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     e.preventDefault();
     const digger = fLeader.trim();
     const badLeader =
-      !digger || fleets.some((f) => f.leaderCode === digger && f.id !== editId);
+      !digger ||
+      formations.some((f) => f.leaderCode === digger && f.id !== editId);
     setErrLeader(badLeader);
     // Nothing behind this field validates it any more, so the emptiness check
     // that the master list used to make implicit is made here.

@@ -57,7 +57,11 @@ let unitRefs = { classId: "", modelId: "", brandId: "" };
 
 /* ------------------------------------------------------------- fixtures */
 
-async function makeUser(mode: "view" | "manage") {
+async function makeUser(
+  mode: "view" | "manage",
+  menuSlug:
+    "fleet-setting" | "display-fleet" | "database-unit" = "fleet-setting"
+) {
   const [role] = await db
     .insert(schema.roles)
     .values({ slug: `zz-fleet-${uid()}`, name: tag, scope: "all" })
@@ -65,7 +69,7 @@ async function makeUser(mode: "view" | "manage") {
   made.roles.push(role!.id);
   await db
     .insert(schema.rolePermissions)
-    .values([{ roleId: role!.id, menuSlug: "fleet-setting", mode }]);
+    .values([{ roleId: role!.id, menuSlug, mode }]);
   const [user] = await db
     .insert(schema.users)
     .values({
@@ -439,6 +443,93 @@ describe("editing replaces the member list; deleting releases it", () => {
 
     const again = await send("DELETE", `/fleets/${second}`, admin.cookie);
     expect(again.status).toBe(404);
+  });
+});
+
+/* --------------------------------------------------------- selection list */
+
+/**
+ * The formations a picker may offer (#196): the Display wall list, the wall
+ * form and the fleet form's "already held elsewhere" check. It is a selection
+ * list in the ADR-0012 sense, so it is never paged and never narrowed, and it
+ * carries only what a picker reads.
+ */
+describe("the selection list of formations", () => {
+  type FleetOption = {
+    id: string;
+    leaderUnitId: string;
+    leaderCode: string;
+    workArea: string;
+    active: boolean;
+    unitIds: string[];
+  };
+
+  test("every formation, slim, inactive ones too, in leader code order", async () => {
+    const leader1 = await makeUnit(`ZZOPTA${uid()}`, unitTypeId, unitRefs);
+    const leader2 = await makeUnit(`ZZOPTB${uid()}`, unitTypeId, unitRefs);
+    const truck1 = await makeUnit(`ZZOPTC${uid()}`, unitTypeId, unitRefs);
+    const truck2 = await makeUnit(`ZZOPTD${uid()}`, unitTypeId, unitRefs);
+    const truck3 = await makeUnit(`ZZOPTE${uid()}`, unitTypeId, unitRefs);
+    // Created out of code order, so creation order cannot pass for it.
+    const second = await createFleet({
+      leaderUnitId: leader2.id,
+      workArea: `${tag} OPT B`,
+      unitIds: [truck3.id],
+      active: false,
+    });
+    const first = await createFleet({
+      leaderUnitId: leader1.id,
+      workArea: `${tag} OPT A`,
+      unitIds: [truck2.id, truck1.id],
+      transports: { [truck1.id]: busUnit.id },
+    });
+
+    const response = await send("GET", "/fleets/options", viewer.cookie);
+    expect(response.status).toBe(200);
+    const options = (await response.json()) as FleetOption[];
+
+    expect(options.filter((f) => [first.id, second.id].includes(f.id))).toEqual(
+      [
+        {
+          id: first.id,
+          leaderUnitId: leader1.id,
+          leaderCode: leader1.code,
+          workArea: `${tag} OPT A`,
+          active: true,
+          unitIds: [truck1.id, truck2.id],
+        },
+        {
+          id: second.id,
+          leaderUnitId: leader2.id,
+          leaderCode: leader2.code,
+          workArea: `${tag} OPT B`,
+          active: false,
+          unitIds: [truck3.id],
+        },
+      ]
+    );
+    // Every formation there is, not a page of them.
+    const all = await db.select({ id: schema.fleets.id }).from(schema.fleets);
+    expect(options.map((f) => f.id).sort()).toEqual(
+      all.map((f) => f.id).sort()
+    );
+  });
+
+  test("either grant reads it: fleet-setting or display-fleet", async () => {
+    const display = await makeUser("view", "display-fleet");
+    for (const { cookie } of [viewer, display]) {
+      const response = await send("GET", "/fleets/options", cookie);
+      expect(response.status).toBe(200);
+    }
+  });
+
+  test("401 without a session, 403 without either grant", async () => {
+    const anonymous = await send("GET", "/fleets/options", "");
+    expect(anonymous.status).toBe(401);
+
+    const outsider = await makeUser("manage", "database-unit");
+    const refused = await send("GET", "/fleets/options", outsider.cookie);
+    expect(refused.status).toBe(403);
   });
 });
 

@@ -4,11 +4,7 @@ import { api, unwrap, type ApiClient } from "@/lib/api";
 
 export const fleetsKey = ["fleets"] as const;
 
-/**
- * The whole fleet list in one document — a site runs a handful of fleets, and
- * the screen needs every one anyway to hide diggers and haulers other fleets
- * already hold.
- */
+/** The fleet list Fleet Setting shows: every formation with its members. */
 export const fleetsQueryOptions = (client: ApiClient = api) =>
   queryOptions({
     queryKey: fleetsKey,
@@ -18,6 +14,17 @@ export const fleetsQueryOptions = (client: ApiClient = api) =>
 export type FleetRow = Awaited<
   ReturnType<NonNullable<ReturnType<typeof fleetsQueryOptions>["queryFn"]>>
 >[number];
+
+/**
+ * Every formation, slim: the selection list behind the pickers (ADR-0012), so
+ * that none of them depends on the fleet list. Under `fleetsKey`, so whatever
+ * invalidates the list refreshes it too.
+ */
+export const fleetOptionsQueryOptions = (client: ApiClient = api) =>
+  queryOptions({
+    queryKey: ["fleets", "options"] as const,
+    queryFn: () => unwrap(client.v1.fleets.options.get()),
+  });
 
 export const noFleetKey = ["fleets", "no-fleet"] as const;
 

@@ -1561,9 +1561,10 @@ until someone pressed Sync at 07:07 — although they were on time.
   dwell costs it nothing; a control-room screen carrying every formation needs
   to move along. `?interval=` still overrides, so a preview can be hurried
   without touching what the TV in the yard is set to.
-- `GET /v1/fleets` is readable from `display-fleet` as well as `fleet-setting`,
-  because that is where a wall is pointed at its formations. Only the list:
-  creating, editing and disbanding a fleet stay `fleet-setting` alone.
+- `GET /v1/fleets` and its selection list `GET /v1/fleets/options` (#196) are
+  readable from `display-fleet` as well as `fleet-setting`, because that is
+  where a wall is pointed at its formations. Only these reads: creating,
+  editing and disbanding a fleet stay `fleet-setting` alone.
 - `lib/display-data.ts` — the last of the display sample data, four invented
   fleets whose selection was discarded on submit — is gone.
 
@@ -5306,3 +5307,17 @@ shape and no behaviour of the list; it adds one test.
   clicks; a refresh keeping the view; a department-scoped account whose menu
   offers Tipe, Shift, Status and Printer but no Departemen.
 - The OpenAPI baseline is unchanged: no route moved.
+
+## #196 Fleet selection list for the pickers
+
+Part of spec #191, ahead of the paged fleet list: a picker needs every choice it
+may offer, so it stops reading the list screen's rows (a selection list in the
+ADR-0012 sense). Nothing on screen changes.
+
+- **`GET /v1/fleets/options`** answers every formation, active or not, unpaged
+  and slim: `id`, `leaderUnitId`, `leaderCode`, `workArea`, `active` and
+  `unitIds` (the members, without the leader), ordered by leader code.
+- **Grants** are the fleet list's: view on `fleet-setting` or `display-fleet`.
+- **Its readers** are the Display wall list (naming a wall's formations), the
+  wall form and its prefetch (offering them), and the Fleet Setting dialog
+  (leaving out the units another formation holds).

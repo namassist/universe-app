@@ -1182,6 +1182,18 @@ export const FleetSchema = t.Object({
   createdAt: t.String(),
 });
 
+/** A formation as a picker reads it: the selection list (#196). */
+export const FleetOptionSchema = t.Object({
+  id: t.String(),
+  leaderUnitId: t.String(),
+  leaderCode: t.String(),
+  /** The leader's, which every member is held to on write. */
+  workArea: t.String(),
+  active: t.Boolean(),
+  /** The member units, by code; the leader is not one of them. */
+  unitIds: t.Array(t.String()),
+});
+
 /**
  * The no-fleet entry: units that take part in allocation without belonging to
  * a formation.

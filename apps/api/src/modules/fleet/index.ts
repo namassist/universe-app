@@ -62,6 +62,7 @@ import {
   FleetBulkDeleteResultSchema,
   FleetImportPreviewSchema,
   FleetImportResultSchema,
+  FleetOptionSchema,
   FleetSchema,
   FleetSupportResultSchema,
   NoFleetSchema,
@@ -587,6 +588,38 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
         403: ErrorSchema,
       },
       detail: { summary: "List fleets with their member units" },
+    }
+  )
+
+  /* --------------------------------------------------------------- options
+     Declared before /:id so "options" is never parsed as a fleet id.
+
+     Every formation, for the pickers (#196): the Display wall list, the wall
+     form and Fleet Setting's "already held elsewhere" check. A selection list
+     in the ADR-0012 sense, so it is never paged. */
+
+  .get(
+    "/options",
+    async () => {
+      const rows = await fleetQuery().orderBy(asc(leader.code));
+      const members = await membersOf(rows.map((r) => r.id));
+      return rows.map((r) => ({
+        id: r.id,
+        leaderUnitId: r.leaderUnitId,
+        leaderCode: r.leaderCode,
+        workArea: r.workArea ?? "",
+        active: r.active,
+        unitIds: (members.get(r.id) ?? []).map((m) => m.id),
+      }));
+    },
+    {
+      auth: { menu: ["fleet-setting", "display-fleet"], mode: "view" },
+      response: {
+        200: t.Array(FleetOptionSchema),
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: { summary: "Every formation, slim, for the pickers" },
     }
   )
 
