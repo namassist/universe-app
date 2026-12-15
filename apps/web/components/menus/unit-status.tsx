@@ -457,7 +457,7 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
           <p className="text-sm text-(--text-tertiary)">
             {historyQ.isError
               ? errorMessage(historyQ.error, t.loginErr)
-              : t.usEmptyB}
+              : t.usNoHistory}
           </p>
         )}
       </Drawer>

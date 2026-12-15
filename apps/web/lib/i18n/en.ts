@@ -1282,6 +1282,7 @@ export const en: Dict = {
   btnChangeSt: "Change status",
   usEmptyT: "No units",
   usEmptyB: "Try another filter or keyword.",
+  usNoHistory: "This unit has no status change yet.",
   usSearch: "Search code, model or location…",
   usNoneB: "There is no active unit yet.",
   usLoadFail: "Could not load the unit list",

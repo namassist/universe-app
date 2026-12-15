@@ -1279,6 +1279,7 @@ export const id = {
   btnChangeSt: "Ubah status",
   usEmptyT: "Tidak ada unit",
   usEmptyB: "Coba filter atau kata kunci lain.",
+  usNoHistory: "Belum ada perubahan status untuk unit ini.",
   usSearch: "Cari kode, model, atau lokasi…",
   usNoneB: "Belum ada unit aktif.",
   usLoadFail: "Daftar unit gagal dimuat",
