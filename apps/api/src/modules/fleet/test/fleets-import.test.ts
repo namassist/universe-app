@@ -1383,7 +1383,11 @@ describe("a status the commit changes is kept in the unit's history", () => {
   async function history(code: string) {
     const response = await get(`/unit-status/${code}/history`, admin.cookie);
     expect(response.status).toBe(200);
-    return (await response.json()) as { status: string; reason: string }[];
+    return (await response.json()) as {
+      status: string;
+      reason: string;
+      actorName: string | null;
+    }[];
   }
 
   const commit = async (rows: (string | null)[][]) => {
@@ -1404,7 +1408,11 @@ describe("a status the commit changes is kept in the unit's history", () => {
     ]);
 
     expect(await history(unit.code)).toEqual([
-      expect.objectContaining({ status: "breakdown", reason: "Import fleet" }),
+      expect.objectContaining({
+        status: "breakdown",
+        reason: "Import fleet",
+        actorName: tag,
+      }),
     ]);
   });
 

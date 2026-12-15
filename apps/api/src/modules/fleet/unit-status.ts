@@ -42,6 +42,7 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
+import { actorColumns, actorOf } from "../../libs/actor";
 import { isFleetConfigured } from "../allocation/service";
 import { statusOf } from "./service";
 import { db, schema } from "../../db/index";
@@ -373,6 +374,7 @@ export const unitStatusRoutes = new Elysia({
         id: r.id,
         status: r.status,
         reason: r.reason,
+        actorName: r.actorName,
         createdAt: r.createdAt.toISOString(),
       }));
     },
@@ -391,9 +393,10 @@ export const unitStatusRoutes = new Elysia({
 
   .post(
     "/:code",
-    async ({ params, body, status }) => {
+    async ({ params, body, status, principal }) => {
       const reason = body.reason.trim();
       if (!reason) return status(422, blankReason);
+      const actor = actorOf(principal);
 
       // The flags and the trail move together or not at all: a history row
       // claiming a change the flags never took would answer "since when"
@@ -421,6 +424,7 @@ export const unitStatusRoutes = new Elysia({
           unitId: unit.id,
           status: body.status,
           reason,
+          ...actorColumns(actor),
         });
         return null;
       });

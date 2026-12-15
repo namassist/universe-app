@@ -34,10 +34,11 @@ const made = {
   },
 };
 
-let admin: { cookie: string };
-let viewer: { cookie: string };
+type Signed = { cookie: string; id: string; name: string };
+let admin: Signed;
+let viewer: Signed;
 /** Signed in, with a grant that is not this menu's. */
-let stranger: { cookie: string };
+let stranger: Signed;
 
 let digger = { id: "", code: "" };
 let hauler = { id: "", code: "" };
@@ -46,7 +47,10 @@ let retired = { id: "", code: "" };
 
 /* ------------------------------------------------------------- fixtures */
 
-async function makeUser(mode: "view" | "manage", menuSlug = "unit-status") {
+async function makeUser(
+  mode: "view" | "manage",
+  menuSlug = "unit-status"
+): Promise<Signed> {
   const [role] = await db
     .insert(schema.roles)
     .values({ slug: `zz-status-${uid()}`, name: tag, scope: "all" })
@@ -59,15 +63,19 @@ async function makeUser(mode: "view" | "manage", menuSlug = "unit-status") {
     .insert(schema.users)
     .values({
       email: `zz-${uid()}@uji.local`,
-      name: tag,
+      name: `${tag} ${mode} ${uid()}`,
       passwordHash: "x",
       roleId: role!.id,
       mustChangePassword: false,
     })
-    .returning({ id: schema.users.id });
+    .returning({ id: schema.users.id, name: schema.users.name });
   made.users.push(user!.id);
   const session = await createSession("user", user!.id, "cookie");
-  return { cookie: `${SESSION_COOKIE}=${session.id}` };
+  return {
+    cookie: `${SESSION_COOKIE}=${session.id}`,
+    id: user!.id,
+    name: user!.name,
+  };
 }
 
 async function makeUnit(
@@ -314,16 +322,19 @@ describe("a status change rewrites both flags and leaves a trail", () => {
     const rows = (await response.json()) as {
       status: string;
       reason: string;
+      actorName: string | null;
       createdAt: string;
     }[];
     expect(rows.length).toBe(2);
     expect(rows[0]).toMatchObject({
       status: "ready",
       reason: "operator ditemukan",
+      actorName: admin.name,
     });
     expect(rows[1]).toMatchObject({
       status: "standby",
       reason: "menunggu operator",
+      actorName: admin.name,
     });
     expect(rows[0]!.createdAt >= rows[1]!.createdAt).toBe(true);
   });
@@ -336,6 +347,67 @@ describe("a status change rewrites both flags and leaves a trail", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([]);
+  });
+});
+
+/* ------------------------------------------------------------ the actor */
+
+describe("each change keeps who made it (#204)", () => {
+  async function historyOf(code: string) {
+    const response = await send(
+      "GET",
+      `/unit-status/${code}/history`,
+      viewer.cookie
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as {
+      status: string;
+      reason: string;
+      actorName: string | null;
+    }[];
+  }
+
+  test("a change written before actors were kept names nobody", async () => {
+    const unit = await makeUnit(`ZZSA1${uid()}`);
+    await db
+      .insert(schema.unitStatusHistory)
+      .values({ unitId: unit.id, status: "breakdown", reason: "lama" });
+
+    expect(await historyOf(unit.code)).toEqual([
+      expect.objectContaining({ reason: "lama", actorName: null }),
+    ]);
+  });
+
+  test("removing the user who made a change keeps the change and their name", async () => {
+    const unit = await makeUnit(`ZZSA2${uid()}`);
+    const leaver = await makeUser("manage");
+    const response = await send(
+      "POST",
+      `/unit-status/${unit.code}`,
+      leaver.cookie,
+      {
+        status: "breakdown",
+        reason: "hidrolik bocor",
+      }
+    );
+    expect(response.status).toBe(200);
+
+    await db.delete(schema.users).where(eq(schema.users.id, leaver.id));
+
+    expect(await historyOf(unit.code)).toEqual([
+      expect.objectContaining({
+        status: "breakdown",
+        reason: "hidrolik bocor",
+        actorName: leaver.name,
+      }),
+    ]);
+    /* The user reference is what goes; nothing on the HTTP side exposes it,
+       so the row is read for it. */
+    const [row] = await db
+      .select({ actorUserId: schema.unitStatusHistory.actorUserId })
+      .from(schema.unitStatusHistory)
+      .where(eq(schema.unitStatusHistory.unitId, unit.id));
+    expect(row!.actorUserId).toBeNull();
   });
 });
 

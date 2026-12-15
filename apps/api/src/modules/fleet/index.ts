@@ -82,6 +82,7 @@ import {
   NoFleetSchema,
   RefusalSchema,
 } from "../../libs/schemas";
+import { actorOf, type Actor } from "../../libs/actor";
 import { flagWhere } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
 import { XLSX_TYPE } from "../../libs/mime";
@@ -518,10 +519,11 @@ async function seatFromForm(
     workArea: string;
     transports?: Record<string, string | null>;
   },
-  unitIds: string[]
+  unitIds: string[],
+  actor: Actor
 ): Promise<void> {
   const seated = [body.leaderUnitId, ...unitIds];
-  await recordingStatusChanges(tx, seated, FORM_REASON, () =>
+  await recordingStatusChanges(tx, seated, FORM_REASON, actor, () =>
     applyUnitFacts(tx, {
       unitIds: seated,
       workArea: body.workArea.trim(),
@@ -983,7 +985,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
 
   .post(
     "/import/commit",
-    async ({ body, status }) => {
+    async ({ body, status, principal }) => {
       // Re-validated rather than trusted from the client: the preview the
       // caller saw is advisory, this parse is what gets written.
       const outcome = await parseFleetImport(body.file);
@@ -1010,100 +1012,106 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
           ...outcome.releasedIds,
         ];
         await db.transaction((tx) =>
-          recordingStatusChanges(tx, touched, IMPORT_REASON, async () => {
-            /* Formations the file never named. The file is the whole yard for
-             one day, so absent means gone — and the preview showed this list
-             before anybody pressed commit. Members cascade with the fleet. */
-            if (outcome.disband.length)
-              await tx.delete(schema.fleets).where(
-                inArray(
-                  schema.fleets.id,
-                  outcome.disband.map((d) => d.id)
-                )
+          recordingStatusChanges(
+            tx,
+            touched,
+            IMPORT_REASON,
+            actorOf(principal),
+            async () => {
+              /* Formations the file never named. The file is the whole yard for
+                 one day, so absent means gone — and the preview showed this list
+                 before anybody pressed commit. Members cascade with the fleet. */
+              if (outcome.disband.length)
+                await tx.delete(schema.fleets).where(
+                  inArray(
+                    schema.fleets.id,
+                    outcome.disband.map((d) => d.id)
+                  )
+                );
+
+              if (updated.length)
+                await tx.delete(schema.fleetUnits).where(
+                  inArray(
+                    schema.fleetUnits.fleetId,
+                    updated.map((r) => r.selfId!)
+                  )
+                );
+              for (const row of created) {
+                const [fleet] = await tx
+                  .insert(schema.fleets)
+                  .values({ leaderUnitId: row.leaderUnitId })
+                  .returning({ id: schema.fleets.id });
+                row.selfId = fleet!.id;
+              }
+              /* Guarded: a file can legitimately leave no formation standing —
+                 every digger broken, or a yard running on support units alone —
+                 and an insert with no values is a syntax error rather than a
+                 no-op. Unreachable until an empty area could park a formation's
+                 whole crew, which is what made it reachable. */
+              const memberships = outcome.rows.flatMap((row) =>
+                row.unitIds.map((unitId) => ({ fleetId: row.selfId!, unitId }))
               );
+              if (memberships.length)
+                await tx.insert(schema.fleetUnits).values(memberships);
 
-            if (updated.length)
-              await tx.delete(schema.fleetUnits).where(
-                inArray(
-                  schema.fleetUnits.fleetId,
-                  updated.map((r) => r.selfId!)
-                )
-              );
-            for (const row of created) {
-              const [fleet] = await tx
-                .insert(schema.fleets)
-                .values({ leaderUnitId: row.leaderUnitId })
-                .returning({ id: schema.fleets.id });
-              row.selfId = fleet!.id;
-            }
-            /* Guarded: a file can legitimately leave no formation standing —
-             every digger broken, or a yard running on support units alone —
-             and an insert with no values is a syntax error rather than a
-             no-op. Unreachable until an empty area could park a formation's
-             whole crew, which is what made it reachable. */
-            const memberships = outcome.rows.flatMap((row) =>
-              row.unitIds.map((unitId) => ({ fleetId: row.selfId!, unitId }))
-            );
-            if (memberships.length)
-              await tx.insert(schema.fleetUnits).values(memberships);
+              /* Units first stop taking part, then the file's own rows put back
+                 the ones it still names — ordered this way so a unit moving from
+                 support into a formation is never briefly both. */
+              if (outcome.releasedIds.length)
+                await tx
+                  .update(schema.units)
+                  .set({
+                    fleetSupport: false,
+                    workArea: null,
+                    transportUnitId: null,
+                  })
+                  .where(inArray(schema.units.id, outcome.releasedIds));
 
-            /* Units first stop taking part, then the file's own rows put back
-             the ones it still names — ordered this way so a unit moving from
-             support into a formation is never briefly both. */
-            if (outcome.releasedIds.length)
-              await tx
-                .update(schema.units)
-                .set({
-                  fleetSupport: false,
-                  workArea: null,
-                  transportUnitId: null,
-                })
-                .where(inArray(schema.units.id, outcome.releasedIds));
+              for (const row of outcome.rows) {
+                await applyUnitFacts(tx, {
+                  unitIds: [row.leaderUnitId, ...row.unitIds],
+                  workArea: row.workArea,
+                  transports: row.transports,
+                });
+                await tx
+                  .update(schema.units)
+                  .set({ fleetSupport: false })
+                  .where(
+                    inArray(schema.units.id, [row.leaderUnitId, ...row.unitIds])
+                  );
+              }
 
-            for (const row of outcome.rows) {
-              await applyUnitFacts(tx, {
-                unitIds: [row.leaderUnitId, ...row.unitIds],
-                workArea: row.workArea,
-                transports: row.transports,
-              });
-              await tx
-                .update(schema.units)
-                .set({ fleetSupport: false })
-                .where(
-                  inArray(schema.units.id, [row.leaderUnitId, ...row.unitIds])
+              for (const unit of outcome.support)
+                await tx
+                  .update(schema.units)
+                  .set({
+                    /* Broken machines are not crewed, so they take no part —
+                       and "BREAKDOWN" was a status in the area cell, never a
+                       place, so it is not kept as one. */
+                    fleetSupport: !unit.breakdown,
+                    breakdown: unit.breakdown,
+                    /* Written every time, like the other two: the file is this
+                       unit's whole answer for the day. */
+                    standby:
+                      !unit.breakdown && isStandbyArea(unit.workArea ?? ""),
+                    workArea: unit.workArea,
+                    transportUnitId: unit.transportUnitId,
+                  })
+                  .where(eq(schema.units.id, unit.unitId));
+
+              /* The spare pool's ride, replaced whole like the rest of the day's
+                 answer: a file with no SPARE row leaves the spares with none. */
+              await tx.delete(schema.fleetSpareTransports);
+              if (outcome.spare.length)
+                await tx.insert(schema.fleetSpareTransports).values(
+                  outcome.spare.map((s, position) => ({
+                    transportUnitId: s.transportUnitId,
+                    workArea: s.workArea,
+                    position,
+                  }))
                 );
             }
-
-            for (const unit of outcome.support)
-              await tx
-                .update(schema.units)
-                .set({
-                  /* Broken machines are not crewed, so they take no part —
-                   and "BREAKDOWN" was a status in the area cell, never a
-                   place, so it is not kept as one. */
-                  fleetSupport: !unit.breakdown,
-                  breakdown: unit.breakdown,
-                  /* Written every time, like the other two: the file is this
-                   unit's whole answer for the day. */
-                  standby:
-                    !unit.breakdown && isStandbyArea(unit.workArea ?? ""),
-                  workArea: unit.workArea,
-                  transportUnitId: unit.transportUnitId,
-                })
-                .where(eq(schema.units.id, unit.unitId));
-
-            /* The spare pool's ride, replaced whole like the rest of the day's
-             answer: a file with no SPARE row leaves the spares with none. */
-            await tx.delete(schema.fleetSpareTransports);
-            if (outcome.spare.length)
-              await tx.insert(schema.fleetSpareTransports).values(
-                outcome.spare.map((s, position) => ({
-                  transportUnitId: s.transportUnitId,
-                  workArea: s.workArea,
-                  position,
-                }))
-              );
-          })
+          )
         );
       } catch (error) {
         // Validation reads the database a moment before the write: another
@@ -1149,7 +1157,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
 
   .post(
     "/",
-    async ({ body, status }) => {
+    async ({ body, status, principal }) => {
       const unitIds = distinct(body.unitIds);
       if (unitIds.length < FLEET_MIN_UNITS) return status(422, tooFewMembers);
 
@@ -1172,7 +1180,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
           await tx
             .insert(schema.fleetUnits)
             .values(unitIds.map((unitId) => ({ fleetId: fleet!.id, unitId })));
-          await seatFromForm(tx, body, unitIds);
+          await seatFromForm(tx, body, unitIds, actorOf(principal));
           return fleet!.id;
         });
 
@@ -1237,7 +1245,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
 
   .patch(
     "/:id",
-    async ({ params, body, status }) => {
+    async ({ params, body, status, principal }) => {
       const [existing] = await db
         .select()
         .from(schema.fleets)
@@ -1276,7 +1284,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
             .values(
               unitIds.map((unitId) => ({ fleetId: existing.id, unitId }))
             );
-          await seatFromForm(tx, body, unitIds);
+          await seatFromForm(tx, body, unitIds, actorOf(principal));
         });
       } catch (error) {
         if (isUniqueViolation(error, "fleets_leader_unit_id_unique"))
