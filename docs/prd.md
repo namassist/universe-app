@@ -2521,8 +2521,8 @@ answers at once, and a repeated click does nothing harmful; the admin never
 watches the old page and wonders whether the click registered. The owner's
 priority is the experience on a slow network or with large data, which wins
 over earlier wording that a page opens with no skeleton. This section holds
-three parts: the content area, the sidebar and topbar, and the buttons inside
-pages.
+four parts: the content area, the sidebar and topbar, how the topbar's
+breadcrumb fits beside its buttons, and the buttons inside pages.
 
 ### The content area changes at once
 
@@ -2573,6 +2573,24 @@ pages.
 - **The topbar's Profile, Setting and "see all" Notifications entries are
   links,** prefetched like the sidebar's menus. The menu still closes as soon as
   an entry is picked, so the page change shows behind it.
+
+### The breadcrumb never covers the topbar buttons
+
+Owner decision, 2026-12-15 (#135).
+
+- **On a phone-width screen (below 640 px) the topbar shows no breadcrumb.**
+  Beside the menu button and the language, theme, notification and account
+  buttons there is about 43 px left at 390 px, too little for any page name,
+  and every page's own title already names the page just below the topbar.
+  The breadcrumb is left out altogether, for screen readers too.
+- **From 640 px up the breadcrumb shortens instead of running under the
+  buttons.** When it does not fit, the text ends in an ellipsis, and the group
+  name gives way first: the page name is the last thing cut. Hovering either
+  part shows its full text.
+- The buttons keep their size and place at every width, in both languages and
+  both themes: a long breadcrumb never squeezes them, so the account name
+  never wraps to make room. Where the breadcrumb already fits, nothing
+  changes.
 
 ### Buttons inside pages answer too
 
