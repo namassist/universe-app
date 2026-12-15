@@ -343,60 +343,62 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
             body={errorMessage(listQ.error, t.loginErr)}
           />
         ) : rows.length ? (
-          <Table>
-            <TableHeader>
-              <tr>
-                {heads.map((h, i) => (
-                  <TableHead
-                    key={h}
-                    className={i === 3 ? "max-xl:hidden" : undefined}
-                    style={i === 5 ? { width: 220 } : undefined}
-                  >
-                    {h}
-                  </TableHead>
-                ))}
-              </tr>
-            </TableHeader>
-            <TableBody>
-              {rows.map((u) => (
-                <TableRow key={u.id}>
-                  <TableCell>
-                    <NameCell name={u.code} />
-                  </TableCell>
-                  <TableCell>{typeOf(u)}</TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant[u.status]} dot>
-                      {t[UNIT_STATUS_LABEL[u.status]]}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-xl:hidden">{locOf(u)}</TableCell>
-                  <TableCell className="text-[13px] text-(--text-secondary)">
-                    {u.updatedAt ? u.updatedAt.slice(0, 10) : "—"}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-2">
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setDrawer(u)}
-                      >
-                        {t.btnHist}
-                      </Button>
-                      {canW ? (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <tr>
+                  {heads.map((h, i) => (
+                    <TableHead
+                      key={h}
+                      className={i === 3 ? "max-xl:hidden" : undefined}
+                      style={i === 5 ? { width: 220 } : undefined}
+                    >
+                      {h}
+                    </TableHead>
+                  ))}
+                </tr>
+              </TableHeader>
+              <TableBody>
+                {rows.map((u) => (
+                  <TableRow key={u.id}>
+                    <TableCell>
+                      <NameCell name={u.code} />
+                    </TableCell>
+                    <TableCell>{typeOf(u)}</TableCell>
+                    <TableCell>
+                      <Badge variant={statusVariant[u.status]} dot>
+                        {t[UNIT_STATUS_LABEL[u.status]]}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="max-xl:hidden">{locOf(u)}</TableCell>
+                    <TableCell className="text-[13px] text-(--text-secondary)">
+                      {u.updatedAt ? u.updatedAt.slice(0, 10) : "—"}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex gap-2">
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => openDialog(u)}
+                          onClick={() => setDrawer(u)}
                         >
-                          {t.btnChangeSt}
+                          {t.btnHist}
                         </Button>
-                      ) : null}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                        {canW ? (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => openDialog(u)}
+                          >
+                            {t.btnChangeSt}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         ) : narrowed ? (
           <StateBox
             icon={<Search className="text-(--color-primary-bright)" />}
