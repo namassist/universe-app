@@ -854,6 +854,64 @@ describe("one formation, for its edit page", () => {
   });
 });
 
+/* ----------------------------------------------------------- display-fleet */
+
+describe("display-fleet only reads formations", () => {
+  test("403 on every fleet write, even at manage, and nothing changes", async () => {
+    const display = await makeUser("manage", "display-fleet");
+    const suffix = uid();
+    const lead = await makeUnit(`ZZDW-L${suffix}`, unitTypeId, unitRefs);
+    const haul = await makeUnit(`ZZDW-H${suffix}`, unitTypeId, unitRefs);
+    const loose = await makeUnit(`ZZDW-S${suffix}`, unitTypeId, unitRefs);
+    const fleet = await createFleet({
+      leaderUnitId: lead.id,
+      workArea: pit,
+      unitIds: [haul.id],
+    });
+
+    /* Bodies the schema accepts, so what refuses them is the grant. */
+    const composition = {
+      leaderUnitId: loose.id,
+      workArea: pit,
+      unitIds: [haul.id],
+    };
+    for (const [method, path, body] of [
+      ["POST", "/fleets", composition],
+      ["PATCH", `/fleets/${fleet.id}`, composition],
+      ["DELETE", `/fleets/${fleet.id}`, undefined],
+      ["POST", "/fleets/bulk-delete", { ids: [fleet.id] }],
+      [
+        "POST",
+        "/fleets/support",
+        { units: [{ unitId: loose.id, workArea: pit }] },
+      ],
+      ["POST", "/fleets/support/release", { unitIds: [haul.id] }],
+    ] as const) {
+      const response = await send(method, path, display.cookie, body);
+      expect([path, response.status]).toEqual([path, 403]);
+    }
+    for (const path of ["/fleets/import/validate", "/fleets/import/commit"]) {
+      const body = new FormData();
+      body.set("file", new File(["x"], "fleet.xlsx"));
+      const response = await app.handle(
+        new Request(`http://localhost${path}`, {
+          method: "POST",
+          headers: { cookie: display.cookie },
+          body,
+        })
+      );
+      expect([path, response.status]).toEqual([path, 403]);
+    }
+
+    const after = await send("GET", `/fleets/${fleet.id}`, admin.cookie);
+    expect(await after.json()).toMatchObject({
+      leaderCode: lead.code,
+      workArea: pit,
+      units: [{ code: haul.code }],
+    });
+  });
+});
+
 /* --------------------------------------------------------------- no-fleet */
 
 /**
