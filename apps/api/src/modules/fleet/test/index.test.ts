@@ -17,8 +17,11 @@ import { db, schema } from "../../../db/index";
 import { app as wholeApi } from "../../../app";
 import { redis } from "../../../libs/redis";
 import { fleetsRoutes } from "../index";
+import { unitStatusRoutes } from "../unit-status";
 
-const app = new Elysia().use(fleetsRoutes);
+/* Status Unit is mounted beside it for one route: a unit's history, read the
+   way the drawer reads it. */
+const app = new Elysia().use(fleetsRoutes).use(unitStatusRoutes);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Fleet ${uid()}`;
@@ -68,9 +71,10 @@ async function makeUser(
     .values({ slug: `zz-fleet-${uid()}`, name: tag, scope: "all" })
     .returning({ id: schema.roles.id });
   made.roles.push(role!.id);
-  await db
-    .insert(schema.rolePermissions)
-    .values([{ roleId: role!.id, menuSlug, mode }]);
+  await db.insert(schema.rolePermissions).values([
+    { roleId: role!.id, menuSlug, mode },
+    { roleId: role!.id, menuSlug: "unit-status", mode: "view" },
+  ]);
   const [user] = await db
     .insert(schema.users)
     .values({
@@ -203,8 +207,14 @@ afterAll(async () => {
     await db
       .delete(schema.fleets)
       .where(inArray(schema.fleets.id, made.fleets));
-  if (made.units.length)
+  /* Seating a broken or standby unit leaves it a past, and the key is
+     restrict: a unit with history is deactivated, never deleted. */
+  if (made.units.length) {
+    await db
+      .delete(schema.unitStatusHistory)
+      .where(inArray(schema.unitStatusHistory.unitId, made.units));
     await db.delete(schema.units).where(inArray(schema.units.id, made.units));
+  }
   for (const { table, id } of made.catalogues) {
     const target = {
       classes: schema.unitClasses,
@@ -1540,5 +1550,67 @@ describe("a composition refusal names its field", () => {
     const fleet = (await response.json()) as FleetBody;
     expect(fleet.leaderCode).toBe(editedLeader.code);
     expect(fleet.units.map((u) => u.code)).toEqual([editedHauler.code]);
+  });
+});
+
+/* ------------------------------------------------- the status it leaves */
+
+/*
+ * Seating a unit in a formation ends its breakdown, and an area reading
+ * STANDBY stands it by — by hand as much as by file. Every change is kept as
+ * the unit's history, whichever screen made it (#203).
+ */
+describe("a status the form changes is kept in the unit's history", () => {
+  async function history(code: string) {
+    const response = await send(
+      "GET",
+      `/unit-status/${code}/history`,
+      admin.cookie
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as { status: string; reason: string }[];
+  }
+
+  test("creating a fleet around a broken unit records it ready again", async () => {
+    const leader = await makeUnit(`ZZEXH${uid()}`, unitTypeId, unitRefs);
+    const broken = await makeUnit(`ZZDTH${uid()}`, unitTypeId, unitRefs);
+    await db
+      .update(schema.units)
+      .set({ breakdown: true })
+      .where(eq(schema.units.id, broken.id));
+
+    await createFleet({
+      leaderUnitId: leader.id,
+      workArea: pit,
+      unitIds: [broken.id],
+    });
+
+    expect(await history(broken.code)).toEqual([
+      expect.objectContaining({ status: "ready", reason: "Fleet Setting" }),
+    ]);
+    // The leader was ready and stays ready: no change, no history.
+    expect(await history(leader.code)).toEqual([]);
+  });
+
+  test("editing a fleet to an area reading STANDBY records the standby", async () => {
+    const leader = await makeUnit(`ZZEXS${uid()}`, unitTypeId, unitRefs);
+    const hauler = await makeUnit(`ZZDTS${uid()}`, unitTypeId, unitRefs);
+    const fleet = await createFleet({
+      leaderUnitId: leader.id,
+      workArea: pit,
+      unitIds: [hauler.id],
+    });
+
+    const response = await send("PATCH", `/fleets/${fleet.id}`, admin.cookie, {
+      leaderUnitId: leader.id,
+      workArea: "STANDBY",
+      unitIds: [hauler.id],
+    });
+    expect(response.status).toBe(200);
+
+    for (const unit of [leader, hauler])
+      expect(await history(unit.code)).toEqual([
+        expect.objectContaining({ status: "standby", reason: "Fleet Setting" }),
+      ]);
   });
 });

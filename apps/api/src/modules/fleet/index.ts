@@ -86,6 +86,11 @@ import { flagWhere } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
 import { XLSX_TYPE } from "../../libs/mime";
 import { isUuid } from "../../libs/uuid";
+import {
+  FORM_REASON,
+  IMPORT_REASON,
+  recordingStatusChanges,
+} from "./status-history";
 
 const leader = alias(schema.units, "leader_unit");
 const leaderTransport = alias(schema.units, "leader_transport");
@@ -498,6 +503,31 @@ async function applyUnitFacts(
       .update(schema.units)
       .set({ transportUnitId })
       .where(eq(schema.units.id, unitId));
+}
+
+/**
+ * The form's seating of a formation: `applyUnitFacts` for the leader and its
+ * haulers, with whatever status that changes kept as history under the
+ * form's name (#203). The import does not come through here: its whole commit
+ * is recorded at once, so wrapping this too would record a change twice.
+ */
+async function seatFromForm(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  body: {
+    leaderUnitId: string;
+    workArea: string;
+    transports?: Record<string, string | null>;
+  },
+  unitIds: string[]
+): Promise<void> {
+  const seated = [body.leaderUnitId, ...unitIds];
+  await recordingStatusChanges(tx, seated, FORM_REASON, () =>
+    applyUnitFacts(tx, {
+      unitIds: seated,
+      workArea: body.workArea.trim(),
+      transports: body.transports,
+    })
+  );
 }
 
 /**
@@ -971,99 +1001,110 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
         // One transaction, ordered so that every membership the file
         // dissolves is gone before any it grants exists — two fleets trading
         // a hauler must not trip the unique index mid-write.
-        await db.transaction(async (tx) => {
-          /* Formations the file never named. The file is the whole yard for
+        /* Every unit the file names, or takes out of operation: whatever
+           status the writes below leave any of them in is kept as its
+           history. */
+        const touched = [
+          ...outcome.rows.flatMap((r) => [r.leaderUnitId, ...r.unitIds]),
+          ...outcome.support.map((u) => u.unitId),
+          ...outcome.releasedIds,
+        ];
+        await db.transaction((tx) =>
+          recordingStatusChanges(tx, touched, IMPORT_REASON, async () => {
+            /* Formations the file never named. The file is the whole yard for
              one day, so absent means gone — and the preview showed this list
              before anybody pressed commit. Members cascade with the fleet. */
-          if (outcome.disband.length)
-            await tx.delete(schema.fleets).where(
-              inArray(
-                schema.fleets.id,
-                outcome.disband.map((d) => d.id)
-              )
-            );
+            if (outcome.disband.length)
+              await tx.delete(schema.fleets).where(
+                inArray(
+                  schema.fleets.id,
+                  outcome.disband.map((d) => d.id)
+                )
+              );
 
-          if (updated.length)
-            await tx.delete(schema.fleetUnits).where(
-              inArray(
-                schema.fleetUnits.fleetId,
-                updated.map((r) => r.selfId!)
-              )
-            );
-          for (const row of created) {
-            const [fleet] = await tx
-              .insert(schema.fleets)
-              .values({ leaderUnitId: row.leaderUnitId })
-              .returning({ id: schema.fleets.id });
-            row.selfId = fleet!.id;
-          }
-          /* Guarded: a file can legitimately leave no formation standing —
+            if (updated.length)
+              await tx.delete(schema.fleetUnits).where(
+                inArray(
+                  schema.fleetUnits.fleetId,
+                  updated.map((r) => r.selfId!)
+                )
+              );
+            for (const row of created) {
+              const [fleet] = await tx
+                .insert(schema.fleets)
+                .values({ leaderUnitId: row.leaderUnitId })
+                .returning({ id: schema.fleets.id });
+              row.selfId = fleet!.id;
+            }
+            /* Guarded: a file can legitimately leave no formation standing —
              every digger broken, or a yard running on support units alone —
              and an insert with no values is a syntax error rather than a
              no-op. Unreachable until an empty area could park a formation's
              whole crew, which is what made it reachable. */
-          const memberships = outcome.rows.flatMap((row) =>
-            row.unitIds.map((unitId) => ({ fleetId: row.selfId!, unitId }))
-          );
-          if (memberships.length)
-            await tx.insert(schema.fleetUnits).values(memberships);
+            const memberships = outcome.rows.flatMap((row) =>
+              row.unitIds.map((unitId) => ({ fleetId: row.selfId!, unitId }))
+            );
+            if (memberships.length)
+              await tx.insert(schema.fleetUnits).values(memberships);
 
-          /* Units first stop taking part, then the file's own rows put back
+            /* Units first stop taking part, then the file's own rows put back
              the ones it still names — ordered this way so a unit moving from
              support into a formation is never briefly both. */
-          if (outcome.releasedIds.length)
-            await tx
-              .update(schema.units)
-              .set({
-                fleetSupport: false,
-                workArea: null,
-                transportUnitId: null,
-              })
-              .where(inArray(schema.units.id, outcome.releasedIds));
+            if (outcome.releasedIds.length)
+              await tx
+                .update(schema.units)
+                .set({
+                  fleetSupport: false,
+                  workArea: null,
+                  transportUnitId: null,
+                })
+                .where(inArray(schema.units.id, outcome.releasedIds));
 
-          for (const row of outcome.rows) {
-            await applyUnitFacts(tx, {
-              unitIds: [row.leaderUnitId, ...row.unitIds],
-              workArea: row.workArea,
-              transports: row.transports,
-            });
-            await tx
-              .update(schema.units)
-              .set({ fleetSupport: false })
-              .where(
-                inArray(schema.units.id, [row.leaderUnitId, ...row.unitIds])
-              );
-          }
+            for (const row of outcome.rows) {
+              await applyUnitFacts(tx, {
+                unitIds: [row.leaderUnitId, ...row.unitIds],
+                workArea: row.workArea,
+                transports: row.transports,
+              });
+              await tx
+                .update(schema.units)
+                .set({ fleetSupport: false })
+                .where(
+                  inArray(schema.units.id, [row.leaderUnitId, ...row.unitIds])
+                );
+            }
 
-          for (const unit of outcome.support)
-            await tx
-              .update(schema.units)
-              .set({
-                /* Broken machines are not crewed, so they take no part —
+            for (const unit of outcome.support)
+              await tx
+                .update(schema.units)
+                .set({
+                  /* Broken machines are not crewed, so they take no part —
                    and "BREAKDOWN" was a status in the area cell, never a
                    place, so it is not kept as one. */
-                fleetSupport: !unit.breakdown,
-                breakdown: unit.breakdown,
-                /* Written every time, like the other two: the file is this
+                  fleetSupport: !unit.breakdown,
+                  breakdown: unit.breakdown,
+                  /* Written every time, like the other two: the file is this
                    unit's whole answer for the day. */
-                standby: !unit.breakdown && isStandbyArea(unit.workArea ?? ""),
-                workArea: unit.workArea,
-                transportUnitId: unit.transportUnitId,
-              })
-              .where(eq(schema.units.id, unit.unitId));
+                  standby:
+                    !unit.breakdown && isStandbyArea(unit.workArea ?? ""),
+                  workArea: unit.workArea,
+                  transportUnitId: unit.transportUnitId,
+                })
+                .where(eq(schema.units.id, unit.unitId));
 
-          /* The spare pool's ride, replaced whole like the rest of the day's
+            /* The spare pool's ride, replaced whole like the rest of the day's
              answer: a file with no SPARE row leaves the spares with none. */
-          await tx.delete(schema.fleetSpareTransports);
-          if (outcome.spare.length)
-            await tx.insert(schema.fleetSpareTransports).values(
-              outcome.spare.map((s, position) => ({
-                transportUnitId: s.transportUnitId,
-                workArea: s.workArea,
-                position,
-              }))
-            );
-        });
+            await tx.delete(schema.fleetSpareTransports);
+            if (outcome.spare.length)
+              await tx.insert(schema.fleetSpareTransports).values(
+                outcome.spare.map((s, position) => ({
+                  transportUnitId: s.transportUnitId,
+                  workArea: s.workArea,
+                  position,
+                }))
+              );
+          })
+        );
       } catch (error) {
         // Validation reads the database a moment before the write: another
         // request can take a digger or a hauler in between.
@@ -1131,11 +1172,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
           await tx
             .insert(schema.fleetUnits)
             .values(unitIds.map((unitId) => ({ fleetId: fleet!.id, unitId })));
-          await applyUnitFacts(tx, {
-            unitIds: [body.leaderUnitId, ...unitIds],
-            workArea: body.workArea.trim(),
-            transports: body.transports,
-          });
+          await seatFromForm(tx, body, unitIds);
           return fleet!.id;
         });
 
@@ -1239,11 +1276,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
             .values(
               unitIds.map((unitId) => ({ fleetId: existing.id, unitId }))
             );
-          await applyUnitFacts(tx, {
-            unitIds: [body.leaderUnitId, ...unitIds],
-            workArea: body.workArea.trim(),
-            transports: body.transports,
-          });
+          await seatFromForm(tx, body, unitIds);
         });
       } catch (error) {
         if (isUniqueViolation(error, "fleets_leader_unit_id_unique"))
