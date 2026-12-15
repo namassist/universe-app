@@ -389,10 +389,10 @@ describe("editing replaces the member list; deleting releases it", () => {
   test("an edit keeps what it keeps and frees what it drops", async () => {
     // Found by digger code, not by list position — the dev database holds the
     // seeded sample fleets beside this file's fixtures.
-    const all = (await (
-      await send("GET", "/fleets", admin.cookie)
-    ).json()) as (FleetBody & { leaderCode: string })[];
-    const fleet = all.find((f) => f.leaderCode === digger1.code);
+    const { rows } = (await (
+      await send("GET", `/fleets?q=${digger1.code}`, admin.cookie)
+    ).json()) as { rows: FleetBody[] };
+    const fleet = rows.find((f) => f.leaderCode === digger1.code);
     expect(fleet).toBeDefined();
 
     // Keeping hauler2 must not read as "already in a fleet" — it is in *this*
@@ -443,6 +443,169 @@ describe("editing replaces the member list; deleting releases it", () => {
 
     const again = await send("DELETE", `/fleets/${second}`, admin.cookie);
     expect(again.status).toBe(404);
+  });
+});
+
+/* -------------------------------------------------------------- the list */
+
+/**
+ * The Setting Fleet list (#197): one page of formations, searched, filtered and
+ * ordered by the server (ADR-0012). Its fixtures share a code prefix of their
+ * own, so a search for it reads exactly them whatever else the database holds.
+ */
+describe("the list of formations", () => {
+  const prefix = `ZZLS${uid()}`;
+
+  type Page = {
+    rows: FleetBody[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+
+  const list = async (params: Record<string, string> = {}) => {
+    const response = await send(
+      "GET",
+      `/fleets?${new URLSearchParams(params)}`,
+      viewer.cookie
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as Page;
+  };
+  const leadersOf = (page: Page) => page.rows.map((f) => f.leaderCode);
+
+  const unit = (suffix: string, typeId = unitTypeId) =>
+    makeUnit(`${prefix}-${suffix}`, typeId, unitRefs);
+
+  beforeAll(async () => {
+    const leaderA = await unit("A");
+    const leaderB = await unit("B");
+    const leaderC = await unit("C");
+    const haulerA = await unit("HA");
+    const haulerB = await unit("HB");
+    const haulerC = await unit("HC");
+    // One vehicle only a leader rides, one only a member does.
+    const leaderRide = await unit("RIDE1", busTypeId);
+    const memberRide = await unit("RIDE2", busTypeId);
+    // Created out of the order the list gives, so creation cannot pass for it.
+    await createFleet({
+      leaderUnitId: leaderB.id,
+      workArea: `${prefix} AREA B`,
+      unitIds: [haulerB.id],
+      active: false,
+    });
+    await createFleet({
+      leaderUnitId: leaderC.id,
+      workArea: `${prefix} AREA C`,
+      unitIds: [haulerC.id],
+      transports: { [haulerC.id]: memberRide.id },
+    });
+    await createFleet({
+      leaderUnitId: leaderA.id,
+      workArea: `${prefix} AREA A`,
+      unitIds: [haulerA.id],
+      transports: { [leaderA.id]: leaderRide.id },
+    });
+  });
+
+  test("answers one page, ten rows unless asked, with the whole total", async () => {
+    const first = await list({ q: prefix });
+    expect(first).toMatchObject({ total: 3, page: 1, pageSize: 10 });
+    expect(first.rows).toHaveLength(3);
+    // A row is a formation as before: leader, area, rides, members, active.
+    expect(
+      first.rows.find((f) => f.leaderCode === `${prefix}-A`)
+    ).toMatchObject({
+      workArea: `${prefix} AREA A`,
+      units: [{ code: `${prefix}-HA`, transportCode: null }],
+      active: true,
+    });
+
+    const second = await list({ q: prefix, pageSize: "2", page: "2" });
+    expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+    expect(second.rows).toHaveLength(1);
+  });
+
+  test("a page past the end is empty and still says the total", async () => {
+    for (const page of ["9", "100000000000000000"]) {
+      const body = await list({ q: prefix, page });
+      expect(body.rows).toEqual([]);
+      expect(body.total).toBe(3);
+    }
+  });
+
+  /** The leaders of the fixtures a search finds, by their suffix. */
+  const found = async (q: string) => {
+    const page = await list({ q });
+    expect(page.total).toBe(page.rows.length);
+    return leadersOf(page)
+      .map((code) => code.slice(prefix.length + 1))
+      .sort();
+  };
+
+  test("search reaches the leader, the members, the area and every ride", async () => {
+    expect(await found(`${prefix}-A`)).toEqual(["A"]);
+    expect(await found(`${prefix}-HB`)).toEqual(["B"]);
+    expect(await found(`${prefix} AREA C`)).toEqual(["C"]);
+    expect(await found(`${prefix}-RIDE1`)).toEqual(["A"]);
+    expect(await found(`${prefix}-RIDE2`)).toEqual(["C"]);
+    expect(await found(`  ${prefix.toLowerCase()}-hc `)).toEqual(["C"]);
+  });
+
+  test("search reads % and _ as themselves, and can find nothing", async () => {
+    expect(await found(`${prefix}%A`)).toEqual([]);
+    expect(await found(`${prefix}_A`)).toEqual([]);
+    expect(await found(`${prefix} NOWHERE`)).toEqual([]);
+  });
+
+  test("Status narrows to the formations switched on or off", async () => {
+    const statused = async (status: string) =>
+      leadersOf(await list({ q: prefix, status })).map((code) =>
+        code.slice(prefix.length + 1)
+      );
+    expect(await statused("in.active")).toEqual(["A", "C"]);
+    expect(await statused("in.inactive")).toEqual(["B"]);
+    expect(await statused("notin.active")).toEqual(["B"]);
+    expect(await statused("notin.inactive")).toEqual(["A", "C"]);
+    expect(await statused("in.active,inactive")).toEqual(["A", "C", "B"]);
+    // Anything it cannot read is no filter at all, never an error.
+    expect(await statused("in.gone")).toEqual(["A", "C", "B"]);
+    expect(await statused("active")).toEqual(["A", "C", "B"]);
+  });
+
+  test("active formations first, then by leader code", async () => {
+    expect(leadersOf(await list({ q: prefix }))).toEqual(
+      ["A", "C", "B"].map((s) => `${prefix}-${s}`)
+    );
+  });
+
+  test("paging one by one meets every formation exactly once", async () => {
+    const whole = await list({ pageSize: "100" });
+    const seen: string[] = [];
+    for (let page = 1; page <= whole.total; page++)
+      seen.push(
+        ...leadersOf(await list({ pageSize: "1", page: String(page) }))
+      );
+    expect(seen).toEqual(leadersOf(whole));
+    expect(new Set(seen).size).toBe(whole.total);
+  });
+
+  test("display-fleet reads it; 401 without a session, 403 without either grant", async () => {
+    const display = await makeUser("view", "display-fleet");
+    expect((await send("GET", "/fleets", display.cookie)).status).toBe(200);
+
+    expect((await send("GET", "/fleets", "")).status).toBe(401);
+
+    const outsider = await makeUser("manage", "database-unit");
+    expect((await send("GET", "/fleets", outsider.cookie)).status).toBe(403);
+  });
+
+  test("there is no unbounded mode", async () => {
+    for (const query of ["pageSize=0", "pageSize=101", "page=0"]) {
+      const response = await send("GET", `/fleets?${query}`, viewer.cookie);
+      expect(response.status).toBe(422);
+    }
+    expect((await list()).rows.length).toBeLessThanOrEqual(10);
   });
 });
 

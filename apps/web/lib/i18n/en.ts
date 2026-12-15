@@ -1057,8 +1057,8 @@ export const en: Dict = {
   flUnitsHelp:
     "Pick from the Unit Database. Units already used by another fleet are hidden.",
   flUnitSearchPh: "Search unit code…",
-  flSearchPh: "Search fleet / digger…",
-  flListTitle: "Fleet formations",
+  flSearchPh: "Search unit, location, ride…",
+  flLoadFail: "Could not load fleets",
   flErrLeader: "A digger is required and must not lead another fleet.",
   flErrLoc: "A work location is required.",
   flErrMax:

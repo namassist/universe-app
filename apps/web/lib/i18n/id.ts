@@ -1053,8 +1053,8 @@ export const id = {
   flUnitsHelp:
     "Pilih dari Database Unit. Unit yang sudah dipakai fleet lain tidak muncul.",
   flUnitSearchPh: "Cari kode unit…",
-  flSearchPh: "Cari fleet / digger…",
-  flListTitle: "Daftar formasi fleet",
+  flSearchPh: "Cari unit, lokasi, angkutan…",
+  flLoadFail: "Gagal memuat fleet",
   flErrLeader: "Digger wajib dipilih dan belum memimpin fleet lain.",
   flErrLoc: "Lokasi kerja wajib diisi.",
   flErrMax:

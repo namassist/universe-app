@@ -624,3 +624,16 @@ URL.
 `Drawer` takes `modal={false}` here: no scrim, so the page beside it stays
 usable and only the close button and Escape close it. The screen ignores that
 Escape while the status dialog is open over the drawer.
+
+## #197 Setting Fleet list
+
+`menus/fleet-setting.tsx` is a server-paged list like the others: URL state
+`lib/fleets-url-state.ts` (the shared list state with `FLEET_FILTER_SPEC`;
+`fleetsNarrowed` says whether the fixed entries show), filter fields
+`lib/fleets-filters.ts`, the paged read `fleetsQueryOptions(query)` (key
+`["fleets", "list", query]`, under `fleetsKey`), and
+`app/(app)/fleet-setting/page.tsx`, an async server component that prefetches
+through `lib/fleets-prefetch.ts` the page and what its first paint reads beside
+it (no-fleet, spare ride, unit options, the selection list). The bulk selection
+is a set of ids, named for the confirmation from the selection list, since a
+ticked formation need not be on the page shown.
