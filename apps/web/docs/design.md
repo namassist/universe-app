@@ -16,7 +16,8 @@ Compound shapes to imitate:
 - `Dialog / DialogIcon / DialogTitle / DialogBody / DialogActions`
 - `Panel / Toolbar / ToolbarTitle / ToolbarGroup / PanelFoot / SectionTitle / PageTitle`
 - `Table / TableHeader / TableHead / TableBody / TableRow / TableCell / NameCell / IOCell`
-- `Drawer / DrawerClose / Timeline / TimelineItem`
+- `Drawer / DrawerClose / Timeline / TimelineItem` (`modal={false}` drops the
+  scrim: the page stays usable and only the close button and Escape close it)
 - `DropMenuWrap / DropMenu / DropMenuItem / DropMenuRadio / DropMenuHeading`
 
 One file per component, sub-components together, a single named-export

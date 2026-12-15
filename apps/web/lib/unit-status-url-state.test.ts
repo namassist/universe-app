@@ -112,3 +112,60 @@ describe("Status Unit's URL state", () => {
     });
   });
 });
+
+describe("the history drawer's unit in the URL", () => {
+  const linked = () => parse("unit=DT4027&status=in.ready&page=3&pageSize=25");
+
+  test("is read, and round-trips beside the view", () => {
+    expect(parse("unit=%20DT4027%20").unit).toBe("DT4027");
+    expect(serialize(parse("unit=DT4027"))).toBe("unit=DT4027");
+    expect(serialize(linked())).toBe(
+      "status=in.ready&page=3&pageSize=25&unit=DT4027"
+    );
+  });
+
+  test("is kept by a change of search, filter, sort, page and page size", () => {
+    const list = unitStatusListState;
+    const state = linked();
+    const changed = [
+      list.withSearch(state, "dt"),
+      list.withFilter(state, "status", {
+        type: "choice",
+        operator: "in",
+        values: ["breakdown"],
+      }),
+      list.withoutFilter(state, "status"),
+      list.withoutFilters(state),
+      list.resetView(state),
+      list.withSort(state, "updated"),
+      list.withPage(state, 2),
+      list.withPageSize(state, 5),
+      list.clampPage(state, 1),
+    ];
+    for (const next of changed)
+      expect(new URLSearchParams(serialize(next)).get("unit")).toBe("DT4027");
+  });
+
+  test("opening and closing it leaves the view as it was", () => {
+    const state = linked();
+    const closed = unitStatusListState.withUnit(state, undefined);
+    expect(serialize(closed)).toBe("status=in.ready&page=3&pageSize=25");
+    expect(serialize(unitStatusListState.withUnit(closed, "DT4027"))).toBe(
+      serialize(state)
+    );
+  });
+
+  test("a value that can name no unit is dropped", () => {
+    // Dot segments are rewritten away in a path, and `list` is another route.
+    for (const bad of ["", "%20%20", ".", "..", "list"]) {
+      expect(parse(`unit=${bad}`).unit).toBeUndefined();
+      expect(serialize(parse(`unit=${bad}&q=dt`))).toBe("q=dt");
+    }
+  });
+
+  test("is no part of what the list is asked for", () => {
+    expect(unitStatusQuery(parse("unit=DT4027"))).toEqual(
+      unitStatusQuery(parse(""))
+    );
+  });
+});
