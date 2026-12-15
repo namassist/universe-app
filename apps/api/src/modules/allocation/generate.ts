@@ -30,12 +30,13 @@ import {
 import { rosterDayInForce } from "../roster/service";
 import { simperClasses } from "./spare-class";
 import { localDate } from "../muster/service";
-import { PLAN_DEFAULT_LOCK, planActorOf, recordPlanChanges } from "./plan";
+import { PLAN_DEFAULT_LOCK, recordPlanChanges } from "./plan";
 import {
   type PlanChangeFact,
   announcePlanChanges,
   safely,
 } from "../notice/service";
+import { actorOf } from "../../libs/actor";
 import { ErrorSchema } from "../../libs/schemas";
 
 type Reader = Pick<typeof db, "select">;
@@ -340,7 +341,7 @@ export const planGenerateRoutes = new Elysia({
   .post(
     "/plan/generate",
     async ({ body, status, principal }) => {
-      const actor = planActorOf(principal);
+      const actor = actorOf(principal);
       const moved: PlanChangeFact[] = [];
       try {
         const result = await db.transaction(async (tx) => {

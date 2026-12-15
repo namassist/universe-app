@@ -1,8 +1,9 @@
 /**
  * What recording a change to the PLAN needs, and what the board and the plan
- * generator read beside it: the operator limit, the lock id, the actor of a
- * change and the skills by employee. Apart from the controller so the domain
- * files do not import a route.
+ * generator read beside it: the operator limit, the lock id and the skills by
+ * employee. Apart from the controller so the domain files do not import a
+ * route. The actor of a change is `libs/actor.ts`, shared with the unit
+ * status history.
  */
 
 import { asc, eq, inArray } from "drizzle-orm";
@@ -11,6 +12,7 @@ import {
   type PlanHistorySource,
 } from "@universe/contracts";
 import { db, schema, type Transaction } from "../../db/index";
+import { actorColumns, type Actor } from "../../libs/actor";
 import { type PlanChangeFact } from "../notice/service";
 
 export const FA_PLAN_MAX_OPS = 2;
@@ -49,18 +51,6 @@ export async function skillNamesByEmployee(
   return map;
 }
 
-/** Whoever made a PLAN change, as the history keeps them. */
-type PlanActor = { id: string; name: string } | null;
-
-/* A device session never reaches a write route (the macro refuses it), so a
-   null actor only ever means "not a person" rather than "unknown". */
-export const planActorOf = (principal: {
-  kind: string;
-  id: string;
-  name: string;
-}): PlanActor =>
-  principal.kind === "user" ? { id: principal.id, name: principal.name } : null;
-
 type PlanChange = {
   unitId: string;
   employeeId: string;
@@ -82,7 +72,7 @@ export async function recordPlanChanges(
   tx: Transaction,
   changes: PlanChange[],
   source: Exclude<PlanHistorySource, "migration">,
-  actor: PlanActor,
+  actor: Actor,
   moved: PlanChangeFact[]
 ) {
   if (!changes.length) return;
@@ -97,8 +87,7 @@ export async function recordPlanChanges(
     changes.map((change) => ({
       ...change,
       source,
-      actorUserId: actor?.id ?? null,
-      actorName: actor?.name ?? null,
+      ...actorColumns(actor),
     }))
   );
 }
