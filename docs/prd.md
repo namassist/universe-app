@@ -65,7 +65,9 @@ fill the gap from the spare pool.
   had nowhere to be recorded. Adding states what the units are rather than
   appending to a list, so pressing save twice changes nothing — and silence
   about a unit's vehicle means it has none, rather than keeping the old one.
-  Releasing clears the same three columns the import's sweep does.
+  Releasing clears the same three columns the import's sweep does, and only on
+  units that are support: a unit crewed through a formation keeps the location
+  and ride its fleet gave it, whatever id a caller sends.
 - **Work area and transport are both per unit there.** A support group is not a
   formation: two dozers may work on different panels and be brought by
   different buses, so the dialog offers a row per selected unit carrying both,

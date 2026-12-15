@@ -1087,6 +1087,23 @@ describe("fleet support is written by hand as well as by the file", () => {
       workArea: `${tag} PANEL`,
     });
   });
+
+  test("releasing leaves a formation's unit as it is", async () => {
+    /* Release is for support units. A unit crewed through its fleet, as
+       spare2 now is, takes its location from that fleet; clearing it here
+       would leave the formation reading as if the unit had none. */
+    const response = await send(
+      "POST",
+      "/fleets/support/release",
+      admin.cookie,
+      { unitIds: [spare2.id] }
+    );
+    expect(response.status).toBe(200);
+    expect(await supportOf(spare2.id)).toMatchObject({
+      fleetSupport: false,
+      workArea: `${tag} PANEL`,
+    });
+  });
 });
 
 describe("the no-fleet entry", () => {

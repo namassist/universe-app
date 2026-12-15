@@ -1455,8 +1455,15 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
       await db
         .update(schema.units)
         .set({ fleetSupport: false, workArea: null, transportUnitId: null })
-        .where(inArray(schema.units.id, unitIds));
-      // Ids already released count as changed: the end state the caller asked
+        // Only support units: a unit crewed through a formation takes its
+        // location and ride from that fleet, and is not this entry's to clear.
+        .where(
+          and(
+            inArray(schema.units.id, unitIds),
+            eq(schema.units.fleetSupport, true)
+          )
+        );
+      // Ids not in support count as changed: the end state the caller asked
       // for holds, and a list left open for a while should not read as failure.
       return { changed: unitIds.length };
     },
