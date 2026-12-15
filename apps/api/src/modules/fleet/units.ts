@@ -864,8 +864,8 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
             description: body.description?.trim() ?? "",
             ftw: body.ftw ?? false,
             active: body.active ?? true,
-            standby: body.standby ?? false,
-            breakdown: body.breakdown ?? false,
+            // No status: a new unit is ready. Status Unit changes it, with a
+            // reason kept as history (#203).
             updatedAt: new Date(),
           })
           .returning({ id: schema.units.id });
@@ -899,8 +899,6 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
         description: t.Optional(t.String()),
         ftw: t.Optional(t.Boolean()),
         active: t.Optional(t.Boolean()),
-        standby: t.Optional(t.Boolean()),
-        breakdown: t.Optional(t.Boolean()),
       }),
       response: {
         201: UnitSchema,
@@ -956,10 +954,8 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
               : {}),
             ...(body.ftw !== undefined ? { ftw: body.ftw } : {}),
             ...(body.active !== undefined ? { active: body.active } : {}),
-            ...(body.standby !== undefined ? { standby: body.standby } : {}),
-            ...(body.breakdown !== undefined
-              ? { breakdown: body.breakdown }
-              : {}),
+            // Never the status: Status Unit changes it, with a reason kept as
+            // history (#203).
           })
           .where(eq(schema.units.code, params.code))
           .returning({ id: schema.units.id });
@@ -993,8 +989,6 @@ export const unitsRoutes = new Elysia({ prefix: "/units", tags: ["units"] })
         description: t.Optional(t.String()),
         ftw: t.Optional(t.Boolean()),
         active: t.Optional(t.Boolean()),
-        standby: t.Optional(t.Boolean()),
-        breakdown: t.Optional(t.Boolean()),
       }),
       response: {
         200: UnitSchema,
