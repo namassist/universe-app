@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { api, unwrap, type ApiClient } from "@/lib/api";
+import { api, isStatus, unwrap, type ApiClient } from "@/lib/api";
 
 /**
  * The list query Status Unit asks for: search, the filters, the sort and paging
@@ -39,13 +39,41 @@ export const unitStatusListQueryOptions = (
       unwrap(client.v1["unit-status"].list.get({ query, fetch: { signal } })),
   });
 
+/* A code is free text, sent as one path segment. */
+const unitRoute = (client: ApiClient, code: string) =>
+  client.v1["unit-status"]({ code: encodeURIComponent(code) });
+
+/* An unknown or inactive unit answers 404, which no retry changes. */
+const retryUnlessUnknown = (failureCount: number, error: unknown) =>
+  !isStatus(error, 404) && failureCount < 2;
+
+export const unitStatusUnitKey = (code: string) =>
+  [...unitStatusKey, code, "unit"] as const;
+
+/** One active unit in the list's row shape: the history drawer's header. */
+export const unitStatusUnitQueryOptions = (
+  code: string,
+  client: ApiClient = api
+) =>
+  queryOptions({
+    queryKey: unitStatusUnitKey(code),
+    queryFn: ({ signal }) =>
+      unwrap(unitRoute(client, code).get({ fetch: { signal } })),
+    retry: retryUnlessUnknown,
+  });
+
 export const unitStatusHistoryKey = (code: string) =>
   [...unitStatusKey, code, "history"] as const;
 
-export const unitStatusHistoryQueryOptions = (code: string) =>
+export const unitStatusHistoryQueryOptions = (
+  code: string,
+  client: ApiClient = api
+) =>
   queryOptions({
     queryKey: unitStatusHistoryKey(code),
-    queryFn: () => unwrap(api.v1["unit-status"]({ code }).history.get()),
+    queryFn: ({ signal }) =>
+      unwrap(unitRoute(client, code).history.get({ fetch: { signal } })),
+    retry: retryUnlessUnknown,
   });
 
 export type UnitStatusList = Awaited<

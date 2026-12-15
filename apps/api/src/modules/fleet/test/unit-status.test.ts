@@ -339,6 +339,56 @@ describe("a status change rewrites both flags and leaves a trail", () => {
   });
 });
 
+/* --------------------------------------------------------- the one unit */
+
+describe("one unit is read for the history drawer", () => {
+  const read = (code: string, cookie = viewer.cookie) =>
+    send("GET", `/unit-status/${encodeURIComponent(code)}`, cookie);
+
+  test("an active unit answers its row, as the list shows it", async () => {
+    const response = await read(hauler.code);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(
+      rowOf(await listRows(), hauler) as Row
+    );
+  });
+
+  test("a changed unit answers its latest status and when", async () => {
+    const row = (await (await read(loner.code)).json()) as Row;
+    expect(row).toMatchObject({ code: loner.code, status: "ready" });
+    expect(row.updatedAt).not.toBeNull();
+  });
+
+  test("a code is read from the path decoded", async () => {
+    const odd = await makeUnit(`ZZS/ ?#${uid()}`);
+    const response = await read(odd.code);
+    expect(await response.json()).toMatchObject({ code: odd.code });
+  });
+
+  test("an unknown and an inactive unit are not found", async () => {
+    for (const code of [`ZZ-NOPE-${uid()}`, retired.code]) {
+      const response = await read(code);
+      expect(response.status).toBe(404);
+      expect(await response.json()).toMatchObject({ code: "unit_not_found" });
+    }
+  });
+
+  test("it needs the unit-status grant", async () => {
+    expect((await read(hauler.code, "")).status).toBe(401);
+    expect((await read(hauler.code, stranger.cookie)).status).toBe(403);
+  });
+
+  test("the history still answers for an inactive unit", async () => {
+    const response = await send(
+      "GET",
+      `/unit-status/${retired.code}/history`,
+      viewer.cookie
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([]);
+  });
+});
+
 /* --------------------------------------------------------- the web's list */
 
 type ListPage = {

@@ -47,7 +47,11 @@ export type ListStateConfig<P extends number> = {
   sorts?: SortSpec;
 };
 
-function first(input: SearchParamsInput, name: string): string | undefined {
+/** A parameter's first value, from either shape of a URL's search params. */
+export function firstParam(
+  input: SearchParamsInput,
+  name: string
+): string | undefined {
   if (input instanceof URLSearchParams) return input.get(name) ?? undefined;
   const v = input[name];
   return Array.isArray(v) ? v[0] : v;
@@ -75,13 +79,13 @@ export function createListState<P extends number>(config: ListStateConfig<P>) {
   };
 
   const parse = (input: SearchParamsInput): State => {
-    const pageSize = positiveInt(first(input, "pageSize"));
+    const pageSize = positiveInt(firstParam(input, "pageSize"));
     return {
-      q: (first(input, "q") ?? "").trim(),
-      filters: parseFilters(spec, (name) => first(input, name)),
-      page: positiveInt(first(input, "page")) ?? defaults.page,
+      q: (firstParam(input, "q") ?? "").trim(),
+      filters: parseFilters(spec, (name) => firstParam(input, name)),
+      page: positiveInt(firstParam(input, "page")) ?? defaults.page,
       pageSize: pageSizes.find((n) => n === pageSize) ?? defaults.pageSize,
-      ...(sorts ? { sort: parseSort(sorts, first(input, "sort")) } : {}),
+      ...(sorts ? { sort: parseSort(sorts, firstParam(input, "sort")) } : {}),
     };
   };
 
