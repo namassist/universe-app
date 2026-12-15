@@ -1,21 +1,46 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { Search, Wrench } from "lucide-react";
 
-import type { UnitStatus } from "@universe/contracts";
+import {
+  draftRaw,
+  PAGE_SIZES,
+  parseFilter,
+  UNIT_STATUS_FILTER_SPEC,
+  type PageSize,
+  type UnitStatus,
+  type UnitStatusFilterField,
+} from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
-import { useI18n, type Dict } from "@/lib/i18n";
+import { menuSections, pillItems } from "@/lib/filters";
+import { useI18n } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
 import {
-  unitStatusHistoryKey,
   unitStatusHistoryQueryOptions,
   unitStatusKey,
-  unitStatusQueryOptions,
+  unitStatusListQueryOptions,
   type UnitStatusRow,
 } from "@/lib/queries/unit-status";
+import { siteClock } from "@/lib/site-clock";
+import {
+  UNIT_STATUS_LABEL,
+  unitStatusFilterFields,
+} from "@/lib/unit-status-filters";
+import {
+  unitStatusListState as list,
+  unitStatusQuery,
+  type UnitStatusListState,
+} from "@/lib/unit-status-url-state";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,20 +57,17 @@ import {
   TimelineItem,
 } from "@/components/ui/drawer";
 import { Field } from "@/components/ui/field";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { Textarea } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
+import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
   Fresh,
   PageTitle,
   Panel,
   PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -57,15 +79,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
-const statusBadge: Record<
-  UnitStatus,
-  { variant: BadgeVariant; label: keyof Dict }
-> = {
-  ready: { variant: "success", label: "cmReady" },
-  breakdown: { variant: "danger", label: "cmBreakdown" },
-  standby: { variant: "warning", label: "cmStandby" },
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
+
+const statusVariant: Record<UnitStatus, BadgeVariant> = {
+  ready: "success",
+  breakdown: "danger",
+  standby: "warning",
 };
 
 const statusDotColor: Record<UnitStatus, string> = {
@@ -76,10 +99,6 @@ const statusDotColor: Record<UnitStatus, string> = {
 
 function pad(n: number) {
   return n < 10 ? `0${n}` : `${n}`;
-}
-function stampNow() {
-  const d = new Date();
-  return `${pad(d.getHours())}:${pad(d.getMinutes())} WITA`;
 }
 
 /** "2026-07-21T08:12:00.000Z" → "21 Jul 08:12", in local time. */
@@ -96,30 +115,124 @@ function whenOf(iso: string) {
 const typeOf = (u: UnitStatusRow) => `${u.modelName} · ${u.brandName}`;
 const locOf = (u: UnitStatusRow) => u.location ?? "—";
 
-type FilterKey = "all" | UnitStatus;
-
+/**
+ * Every active unit and its status: which are broken down or standing by, why,
+ * and since when.
+ *
+ * The URL is the one source of truth for what the screen shows (ADR-0012,
+ * ADR-0013): the server pages, searches and filters the list, and every state
+ * change replaces the history entry.
+ */
 export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
   const canW = mode === "manage";
 
-  const listQ = useQuery(unitStatusQueryOptions());
-  const units = React.useMemo(() => listQ.data ?? [], [listQ.data]);
+  /* Read through the parser the route's prefetch uses, so both build the same
+     query key. */
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { page, pageSize } = state;
 
-  const [filter, setFilter] = React.useState<FilterKey>("all");
-  const [q, setQ] = React.useState("");
-  const [freshTime, setFreshTime] = React.useState("");
+  /* The native `history.replaceState`, which Next syncs into `useSearchParams`
+     without a server round trip; `null` state, as Next skips the sync for one
+     carrying its own marker. */
+  const update = React.useCallback((next: UnitStatusListState) => {
+    const qs = list.serialize(next);
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  /* The search box keeps what is typed; only the debounced value reaches the
+     URL. `lastQ` tells our own write apart from Back or a link changing `q`. */
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  const listQ = useQuery({
+    ...unitStatusListQueryOptions(unitStatusQuery(state)),
+    placeholderData: keepPreviousData,
+  });
+  const data = listQ.data;
+  const rows = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  /* A page past the end (a stale link, or a change that emptied the last page)
+     lands on the new last page; until it does, the skeleton stands in for the
+     empty state. */
+  const pastEnd =
+    !!data && !listQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  /* The next page is fetched ahead of the click that asks for it. */
+  React.useEffect(() => {
+    if (listQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      unitStatusListQueryOptions(
+        unitStatusQuery(list.withPage(state, page + 1))
+      )
+    );
+  }, [queryClient, state, page, pageCount, listQ.isPlaceholderData]);
+
+  const filterFields = React.useMemo(() => unitStatusFilterFields(t), [t]);
+  const filterItems = pillItems(filterFields, state.filters);
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.udbFilterSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+
+  const narrowed = state.q !== "" || Object.keys(state.filters).length > 0;
+
+  function resetAll() {
+    lastQ.current = "";
+    setQInput("");
+    update(list.resetView(state));
+  }
 
   const [drawer, setDrawer] = React.useState<UnitStatusRow | null>(null);
   const [dlg, setDlg] = React.useState<UnitStatusRow | null>(null);
   const [newSt, setNewSt] = React.useState<UnitStatus>("ready");
   const [reason, setReason] = React.useState("");
-
-  React.useEffect(() => {
-    const id = setTimeout(() => setFreshTime(stampNow()), 0);
-    return () => clearTimeout(id);
-  }, []);
 
   const historyQ = useQuery({
     ...unitStatusHistoryQueryOptions(drawer?.code ?? ""),
@@ -141,15 +254,11 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
       return result.data;
     },
     onSuccess: async (_d, input) => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: unitStatusKey }),
-        queryClient.invalidateQueries({
-          queryKey: unitStatusHistoryKey(input.code),
-        }),
-      ]);
+      // The list, its counts and every history sit under one root.
+      await queryClient.invalidateQueries({ queryKey: unitStatusKey });
       pushToast(
         "success",
-        `${input.code} → ${t[statusBadge[input.status].label]}`,
+        `${input.code} → ${t[UNIT_STATUS_LABEL[input.status]]}`,
         t.toastStD
       );
       setDlg(null);
@@ -157,30 +266,6 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
     onError: (error) =>
       pushToast("error", t.usDlgT, errorMessage(error, t.loginErr)),
   });
-
-  const needle = q.trim().toLowerCase();
-  /* breakdown dulu — urutan terburuk-dulu dari vocabulary status */
-  const order: Record<UnitStatus, number> = {
-    breakdown: 0,
-    standby: 1,
-    ready: 2,
-  };
-  const rows = units
-    .filter((u) => {
-      if (filter !== "all" && u.status !== filter) return false;
-      if (!needle) return true;
-      return (
-        u.code.toLowerCase().includes(needle) ||
-        typeOf(u).toLowerCase().includes(needle) ||
-        locOf(u).toLowerCase().includes(needle)
-      );
-    })
-    .sort(
-      (a, b) =>
-        order[a.status] - order[b.status] || a.code.localeCompare(b.code)
-    );
-  const pg = usePagination(rows);
-  const breakN = units.filter((u) => u.status === "breakdown").length;
 
   function openDialog(row: UnitStatusRow) {
     setNewSt(row.status);
@@ -205,45 +290,59 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={t.navUnitStatus} sub={t.usSub}>
+        {/* When the server read what is on screen, not the laptop's clock. */}
         <Fresh>
           {t.dataAsOf}&nbsp;
-          <b className="font-mono text-(--text-secondary)">{freshTime}</b>
+          <b className="font-mono text-(--text-secondary)">
+            {data ? `${siteClock(data.readAt)} WITA` : "—"}
+          </b>
         </Fresh>
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.usListTitle}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(query) => menuSections(filterFields, state.filters, query)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            if (!field) return;
+            const next = parseFilter(
+              field.type,
+              draftRaw(draft.operator, draft.value),
+              UNIT_STATUS_FILTER_SPEC[key as UnitStatusFilterField]
+            );
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-[240px]"
-              placeholder={t.searchUnit}
-              aria-label={t.searchUnit}
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
+              className="w-[280px] max-sm:w-full"
+              placeholder={t.usSearch}
+              aria-label={t.usSearch}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-            <Segmented role="group" aria-label={t.usFilter}>
-              {(
-                [
-                  ["all", t.segAll],
-                  ["ready", t.cmReady],
-                  ["breakdown", t.cmBreakdown],
-                  ["standby", t.cmStandby],
-                ] as [FilterKey, string][]
-              ).map(([key, label]) => (
-                <SegmentedButton
-                  key={key}
-                  active={filter === key}
-                  onClick={() => setFilter(key)}
-                >
-                  {label}
-                </SegmentedButton>
-              ))}
-            </Segmented>
-          </ToolbarGroup>
-        </Toolbar>
+          }
+        />
 
-        {pg.rows.length ? (
+        {listQ.isPending || pastEnd ? (
+          <TableSkeleton rows={8} />
+        ) : !data ? (
+          <StateBox
+            icon={<Search className="text-(--color-primary-bright)" />}
+            title={t.usLoadFail}
+            body={errorMessage(listQ.error, t.loginErr)}
+          />
+        ) : rows.length ? (
           <Table>
             <TableHeader>
               <tr>
@@ -259,15 +358,15 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
               </tr>
             </TableHeader>
             <TableBody>
-              {pg.rows.map((u) => (
+              {rows.map((u) => (
                 <TableRow key={u.id}>
                   <TableCell>
                     <NameCell name={u.code} />
                   </TableCell>
                   <TableCell>{typeOf(u)}</TableCell>
                   <TableCell>
-                    <Badge variant={statusBadge[u.status].variant} dot>
-                      {t[statusBadge[u.status].label]}
+                    <Badge variant={statusVariant[u.status]} dot>
+                      {t[UNIT_STATUS_LABEL[u.status]]}
                     </Badge>
                   </TableCell>
                   <TableCell className="max-xl:hidden">{locOf(u)}</TableCell>
@@ -298,26 +397,44 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
               ))}
             </TableBody>
           </Table>
-        ) : (
+        ) : narrowed ? (
           <StateBox
             icon={<Search className="text-(--color-primary-bright)" />}
-            title={t.usEmptyT}
+            title={t.noResTitle}
             body={t.usEmptyB}
+          >
+            <Button variant="secondary" className="mx-auto" onClick={resetAll}>
+              {t.udbResetFilters}
+            </Button>
+          </StateBox>
+        ) : (
+          <StateBox
+            icon={<Wrench className="text-(--text-tertiary)" />}
+            title={t.usEmptyT}
+            body={t.usNoneB}
           />
         )}
 
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.udbSumB} · <b>{breakN}</b> {t.cmBreakdown}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.udbSumB}
+            {data ? (
+              <>
+                {" · "}
+                <b>{data.ready}</b> {t.cmReady} · <b>{data.breakdown}</b>{" "}
+                {t.cmBreakdown} · <b>{data.standby}</b> {t.cmStandby}
+              </>
+            ) : null}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["10", "25", "50"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(list.withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>
@@ -345,8 +462,8 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
               />
             </div>
             <div className="mb-5">
-              <Badge variant={statusBadge[drawer.status].variant} dot>
-                {t[statusBadge[drawer.status].label]}
+              <Badge variant={statusVariant[drawer.status]} dot>
+                {t[UNIT_STATUS_LABEL[drawer.status]]}
               </Badge>
             </div>
             <h4 className="mb-4 text-xs font-semibold tracking-[.05em] text-(--text-tertiary) uppercase">
@@ -359,7 +476,7 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
                     key={h.id}
                     dotColor={statusDotColor[h.status]}
                     when={whenOf(h.createdAt)}
-                    what={t[statusBadge[h.status].label]}
+                    what={t[UNIT_STATUS_LABEL[h.status]]}
                     why={h.reason}
                   />
                 ))}
