@@ -14,6 +14,9 @@ export function isFleetStatus(value: string): value is FleetStatus {
  */
 export const FLEET_FILTER_SPEC = {
   status: { type: "choice" },
+  /* Vehicle unit ids. A formation is judged by every ride in it, the leader's
+     included; nullable, because it may have none. */
+  transport: { type: "choice", nullable: true },
 } as const satisfies FilterSpec;
 
 export type FleetFilterField = keyof typeof FLEET_FILTER_SPEC;

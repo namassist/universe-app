@@ -27,11 +27,13 @@ import {
   ilike,
   inArray,
   isNotNull,
+  not,
   notInArray,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { alias, type PgColumn } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 
 import {
@@ -51,6 +53,7 @@ import {
   isStandbyArea,
   MAX_PAGE,
   parseFilters,
+  type Filter,
   type FleetFilterField,
   type FleetImportPreview,
 } from "@universe/contracts";
@@ -81,6 +84,7 @@ import {
 import { flagWhere } from "../../libs/filter-where";
 import { literalPattern } from "../../libs/like";
 import { XLSX_TYPE } from "../../libs/mime";
+import { isUuid } from "../../libs/uuid";
 
 const leader = alias(schema.units, "leader_unit");
 const leaderTransport = alias(schema.units, "leader_transport");
@@ -172,7 +176,9 @@ const listQuery = {
   /** Leader, member, ride or work area; matched loosely. */
   q: t.Optional(t.String()),
   status: t.Optional(t.String()),
+  transport: t.Optional(t.String()),
 };
+
 /**
  * The search half of the list's where clause: the leader's code, the work area,
  * every member unit's code and every ride's code. It needs `fleetQuery`'s
@@ -204,6 +210,39 @@ function searchWhere(needle: string) {
 }
 
 /**
+ * The Angkutan filter, over every ride in a formation: the leader's and each
+ * member's. It needs `fleetQuery`'s joins. `none of` and `empty` are the
+ * negations, so they mean that no unit at all matches; the null check on the
+ * leader's ride keeps them from going unknown on a leader without one.
+ */
+function transportWhere(filter: Filter | undefined): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  const { operator } = filter;
+  const named = operator === "in" || operator === "notin";
+  const values = filter.values.filter(isUuid);
+  if (named && !values.length) return undefined;
+  const matches = (ride: PgColumn) =>
+    named ? inArray(ride, values) : isNotNull(ride);
+  const member = alias(schema.units, "ridden_member");
+  const carried = or(
+    and(isNotNull(leader.transportUnitId), matches(leader.transportUnitId)),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(schema.fleetUnits)
+        .innerJoin(member, eq(member.id, schema.fleetUnits.unitId))
+        .where(
+          and(
+            eq(schema.fleetUnits.fleetId, schema.fleets.id),
+            matches(member.transportUnitId)
+          )
+        )
+    )
+  )!;
+  return operator === "in" || operator === "notempty" ? carried : not(carried);
+}
+
+/**
  * The paged list's where clause: the one place its rows and its total decide
  * which formations a search and filters mean (ADR-0013).
  */
@@ -220,6 +259,7 @@ function listWhere(query: Partial<Record<"q" | FleetFilterField, string>>) {
       isFleetStatus,
       (v) => v === "active"
     ),
+    transportWhere(filters.transport),
     needle ? searchWhere(needle) : undefined
   );
 }
@@ -700,7 +740,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
       detail: {
         summary: "A page of fleets with their member units",
         description:
-          "Paged (ADR-0012): no unbounded mode; every formation for a picker is `GET /v1/fleets/options`. `q` matches the leader code, every member unit's code, the work area and every ride's code. `status` is `in.<values>` or `notin.<values>` of `active` and `inactive`; a malformed value is ignored. Ordered active first, then by leader code, then by id.",
+          "Paged (ADR-0012): no unbounded mode; every formation for a picker is `GET /v1/fleets/options`. `q` matches the leader code, every member unit's code, the work area and every ride's code. `status` is `in.<values>` or `notin.<values>` of `active` and `inactive`. `transport` is `in.<ids>`, `notin.<ids>`, `empty` or `notempty` over vehicle unit ids, judged across every unit of a formation, the leader included. A malformed value is ignored. Ordered active first, then by leader code, then by id.",
       },
     }
   )

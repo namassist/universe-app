@@ -57,6 +57,17 @@ import {
   type FleetRow,
 } from "@/lib/queries/fleets";
 import { unitOptionsQueryOptions } from "@/lib/queries/units";
+import {
+  areaField,
+  rideField,
+  supportApiFieldErrors,
+  supportFirstInvalid,
+  supportRows,
+  validateSupport,
+  type SupportErrors,
+  type SupportField,
+  type SupportRow,
+} from "@/lib/support-form-rules";
 import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -106,6 +117,9 @@ const BULK_CHUNK = 200;
 
 /** Long enough not to fire on every keystroke, short enough to feel live. */
 const SEARCH_DEBOUNCE_MS = 250;
+
+/** The support dialog's control for a field, so a refusal can focus it. */
+const supFieldId = (field: SupportField) => `sup-f-${field}`;
 
 export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
@@ -259,7 +273,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const [supArea, setSupArea] = React.useState<Record<string, string>>({});
   /** The vehicle each selected unit rides, by unit id — see the fleet form. */
   const [supBus, setSupBus] = React.useState<Record<string, string>>({});
-  const [supErr, setSupErr] = React.useState(false);
+  const [supErrors, setSupErrors] = React.useState<SupportErrors>({});
 
   const [nfOpen, setNfOpen] = React.useState(false);
   const [nfKind, setNfKind] = React.useState<"support" | "none">("none");
@@ -282,13 +296,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
    * panel at ten in the morning, without waiting for tomorrow's file.
    */
   const saveSupport = useMutation({
-    mutationFn: async (
-      units: {
-        unitId: string;
-        workArea: string;
-        transportUnitId: string | null;
-      }[]
-    ) => {
+    mutationFn: async (units: SupportRow[]) => {
       const result = await api.v1.fleets.support.post({ units });
       if (result.error) throw result.error;
       return result.data;
@@ -298,8 +306,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
       setSupOpen(false);
       pushToast("success", t.flSupport, `${data.changed} ${t.flSupToastAdd}`);
     },
-    onError: (error) =>
-      pushToast("error", t.flSupport, errorMessage(error, t.loginErr)),
+    // The dialog stays open with everything chosen and typed: what the API says
+    // about a row lands on it, the rest is a toast.
+    onError: (error, units) => {
+      const unitIds = units.map((u) => u.unitId);
+      const { fieldErrors, formError } = supportApiFieldErrors(unitIds, error);
+      markSupport(unitIds, fieldErrors);
+      if (formError)
+        pushToast("error", t.flSupport, formError.message ?? t.efNetworkErr);
+    },
   });
 
   const releaseSupport = useMutation({
@@ -382,7 +397,10 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
      while a search or a filter is looking for one. */
   const narrowed = fleetsNarrowed(state);
 
-  const filterFields = React.useMemo(() => fleetFilterFields(t), [t]);
+  const filterFields = React.useMemo(
+    () => fleetFilterFields(t, units),
+    [t, units]
+  );
   const filterItems = pillItems(filterFields, state.filters);
   const filterLabels = {
     add: t.fltAdd,
@@ -473,30 +491,59 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     );
   }, [idleUnits, supQ]);
 
+  /** The chosen units, in the order their rows are shown. */
+  const supPicked = idleUnits.filter((u) => supSel.has(u.id));
+
   function openSupportAdd() {
     setSupSel(new Set());
     setSupQ("");
     setSupArea({});
     setSupBus({});
-    setSupErr(false);
+    setSupErrors({});
     setSupOpen(true);
   }
 
+  function markSupport(unitIds: string[], errors: SupportErrors) {
+    setSupErrors(errors);
+    const first = supportFirstInvalid(unitIds, errors);
+    if (!first) return;
+    const el = document.getElementById(supFieldId(first));
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+  }
+
+  /** A field's error clears when that field changes. */
+  function clearSupError(field: SupportField) {
+    setSupErrors((prev) => {
+      if (prev[field] === undefined) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  const supErrorText = (field: SupportField): string | undefined => {
+    const error = supErrors[field];
+    if (error === undefined) return undefined;
+    if (typeof error === "object") return error.message;
+    return field === "units" ? t.flSupErrUnits : t.flErrLoc;
+  };
+
   function submitSupport(e: React.FormEvent) {
     e.preventDefault();
-    const rows = [...supSel].map((id) => ({
-      unitId: id,
-      workArea: (supArea[id] ?? "").trim(),
-      transportUnitId: supBus[id]
-        ? (unitIdByCode.get(supBus[id]!) ?? null)
-        : null,
-    }));
-    // Every unit needs its own, so the check is over the list rather than a
-    // single field — one blank row is enough to stop the whole write.
-    const blank = rows.some((r) => !r.workArea);
-    setSupErr(blank);
-    if (blank || !rows.length) return;
-    saveSupport.mutate(rows);
+    if (saveSupport.isPending) return;
+    const rows = supportRows(
+      supPicked.map((u) => u.id),
+      supArea,
+      supBus,
+      unitIdByCode
+    );
+    const found = validateSupport(rows);
+    markSupport(
+      rows.map((r) => r.unitId),
+      found
+    );
+    if (!Object.keys(found).length) saveSupport.mutate(rows);
   }
 
   function openNoFleet(kind: "support" | "none") {
@@ -932,7 +979,11 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
         className="w-[min(760px,100%)]"
         labelledBy="sup-t"
       >
-        <form onSubmit={submitSupport} className="flex min-h-0 flex-1 flex-col">
+        <form
+          onSubmit={submitSupport}
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <DialogIcon variant="info">
             <Truck />
           </DialogIcon>
@@ -940,9 +991,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
           <DialogBody>{t.flSupAddB}</DialogBody>
 
           <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
-            <Field label={`${t.flSupPick} (${supSel.size} ${t.flSupSelected})`}>
+            <Field
+              label={`${t.flSupPick} (${supSel.size} ${t.flSupSelected})`}
+              htmlFor={supFieldId("units")}
+              error={supErrors.units !== undefined}
+              errorMessage={supErrorText("units")}
+            >
               <div className="flex flex-col gap-2">
                 <SearchInput
+                  id={supFieldId("units")}
                   placeholder={t.flUnitSearchPh}
                   aria-label={t.flUnitSearchPh}
                   value={supQ}
@@ -957,14 +1014,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                       >
                         <Checkbox
                           checked={supSel.has(u.id)}
-                          onChange={() =>
+                          onChange={() => {
+                            clearSupError("units");
                             setSupSel((prev) => {
                               const next = new Set(prev);
                               if (next.has(u.id)) next.delete(u.id);
                               else next.add(u.id);
                               return next;
-                            })
-                          }
+                            });
+                          }}
                         />
                         <span className="font-mono text-sm font-semibold">
                           {u.code}
@@ -993,12 +1051,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                 able to say so. The button copies the first row down, which is
                 the case where they *are* alike. */}
             {supSel.size ? (
-              <Field
-                label={t.flSupEach}
-                required
-                error={supErr}
-                errorMessage={t.flSupErrArea}
-              >
+              <Field label={t.flSupEach} required>
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-(--text-tertiary)">
@@ -1019,6 +1072,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                         setSupBus(
                           Object.fromEntries(ids.map((id) => [id, ride]))
                         );
+                        setSupErrors({});
                       }}
                     >
                       <Copy />
@@ -1026,38 +1080,50 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                     </Button>
                   </div>
                   <div className="rounded-control border border-(--divider) bg-(--fill-subtle) p-1.5">
-                    {idleUnits
-                      .filter((u) => supSel.has(u.id))
-                      .map((u) => (
-                        <div
-                          key={u.id}
-                          className="flex items-center gap-2 px-2 py-1.5"
+                    {supPicked.map((u) => (
+                      <div
+                        key={u.id}
+                        className="flex items-start gap-2 px-2 py-1.5"
+                      >
+                        <span className="w-[110px] shrink-0 font-mono text-sm leading-9 font-semibold">
+                          {u.code}
+                        </span>
+                        <Field
+                          className="min-w-0 flex-1 gap-1"
+                          error={supErrors[areaField(u.id)] !== undefined}
+                          errorMessage={supErrorText(areaField(u.id))}
                         >
-                          <span className="w-[110px] shrink-0 font-mono text-sm font-semibold">
-                            {u.code}
-                          </span>
                           <Input
+                            id={supFieldId(areaField(u.id))}
                             aria-label={`${t.flLoc} — ${u.code}`}
-                            className="h-9 min-w-0 flex-1"
+                            className="h-9"
                             value={supArea[u.id] ?? ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              clearSupError(areaField(u.id));
                               setSupArea({
                                 ...supArea,
                                 [u.id]: e.target.value,
-                              })
-                            }
+                              });
+                            }}
                             placeholder={t.flLocPh}
                             maxLength={120}
                             autoComplete="off"
                           />
+                        </Field>
+                        <Field
+                          className="w-[200px] shrink-0 gap-1"
+                          error={supErrors[rideField(u.id)] !== undefined}
+                          errorMessage={supErrorText(rideField(u.id))}
+                        >
                           <Select
+                            id={supFieldId(rideField(u.id))}
                             aria-label={`${t.flBus} — ${u.code}`}
-                            wrapperClassName="w-[200px] shrink-0"
                             className="h-9"
                             value={supBus[u.id] ?? ""}
-                            onChange={(e) =>
-                              setSupBus({ ...supBus, [u.id]: e.target.value })
-                            }
+                            onChange={(e) => {
+                              clearSupError(rideField(u.id));
+                              setSupBus({ ...supBus, [u.id]: e.target.value });
+                            }}
                           >
                             <option value="">
                               {BUS_OPTS.length ? t.flNoTransport : t.flNoBusYet}
@@ -1072,8 +1138,9 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                               </optgroup>
                             ))}
                           </Select>
-                        </div>
-                      ))}
+                        </Field>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </Field>
@@ -1088,11 +1155,8 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
             >
               {t.btnCancel}
             </Button>
-            <Button
-              type="submit"
-              disabled={!supSel.size || saveSupport.isPending}
-            >
-              {t.flSupAddT}
+            <Button type="submit" disabled={saveSupport.isPending}>
+              {saveSupport.isPending ? t.efSaving : t.flSupAddT}
             </Button>
           </DialogActions>
         </form>

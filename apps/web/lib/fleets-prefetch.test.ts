@@ -20,6 +20,18 @@ describe("Setting Fleet's query keys", () => {
     );
   });
 
+  test("Angkutan is part of the key on both sides", () => {
+    expect(keyOf({ transport: "notin.b1,b2" })).toEqual(
+      keyOf("transport=notin.b1%2Cb2")
+    );
+    expect(keyOf("transport=empty")).not.toEqual(keyOf(""));
+    expect([...keyOf("transport=empty")].at(-1)).toEqual({
+      transport: "empty",
+      page: 1,
+      pageSize: 10,
+    });
+  });
+
   test("a default spelled out is the bare list's key", () => {
     expect(keyOf("page=1&pageSize=10")).toEqual(keyOf(""));
     expect(keyOf("status=bogus&page=0")).toEqual(keyOf(""));

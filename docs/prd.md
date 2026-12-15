@@ -3171,6 +3171,24 @@ Part of spec #191, on top of _#192 Status Unit list_.
   code. The sort is in the URL, returns to page 1, and stays when the search or
   a filter changes.
 
+## #194 Status Unit history drawer
+
+Part of spec #191. A unit's history drawer has an address that can be shared.
+
+- **Address.** Riwayat writes `unit=<code>` into the URL, replacing the history
+  entry. The drawer opens for that unit whether or not it is on the page or
+  matches the filters, and arrives with the HTML when the link names it.
+- **Closing.** Only its close button and Escape close it, and remove `unit`.
+  Back leaves the screen.
+- **The list stays usable.** The drawer no longer lays a scrim over the screen:
+  search, filters, paging, another row's Riwayat and Ubah Status work while it
+  is open, and none of them closes it. It used to close on a click outside. On
+  a wide screen the list makes room for it.
+- **After a status change** the open drawer shows the new status and history
+  line with the list and its counts.
+- **Unknown or inactive unit.** The code leaves the URL and no drawer opens;
+  the list is shown as the rest of the URL says.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV
@@ -5366,6 +5384,41 @@ add/edit dialog, the viewers and the support dialog are unchanged.
   `{ rows, total, page, pageSize }`, each row a formation as before. There is no
   unbounded mode: a picker reads `GET /v1/fleets/options` (#196). Grants are
   unchanged (view on `fleet-setting` or `display-fleet`).
+
+## #198 Setting Fleet Angkutan pill
+
+Part of spec #191, on top of _#197 Setting Fleet list_.
+
+- **Angkutan** filters the formations by their rides. Its choices are the
+  active BUS and MANHAUL TRUCK units, buses first. A formation is judged across
+  every unit in it, the leader included:
+  - **salah satu dari**: at least one unit rides one of the chosen vehicles.
+  - **bukan salah satu dari**: no unit rides any of them.
+  - **kosong**: no unit has a ride.
+  - **tidak kosong**: at least one unit has a ride.
+- It combines with the search and Status, and hides the fixed entries like any
+  other filter.
+- **`GET /v1/fleets`** takes `transport` in the list filter grammar (ADR-0013):
+  `in.<unit ids>`, `notin.<unit ids>`, `empty` or `notempty`. A value it cannot
+  read is ignored.
+
+## #201 Tambah ke Support on the form standard
+
+Part of spec #191. The dialog behind the Support entry's add button follows the
+create/edit form standard (ADR-0015). What it writes, the route and the Support
+and Tanpa fleet viewers are unchanged.
+
+- **Refused on the field.** Pressing the save button with no unit chosen marks
+  the unit picker; a blank work location is marked on that unit's own row. The
+  first wrong field in on-screen order is focused and scrolled into view, and a
+  field's error clears when that field changes.
+- **The API's refusals** that name a row's location or ride land on that row.
+  The route's own refusals (a unit already in a formation, a ride that is not a
+  BUS or MANHAUL TRUCK, a unit no longer in master) name no field, so they are a
+  toast with the API's message.
+- **The save never gets stuck.** The button is disabled and reads "Menyimpan…"
+  only while the request runs. After a refusal or a network failure the dialog
+  stays open with every chosen unit, location and ride kept.
 
 ## #199 Setting Fleet: the fleet form on its own pages
 

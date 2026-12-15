@@ -308,6 +308,31 @@ export const unitStatusRoutes = new Elysia({
     }
   )
 
+  /* The history drawer's header: the unit a link names, on whichever page of
+     the list it sits. */
+  .get(
+    "/:code",
+    async ({ params, status }) => {
+      const [row] = await toStatusRows(
+        await unitRowsQuery().where(
+          and(eq(schema.units.code, params.code), eq(schema.units.active, true))
+        )
+      );
+      return row ?? status(404, notFound);
+    },
+    {
+      auth: { menu: "unit-status", mode: "view" },
+      params: t.Object({ code: t.String({ minLength: 1 }) }),
+      response: {
+        200: UnitStatusRowSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+      },
+      detail: { summary: "One active unit with its operational status" },
+    }
+  )
+
   .get(
     "/:code/history",
     async ({ params, status }) => {

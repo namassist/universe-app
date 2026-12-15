@@ -1044,6 +1044,7 @@ export const id = {
   flLoc: "Lokasi kerja",
   flLocPh: "mis. Panel East Puncak Utara",
   flBus: "Angkutan per unit",
+  flTransport: "Angkutan",
   flLeader: "Unit pemimpin",
   flBusPerUnit:
     "Satu baris per unit. Anggota fleet boleh naik angkutan berbeda",
@@ -1086,7 +1087,7 @@ export const id = {
   flSupEach: "Lokasi kerja dan angkutan",
   flSupEachHint:
     "Diisi per unit, karena unit support boleh bekerja di lokasi berbeda",
-  flSupErrArea: "Setiap unit yang dipilih harus punya lokasi kerja",
+  flSupErrUnits: "Pilih minimal satu unit",
   flSupNone: "Tidak ada unit lepas yang bisa ditambahkan",
   flSupOut: "Keluarkan dari support",
   flSupOutAll: "Kosongkan semua",

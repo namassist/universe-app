@@ -3,13 +3,14 @@ import { queryOptions } from "@tanstack/react-query";
 import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /**
- * The list query the Setting Fleet screen asks for: search, Status and paging,
- * in the API's own parameter names (ADR-0012). Built from the parsed URL state
+ * The list query the Setting Fleet screen asks for: search, Status, Angkutan
+ * and paging, in the API's own parameter names (ADR-0012). Built from the parsed URL state
  * by `fleetsQuery`, on the server and in the browser.
  */
 export type FleetsQuery = {
   q?: string;
   status?: string;
+  transport?: string;
   page: number;
   pageSize: number;
 };

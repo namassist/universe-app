@@ -606,6 +606,25 @@ never reads the fleet list's rows, which belong to the screen showing them. Its
 key sits under `fleetsKey`, so the invalidation after a fleet write or an import
 refreshes it with the list.
 
+## #194 Status Unit history drawer
+
+`unit` is part of `unitStatusListState` but not a filter: `parse`, `serialize`
+and `resetView` carry it beside the shared list state, `withUnit` opens and
+closes the drawer, and `unitStatusQuery` leaves it out of the list's query. A
+value that cannot be a path segment naming a unit (`.`, `..`, `list`) is
+dropped.
+
+The drawer reads its header from `unitStatusUnitQueryOptions` (one unit, in
+the list's row shape) and its history from `unitStatusHistoryQueryOptions`,
+both keyed under `["unit-status"]`; the list's row stands in for the header
+until the read answers. `prefetchUnitStatus` fills both when the URL names a
+unit, with `retry: false`, and a 404 in the browser removes `unit` from the
+URL.
+
+`Drawer` takes `modal={false}` here: no scrim, so the page beside it stays
+usable and only the close button and Escape close it. The screen ignores that
+Escape while the status dialog is open over the drawer.
+
 ## #197 Setting Fleet list
 
 `menus/fleet-setting.tsx` is a server-paged list like the others: URL state
@@ -618,6 +637,22 @@ through `lib/fleets-prefetch.ts` the page and what its first paint reads beside
 it (no-fleet, spare ride, unit options, the selection list). The bulk selection
 is a set of ids, named for the confirmation from the selection list, since a
 ticked formation need not be on the page shown.
+
+## #198 Setting Fleet Angkutan pill
+
+`fleetFilterFields(t, units)` (`lib/fleets-filters.ts`) takes the unit options
+the screen already reads and lists the vehicles among them as Angkutan's
+choices; the route prefetches those options, so a linked filter's pill names its
+vehicles on the first paint.
+
+## #201 Tambah ke Support dialog
+
+`lib/support-form-rules.ts` (pure, on the shared form rules) is the dialog's
+rules: what is missing, the rows sent, where an API refusal lands and the first
+wrong field. Its fields are per row (`area:<unit id>`, `ride:<unit id>`, plus
+`units` for the picker), and the API names a row by index
+(`units/1/workArea`), so the declaration is built from the rows that were sent,
+in on-screen order.
 
 ## #199 Fleet form pages
 
