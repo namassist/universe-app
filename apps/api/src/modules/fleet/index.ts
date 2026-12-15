@@ -20,14 +20,20 @@
 import {
   and,
   asc,
+  count,
+  desc,
   eq,
+  exists,
+  ilike,
   inArray,
   isNotNull,
+  not,
   notInArray,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
+import { alias, type PgColumn } from "drizzle-orm/pg-core";
 import { Elysia, t } from "elysia";
 
 import {
@@ -37,11 +43,18 @@ import {
   takesPartInAllocation,
 } from "../allocation/service";
 import {
+  DEFAULT_PAGE_SIZE,
+  FLEET_FILTER_SPEC,
   FLEET_MAX_UNITS,
   FLEET_MIN_UNITS,
   FLEET_TRANSPORT_TYPES_TEXT,
+  isFleetStatus,
   isFleetTransportType,
   isStandbyArea,
+  MAX_PAGE,
+  parseFilters,
+  type Filter,
+  type FleetFilterField,
   type FleetImportPreview,
 } from "@universe/contracts";
 
@@ -63,11 +76,15 @@ import {
   FleetImportPreviewSchema,
   FleetImportResultSchema,
   FleetOptionSchema,
+  FleetPageSchema,
   FleetSchema,
   FleetSupportResultSchema,
   NoFleetSchema,
 } from "../../libs/schemas";
+import { flagWhere } from "../../libs/filter-where";
+import { literalPattern } from "../../libs/like";
 import { XLSX_TYPE } from "../../libs/mime";
+import { isUuid } from "../../libs/uuid";
 
 const leader = alias(schema.units, "leader_unit");
 const leaderTransport = alias(schema.units, "leader_transport");
@@ -152,6 +169,99 @@ function toFleet(row: FleetRow, units: FleetMember[]) {
     active: row.active,
     createdAt: row.createdAt.toISOString(),
   };
+}
+
+/** The list's query parameters besides the paging: search and field filters. */
+const listQuery = {
+  /** Leader, member, ride or work area; matched loosely. */
+  q: t.Optional(t.String()),
+  status: t.Optional(t.String()),
+  transport: t.Optional(t.String()),
+};
+
+/**
+ * The search half of the list's where clause: the leader's code, the work area,
+ * every member unit's code and every ride's code. It needs `fleetQuery`'s
+ * joins. Members are looked up with `exists`, so a formation with several
+ * matches is still one row.
+ */
+function searchWhere(needle: string) {
+  const pattern = literalPattern(needle);
+  const member = alias(schema.units, "search_member");
+  const ride = alias(schema.units, "search_ride");
+  return or(
+    ilike(leader.code, pattern),
+    ilike(leader.workArea, pattern),
+    ilike(leaderTransport.code, pattern),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(schema.fleetUnits)
+        .innerJoin(member, eq(member.id, schema.fleetUnits.unitId))
+        .leftJoin(ride, eq(ride.id, member.transportUnitId))
+        .where(
+          and(
+            eq(schema.fleetUnits.fleetId, schema.fleets.id),
+            or(ilike(member.code, pattern), ilike(ride.code, pattern))
+          )
+        )
+    )
+  );
+}
+
+/**
+ * The Angkutan filter, over every ride in a formation: the leader's and each
+ * member's. It needs `fleetQuery`'s joins. `none of` and `empty` are the
+ * negations, so they mean that no unit at all matches; the null check on the
+ * leader's ride keeps them from going unknown on a leader without one.
+ */
+function transportWhere(filter: Filter | undefined): SQL | undefined {
+  if (filter?.type !== "choice") return undefined;
+  const { operator } = filter;
+  const named = operator === "in" || operator === "notin";
+  const values = filter.values.filter(isUuid);
+  if (named && !values.length) return undefined;
+  const matches = (ride: PgColumn) =>
+    named ? inArray(ride, values) : isNotNull(ride);
+  const member = alias(schema.units, "ridden_member");
+  const carried = or(
+    and(isNotNull(leader.transportUnitId), matches(leader.transportUnitId)),
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(schema.fleetUnits)
+        .innerJoin(member, eq(member.id, schema.fleetUnits.unitId))
+        .where(
+          and(
+            eq(schema.fleetUnits.fleetId, schema.fleets.id),
+            matches(member.transportUnitId)
+          )
+        )
+    )
+  )!;
+  return operator === "in" || operator === "notempty" ? carried : not(carried);
+}
+
+/**
+ * The paged list's where clause: the one place its rows and its total decide
+ * which formations a search and filters mean (ADR-0013).
+ */
+function listWhere(query: Partial<Record<"q" | FleetFilterField, string>>) {
+  const needle = query.q?.trim();
+  const filters = parseFilters(
+    FLEET_FILTER_SPEC,
+    (name) => query[name as FleetFilterField]
+  );
+  return and(
+    flagWhere(
+      schema.fleets.active,
+      filters.status,
+      isFleetStatus,
+      (v) => v === "active"
+    ),
+    transportWhere(filters.transport),
+    needle ? searchWhere(needle) : undefined
+  );
 }
 
 const notFound = { code: "fleet_not_found", message: "Fleet tidak ditemukan" };
@@ -566,28 +676,72 @@ const fleetBody = {
 export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
   .use(requireAuth)
 
+  /**
+   * One page of Setting Fleet's formations (ADR-0012): there is no unbounded
+   * mode. A picker that needs every formation reads `/options` instead.
+   */
   .get(
     "/",
-    async () => {
-      const rows = await fleetQuery().orderBy(asc(leader.code));
+    async ({ query }) => {
+      const page = Math.min(query.page ?? 1, MAX_PAGE);
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+
+      const where = listWhere(query);
+
+      const [rows, [totals]] = await Promise.all([
+        fleetQuery()
+          .where(where)
+          // Active first, then by leader code. `id` keeps equal rows in a
+          // stable order, so pages never overlap.
+          .orderBy(
+            desc(schema.fleets.active),
+            asc(leader.code),
+            asc(schema.fleets.id)
+          )
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        db
+          .select({ total: count() })
+          .from(schema.fleets)
+          .innerJoin(leader, eq(leader.id, schema.fleets.leaderUnitId))
+          .leftJoin(
+            leaderTransport,
+            eq(leaderTransport.id, leader.transportUnitId)
+          )
+          .where(where),
+      ]);
       const members = await membersOf(rows.map((r) => r.id));
-      return rows.map((r) => toFleet(r, members.get(r.id) ?? []));
+      return {
+        rows: rows.map((r) => toFleet(r, members.get(r.id) ?? [])),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+      };
     },
     {
       /**
        * Readable from the Display menu too, because that is where a fleet wall
        * is pointed at its formations and the picker has to offer the real
-       * ones. Only this list: creating, editing and disbanding a fleet stay
+       * ones. Only the reads: creating, editing and disbanding a fleet stay
        * `fleet-setting` alone. What it discloses — leader codes, work areas,
        * member units — is what the TV shows in the yard anyway.
        */
       auth: { menu: ["fleet-setting", "display-fleet"], mode: "view" },
+      query: t.Object({
+        ...listQuery,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
       response: {
-        200: t.Array(FleetSchema),
+        200: FleetPageSchema,
         401: ErrorSchema,
         403: ErrorSchema,
       },
-      detail: { summary: "List fleets with their member units" },
+      detail: {
+        summary: "A page of fleets with their member units",
+        description:
+          "Paged (ADR-0012): no unbounded mode; every formation for a picker is `GET /v1/fleets/options`. `q` matches the leader code, every member unit's code, the work area and every ride's code. `status` is `in.<values>` or `notin.<values>` of `active` and `inactive`. `transport` is `in.<ids>`, `notin.<ids>`, `empty` or `notempty` over vehicle unit ids, judged across every unit of a formation, the leader included. A malformed value is ignored. Ordered active first, then by leader code, then by id.",
+      },
     }
   )
 

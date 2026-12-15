@@ -1048,6 +1048,7 @@ export const en: Dict = {
   flLoc: "Work location",
   flLocPh: "e.g. Panel East Puncak Utara",
   flBus: "Transport per unit",
+  flTransport: "Transport",
   flLeader: "Leader unit",
   flBusPerUnit:
     "One row per unit. Members of a fleet may ride different vehicles",
@@ -1057,8 +1058,8 @@ export const en: Dict = {
   flUnitsHelp:
     "Pick from the Unit Database. Units already used by another fleet are hidden.",
   flUnitSearchPh: "Search unit code…",
-  flSearchPh: "Search fleet / digger…",
-  flListTitle: "Fleet formations",
+  flSearchPh: "Search unit, location, ride…",
+  flLoadFail: "Could not load fleets",
   flErrLeader: "A digger is required and must not lead another fleet.",
   flErrLoc: "A work location is required.",
   flErrMax:
@@ -1087,7 +1088,7 @@ export const en: Dict = {
   flSupEach: "Work area and transport",
   flSupEachHint:
     "Set per unit, because support units may work in different places",
-  flSupErrArea: "Every selected unit needs a work area",
+  flSupErrUnits: "Pick at least one unit",
   flSupNone: "No unattached units left to add",
   flSupOut: "Take out of support",
   flSupOutAll: "Clear all",

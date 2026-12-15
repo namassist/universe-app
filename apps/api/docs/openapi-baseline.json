@@ -20189,111 +20189,225 @@
     },
     "/v1/fleets/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode; every formation for a picker is `GET /v1/fleets/options`. `q` matches the leader code, every member unit's code, the work area and every ride's code. `status` is `in.<values>` or `notin.<values>` of `active` and `inactive`. `transport` is `in.<ids>`, `notin.<ids>`, `empty` or `notempty` over vehicle unit ids, judged across every unit of a formation, the leader included. A malformed value is ignored. Ordered active first, then by leader code, then by id.",
         "operationId": "getV1Fleets",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "transport",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "properties": {
-                      "active": {
-                        "type": "boolean"
-                      },
-                      "createdAt": {
-                        "type": "string"
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "leaderCode": {
-                        "type": "string"
-                      },
-                      "leaderTransportCode": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "leaderTransportUnitId": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "nullable": true
-                      },
-                      "leaderUnitId": {
-                        "type": "string"
-                      },
-                      "units": {
-                        "items": {
-                          "properties": {
-                            "code": {
-                              "type": "string"
-                            },
-                            "id": {
-                              "type": "string"
-                            },
-                            "transportCode": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "nullable": true
-                            },
-                            "transportUnitId": {
-                              "anyOf": [
-                                {
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "null"
-                                }
-                              ],
-                              "nullable": true
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "code",
-                            "transportUnitId",
-                            "transportCode"
-                          ],
-                          "type": "object"
+                  "properties": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
                         },
-                        "type": "array"
-                      },
-                      "workArea": {
-                        "type": "string"
-                      }
+                        {
+                          "type": "integer"
+                        }
+                      ]
                     },
-                    "required": [
-                      "id",
-                      "leaderUnitId",
-                      "leaderCode",
-                      "workArea",
-                      "leaderTransportUnitId",
-                      "leaderTransportCode",
-                      "units",
-                      "active",
-                      "createdAt"
-                    ],
-                    "type": "object"
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "leaderCode": {
+                            "type": "string"
+                          },
+                          "leaderTransportCode": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "leaderTransportUnitId": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "leaderUnitId": {
+                            "type": "string"
+                          },
+                          "units": {
+                            "items": {
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "transportCode": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "nullable": true
+                                },
+                                "transportUnitId": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "nullable": true
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "code",
+                                "transportUnitId",
+                                "transportCode"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "workArea": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "leaderUnitId",
+                          "leaderCode",
+                          "workArea",
+                          "leaderTransportUnitId",
+                          "leaderTransportCode",
+                          "units",
+                          "active",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    }
                   },
-                  "type": "array"
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ],
+                  "type": "object"
                 }
               }
             },
@@ -20344,7 +20458,7 @@
             "description": "Response for status 403"
           }
         },
-        "summary": "List fleets with their member units",
+        "summary": "A page of fleets with their member units",
         "tags": [
           "fleets"
         ]

@@ -638,3 +638,32 @@ the status the screen holds, and the API's `status_unchanged` mapped to
 `status`. That refusal also invalidates `["unit-status"]`, as the screen's
 status was stale. A refusal that arrives after the dialog was closed is a
 toast.
+
+## #197 Setting Fleet list
+
+`menus/fleet-setting.tsx` is a server-paged list like the others: URL state
+`lib/fleets-url-state.ts` (the shared list state with `FLEET_FILTER_SPEC`;
+`fleetsNarrowed` says whether the fixed entries show), filter fields
+`lib/fleets-filters.ts`, the paged read `fleetsQueryOptions(query)` (key
+`["fleets", "list", query]`, under `fleetsKey`), and
+`app/(app)/fleet-setting/page.tsx`, an async server component that prefetches
+through `lib/fleets-prefetch.ts` the page and what its first paint reads beside
+it (no-fleet, spare ride, unit options, the selection list). The bulk selection
+is a set of ids, named for the confirmation from the selection list, since a
+ticked formation need not be on the page shown.
+
+## #198 Setting Fleet Angkutan pill
+
+`fleetFilterFields(t, units)` (`lib/fleets-filters.ts`) takes the unit options
+the screen already reads and lists the vehicles among them as Angkutan's
+choices; the route prefetches those options, so a linked filter's pill names its
+vehicles on the first paint.
+
+## #201 Tambah ke Support dialog
+
+`lib/support-form-rules.ts` (pure, on the shared form rules) is the dialog's
+rules: what is missing, the rows sent, where an API refusal lands and the first
+wrong field. Its fields are per row (`area:<unit id>`, `ride:<unit id>`, plus
+`units` for the picker), and the API names a row by index
+(`units/1/workArea`), so the declaration is built from the rows that were sent,
+in on-screen order.

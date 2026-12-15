@@ -1182,6 +1182,8 @@ export const FleetSchema = t.Object({
   createdAt: t.String(),
 });
 
+export const FleetPageSchema = pageOf(FleetSchema);
+
 /** A formation as a picker reads it: the selection list (#196). */
 export const FleetOptionSchema = t.Object({
   id: t.String(),

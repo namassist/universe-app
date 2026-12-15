@@ -1,12 +1,19 @@
 "use client";
 
 import * as React from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   Copy,
   Eye,
   Pencil,
   Plus,
+  Search,
   Trash2,
   Truck,
   Upload,
@@ -14,13 +21,25 @@ import {
 } from "lucide-react";
 
 import {
+  draftRaw,
   FLEET_MAX_UNITS,
   FLEET_MIN_UNITS,
   FLEET_TRANSPORT_TYPE_NAMES,
+  PAGE_SIZES,
+  parseFilter,
+  type PageSize,
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
+import { menuSections, pillItems } from "@/lib/filters";
+import { fleetFilterFields } from "@/lib/fleets-filters";
+import {
+  fleetsNarrowed,
+  fleetsQuery,
+  fleetsListState as list,
+  type FleetsState,
+} from "@/lib/fleets-url-state";
 import { fmt, useI18n } from "@/lib/i18n";
 import {
   fleetOptionsQueryOptions,
@@ -32,6 +51,17 @@ import {
   type FleetRow,
 } from "@/lib/queries/fleets";
 import { unitOptionsQueryOptions, type UnitOption } from "@/lib/queries/units";
+import {
+  areaField,
+  rideField,
+  supportApiFieldErrors,
+  supportFirstInvalid,
+  supportRows,
+  validateSupport,
+  type SupportErrors,
+  type SupportField,
+  type SupportRow,
+} from "@/lib/support-form-rules";
 import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
@@ -44,19 +74,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Field, FormGrid } from "@/components/ui/field";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { Input } from "@/components/ui/input";
-import { Pagination, usePagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  Toolbar,
-  ToolbarGroup,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { Pagination } from "@/components/ui/pagination";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Select } from "@/components/ui/select";
+import { StateBox } from "@/components/ui/state-box";
 import {
   NameCell,
   Table,
@@ -66,6 +90,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
 /* ---- semua dropdown di-derive dari master (unit + area kerja) ---- */
@@ -106,6 +131,12 @@ const unitTypeLabel = (u: UnitOption) => `${u.modelName} · ${u.brandName}`;
 /** Matches `maxItems` on the bulk-delete route; see the mutation for why. */
 const BULK_CHUNK = 200;
 
+/** Long enough not to fire on every keystroke, short enough to feel live. */
+const SEARCH_DEBOUNCE_MS = 250;
+
+/** The support dialog's control for a field, so a refusal can focus it. */
+const supFieldId = (field: SupportField) => `sup-f-${field}`;
+
 export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const { t } = useI18n();
   const { pushToast } = useToast();
@@ -119,10 +150,79 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     total: FLEET_MAX_UNITS + 1,
   });
 
-  const fleetsQ = useQuery(fleetsQueryOptions());
-  const fleets = React.useMemo(() => fleetsQ.data ?? [], [fleetsQ.data]);
-  /* What each formation holds, for the dialog: the selection list, not the
-     rows above, so it stays whole whatever the list shows. */
+  // The URL is the one source of truth for what the screen shows. It is read
+  // through the same parser the route's prefetch uses, so both build the same
+  // query key (ADR-0012).
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { page, pageSize } = state;
+
+  /* Written with the native `history.replaceState`, which Next syncs into
+     `useSearchParams` without a server round trip; `router.replace` would
+     re-run the route's prefetch on every change. `replace`, not `push`: Back
+     leaves the screen, and coming back lands on the URL that holds the view. */
+  const update = React.useCallback((next: FleetsState) => {
+    const qs = list.serialize(next);
+    // `null`, not `window.history.state`: Next's patched `replaceState` skips
+    // the sync into `useSearchParams` for a state carrying its own marker.
+    window.history.replaceState(
+      null,
+      "",
+      qs ? `${window.location.pathname}?${qs}` : window.location.pathname
+    );
+  }, []);
+
+  // The search box keeps what is typed; only the debounced value reaches the
+  // URL. `lastQ` tells our own write apart from Back or a link changing `q`.
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  // The previous page stays on screen while the next loads.
+  const listQ = useQuery({
+    ...fleetsQueryOptions(fleetsQuery(state)),
+    placeholderData: keepPreviousData,
+  });
+  const rows = React.useMemo(() => listQ.data?.rows ?? [], [listQ.data]);
+  const total = listQ.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const range = total
+    ? `${(page - 1) * pageSize + 1}–${Math.min(total, page * pageSize)}`
+    : "0";
+
+  // A page past the end (a stale link, or a delete that emptied the last page)
+  // lands on the new last page; until it does, the skeleton stands in for the
+  // empty state.
+  const pastEnd =
+    !!listQ.data && !listQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  // The next page is fetched ahead of the click that asks for it.
+  React.useEffect(() => {
+    if (listQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      fleetsQueryOptions(fleetsQuery(list.withPage(state, page + 1)))
+    );
+  }, [queryClient, state, page, pageCount, listQ.isPlaceholderData]);
+
+  /* Every formation, slim: the selection list, not the rows above, so what
+     reads it stays whole whatever page the list is on. */
   const formations = useQuery(fleetOptionsQueryOptions()).data ?? [];
 
   /* The two pinned entries. Neither is a fleet — no leader, no members,
@@ -221,7 +321,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const [supArea, setSupArea] = React.useState<Record<string, string>>({});
   /** The vehicle each selected unit rides, by unit id — see the fleet dialog. */
   const [supBus, setSupBus] = React.useState<Record<string, string>>({});
-  const [supErr, setSupErr] = React.useState(false);
+  const [supErrors, setSupErrors] = React.useState<SupportErrors>({});
 
   const [nfOpen, setNfOpen] = React.useState(false);
   const [nfKind, setNfKind] = React.useState<"support" | "none">("none");
@@ -244,13 +344,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
    * panel at ten in the morning, without waiting for tomorrow's file.
    */
   const saveSupport = useMutation({
-    mutationFn: async (
-      units: {
-        unitId: string;
-        workArea: string;
-        transportUnitId: string | null;
-      }[]
-    ) => {
+    mutationFn: async (units: SupportRow[]) => {
       const result = await api.v1.fleets.support.post({ units });
       if (result.error) throw result.error;
       return result.data;
@@ -260,8 +354,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
       setSupOpen(false);
       pushToast("success", t.flSupport, `${data.changed} ${t.flSupToastAdd}`);
     },
-    onError: (error) =>
-      pushToast("error", t.flSupport, errorMessage(error, t.loginErr)),
+    // The dialog stays open with everything chosen and typed: what the API says
+    // about a row lands on it, the rest is a toast.
+    onError: (error, units) => {
+      const unitIds = units.map((u) => u.unitId);
+      const { fieldErrors, formError } = supportApiFieldErrors(unitIds, error);
+      markSupport(unitIds, fieldErrors);
+      if (formError)
+        pushToast("error", t.flSupport, formError.message ?? t.efNetworkErr);
+    },
   });
 
   const releaseSupport = useMutation({
@@ -359,34 +460,53 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     onSettled: () => invalidate(),
   });
 
-  const [listQ, setListQ] = React.useState("");
-  const listNeedle = listQ.trim().toLowerCase();
-  const listRows = listNeedle
-    ? fleets.filter(
-        (f) =>
-          f.leaderCode.toLowerCase().includes(listNeedle) ||
-          f.workArea.toLowerCase().includes(listNeedle) ||
-          f.units.some((u) =>
-            (u.transportCode ?? "").toLowerCase().includes(listNeedle)
-          )
-      )
-    : fleets;
-  const pg = usePagination(listRows, "5");
-
-  // Resolved against the whole list rather than the filtered one, so typing in
-  // the search box does not silently drop formations already ticked on another
-  // page. Ids that no longer exist fall out here without needing to be pruned.
-  const selectedIds = React.useMemo(
-    () => fleets.filter((f) => sel.has(f.id)).map((f) => f.id),
-    [fleets, sel]
-  );
+  /* The ticked formations, named from the selection list: the confirmation has
+     to name those ticked on other pages too. One disbanded elsewhere drops out
+     here. */
+  const selected = formations.filter((f) => sel.has(f.id));
 
   // The header checkbox governs the page, not the whole filtered set: ticking
   // one box and silently arming a delete over formations on four other pages
   // is the kind of help nobody asks for. Selections still accumulate.
-  const pageIds = pg.rows.map((f) => f.id);
+  const pageIds = rows.map((f) => f.id);
   const allPageSel = pageIds.length > 0 && pageIds.every((id) => sel.has(id));
   const somePageSel = pageIds.some((id) => sel.has(id));
+
+  /* The fixed entries are no formation: they sit above every page, and leave
+     while a search or a filter is looking for one. */
+  const narrowed = fleetsNarrowed(state);
+
+  const filterFields = React.useMemo(
+    () => fleetFilterFields(t, units),
+    [t, units]
+  );
+  const filterItems = pillItems(filterFields, state.filters);
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
+
+  function resetAll() {
+    lastQ.current = "";
+    setQInput("");
+    update(list.resetView(state));
+  }
 
   function toggleRow(id: string) {
     setSel((prev) => {
@@ -459,30 +579,59 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     );
   }, [idleUnits, supQ]);
 
+  /** The chosen units, in the order their rows are shown. */
+  const supPicked = idleUnits.filter((u) => supSel.has(u.id));
+
   function openSupportAdd() {
     setSupSel(new Set());
     setSupQ("");
     setSupArea({});
     setSupBus({});
-    setSupErr(false);
+    setSupErrors({});
     setSupOpen(true);
   }
 
+  function markSupport(unitIds: string[], errors: SupportErrors) {
+    setSupErrors(errors);
+    const first = supportFirstInvalid(unitIds, errors);
+    if (!first) return;
+    const el = document.getElementById(supFieldId(first));
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+  }
+
+  /** A field's error clears when that field changes. */
+  function clearSupError(field: SupportField) {
+    setSupErrors((prev) => {
+      if (prev[field] === undefined) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  const supErrorText = (field: SupportField): string | undefined => {
+    const error = supErrors[field];
+    if (error === undefined) return undefined;
+    if (typeof error === "object") return error.message;
+    return field === "units" ? t.flSupErrUnits : t.flErrLoc;
+  };
+
   function submitSupport(e: React.FormEvent) {
     e.preventDefault();
-    const rows = [...supSel].map((id) => ({
-      unitId: id,
-      workArea: (supArea[id] ?? "").trim(),
-      transportUnitId: supBus[id]
-        ? (unitIdByCode.get(supBus[id]!) ?? null)
-        : null,
-    }));
-    // Every unit needs its own, so the check is over the list rather than a
-    // single field — one blank row is enough to stop the whole write.
-    const blank = rows.some((r) => !r.workArea);
-    setSupErr(blank);
-    if (blank || !rows.length) return;
-    saveSupport.mutate(rows);
+    if (saveSupport.isPending) return;
+    const rows = supportRows(
+      supPicked.map((u) => u.id),
+      supArea,
+      supBus,
+      unitIdByCode
+    );
+    const found = validateSupport(rows);
+    markSupport(
+      rows.map((r) => r.unitId),
+      found
+    );
+    if (!Object.keys(found).length) saveSupport.mutate(rows);
   }
 
   /** The ordinary case: one vehicle for the whole formation, in one click. */
@@ -615,257 +764,302 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
       </PageTitle>
 
       <Panel>
-        <Toolbar>
-          <ToolbarTitle>{t.flListTitle}</ToolbarTitle>
-          <ToolbarGroup>
+        <FilterBar
+          fields={filterFields}
+          menu={(q) => menuSections(filterFields, state.filters, q)}
+          items={filterItems}
+          labels={filterLabels}
+          onApply={(key, draft) => {
+            const field = filterFields.find((f) => f.key === key);
+            const next =
+              field &&
+              parseFilter(field.type, draftRaw(draft.operator, draft.value));
+            if (next) update(list.withFilter(state, key, next));
+          }}
+          onRemove={(key) => update(list.withoutFilter(state, key))}
+          onClear={() => update(list.withoutFilters(state))}
+          search={
             <SearchInput
-              className="w-60"
+              className="w-[280px] max-sm:w-full"
               placeholder={t.flSearchPh}
               aria-label={t.flSearchPh}
-              value={listQ}
-              onChange={(e) => setListQ(e.target.value)}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => {
+                lastQ.current = "";
+                setQInput("");
+                update(list.withSearch(state, ""));
+              }}
+              clearLabel={t.clearSearch}
             />
-            {/* Appended rather than prepended so the search box keeps its
-                position when a selection appears and disappears. */}
-            {canW && selectedIds.length ? (
+          }
+          actions={
+            canW && selected.length ? (
               <Button variant="destructive" onClick={() => setBulkOpen(true)}>
                 <Trash2 />
-                {t.mdBulkDel} ({selectedIds.length})
+                {t.mdBulkDel} ({selected.length})
               </Button>
-            ) : null}
-          </ToolbarGroup>
-        </Toolbar>
-        <Table>
-          <TableHeader>
-            <tr>
-              {canW ? (
-                <TableHead style={{ width: 44 }}>
-                  <Checkbox
-                    ref={(el) => {
-                      // Indeterminate is a DOM property, not an attribute —
-                      // there is no way to express it in JSX.
-                      if (el) el.indeterminate = somePageSel && !allPageSel;
-                    }}
-                    checked={allPageSel}
-                    onChange={togglePage}
-                    aria-label={t.flSelAll}
-                  />
-                </TableHead>
-              ) : null}
-              <TableHead>{t.cmFleet}</TableHead>
-              <TableHead>{t.flLoc}</TableHead>
-              <TableHead className="max-xl:hidden">{t.flBus}</TableHead>
-              <TableHead>{t.flUnits}</TableHead>
-              <TableHead>{t.thStatus}</TableHead>
-              <TableHead style={{ width: 110 }}>{t.thAct}</TableHead>
-            </tr>
-          </TableHeader>
-          <TableBody>
-            {/* Two pinned entries above the formations, neither of them a
+            ) : null
+          }
+        />
+        {listQ.isPending || pastEnd ? (
+          <TableSkeleton rows={8} />
+        ) : !listQ.isError && (rows.length || !narrowed) ? (
+          <Table>
+            <TableHeader>
+              <tr>
+                {canW ? (
+                  <TableHead style={{ width: 44 }}>
+                    <Checkbox
+                      ref={(el) => {
+                        // Indeterminate is a DOM property, not an attribute —
+                        // there is no way to express it in JSX.
+                        if (el) el.indeterminate = somePageSel && !allPageSel;
+                      }}
+                      checked={allPageSel}
+                      onChange={togglePage}
+                      aria-label={t.flSelAll}
+                    />
+                  </TableHead>
+                ) : null}
+                <TableHead>{t.cmFleet}</TableHead>
+                <TableHead>{t.flLoc}</TableHead>
+                <TableHead className="max-xl:hidden">{t.flBus}</TableHead>
+                <TableHead>{t.flUnits}</TableHead>
+                <TableHead>{t.thStatus}</TableHead>
+                <TableHead style={{ width: 110 }}>{t.thAct}</TableHead>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {/* Two pinned entries above the formations, neither of them a
                 fleet: they have no record, so there is nothing to delete and
                 nothing to create. They were one row until 2026-09-04, when it
                 stopped being true — the row said "not allocated" and 59 of its
                 239 units were being crewed.
 
-                Hidden while the list is being searched: the search is for a
-                formation, and a fixed row that ignored it would read as a
-                result that does not match. */}
-            {!listNeedle
-              ? (
-                  [
-                    {
-                      kind: "support" as const,
-                      name: t.flSupport,
-                      sub: t.flSupportSub,
-                      badge: t.flSupportFixed,
-                      variant: "info" as const,
-                      units: supportUnits,
-                    },
-                    {
-                      kind: "none" as const,
-                      name: t.flNoFleet,
-                      sub: t.flNoFleetSub,
-                      badge: t.flNoFleetFixed,
-                      variant: "neutral" as const,
-                      units: idleUnits,
-                    },
-                  ] as const
-                ).map((entry) => (
-                  <TableRow key={entry.kind}>
-                    {/* Empty rather than absent: there is no record here to
+                Hidden while a search or a filter is applied: those are looking
+                for a formation, and a fixed row that ignored them would read
+                as a result that matches. */}
+              {!narrowed
+                ? (
+                    [
+                      {
+                        kind: "support" as const,
+                        name: t.flSupport,
+                        sub: t.flSupportSub,
+                        badge: t.flSupportFixed,
+                        variant: "info" as const,
+                        units: supportUnits,
+                      },
+                      {
+                        kind: "none" as const,
+                        name: t.flNoFleet,
+                        sub: t.flNoFleetSub,
+                        badge: t.flNoFleetFixed,
+                        variant: "neutral" as const,
+                        units: idleUnits,
+                      },
+                    ] as const
+                  ).map((entry) => (
+                    <TableRow key={entry.kind}>
+                      {/* Empty rather than absent: there is no record here to
                         delete, and the columns still have to line up. */}
-                    {canW ? <TableCell /> : null}
-                    <TableCell>
-                      <NameCell name={entry.name} sub={entry.sub} />
-                    </TableCell>
-                    <TableCell className="text-(--text-tertiary)">—</TableCell>
-                    <TableCell className="text-(--text-tertiary) max-xl:hidden">
-                      —
-                    </TableCell>
-                    <TableCell>
-                      {/* A count and a sample, not the whole list: between them
+                      {canW ? <TableCell /> : null}
+                      <TableCell>
+                        <NameCell name={entry.name} sub={entry.sub} />
+                      </TableCell>
+                      <TableCell className="text-(--text-tertiary)">
+                        —
+                      </TableCell>
+                      <TableCell className="text-(--text-tertiary) max-xl:hidden">
+                        —
+                      </TableCell>
+                      <TableCell>
+                        {/* A count and a sample, not the whole list: between them
                           these are most of the register, and several hundred
                           badges would bury the formations underneath. The
                           dialog has the full list. */}
-                      {entry.units.length ? (
-                        <div className="flex max-w-[320px] flex-wrap items-center gap-1">
-                          {entry.units.slice(0, 3).map((u) => (
-                            <Badge key={u.id} variant="info">
-                              {u.code}
-                            </Badge>
-                          ))}
-                          {entry.units.length > 3 ? (
-                            <span className="text-xs text-(--text-tertiary)">
-                              +{entry.units.length - 3} {t.flSumB.toLowerCase()}
-                            </span>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <span className="text-xs text-(--text-tertiary) italic">
-                          {t.flNoFleetEmpty}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={entry.variant}>{entry.badge}</Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        {/* Viewing is never gated — there is nothing to write
+                        {entry.units.length ? (
+                          <div className="flex max-w-[320px] flex-wrap items-center gap-1">
+                            {entry.units.slice(0, 3).map((u) => (
+                              <Badge key={u.id} variant="info">
+                                {u.code}
+                              </Badge>
+                            ))}
+                            {entry.units.length > 3 ? (
+                              <span className="text-xs text-(--text-tertiary)">
+                                +{entry.units.length - 3}{" "}
+                                {t.flSumB.toLowerCase()}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : (
+                          <span className="text-xs text-(--text-tertiary) italic">
+                            {t.flNoFleetEmpty}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={entry.variant}>{entry.badge}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          {/* Viewing is never gated — there is nothing to write
                             on the no-fleet entry, and support is the one that
                             has an editable flag behind it. */}
-                        <IconButton
-                          aria-label={entry.name}
-                          onClick={() => openNoFleet(entry.kind)}
-                        >
-                          <Eye />
-                        </IconButton>
-                        {canW && entry.kind === "support" ? (
                           <IconButton
-                            aria-label={t.flSupAddT}
-                            onClick={openSupportAdd}
+                            aria-label={entry.name}
+                            onClick={() => openNoFleet(entry.kind)}
                           >
-                            <Plus />
+                            <Eye />
                           </IconButton>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              : null}
-            {/* Fleet Spare: where the operators whose slip reads SPARE are
+                          {canW && entry.kind === "support" ? (
+                            <IconButton
+                              aria-label={t.flSupAddT}
+                              onClick={openSupportAdd}
+                            >
+                              <Plus />
+                            </IconButton>
+                          ) : null}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                : null}
+              {/* Fleet Spare: where the operators whose slip reads SPARE are
                 picked up. No units and nothing to edit here — the import's
                 SPARE rows are the only way to set it (2026-09-15). */}
-            {!listNeedle ? (
-              <TableRow key="spare">
-                {canW ? <TableCell /> : null}
-                <TableCell>
-                  <NameCell name={t.flSpare} sub={t.flSpareSub} />
-                </TableCell>
-                <TableCell
-                  className={
-                    spareRide?.area ? undefined : "text-(--text-tertiary)"
-                  }
-                >
-                  {spareRide?.area ?? "—"}
-                </TableCell>
-                <TableCell className="max-xl:hidden">
-                  {spareRide?.buses.length ? (
-                    <div className="flex flex-wrap gap-1">
-                      {spareRide.buses.map((code) => (
-                        <Badge key={code} variant="info">
-                          {code}
+              {!narrowed ? (
+                <TableRow key="spare">
+                  {canW ? <TableCell /> : null}
+                  <TableCell>
+                    <NameCell name={t.flSpare} sub={t.flSpareSub} />
+                  </TableCell>
+                  <TableCell
+                    className={
+                      spareRide?.area ? undefined : "text-(--text-tertiary)"
+                    }
+                  >
+                    {spareRide?.area ?? "—"}
+                  </TableCell>
+                  <TableCell className="max-xl:hidden">
+                    {spareRide?.buses.length ? (
+                      <div className="flex flex-wrap gap-1">
+                        {spareRide.buses.map((code) => (
+                          <Badge key={code} variant="info">
+                            {code}
+                          </Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-(--text-tertiary)">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-xs text-(--text-tertiary) italic">
+                      {spareRide ? t.flSpareUnits : t.flSpareEmpty}
+                    </span>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant="info">{t.flSpareFixed}</Badge>
+                  </TableCell>
+                  <TableCell />
+                </TableRow>
+              ) : null}
+              {rows.map((f) => (
+                <TableRow key={f.id} selected={sel.has(f.id)}>
+                  {canW ? (
+                    <TableCell>
+                      <Checkbox
+                        checked={sel.has(f.id)}
+                        onChange={() => toggleRow(f.id)}
+                        aria-label={`${t.flSelRow} — ${f.leaderCode}`}
+                      />
+                    </TableCell>
+                  ) : null}
+                  <TableCell>
+                    <NameCell
+                      name={f.leaderCode}
+                      sub={leaderTypeOf(f.leaderCode)}
+                    />
+                  </TableCell>
+                  <TableCell>{f.workArea}</TableCell>
+                  <TableCell className="font-mono max-xl:hidden">
+                    {/* The formation's ride when its units share one, otherwise
+                      how many they are spread across — a single code here
+                      would misdirect every crew not on it. */}
+                    {transportSummary(f)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex max-w-[320px] flex-wrap gap-1">
+                      {f.units.map((u) => (
+                        <Badge key={u.id} variant="info">
+                          {u.code}
                         </Badge>
                       ))}
                     </div>
-                  ) : (
-                    <span className="text-(--text-tertiary)">—</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <span className="text-xs text-(--text-tertiary) italic">
-                    {spareRide ? t.flSpareUnits : t.flSpareEmpty}
-                  </span>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="info">{t.flSpareFixed}</Badge>
-                </TableCell>
-                <TableCell />
-              </TableRow>
-            ) : null}
-            {pg.rows.map((f) => (
-              <TableRow key={f.id} selected={sel.has(f.id)}>
-                {canW ? (
-                  <TableCell>
-                    <Checkbox
-                      checked={sel.has(f.id)}
-                      onChange={() => toggleRow(f.id)}
-                      aria-label={`${t.flSelRow} — ${f.leaderCode}`}
-                    />
                   </TableCell>
-                ) : null}
-                <TableCell>
-                  <NameCell
-                    name={f.leaderCode}
-                    sub={leaderTypeOf(f.leaderCode)}
-                  />
-                </TableCell>
-                <TableCell>{f.workArea}</TableCell>
-                <TableCell className="font-mono max-xl:hidden">
-                  {/* The formation's ride when its units share one, otherwise
-                      how many they are spread across — a single code here
-                      would misdirect every crew not on it. */}
-                  {transportSummary(f)}
-                </TableCell>
-                <TableCell>
-                  <div className="flex max-w-[320px] flex-wrap gap-1">
-                    {f.units.map((u) => (
-                      <Badge key={u.id} variant="info">
-                        {u.code}
-                      </Badge>
-                    ))}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={f.active ? "success" : "danger"} dot>
-                    {f.active ? t.stAktif : t.stNonaktif}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {canW ? (
-                    <div className="flex gap-2">
-                      <IconButton
-                        aria-label={t.udbEditT}
-                        onClick={() => openEdit(f)}
-                      >
-                        <Pencil />
-                      </IconButton>
-                      <IconButton
-                        danger
-                        aria-label={t.empDel}
-                        onClick={() => setDelTarget(f)}
-                      >
-                        <Trash2 />
-                      </IconButton>
-                    </div>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  <TableCell>
+                    <Badge variant={f.active ? "success" : "danger"} dot>
+                      {f.active ? t.stAktif : t.stNonaktif}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {canW ? (
+                      <div className="flex gap-2">
+                        <IconButton
+                          aria-label={t.udbEditT}
+                          onClick={() => openEdit(f)}
+                        >
+                          <Pencil />
+                        </IconButton>
+                        <IconButton
+                          danger
+                          aria-label={t.empDel}
+                          onClick={() => setDelTarget(f)}
+                        >
+                          <Trash2 />
+                        </IconButton>
+                      </div>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <StateBox
+            icon={<Search className="text-(--color-primary-bright)" />}
+            title={listQ.isError ? t.flLoadFail : t.noResTitle}
+            body={
+              listQ.isError ? errorMessage(listQ.error, t.loginErr) : t.mdEmptyB
+            }
+          >
+            {narrowed && !listQ.isError ? (
+              <Button
+                variant="secondary"
+                className="mx-auto"
+                onClick={resetAll}
+              >
+                {t.empResetF}
+              </Button>
+            ) : null}
+          </StateBox>
+        )}
+
         <PanelFoot>
           <FootSum>
-            {t.attSumA} <b>{pg.range}</b> {t.attSumB} <b>{pg.total}</b>{" "}
-            {t.flSumB}
+            {t.attSumA} <b>{range}</b> {t.attSumB} <b>{total}</b> {t.flSumB}
           </FootSum>
           <Pagination
-            page={pg.page}
-            pageCount={pg.pageCount}
-            onPage={pg.setPage}
-            per={pg.per}
-            perOptions={["5", "10", "25"]}
-            onPer={pg.setPer}
+            page={page}
+            pageCount={pageCount}
+            onPage={(next) => update(list.withPage(state, next))}
+            per={String(pageSize)}
+            perOptions={PAGE_SIZES.map(String)}
+            onPer={(next) =>
+              update(list.withPageSize(state, Number(next) as PageSize))
+            }
           />
         </PanelFoot>
       </Panel>
@@ -1186,7 +1380,11 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
         className="w-[min(760px,100%)]"
         labelledBy="sup-t"
       >
-        <form onSubmit={submitSupport} className="flex min-h-0 flex-1 flex-col">
+        <form
+          onSubmit={submitSupport}
+          noValidate
+          className="flex min-h-0 flex-1 flex-col"
+        >
           <DialogIcon variant="info">
             <Truck />
           </DialogIcon>
@@ -1194,9 +1392,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
           <DialogBody>{t.flSupAddB}</DialogBody>
 
           <div className="mt-4 flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto pr-1">
-            <Field label={`${t.flSupPick} (${supSel.size} ${t.flSupSelected})`}>
+            <Field
+              label={`${t.flSupPick} (${supSel.size} ${t.flSupSelected})`}
+              htmlFor={supFieldId("units")}
+              error={supErrors.units !== undefined}
+              errorMessage={supErrorText("units")}
+            >
               <div className="flex flex-col gap-2">
                 <SearchInput
+                  id={supFieldId("units")}
                   placeholder={t.flUnitSearchPh}
                   aria-label={t.flUnitSearchPh}
                   value={supQ}
@@ -1211,14 +1415,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                       >
                         <Checkbox
                           checked={supSel.has(u.id)}
-                          onChange={() =>
+                          onChange={() => {
+                            clearSupError("units");
                             setSupSel((prev) => {
                               const next = new Set(prev);
                               if (next.has(u.id)) next.delete(u.id);
                               else next.add(u.id);
                               return next;
-                            })
-                          }
+                            });
+                          }}
                         />
                         <span className="font-mono text-sm font-semibold">
                           {u.code}
@@ -1247,12 +1452,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                 able to say so. The button copies the first row down, which is
                 the case where they *are* alike. */}
             {supSel.size ? (
-              <Field
-                label={t.flSupEach}
-                required
-                error={supErr}
-                errorMessage={t.flSupErrArea}
-              >
+              <Field label={t.flSupEach} required>
                 <div className="flex flex-col gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs text-(--text-tertiary)">
@@ -1273,6 +1473,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                         setSupBus(
                           Object.fromEntries(ids.map((id) => [id, ride]))
                         );
+                        setSupErrors({});
                       }}
                     >
                       <Copy />
@@ -1280,38 +1481,50 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                     </Button>
                   </div>
                   <div className="rounded-control border border-(--divider) bg-(--fill-subtle) p-1.5">
-                    {idleUnits
-                      .filter((u) => supSel.has(u.id))
-                      .map((u) => (
-                        <div
-                          key={u.id}
-                          className="flex items-center gap-2 px-2 py-1.5"
+                    {supPicked.map((u) => (
+                      <div
+                        key={u.id}
+                        className="flex items-start gap-2 px-2 py-1.5"
+                      >
+                        <span className="w-[110px] shrink-0 font-mono text-sm leading-9 font-semibold">
+                          {u.code}
+                        </span>
+                        <Field
+                          className="min-w-0 flex-1 gap-1"
+                          error={supErrors[areaField(u.id)] !== undefined}
+                          errorMessage={supErrorText(areaField(u.id))}
                         >
-                          <span className="w-[110px] shrink-0 font-mono text-sm font-semibold">
-                            {u.code}
-                          </span>
                           <Input
+                            id={supFieldId(areaField(u.id))}
                             aria-label={`${t.flLoc} — ${u.code}`}
-                            className="h-9 min-w-0 flex-1"
+                            className="h-9"
                             value={supArea[u.id] ?? ""}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              clearSupError(areaField(u.id));
                               setSupArea({
                                 ...supArea,
                                 [u.id]: e.target.value,
-                              })
-                            }
+                              });
+                            }}
                             placeholder={t.flLocPh}
                             maxLength={120}
                             autoComplete="off"
                           />
+                        </Field>
+                        <Field
+                          className="w-[200px] shrink-0 gap-1"
+                          error={supErrors[rideField(u.id)] !== undefined}
+                          errorMessage={supErrorText(rideField(u.id))}
+                        >
                           <Select
+                            id={supFieldId(rideField(u.id))}
                             aria-label={`${t.flBus} — ${u.code}`}
-                            wrapperClassName="w-[200px] shrink-0"
                             className="h-9"
                             value={supBus[u.id] ?? ""}
-                            onChange={(e) =>
-                              setSupBus({ ...supBus, [u.id]: e.target.value })
-                            }
+                            onChange={(e) => {
+                              clearSupError(rideField(u.id));
+                              setSupBus({ ...supBus, [u.id]: e.target.value });
+                            }}
                           >
                             <option value="">
                               {BUS_OPTS.length ? t.flNoTransport : t.flNoBusYet}
@@ -1326,8 +1539,9 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                               </optgroup>
                             ))}
                           </Select>
-                        </div>
-                      ))}
+                        </Field>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </Field>
@@ -1342,11 +1556,8 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
             >
               {t.btnCancel}
             </Button>
-            <Button
-              type="submit"
-              disabled={!supSel.size || saveSupport.isPending}
-            >
-              {t.flSupAddT}
+            <Button type="submit" disabled={saveSupport.isPending}>
+              {saveSupport.isPending ? t.efSaving : t.flSupAddT}
             </Button>
           </DialogActions>
         </form>
@@ -1392,16 +1603,23 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
         </DialogIcon>
         <DialogTitle id="flb-t">{t.flBulkDelT}</DialogTitle>
         <DialogBody>
-          <b>{selectedIds.length}</b> {t.flSumB} — {t.flBulkDelB}
+          <b>{selected.length}</b> {t.flSumB} — {t.flBulkDelB}
         </DialogBody>
+        {/* Every selected formation, including those on other pages. A sibling
+            of the body, which is a paragraph and cannot hold a list. */}
+        <ul className="mt-3 max-h-48 list-disc overflow-y-auto pl-5 text-left font-mono text-sm text-(--text-secondary)">
+          {selected.map((f) => (
+            <li key={f.id}>{f.leaderCode}</li>
+          ))}
+        </ul>
         <DialogActions>
           <Button variant="ghost" onClick={() => setBulkOpen(false)}>
             {t.btnCancel}
           </Button>
           <Button
             variant="destructive"
-            disabled={bulkDel.isPending || !selectedIds.length}
-            onClick={() => bulkDel.mutate(selectedIds)}
+            disabled={bulkDel.isPending || !selected.length}
+            onClick={() => bulkDel.mutate(selected.map((f) => f.id))}
           >
             {t.mdBulkDel}
           </Button>
