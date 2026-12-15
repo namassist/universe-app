@@ -31,7 +31,7 @@ import {
   unitStatusUnitQueryOptions,
   type UnitStatusRow,
 } from "@/lib/queries/unit-status";
-import { siteClock } from "@/lib/site-clock";
+import { siteClock, siteDate } from "@/lib/site-clock";
 import {
   UNIT_STATUS_LABEL,
   unitStatusFilterFields,
@@ -342,7 +342,7 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
                     </TableCell>
                     <TableCell className="max-xl:hidden">{locOf(u)}</TableCell>
                     <TableCell className="text-[13px] text-(--text-secondary)">
-                      {u.updatedAt ? u.updatedAt.slice(0, 10) : "—"}
+                      {siteDate(u.updatedAt)}
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2">

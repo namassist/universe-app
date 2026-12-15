@@ -3174,7 +3174,8 @@ Part of spec #191, on top of _#192 Status Unit list_.
   the first click, oldest first on the second, the default order on the third.
   Units that never changed come last both ways; equal times are read by unit
   code. The sort is in the URL, returns to page 1, and stays when the search or
-  a filter changes.
+  a filter changes. The column shows the date at site: a change at 01:30 WITA
+  on the 16th reads the 16th, not the UTC 15th.
 
 ## #194 Status Unit history drawer
 

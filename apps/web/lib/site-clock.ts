@@ -27,3 +27,18 @@ export function siteClock(iso: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
+
+/**
+ * The same instant as a date at site, `YYYY-MM-DD`.
+ *
+ * Slicing the first ten characters of the ISO string reads the UTC date, which
+ * is the day before for everything between midnight and 08:00 WITA. Same
+ * convention and same limits as `siteClock`.
+ */
+export function siteDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "—";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
