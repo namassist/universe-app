@@ -340,7 +340,7 @@ parameterised by kind, as the list is:
   server's client; an unknown id (404) or a wall of the other kind is
   `notFound()` in the route, and the component repeats the check for a client
   load. `deviceQueryOptions`, `fleetUnitOptionsQueryOptions` and
-  `fleetsQueryOptions` take the client as the list's options do.
+  `fleetOptionsQueryOptions` take the client as the list's options do.
 - The component is split in two for the same reason as the integration form:
   `WallAdd` and `WallEdit` wait for the suggested ID or the wall, and only then
   mount `WallFields`, which seeds its state once so a background refetch never
@@ -574,3 +574,12 @@ What this ticket pins down, in `lib/ticket-*.test.ts` and in the browser:
   `nullable` from `TICKET_FILTER_SPEC`.
 - Jam is the only `SortHead`; its three clicks are `at.desc`, `at.asc`, then no
   `sort` parameter.
+
+## #196 Fleet selection list
+
+`fleetOptionsQueryOptions` (`lib/queries/fleets.ts`) is what every picker of
+formations reads: the Display wall list, the wall form with its prefetch, and
+the Fleet Setting dialog's "already held by another formation" check. A picker
+never reads the fleet list's rows, which belong to the screen showing them. Its
+key sits under `fleetsKey`, so the invalidation after a fleet write or an import
+refreshes it with the list.

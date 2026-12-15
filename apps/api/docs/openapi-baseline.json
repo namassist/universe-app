@@ -21785,6 +21785,105 @@
         ]
       }
     },
+    "/v1/fleets/options": {
+      "get": {
+        "operationId": "getV1FleetsOptions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "properties": {
+                      "active": {
+                        "type": "boolean"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "leaderCode": {
+                        "type": "string"
+                      },
+                      "leaderUnitId": {
+                        "type": "string"
+                      },
+                      "unitIds": {
+                        "items": {
+                          "type": "string"
+                        },
+                        "type": "array"
+                      },
+                      "workArea": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "leaderUnitId",
+                      "leaderCode",
+                      "workArea",
+                      "active",
+                      "unitIds"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 401"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 403"
+          }
+        },
+        "summary": "Every formation, slim, for the pickers",
+        "tags": [
+          "fleets"
+        ]
+      }
+    },
     "/v1/fleets/spare-ride": {
       "get": {
         "operationId": "getV1FleetsSpare-ride",
