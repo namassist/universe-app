@@ -5294,3 +5294,31 @@ ADR-0012 sense). Nothing on screen changes.
 - **Its readers** are the Display wall list (naming a wall's formations), the
   wall form and its prefetch (offering them), and the Fleet Setting dialog
   (leaving out the units another formation holds).
+
+## #197 Setting Fleet list: paging, search and Status
+
+Part of spec #191. Setting Fleet follows the list and filter standards
+(ADR-0012, ADR-0013): the server pages it and the URL holds its view. The
+add/edit dialog, the viewers and the support dialog are unchanged.
+
+- **Default view.** Page 1, 10 formations (5, 10 or 25 offered), no search, no
+  filter: a bare `/fleet-setting`. The first page arrives with the HTML. Back, a
+  refresh or a shared link returns to the same view; a page past the last clamps
+  to the last.
+- **Order.** Active formations first, then by leader code. Not sortable.
+- **Search** matches the leader code, every member unit's code, the work area
+  and every ride's code (the leader's and the members'), so "which formation is
+  DT4027 in" is one search.
+- **Status** (Aktif, Nonaktif; any of or none of) reads the formation's own
+  active flag.
+- **The fixed entries** (Support, Tanpa fleet, Fleet Spare) sit above the
+  formations on every page, outside the total, and are hidden while a search or
+  a filter is applied. A list with no formation still shows them.
+- **Footer.** Which formations of how many, over the whole filtered set.
+- **Bulk delete** keeps its selection across pages, searches and filters (not
+  across a reload), the header checkbox ticks only the page shown, and the
+  confirmation lists the leader code of every selected formation.
+- **`GET /v1/fleets`** takes `q`, `status`, `page` and `pageSize` and answers
+  `{ rows, total, page, pageSize }`, each row a formation as before. There is no
+  unbounded mode: a picker reads `GET /v1/fleets/options` (#196). Grants are
+  unchanged (view on `fleet-setting` or `display-fleet`).
