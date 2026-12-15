@@ -696,6 +696,69 @@ describe("the selection list of formations", () => {
   });
 });
 
+/* ------------------------------------------------------------ one formation */
+
+describe("one formation, for its edit page", () => {
+  test("answers the formation in the list's row shape", async () => {
+    const leader = await makeUnit(`ZZONEA${uid()}`, unitTypeId, unitRefs);
+    const truck = await makeUnit(`ZZONEB${uid()}`, unitTypeId, unitRefs);
+    const fleet = await createFleet({
+      leaderUnitId: leader.id,
+      workArea: `${tag} ONE`,
+      unitIds: [truck.id],
+      transports: { [leader.id]: busUnit.id, [truck.id]: busUnit2.id },
+    });
+
+    const response = await send("GET", `/fleets/${fleet.id}`, viewer.cookie);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: fleet.id,
+      leaderUnitId: leader.id,
+      leaderCode: leader.code,
+      workArea: `${tag} ONE`,
+      leaderTransportUnitId: busUnit.id,
+      leaderTransportCode: busUnit.code,
+      units: [
+        {
+          id: truck.id,
+          code: truck.code,
+          transportUnitId: busUnit2.id,
+          transportCode: busUnit2.code,
+        },
+      ],
+      active: true,
+    });
+  });
+
+  test("404 for a formation that was disbanded", async () => {
+    const leader = await makeUnit(`ZZONEC${uid()}`, unitTypeId, unitRefs);
+    const truck = await makeUnit(`ZZONED${uid()}`, unitTypeId, unitRefs);
+    const fleet = await createFleet({
+      leaderUnitId: leader.id,
+      workArea: `${tag} GONE`,
+      unitIds: [truck.id],
+    });
+    await send("DELETE", `/fleets/${fleet.id}`, admin.cookie);
+
+    const response = await send("GET", `/fleets/${fleet.id}`, admin.cookie);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "fleet_not_found" });
+  });
+
+  test("401 without a session, 403 without fleet-setting, display-fleet included", async () => {
+    const id = crypto.randomUUID();
+    const anonymous = await send("GET", `/fleets/${id}`, "");
+    expect(anonymous.status).toBe(401);
+
+    const display = await makeUser("manage", "display-fleet");
+    const outsider = await makeUser("manage", "database-unit");
+    for (const { cookie } of [display, outsider]) {
+      const refused = await send("GET", `/fleets/${id}`, cookie);
+      expect(refused.status).toBe(403);
+    }
+  });
+});
+
 /* --------------------------------------------------------------- no-fleet */
 
 /**

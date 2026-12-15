@@ -1052,6 +1052,32 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
     }
   )
 
+  /**
+   * One formation in the list's row shape, for the edit page (#199). Unlike
+   * the list it is `fleet-setting` alone: only that menu has the form.
+   */
+  .get(
+    "/:id",
+    async ({ params, status }) => {
+      const [row] = await fleetQuery().where(eq(schema.fleets.id, params.id));
+      if (!row) return status(404, notFound);
+      const members = await membersOf([row.id]);
+      return toFleet(row, members.get(row.id) ?? []);
+    },
+    {
+      auth: { menu: "fleet-setting", mode: "view" },
+      params: t.Object({ id: t.String({ format: "uuid" }) }),
+      response: {
+        200: FleetSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+        404: ErrorSchema,
+        422: ErrorSchema,
+      },
+      detail: { summary: "One fleet with its member units" },
+    }
+  )
+
   .patch(
     "/:id",
     async ({ params, body, status }) => {
