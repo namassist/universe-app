@@ -39,6 +39,11 @@ import {
   unitTypeLabel,
 } from "@/lib/fleets-form-rules";
 import {
+  tickedFormations,
+  withoutDisbanded,
+  type FleetSelection,
+} from "@/lib/fleets-selection";
+import {
   FLEETS_PATH,
   fleetsNarrowed,
   fleetsQuery,
@@ -198,10 +203,6 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     );
   }, [queryClient, state, page, pageCount, listQ.isPlaceholderData]);
 
-  /* Every formation, slim: the selection list, not the rows above, so what
-     reads it stays whole whatever page the list is on. */
-  const formations = useQuery(fleetOptionsQueryOptions()).data ?? [];
-
   /* The two pinned entries. Neither is a fleet — no leader, no members,
      nothing to disband — so both are fetched from the same derived list and
      told apart by `fleetSupport`.
@@ -253,11 +254,13 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const [delTarget, setDelTarget] = React.useState<FleetRow | null>(null);
 
   /**
-   * Selection is a set of ids, not of rows: the list is refetched after every
+   * Selection is held by id, not by row: the list is refetched after every
    * write, and holding row objects would keep a tick attached to a stale copy
-   * of a formation whose members have since changed underneath it.
+   * of a formation whose members have since changed underneath it. Only the
+   * leader code is kept beside the id, to name a tick the selection list has
+   * not read yet (`lib/fleets-selection.ts`).
    */
-  const [sel, setSel] = React.useState<ReadonlySet<string>>(() => new Set());
+  const [sel, setSel] = React.useState<FleetSelection>(() => new Map());
   const [bulkOpen, setBulkOpen] = React.useState(false);
 
   // no-fleet dialog — a read-only list; membership is derived, not chosen
@@ -343,7 +346,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
       setDelTarget(null);
       setSel((prev) => {
         if (!prev.has(row.id)) return prev;
-        const next = new Set(prev);
+        const next = new Map(prev);
         next.delete(row.id);
         return next;
       });
@@ -370,7 +373,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     },
     onSuccess: (deleted) => {
       setBulkOpen(false);
-      setSel(new Set());
+      setSel(new Map());
       pushToast("success", t.flToastDel, `${deleted} ${t.flBulkDelToast}`);
     },
     onError: (error) =>
@@ -381,10 +384,18 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     onSettled: () => invalidate(),
   });
 
-  /* The ticked formations, named from the selection list: the confirmation has
-     to name those ticked on other pages too. One disbanded elsewhere drops out
-     here. */
-  const selected = formations.filter((f) => sel.has(f.id));
+  /* The ticked formations, those on other pages included. The selection list,
+     not the rows above, keeps their names current and says which were
+     disbanded elsewhere, whose ticks go. */
+  const formations = useQuery(fleetOptionsQueryOptions()).data;
+  const readFormations = React.useRef(formations);
+  React.useEffect(() => {
+    const before = readFormations.current;
+    readFormations.current = formations;
+    if (before && formations)
+      setSel((prev) => withoutDisbanded(prev, before, formations));
+  }, [formations]);
+  const selected = tickedFormations(sel, formations ?? []);
 
   // The header checkbox governs the page, not the whole filtered set: ticking
   // one box and silently arming a delete over formations on four other pages
@@ -429,19 +440,19 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     update(list.resetView(state));
   }
 
-  function toggleRow(id: string) {
+  function toggleRow(row: FleetRow) {
     setSel((prev) => {
-      const next = new Set(prev);
-      if (!next.delete(id)) next.add(id);
+      const next = new Map(prev);
+      if (!next.delete(row.id)) next.set(row.id, row.leaderCode);
       return next;
     });
   }
   function togglePage() {
     setSel((prev) => {
-      const next = new Set(prev);
-      for (const id of pageIds) {
-        if (allPageSel) next.delete(id);
-        else next.add(id);
+      const next = new Map(prev);
+      for (const row of rows) {
+        if (allPageSel) next.delete(row.id);
+        else next.set(row.id, row.leaderCode);
       }
       return next;
     });
@@ -785,7 +796,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                     <TableCell>
                       <Checkbox
                         checked={sel.has(f.id)}
-                        onChange={() => toggleRow(f.id)}
+                        onChange={() => toggleRow(f)}
                         aria-label={`${t.flSelRow} — ${f.leaderCode}`}
                       />
                     </TableCell>
