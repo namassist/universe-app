@@ -1088,7 +1088,7 @@ export const en: Dict = {
   flSupEach: "Work area and transport",
   flSupEachHint:
     "Set per unit, because support units may work in different places",
-  flSupErrArea: "Every selected unit needs a work area",
+  flSupErrUnits: "Pick at least one unit",
   flSupNone: "No unattached units left to add",
   flSupOut: "Take out of support",
   flSupOutAll: "Clear all",

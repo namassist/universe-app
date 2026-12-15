@@ -644,3 +644,12 @@ ticked formation need not be on the page shown.
 the screen already reads and lists the vehicles among them as Angkutan's
 choices; the route prefetches those options, so a linked filter's pill names its
 vehicles on the first paint.
+
+## #201 Tambah ke Support dialog
+
+`lib/support-form-rules.ts` (pure, on the shared form rules) is the dialog's
+rules: what is missing, the rows sent, where an API refusal lands and the first
+wrong field. Its fields are per row (`area:<unit id>`, `ride:<unit id>`, plus
+`units` for the picker), and the API names a row by index
+(`units/1/workArea`), so the declaration is built from the rows that were sent,
+in on-screen order.

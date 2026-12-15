@@ -5401,3 +5401,21 @@ Part of spec #191, on top of _#197 Setting Fleet list_.
 - **`GET /v1/fleets`** takes `transport` in the list filter grammar (ADR-0013):
   `in.<unit ids>`, `notin.<unit ids>`, `empty` or `notempty`. A value it cannot
   read is ignored.
+
+## #201 Tambah ke Support on the form standard
+
+Part of spec #191. The dialog behind the Support entry's add button follows the
+create/edit form standard (ADR-0015). What it writes, the route and the Support
+and Tanpa fleet viewers are unchanged.
+
+- **Refused on the field.** Pressing the save button with no unit chosen marks
+  the unit picker; a blank work location is marked on that unit's own row. The
+  first wrong field in on-screen order is focused and scrolled into view, and a
+  field's error clears when that field changes.
+- **The API's refusals** that name a row's location or ride land on that row.
+  The route's own refusals (a unit already in a formation, a ride that is not a
+  BUS or MANHAUL TRUCK, a unit no longer in master) name no field, so they are a
+  toast with the API's message.
+- **The save never gets stuck.** The button is disabled and reads "Menyimpan…"
+  only while the request runs. After a refusal or a network failure the dialog
+  stays open with every chosen unit, location and ride kept.
