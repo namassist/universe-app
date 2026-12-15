@@ -22,9 +22,6 @@ import {
 
 import {
   draftRaw,
-  FLEET_MAX_UNITS,
-  FLEET_MIN_UNITS,
-  FLEET_TRANSPORT_TYPE_NAMES,
   PAGE_SIZES,
   parseFilter,
   type PageSize,
@@ -35,6 +32,14 @@ import { api, errorMessage } from "@/lib/api";
 import { menuSections, pillItems } from "@/lib/filters";
 import { fleetFilterFields } from "@/lib/fleets-filters";
 import {
+  addFleetHref,
+  editFleetHref,
+  importFleetHref,
+  rideGroups,
+  unitTypeLabel,
+} from "@/lib/fleets-form-rules";
+import {
+  FLEETS_PATH,
   fleetsNarrowed,
   fleetsQuery,
   fleetsListState as list,
@@ -43,6 +48,7 @@ import {
 import { fmt, useI18n } from "@/lib/i18n";
 import {
   fleetOptionsQueryOptions,
+  fleetQueryOptions,
   fleetsKey,
   fleetsQueryOptions,
   noFleetKey,
@@ -50,11 +56,11 @@ import {
   spareRideQueryOptions,
   type FleetRow,
 } from "@/lib/queries/fleets";
-import { unitOptionsQueryOptions, type UnitOption } from "@/lib/queries/units";
+import { unitOptionsQueryOptions } from "@/lib/queries/units";
 import { useNavigation } from "@/lib/use-navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, IconButton } from "@/components/ui/button";
-import { Checkbox, ToggleRow } from "@/components/ui/checkbox";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogActions,
@@ -62,7 +68,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FormGrid } from "@/components/ui/field";
+import { Field } from "@/components/ui/field";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
@@ -82,19 +88,6 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
-/* ---- semua dropdown di-derive dari master (unit + area kerja) ---- */
-/**
- * The fleet records and the values the form offers both come from the API now;
- * the dialog still *thinks* in unit codes and area names because that is what
- * the operator reads, and translates to ids at the edge when it submits.
- *
- * **Any unit may lead** (owner, 2026-09-04). The screen used to offer only
- * excavators, from a class heuristic it kept privately; the yard runs
- * formations led by a road unit and by a dump truck, and the API never
- * enforced the heuristic anyway. So both selects offer the whole register and
- * the API's own exclusivity rules do the refusing.
- */
-
 /** What the list column shows for a formation's transport. */
 const transportSummary = (f: FleetRow) => {
   const rides = [
@@ -108,15 +101,6 @@ const transportSummary = (f: FleetRow) => {
   return rides.length === 1 ? rides[0]! : `${rides.length} angkutan`;
 };
 
-/** Each unit's ride, by code — the leader's first, then every member's. */
-const transportsOf = (f: FleetRow): Record<string, string> => ({
-  [f.leaderCode]: f.leaderTransportCode ?? "",
-  ...Object.fromEntries(f.units.map((u) => [u.code, u.transportCode ?? ""])),
-});
-
-/** Label tipe unit ringkas: "model · merk". */
-const unitTypeLabel = (u: UnitOption) => `${u.modelName} · ${u.brandName}`;
-
 /** Matches `maxItems` on the bulk-delete route; see the mutation for why. */
 const BULK_CHUNK = 200;
 
@@ -129,13 +113,6 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const queryClient = useQueryClient();
   const nav = useNavigation();
   const canW = mode === "manage";
-  /* Filled from the contract rather than written into the sentence, so the
-     message cannot drift from the bound the API enforces again. */
-  const maxUnitsMessage = fmt(t.flErrMax, {
-    max: FLEET_MAX_UNITS,
-    total: FLEET_MAX_UNITS + 1,
-  });
-
   // The URL is the one source of truth for what the screen shows. It is read
   // through the same parser the route's prefetch uses, so both build the same
   // query key (ADR-0012).
@@ -231,8 +208,6 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   const unitsQ = useQuery(unitOptionsQueryOptions());
   const units = React.useMemo(() => unitsQ.data ?? [], [unitsQ.data]);
 
-  /* Satu katalog untuk pemimpin maupun anggota: keduanya unit biasa, dan yang
-     memisahkan mereka adalah perannya di fleet ini, bukan jenisnya. */
   const UNIT_TYPE = React.useMemo(
     () =>
       Object.fromEntries(
@@ -240,18 +215,15 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
       ) as Record<string, string>,
     [units]
   );
-  const MEMBER_POOL = React.useMemo(() => Object.keys(UNIT_TYPE), [UNIT_TYPE]);
   /* Angkutan fleet: bus, dan manhaul truck yang mengantar ke lokasi juga.
      Dikelompokkan per jenis — MH1001 di antara UD-BU07 dan UD-BU08 terlihat
      seperti kesalahan data sampai jenisnya ikut tertulis. */
   const BUS_GROUPS = React.useMemo(
     () =>
-      FLEET_TRANSPORT_TYPE_NAMES.map((name) => ({
-        name,
-        codes: units
-          .filter((u) => u.typeName.trim().toUpperCase() === name)
-          .map((u) => u.code),
-      })).filter((g) => g.codes.length),
+      rideGroups(units).map((g) => ({
+        name: g.name,
+        codes: g.units.map((u) => u.code),
+      })),
     [units]
   );
   const BUS_OPTS = React.useMemo(
@@ -264,26 +236,6 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     [units]
   );
 
-  // add/edit dialog
-  const [dlgOpen, setDlgOpen] = React.useState(false);
-  const [editId, setEditId] = React.useState<string | null>(null);
-  const [fLeader, setFLeader] = React.useState("");
-  /**
-   * The vehicle each unit rides, by unit code — the leader's included.
-   *
-   * Per unit, not per formation (owner, 2026-09-04). One select for the whole
-   * fleet was the old shape and it cannot say what the yard's own file says:
-   * two units of one formation legitimately ride different vehicles. The
-   * "samakan semua" button covers the ordinary case where they do not.
-   */
-  const [fBus, setFBus] = React.useState<Record<string, string>>({});
-  const [fLoc, setFLoc] = React.useState("");
-  const [fUnits, setFUnits] = React.useState<string[]>([]);
-  const [unitQ, setUnitQ] = React.useState("");
-  const [fActive, setFActive] = React.useState(true);
-  const [errLeader, setErrLeader] = React.useState(false);
-  const [errLoc, setErrLoc] = React.useState(false);
-  const [errUnits, setErrUnits] = React.useState("");
   const [delTarget, setDelTarget] = React.useState<FleetRow | null>(null);
 
   /**
@@ -305,7 +257,7 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   );
   /** Where each selected unit works, by unit id. Not one value: see the route. */
   const [supArea, setSupArea] = React.useState<Record<string, string>>({});
-  /** The vehicle each selected unit rides, by unit id — see the fleet dialog. */
+  /** The vehicle each selected unit rides, by unit id — see the fleet form. */
   const [supBus, setSupBus] = React.useState<Record<string, string>>({});
   const [supErr, setSupErr] = React.useState(false);
 
@@ -363,37 +315,6 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     },
     onError: (error) =>
       pushToast("error", t.flSupport, errorMessage(error, t.loginErr)),
-  });
-
-  const save = useMutation({
-    mutationFn: async (input: {
-      id: string | null;
-      leaderUnitId: string;
-      workArea: string;
-      transports?: Record<string, string | null>;
-      unitIds: string[];
-      active: boolean;
-    }) => {
-      const body = {
-        leaderUnitId: input.leaderUnitId,
-        workArea: input.workArea,
-        unitIds: input.unitIds,
-        active: input.active,
-        ...(input.transports ? { transports: input.transports } : {}),
-      };
-      const result = input.id
-        ? await api.v1.fleets({ id: input.id }).patch(body)
-        : await api.v1.fleets.post(body);
-      if (result.error) throw result.error;
-      return result.data;
-    },
-    onSuccess: async (_d, input) => {
-      await invalidate();
-      pushToast("success", input.id ? t.flToastEdit : t.flToastAdd, fLeader);
-      setDlgOpen(false);
-    },
-    onError: (error) =>
-      pushToast("error", t.flAdd, errorMessage(error, t.loginErr)),
   });
 
   const del = useMutation({
@@ -509,28 +430,19 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
   }
 
   const leaderTypeOf = (code: string) => UNIT_TYPE[code] ?? "—";
-  /* unit milik fleet lain disembunyikan */
-  const otherFormations = formations.filter((f) => f.id !== editId);
-  const usedElsewhere = new Set(otherFormations.flatMap((f) => f.unitIds));
-  const leadsElsewhere = new Set(otherFormations.map((f) => f.leaderUnitId));
-  const hauledElsewhere = (code: string) =>
-    usedElsewhere.has(unitIdByCode.get(code) ?? "");
-  /* Every unit may lead since 2026-09-04, so this list is the whole register —
-     minus anything another formation already holds, as leader *or* as hauler.
-     Offering those was a trap the moment excavators stopped being the only
-     candidates: the API refuses them by name, after the dialog is filled in. */
-  const leaderOpts = Object.keys(UNIT_TYPE)
-    .filter(
-      (code) =>
-        !hauledElsewhere(code) &&
-        !leadsElsewhere.has(unitIdByCode.get(code) ?? "")
-    )
-    .sort();
-  const unitOpts = MEMBER_POOL.filter((c) => !hauledElsewhere(c)).sort();
-  const unitOptsFiltered = unitOpts.filter((c) =>
-    c.toUpperCase().includes(unitQ.trim().toUpperCase())
-  );
 
+  /* The add, edit and import pages come back to the list as it is shown. */
+  const qs = list.serialize(state);
+  const listUrl = qs ? `${FLEETS_PATH}?${qs}` : FLEETS_PATH;
+  const addHref = addFleetHref(listUrl);
+  const importHref = importFleetHref(listUrl);
+
+  function openEdit(id: string) {
+    // A copy left from an earlier visit would seed the form before the page's
+    // fresh one replaces it, and a save would write the old values back.
+    queryClient.removeQueries({ queryKey: fleetQueryOptions(id).queryKey });
+    nav.push(editFleetHref(id, listUrl));
+  }
   /** Crewed without a formation: dozers, water trucks, spare diggers. */
   const supportUnits = React.useMemo(
     () => noFleet.filter((u) => u.fleetSupport),
@@ -587,112 +499,10 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
     saveSupport.mutate(rows);
   }
 
-  /** The ordinary case: one vehicle for the whole formation, in one click. */
-  function applyBusToAll(code: string) {
-    setFBus(
-      Object.fromEntries(
-        [fLeader, ...fUnits].filter(Boolean).map((c) => [c, code])
-      )
-    );
-  }
-
   function openNoFleet(kind: "support" | "none") {
     setNfKind(kind);
     setNfQ("");
     setNfOpen(true);
-  }
-
-  function toggleUnit(code: string) {
-    if (fUnits.includes(code)) {
-      setFUnits(fUnits.filter((c) => c !== code));
-      setErrUnits("");
-      return;
-    }
-    if (fUnits.length >= FLEET_MAX_UNITS) {
-      setErrUnits(maxUnitsMessage);
-      return;
-    }
-    setFUnits([...fUnits, code]);
-    setErrUnits("");
-  }
-
-  function openAdd() {
-    setEditId(null);
-    setFLeader(leaderOpts[0] || "");
-    setFBus({});
-    setFLoc("");
-    setFUnits([]);
-    setUnitQ("");
-    setFActive(true);
-    setErrLeader(false);
-    setErrLoc(false);
-    setErrUnits("");
-    setDlgOpen(true);
-  }
-
-  function openEdit(f: FleetRow) {
-    setEditId(f.id);
-    setFLeader(f.leaderCode);
-    setFBus(transportsOf(f));
-    setFLoc(f.workArea);
-    setFUnits(f.units.map((u) => u.code));
-    setUnitQ("");
-    setFActive(f.active);
-    setErrLeader(false);
-    setErrLoc(false);
-    setErrUnits("");
-    setDlgOpen(true);
-  }
-
-  function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const digger = fLeader.trim();
-    const badLeader =
-      !digger ||
-      formations.some((f) => f.leaderCode === digger && f.id !== editId);
-    setErrLeader(badLeader);
-    // Nothing behind this field validates it any more, so the emptiness check
-    // that the master list used to make implicit is made here.
-    const workArea = fLoc.trim();
-    setErrLoc(!workArea);
-    const unitsErr =
-      fUnits.length > FLEET_MAX_UNITS
-        ? maxUnitsMessage
-        : fUnits.length < FLEET_MIN_UNITS
-          ? fmt(t.flErrMin, { min: FLEET_MIN_UNITS })
-          : "";
-    setErrUnits(unitsErr);
-    if (badLeader || !workArea || unitsErr) return;
-
-    // The maps are built from the same lists the selects offered, so a miss
-    // here means the catalogue changed under the open dialog — surfaced as
-    // an error rather than submitted as a broken reference. The work area is
-    // not among them: it is typed, so there is nothing to resolve.
-    const leaderUnitId = unitIdByCode.get(digger);
-    const unitIds = fUnits.map((c) => unitIdByCode.get(c));
-    if (!leaderUnitId || unitIds.some((id) => !id)) {
-      pushToast("error", t.flAdd, t.loginErr);
-      return;
-    }
-
-    /* One entry per unit on the form, so a formation whose units ride
-       different vehicles keeps saying so. A code the catalogue no longer has
-       resolves to null rather than to a broken reference. */
-    const transports = Object.fromEntries(
-      [digger, ...fUnits].map((code) => [
-        unitIdByCode.get(code)!,
-        fBus[code] ? (unitIdByCode.get(fBus[code]!) ?? null) : null,
-      ])
-    );
-
-    save.mutate({
-      id: editId,
-      leaderUnitId,
-      workArea,
-      transports,
-      unitIds: unitIds as string[],
-      active: fActive,
-    });
   }
 
   return (
@@ -702,13 +512,16 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
           <div className="flex gap-2">
             <Button
               variant="secondary"
-              pending={nav.isPending("/fleet-setting/import")}
-              onClick={() => nav.push("/fleet-setting/import")}
+              pending={nav.isPending(importHref)}
+              onClick={() => nav.push(importHref)}
             >
               <Upload />
               {t.upImport}
             </Button>
-            <Button onClick={openAdd}>
+            <Button
+              pending={nav.isPending(addHref)}
+              onClick={() => nav.push(addHref)}
+            >
               <Plus />
               {t.flAdd}
             </Button>
@@ -962,7 +775,8 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
                       <div className="flex gap-2">
                         <IconButton
                           aria-label={t.udbEditT}
-                          onClick={() => openEdit(f)}
+                          pending={nav.isPending(editFleetHref(f.id, listUrl))}
+                          onClick={() => openEdit(f.id)}
                         >
                           <Pencil />
                         </IconButton>
@@ -1016,221 +830,6 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
           />
         </PanelFoot>
       </Panel>
-
-      {/* Dialog tambah/edit fleet */}
-      <Dialog
-        open={dlgOpen}
-        onClose={() => setDlgOpen(false)}
-        /* Wider than the two viewers beside it: the transport list is a row
-           per unit — code, type and a vehicle select — and at 560px it needed
-           sideways scrolling to reach the select. */
-        className="w-[min(760px,100%)]"
-        labelledBy="fl-t"
-      >
-        <DialogIcon variant="info">
-          <Truck />
-        </DialogIcon>
-        <DialogTitle id="fl-t">
-          {editId ? `${t.flEditT} ${fLeader}` : t.flAdd}
-        </DialogTitle>
-        <DialogBody>{t.flDlgB}</DialogBody>
-        {/* The dialog caps its own height and expects one child to be the
-            scrolling area; a plain <form> was neither, so a tall formation
-            simply overflowed off the screen with no way to reach the rest.
-            The fields scroll and the actions stay put. */}
-        <form
-          onSubmit={submit}
-          noValidate
-          className="flex min-h-0 flex-1 flex-col"
-        >
-          <FormGrid className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
-            <Field
-              label={t.flLeader}
-              htmlFor="fl-digger"
-              required
-              error={errLeader}
-              errorMessage={t.flErrLeader}
-            >
-              <Select
-                id="fl-digger"
-                value={fLeader}
-                onChange={(e) => setFLeader(e.target.value)}
-              >
-                {editId && !leaderOpts.includes(fLeader) ? (
-                  <option value={fLeader}>{fLeader}</option>
-                ) : null}
-                {leaderOpts.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field
-              label={t.flLoc}
-              htmlFor="fl-loc"
-              required
-              error={errLoc}
-              errorMessage={t.flErrLoc}
-            >
-              {/* Typed, not picked: pits open and close within days, so a
-                  master list of them would be mostly dead rows. Nothing keeps
-                  the spelling uniform — that is the trade. */}
-              <Input
-                id="fl-loc"
-                value={fLoc}
-                onChange={(e) => setFLoc(e.target.value)}
-                placeholder={t.flLocPh}
-                maxLength={120}
-                autoComplete="off"
-              />
-            </Field>
-            <Field
-              className="col-span-full"
-              label={`${t.flUnits} — ${fUnits.length}/${FLEET_MAX_UNITS}`}
-              htmlFor="fl-unit-search"
-              helper={t.flUnitsHelp}
-              error={!!errUnits}
-              errorMessage={errUnits}
-            >
-              <div className="flex flex-col gap-2">
-                {fUnits.length ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {fUnits.map((c) => (
-                      <button
-                        type="button"
-                        key={c}
-                        onClick={() => toggleUnit(c)}
-                        aria-label={`${t.empDel} ${c}`}
-                        className="flex cursor-pointer items-center gap-1 rounded-chip border border-(--badge-info-border) bg-(--badge-info-fill) px-2 py-1 font-mono text-xs font-semibold text-primary-bright hover:border-(--badge-danger-border) hover:text-danger-text"
-                      >
-                        {c}
-                        <X className="size-3" />
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                <SearchInput
-                  id="fl-unit-search"
-                  placeholder={t.flUnitSearchPh}
-                  value={unitQ}
-                  onChange={(e) => setUnitQ(e.target.value)}
-                />
-                <div className="max-h-44 overflow-y-auto rounded-control border border-(--divider) bg-(--fill-subtle) p-1.5">
-                  {unitOptsFiltered.length ? (
-                    unitOptsFiltered.map((code) => (
-                      <label
-                        key={code}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-(--fill-hover)"
-                      >
-                        <Checkbox
-                          checked={fUnits.includes(code)}
-                          onChange={() => toggleUnit(code)}
-                        />
-                        <span className="font-mono text-sm font-semibold">
-                          {code}
-                        </span>
-                        <span className="text-xs text-(--text-tertiary)">
-                          {UNIT_TYPE[code] ?? "—"}
-                        </span>
-                      </label>
-                    ))
-                  ) : (
-                    <p className="px-2 py-1.5 text-xs text-(--text-tertiary)">
-                      {t.noResTitle}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </Field>
-            <Field className="col-span-full" label={t.flBus}>
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs text-(--text-tertiary)">
-                    {t.flBusPerUnit}
-                  </span>
-                  {/* The ordinary case, in one click: most formations ride one
-                      vehicle, and setting it once per unit would be the price
-                      of supporting the case where they do not. */}
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="h-8 px-3 text-xs"
-                    disabled={!fLeader}
-                    onClick={() => applyBusToAll(fBus[fLeader] ?? "")}
-                  >
-                    <Copy />
-                    {t.flBusSameAll}
-                  </Button>
-                </div>
-                {/* No scroll of its own: it is at most fourteen rows, and a
-                    second scrollbar inside a dialog that already scrolls is
-                    the one you catch by accident. */}
-                <div className="rounded-control border border-(--divider) bg-(--fill-subtle) p-1.5">
-                  {[fLeader, ...fUnits].filter(Boolean).map((code) => (
-                    <div
-                      key={code}
-                      className="flex items-center gap-3 px-2 py-1.5"
-                    >
-                      <span className="w-[120px] shrink-0 font-mono text-sm font-semibold">
-                        {code}
-                      </span>
-                      {code === fLeader ? (
-                        <Badge variant="info">{t.flLeaderTag}</Badge>
-                      ) : null}
-                      <span className="min-w-0 flex-1 truncate text-xs text-(--text-tertiary)">
-                        {UNIT_TYPE[code] ?? "—"}
-                      </span>
-                      <Select
-                        aria-label={`${t.flBus} — ${code}`}
-                        wrapperClassName="w-[220px] shrink-0"
-                        className="h-9"
-                        value={fBus[code] ?? ""}
-                        onChange={(e) =>
-                          setFBus({ ...fBus, [code]: e.target.value })
-                        }
-                      >
-                        <option value="">
-                          {BUS_OPTS.length ? t.flNoTransport : t.flNoBusYet}
-                        </option>
-                        {BUS_GROUPS.map((g) => (
-                          <optgroup key={g.name} label={g.name}>
-                            {g.codes.map((c) => (
-                              <option key={c} value={c}>
-                                {c}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </Select>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Field>
-          </FormGrid>
-          <ToggleRow className="mt-4" htmlFor="fl-active">
-            <Checkbox
-              id="fl-active"
-              checked={fActive}
-              onChange={(e) => setFActive(e.target.checked)}
-            />
-            {t.stAktif}
-          </ToggleRow>
-          <DialogActions>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setDlgOpen(false)}
-            >
-              {t.btnCancel}
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {editId ? t.udbSaveEdit : t.flSaveAdd}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
 
       {/* Dialog no-fleet — hanya daftar unit, tidak ada yang lain diputuskan */}
       <Dialog
@@ -1328,8 +927,8 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
       <Dialog
         open={supOpen}
         onClose={() => setSupOpen(false)}
-        // Same width as the add/edit dialog: it carries the same per-unit
-        // transport list, and 560px is where its selects started to be cut off.
+        // Wider than the viewers beside it: it carries a per-unit transport
+        // list, and 560px is where its selects started to be cut off.
         className="w-[min(760px,100%)]"
         labelledBy="sup-t"
       >

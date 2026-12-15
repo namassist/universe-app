@@ -12,6 +12,9 @@ export type { SearchParamsInput } from "@/lib/list-state";
 
 export type FleetsState = ListState<PageSize>;
 
+/** The list's own path, which its add, edit and import pages return to. */
+export const FLEETS_PATH = "/fleet-setting";
+
 /**
  * The Setting Fleet list's URL state: the shared list state configured with
  * its filter spec (ADR-0012). The screen and the route's prefetch both read

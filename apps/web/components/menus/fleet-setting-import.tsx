@@ -43,7 +43,6 @@ import { useToast } from "@/components/ui/toast";
 
 type Stage = "idle" | "uploading" | "validating" | "results";
 
-const LIST_HREF = "/fleet-setting";
 /* Named from the contract the API checks the header row against, so the
    hint cannot describe a file shape the import no longer accepts — the one
    it described until 2026-12-06 had been gone since 2026-09-04. */
@@ -53,7 +52,7 @@ const COLUMNS_TEXT = FLEET_IMPORT_COLUMNS.join(", ");
  * Bulk fleet composition, following the shape `um-users-import.tsx`
  * established: template → dropzone → server-side validation preview →
  * explicit commit. One fleet per row, keyed by its digger; the API refuses
- * with the same rules the fleet dialog goes through.
+ * with the same rules the fleet form goes through.
  */
 /**
  * The row kinds, in the order the preview leads with them.
@@ -72,7 +71,12 @@ const PREV_ORDER: Record<PrevKind, number> = {
   unchanged: 2,
 };
 
-export function FleetImport() {
+export function FleetImport({
+  returnTo,
+}: {
+  /** The list view to go back to, already made safe by the route. */
+  returnTo: string;
+}) {
   const { t } = useI18n();
   const { pushToast } = useToast();
   const queryClient = useQueryClient();
@@ -162,7 +166,7 @@ export function FleetImport() {
     setStage("idle");
     setPreview(null);
     setFile(null);
-    nav.push(LIST_HREF);
+    nav.replace(returnTo);
   }
 
   const prevRows = (preview?.rows ?? [])
@@ -267,8 +271,8 @@ export function FleetImport() {
         <div className="flex gap-2">
           <Button
             variant="ghost"
-            pending={nav.isPending(LIST_HREF)}
-            onClick={() => nav.push(LIST_HREF)}
+            pending={nav.isPending(returnTo)}
+            onClick={() => nav.replace(returnTo)}
           >
             <ArrowLeft />
             {t.flImpBack}

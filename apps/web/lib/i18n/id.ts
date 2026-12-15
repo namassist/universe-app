@@ -1049,13 +1049,16 @@ export const id = {
     "Satu baris per unit. Anggota fleet boleh naik angkutan berbeda",
   flBusSameAll: "Samakan semua",
   flLeaderTag: "Pemimpin",
+  flLeaderPh: "Pilih unit pemimpin…",
+  flErrLeaderTaken: "Unit ini baru saja memimpin fleet lain.",
+  flErrUnitTaken: "Salah satu unit baru saja dipakai fleet lain.",
   flUnits: "Unit anggota",
   flUnitsHelp:
     "Pilih dari Database Unit. Unit yang sudah dipakai fleet lain tidak muncul.",
   flUnitSearchPh: "Cari kode unit…",
   flSearchPh: "Cari unit, lokasi, angkutan…",
   flLoadFail: "Gagal memuat fleet",
-  flErrLeader: "Digger wajib dipilih dan belum memimpin fleet lain.",
+  flErrLeader: "Unit pemimpin wajib dipilih.",
   flErrLoc: "Lokasi kerja wajib diisi.",
   flErrMax:
     "Maksimal {max} unit anggota dalam satu fleet ({total} termasuk leader).",

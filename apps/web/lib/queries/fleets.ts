@@ -48,6 +48,16 @@ export const fleetOptionsQueryOptions = (client: ApiClient = api) =>
     queryFn: () => unwrap(client.v1.fleets.options.get()),
   });
 
+/**
+ * One formation in the list's row shape, for its edit page. Under `fleetsKey`,
+ * so a save or a disbanding refreshes it.
+ */
+export const fleetQueryOptions = (id: string, client: ApiClient = api) =>
+  queryOptions({
+    queryKey: ["fleets", "detail", id] as const,
+    queryFn: () => unwrap(client.v1.fleets({ id }).get()),
+  });
+
 export const noFleetKey = ["fleets", "no-fleet"] as const;
 
 /**

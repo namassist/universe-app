@@ -5336,7 +5336,7 @@ ADR-0012 sense). Nothing on screen changes.
   `unitIds` (the members, without the leader), ordered by leader code.
 - **Grants** are the fleet list's: view on `fleet-setting` or `display-fleet`.
 - **Its readers** are the Display wall list (naming a wall's formations), the
-  wall form and its prefetch (offering them), and the Fleet Setting dialog
+  wall form and its prefetch (offering them), and the Fleet Setting form
   (leaving out the units another formation holds).
 
 ## #197 Setting Fleet list: paging, search and Status
@@ -5366,3 +5366,37 @@ add/edit dialog, the viewers and the support dialog are unchanged.
   `{ rows, total, page, pageSize }`, each row a formation as before. There is no
   unbounded mode: a picker reads `GET /v1/fleets/options` (#196). Grants are
   unchanged (view on `fleet-setting` or `display-fleet`).
+
+## #199 Setting Fleet: the fleet form on its own pages
+
+Part of spec #191. **Behaviour change:** adding and editing a formation is no
+longer a dialog on the list. Tambah Fleet opens `/fleet-setting/new` and a
+row's edit opens `/fleet-setting/:id/edit`, both following ADR-0015. The dialog
+is gone.
+
+- **By id.** The edit address holds the formation's id, so it stays valid when
+  the leader changes. A disbanded or unknown id is the not-found page.
+- **Manage only.** A view-only account is offered no way in, and both addresses
+  are the not-found page for it.
+- **Leader.** A searchable picker showing each unit's code and model · brand,
+  empty on a new formation. Any unit may lead.
+- **Held units are left out** of both the leader picker and the member list: a
+  unit another formation holds, as leader or as member. The formation being
+  edited keeps offering its own.
+- **Members and rides** work as before: a searchable checklist with its count
+  against the maximum, and each unit's ride from the BUS and MANHAUL TRUCK
+  select, with "samakan semua" copying the leader's to every unit.
+- **Simpan** marks a missing leader, a missing work area and too few members on
+  their fields and focuses the first; a twenty-first member is refused on the
+  Unit field as it is ticked. A leader or member another admin took meanwhile
+  is marked on its picker; any other refusal of the API is a toast in its own
+  words. A failed save keeps everything typed and the button usable.
+- **Unsaved changes** are confirmed before a refresh, a closed tab or Batal.
+  There is no "Simpan & tambah lagi".
+- **Return.** Save and Batal go back to the list as it was (search, Status,
+  page, page size), as do Cancel and a completed import on the import page. Only
+  the list's own path with at most a query string is followed; anything else is
+  the bare list.
+- **`GET /v1/fleets/:id`** answers one formation in the list's row shape. View
+  on `fleet-setting` only (`display-fleet` is refused); 404 `fleet_not_found`
+  for a disbanded one.

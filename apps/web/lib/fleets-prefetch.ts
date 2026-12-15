@@ -14,7 +14,7 @@ import { unitOptionsQueryOptions } from "@/lib/queries/units";
  * What Setting Fleet paints on first load: its requested page, the fixed
  * entries above it (no-fleet's units and the spare pool's ride), the unit
  * options that name each leader's model, and the selection list the bulk
- * delete and the dialog read.
+ * delete reads.
  */
 export const prefetchFleets = (
   queryClient: QueryClient,

@@ -601,7 +601,7 @@ is the one `SortHead`: `unitStatusListState` carries `sort` through
 
 `fleetOptionsQueryOptions` (`lib/queries/fleets.ts`) is what every picker of
 formations reads: the Display wall list, the wall form with its prefetch, and
-the Fleet Setting dialog's "already held by another formation" check. A picker
+the Fleet Setting form's "already held by another formation" check. A picker
 never reads the fleet list's rows, which belong to the screen showing them. Its
 key sits under `fleetsKey`, so the invalidation after a fleet write or an import
 refreshes it with the list.
@@ -618,3 +618,19 @@ through `lib/fleets-prefetch.ts` the page and what its first paint reads beside
 it (no-fleet, spare ride, unit options, the selection list). The bulk selection
 is a set of ids, named for the confirmation from the selection list, since a
 ticked formation need not be on the page shown.
+
+## #199 Fleet form pages
+
+`app/(app)/fleet-setting/new` and `[id]/edit` are async server components that
+prefetch through `lib/fleets-form-prefetch.ts` (the unit options, the fleet
+selection list and, on edit, `fleetQueryOptions(id)`), each with a
+`loading.tsx` showing `FleetFormSkeleton`. `menus/fleet-form.tsx` is the form;
+its decisions are `lib/fleets-form-rules.ts` on the shared form rules: the field
+order (`fleetFieldOrder`, with one `ride:<unit id>` per unit), the required
+checks and member bounds, what the pickers leave out (`unitsHeldElsewhere`),
+the request body, and the safe return address with the add, edit and import
+hrefs that carry it. The form holds unit ids, not codes.
+
+The list removes a formation's cached one-row read before opening its edit
+page: a copy from an earlier visit would otherwise seed the form before the
+hydration boundary replaces it, and a save would write old values back.

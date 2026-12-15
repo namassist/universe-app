@@ -1053,13 +1053,16 @@ export const en: Dict = {
     "One row per unit. Members of a fleet may ride different vehicles",
   flBusSameAll: "Same for all",
   flLeaderTag: "Leader",
+  flLeaderPh: "Choose a leader unit…",
+  flErrLeaderTaken: "This unit has just become another fleet's leader.",
+  flErrUnitTaken: "One of these units has just joined another fleet.",
   flUnits: "Member units",
   flUnitsHelp:
     "Pick from the Unit Database. Units already used by another fleet are hidden.",
   flUnitSearchPh: "Search unit code…",
   flSearchPh: "Search unit, location, ride…",
   flLoadFail: "Could not load fleets",
-  flErrLeader: "A digger is required and must not lead another fleet.",
+  flErrLeader: "A leader unit is required.",
   flErrLoc: "A work location is required.",
   flErrMax:
     "Maximum {max} member units in one fleet ({total} incl. the leader).",

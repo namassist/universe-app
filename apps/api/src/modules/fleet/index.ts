@@ -1101,7 +1101,7 @@ export const fleetsRoutes = new Elysia({ prefix: "/fleets", tags: ["fleets"] })
       if (refusal) return status(422, invalid(refusal));
 
       try {
-        // The member list is replaced, not patched: the dialog submits the
+        // The member list is replaced, not patched: the form submits the
         // whole selection, and a diff would reimplement what delete + insert
         // in one transaction already guarantees.
         await db.transaction(async (tx) => {
