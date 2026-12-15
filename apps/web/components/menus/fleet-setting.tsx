@@ -299,6 +299,9 @@ export function FleetSettingMenu({ mode }: { mode: AccessMode }) {
    * panel at ten in the morning, without waiting for tomorrow's file.
    */
   const saveSupport = useMutation({
+    // TanStack pauses a mutation while the browser reports offline, which
+    // would leave the button on "Menyimpan…"; the request is made regardless.
+    networkMode: "always",
     mutationFn: async (units: SupportRow[]) => {
       const result = await api.v1.fleets.support.post({ units });
       if (result.error) throw result.error;
