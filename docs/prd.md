@@ -3154,6 +3154,24 @@ the Ubah Status dialog follow in their own tickets.
 - **The phone is unchanged.** It keeps reading the unpaged list and each unit's
   history; the web's paged list is a route beside them.
 
+## #194 Status Unit history drawer
+
+Part of spec #191. A unit's history drawer has an address that can be shared.
+
+- **Address.** Riwayat writes `unit=<code>` into the URL, replacing the history
+  entry. The drawer opens for that unit whether or not it is on the page or
+  matches the filters, and arrives with the HTML when the link names it.
+- **Closing.** Only its close button and Escape close it, and remove `unit`.
+  Back leaves the screen.
+- **The list stays usable.** The drawer no longer lays a scrim over the screen:
+  search, filters, paging, another row's Riwayat and Ubah Status work while it
+  is open, and none of them closes it. It used to close on a click outside. On
+  a wide screen the list makes room for it.
+- **After a status change** the open drawer shows the new status and history
+  line with the list and its counts.
+- **Unknown or inactive unit.** The code leaves the URL and no drawer opens;
+  the list is shown as the rest of the URL says.
+
 ## Kiosk access
 
 **A kiosk admits two kinds of viewer, because it has two.** A wall-mounted TV

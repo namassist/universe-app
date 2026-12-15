@@ -21,7 +21,7 @@ import {
 } from "@universe/contracts";
 
 import type { AccessMode } from "@/lib/access";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, isStatus } from "@/lib/api";
 import { menuSections, pillItems } from "@/lib/filters";
 import { useI18n } from "@/lib/i18n";
 import { fmt } from "@/lib/i18n/fmt";
@@ -29,6 +29,7 @@ import {
   unitStatusHistoryQueryOptions,
   unitStatusKey,
   unitStatusListQueryOptions,
+  unitStatusUnitQueryOptions,
   type UnitStatusRow,
 } from "@/lib/queries/unit-status";
 import { siteClock } from "@/lib/site-clock";
@@ -41,6 +42,7 @@ import {
   unitStatusQuery,
   type UnitStatusListState,
 } from "@/lib/unit-status-url-state";
+import { cn } from "@/lib/utils";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -229,16 +231,30 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
     update(list.resetView(state));
   }
 
-  const [drawer, setDrawer] = React.useState<UnitStatusRow | null>(null);
   const [dlg, setDlg] = React.useState<UnitStatusRow | null>(null);
   const [newSt, setNewSt] = React.useState<UnitStatus>("ready");
   const [reason, setReason] = React.useState("");
 
-  const historyQ = useQuery({
-    ...unitStatusHistoryQueryOptions(drawer?.code ?? ""),
-    enabled: !!drawer,
+  /* The drawer's unit is the URL's, read on its own: a link may name one that
+     is not on this page. A row that is stands in until the read answers. */
+  const { unit } = state;
+  const unitQ = useQuery({
+    ...unitStatusUnitQueryOptions(unit ?? ""),
+    enabled: !!unit,
+    placeholderData: () => rows.find((r) => r.code === unit),
   });
-  const history = historyQ.data ?? [];
+  const historyQ = useQuery({
+    ...unitStatusHistoryQueryOptions(unit ?? ""),
+    enabled: !!unit,
+  });
+
+  /* An unknown or inactive code leaves the URL, and no drawer opens. */
+  const unknownUnit = !!unit && isStatus(unitQ.error, 404);
+  React.useEffect(() => {
+    if (unknownUnit) update(list.withUnit(state, undefined));
+  }, [unknownUnit, state, update]);
+  const drawerOpen = !!unit && !unknownUnit && (!!unitQ.data || unitQ.isError);
+  const closeDrawer = () => update(list.withUnit(state, undefined));
 
   const save = useMutation({
     mutationFn: async (input: {
@@ -288,7 +304,8 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
   ];
 
   return (
-    <div className="flex flex-col gap-6">
+    /* Room beside the open drawer, so the list and its pages stay in reach. */
+    <div className={cn("flex flex-col gap-6", drawerOpen && "lg:pr-[432px]")}>
       <PageTitle title={t.navUnitStatus} sub={t.usSub}>
         {/* When the server read what is on screen, not the laptop's clock. */}
         <Fresh>
@@ -379,7 +396,7 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => setDrawer(u)}
+                          onClick={() => update(list.withUnit(state, u.code))}
                         >
                           {t.btnHist}
                         </Button>
@@ -441,53 +458,58 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
         </PanelFoot>
       </Panel>
 
-      {/* Drawer riwayat status */}
+      {/* Drawer riwayat status. Escape belongs to the dialog while one is open
+          over it. */}
       <Drawer
-        open={!!drawer}
-        onClose={() => setDrawer(null)}
+        open={drawerOpen}
+        modal={false}
+        onClose={() => {
+          if (!dlg) closeDrawer();
+        }}
         labelledBy="us-dw-t"
       >
-        {drawer ? (
-          <>
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div>
-                <h3 id="us-dw-t" className="text-xl font-semibold">
-                  {drawer.code}
-                </h3>
-                <span className="font-mono text-xs text-(--text-tertiary)">
-                  {typeOf(drawer)} · {locOf(drawer)}
-                </span>
-              </div>
-              <DrawerClose
-                onClick={() => setDrawer(null)}
-                aria-label={t.btnClose}
-              />
-            </div>
-            <div className="mb-5">
-              <Badge variant={statusVariant[drawer.status]} dot>
-                {t[UNIT_STATUS_LABEL[drawer.status]]}
-              </Badge>
-            </div>
-            <h4 className="mb-4 text-xs font-semibold tracking-[.05em] text-(--text-tertiary) uppercase">
-              {t.histTitle}
-            </h4>
-            {history.length ? (
-              <Timeline>
-                {history.map((h) => (
-                  <TimelineItem
-                    key={h.id}
-                    dotColor={statusDotColor[h.status]}
-                    when={whenOf(h.createdAt)}
-                    what={t[UNIT_STATUS_LABEL[h.status]]}
-                    why={h.reason}
-                  />
-                ))}
-              </Timeline>
-            ) : (
-              <p className="text-sm text-(--text-tertiary)">{t.usEmptyB}</p>
-            )}
-          </>
+        <div className="mb-5 flex items-start justify-between gap-3">
+          <div>
+            <h3 id="us-dw-t" className="text-xl font-semibold">
+              {unit}
+            </h3>
+            {unitQ.data ? (
+              <span className="font-mono text-xs text-(--text-tertiary)">
+                {typeOf(unitQ.data)} · {locOf(unitQ.data)}
+              </span>
+            ) : null}
+          </div>
+          <DrawerClose onClick={closeDrawer} aria-label={t.btnClose} />
+        </div>
+        {unitQ.data ? (
+          <div className="mb-5">
+            <Badge variant={statusVariant[unitQ.data.status]} dot>
+              {t[UNIT_STATUS_LABEL[unitQ.data.status]]}
+            </Badge>
+          </div>
         ) : null}
+        <h4 className="mb-4 text-xs font-semibold tracking-[.05em] text-(--text-tertiary) uppercase">
+          {t.histTitle}
+        </h4>
+        {historyQ.data?.length ? (
+          <Timeline>
+            {historyQ.data.map((h) => (
+              <TimelineItem
+                key={h.id}
+                dotColor={statusDotColor[h.status]}
+                when={whenOf(h.createdAt)}
+                what={t[UNIT_STATUS_LABEL[h.status]]}
+                why={h.reason}
+              />
+            ))}
+          </Timeline>
+        ) : historyQ.isPending ? null : (
+          <p className="text-sm text-(--text-tertiary)">
+            {historyQ.isError
+              ? errorMessage(historyQ.error, t.loginErr)
+              : t.usEmptyB}
+          </p>
+        )}
       </Drawer>
 
       {/* Dialog ubah status */}

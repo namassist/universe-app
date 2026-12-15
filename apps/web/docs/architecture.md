@@ -597,3 +597,22 @@ the Fleet Setting dialog's "already held by another formation" check. A picker
 never reads the fleet list's rows, which belong to the screen showing them. Its
 key sits under `fleetsKey`, so the invalidation after a fleet write or an import
 refreshes it with the list.
+
+## #194 Status Unit history drawer
+
+`unit` is part of `unitStatusListState` but not a filter: `parse`, `serialize`
+and `resetView` carry it beside the shared list state, `withUnit` opens and
+closes the drawer, and `unitStatusQuery` leaves it out of the list's query. A
+value that cannot be a path segment naming a unit (`.`, `..`, `list`) is
+dropped.
+
+The drawer reads its header from `unitStatusUnitQueryOptions` (one unit, in
+the list's row shape) and its history from `unitStatusHistoryQueryOptions`,
+both keyed under `["unit-status"]`; the list's row stands in for the header
+until the read answers. `prefetchUnitStatus` fills both when the URL names a
+unit, with `retry: false`, and a 404 in the browser removes `unit` from the
+URL.
+
+`Drawer` takes `modal={false}` here: no scrim, so the page beside it stays
+usable and only the close button and Escape close it. The screen ignores that
+Escape while the status dialog is open over the drawer.
