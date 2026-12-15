@@ -1275,6 +1275,9 @@ export const id = {
   btnChangeSt: "Ubah status",
   usEmptyT: "Tidak ada unit",
   usEmptyB: "Coba filter status atau kata kunci lain.",
+  usSearch: "Cari kode, model, atau lokasi…",
+  usNoneB: "Belum ada unit aktif.",
+  usLoadFail: "Daftar unit gagal dimuat",
   histTitle: "Riwayat status",
   usDlgT: "Ubah status",
   usDlgB: "Perubahan tercatat di riwayat unit dengan nama Anda dan waktu.",
@@ -1877,7 +1880,6 @@ export const id = {
   ftwFltRosterOther: "Kode lain",
   ftwNoShiftT: "Belum ada upload Shift {n}",
   /* --- unit status --- */
-  usFilter: "Filter status",
   /* --- display walls: shared shell --- */
   wlDisconnected: "Koneksi terputus, data tidak diperbarui",
   wlStaleSince: "Menampilkan data terakhir {time} WITA. Menghubungkan ulang…",

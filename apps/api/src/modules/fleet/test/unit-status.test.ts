@@ -36,6 +36,8 @@ const made = {
 
 let admin: { cookie: string };
 let viewer: { cookie: string };
+/** Signed in, with a grant that is not this menu's. */
+let stranger: { cookie: string };
 
 let digger = { id: "", code: "" };
 let hauler = { id: "", code: "" };
@@ -44,7 +46,7 @@ let retired = { id: "", code: "" };
 
 /* ------------------------------------------------------------- fixtures */
 
-async function makeUser(mode: "view" | "manage") {
+async function makeUser(mode: "view" | "manage", menuSlug = "unit-status") {
   const [role] = await db
     .insert(schema.roles)
     .values({ slug: `zz-status-${uid()}`, name: tag, scope: "all" })
@@ -52,7 +54,7 @@ async function makeUser(mode: "view" | "manage") {
   made.roles.push(role!.id);
   await db
     .insert(schema.rolePermissions)
-    .values([{ roleId: role!.id, menuSlug: "unit-status", mode }]);
+    .values([{ roleId: role!.id, menuSlug, mode }]);
   const [user] = await db
     .insert(schema.users)
     .values({
@@ -123,6 +125,7 @@ beforeAll(async () => {
 
   admin = await makeUser("manage");
   viewer = await makeUser("view");
+  stranger = await makeUser("view", "database-unit");
 
   const [cls] = await db
     .insert(schema.unitClasses)
@@ -169,6 +172,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await listFixtures.remove();
   if (made.units.length)
     await db
       .delete(schema.unitStatusHistory)
@@ -330,5 +334,326 @@ describe("a status change rewrites both flags and leaves a trail", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([]);
+  });
+});
+
+/* --------------------------------------------------------- the web's list */
+
+type ListPage = {
+  rows: (Row & { modelName: string; brandName: string })[];
+  total: number;
+  page: number;
+  pageSize: number;
+  ready: number;
+  breakdown: number;
+  standby: number;
+  readAt: string;
+};
+
+/**
+ * Twelve active units and one inactive under a tag of their own, so a search
+ * for the tag holds these rows and nothing the seed or another test left. In
+ * the default order: B and D broken down, C standing by, then the nine ready
+ * ones by code.
+ */
+const listFixtures = (() => {
+  const L = `ZZSLIST${uid().toUpperCase()}`;
+  const code = (suffix: string) => `${L}-${suffix}`;
+  const ids = {
+    units: [] as string[],
+    cls: "",
+    typ: "",
+    mdl: "",
+    brd: "",
+  };
+  const ready = ["A", "E", "G", "H", "I", "J", "K", "L", "M"];
+
+  return {
+    tag: L,
+    code,
+    ready,
+    model: `${L} Hauler 785`,
+    brand: `${L} Komatsu`,
+    /* Without the tag, so the location search proves it reads the location. */
+    area: `Pit Utara ${uid()}`,
+    async create() {
+      const [cls] = await db
+        .insert(schema.unitClasses)
+        .values({ name: `${L} CLASS` })
+        .returning({ id: schema.unitClasses.id });
+      const [typ] = await db
+        .insert(schema.unitTypes)
+        .values({ name: `${L} TYPE` })
+        .returning({ id: schema.unitTypes.id });
+      const [mdl] = await db
+        .insert(schema.unitModels)
+        .values({ name: this.model })
+        .returning({ id: schema.unitModels.id });
+      const [brd] = await db
+        .insert(schema.unitBrands)
+        .values({ name: this.brand })
+        .returning({ id: schema.unitBrands.id });
+      ids.cls = cls!.id;
+      ids.typ = typ!.id;
+      ids.mdl = mdl!.id;
+      ids.brd = brd!.id;
+
+      // Inserted out of order, so the answer's order is the query's own.
+      const units: {
+        suffix: string;
+        breakdown?: boolean;
+        standby?: boolean;
+        active?: boolean;
+        workArea?: string;
+      }[] = [
+        ...ready.map((suffix) => ({ suffix })).reverse(),
+        { suffix: "D", breakdown: true },
+        { suffix: "C", standby: true, workArea: this.area },
+        { suffix: "F", breakdown: true, active: false },
+        // Both flags: reads as breakdown, everywhere the status is used.
+        { suffix: "B", breakdown: true, standby: true },
+      ];
+      for (const { suffix, ...extra } of units) {
+        const [row] = await db
+          .insert(schema.units)
+          .values({
+            code: code(suffix),
+            classId: ids.cls,
+            typeId: ids.typ,
+            modelId: ids.mdl,
+            brandId: ids.brd,
+            ...extra,
+          })
+          .returning({ id: schema.units.id });
+        ids.units.push(row!.id);
+      }
+    },
+    async remove() {
+      if (ids.units.length)
+        await db
+          .delete(schema.units)
+          .where(inArray(schema.units.id, ids.units));
+      if (!ids.cls) return;
+      await db
+        .delete(schema.unitClasses)
+        .where(eq(schema.unitClasses.id, ids.cls));
+      await db.delete(schema.unitTypes).where(eq(schema.unitTypes.id, ids.typ));
+      await db
+        .delete(schema.unitModels)
+        .where(eq(schema.unitModels.id, ids.mdl));
+      await db
+        .delete(schema.unitBrands)
+        .where(eq(schema.unitBrands.id, ids.brd));
+    },
+  };
+})();
+
+async function page(query: string, cookie = viewer.cookie): Promise<ListPage> {
+  const response = await send("GET", `/unit-status/list?${query}`, cookie);
+  expect(response.status).toBe(200);
+  return (await response.json()) as ListPage;
+}
+
+/** A page of this block's own units, by their tag. */
+const tagged = (extra = "") =>
+  page(`q=${listFixtures.tag}${extra ? `&${extra}` : ""}`);
+const suffixes = (p: ListPage) =>
+  p.rows.map((r) => r.code.slice(listFixtures.tag.length + 1));
+
+describe("the web's list is paged by the server", () => {
+  beforeAll(() => listFixtures.create());
+
+  test("the default page holds ten rows, and there is no unbounded mode", async () => {
+    const first = await page("");
+    expect(first).toMatchObject({ page: 1, pageSize: 10 });
+    expect(first.rows).toHaveLength(10);
+    expect(first.total).toBeGreaterThanOrEqual(12);
+
+    expect(await tagged()).toMatchObject({ total: 12, page: 1, pageSize: 10 });
+
+    for (const bad of ["pageSize=101", "pageSize=0", "page=0"]) {
+      const response = await send(
+        "GET",
+        `/unit-status/list?${bad}`,
+        viewer.cookie
+      );
+      expect(response.status).toBe(422);
+    }
+  });
+
+  test("a page carries the rows of the phone's list, in its shape", async () => {
+    const [row] = (await tagged("pageSize=5")).rows;
+    const phone = await listRows();
+    expect(row).toEqual(rowOf(phone, row!) as ListPage["rows"][number]);
+  });
+
+  test("a page past the end is empty, with the true total", async () => {
+    const past = await tagged("page=9&pageSize=5");
+    expect(past).toMatchObject({ rows: [], total: 12, page: 9 });
+    // Far past any OFFSET the database can take, still an empty page.
+    expect(await tagged("page=100000000000000000")).toMatchObject({
+      rows: [],
+      total: 12,
+    });
+  });
+
+  test("an inactive unit is never listed", async () => {
+    const all = await tagged("pageSize=25");
+    expect(suffixes(all)).not.toContain("F");
+    expect(await page(`q=${listFixtures.code("F")}`)).toMatchObject({
+      rows: [],
+      total: 0,
+    });
+  });
+});
+
+describe("the web's list is searched by the server", () => {
+  const found = async (q: string) =>
+    (await page(`q=${encodeURIComponent(q)}&pageSize=25`)).total;
+
+  test("by code, model, brand and location, ignoring case", async () => {
+    const one = await page(`q=${listFixtures.code("C").toLowerCase()}`);
+    expect(suffixes(one)).toEqual(["C"]);
+    expect(await found(listFixtures.model.toLowerCase())).toBe(12);
+    expect(await found(listFixtures.brand.toUpperCase())).toBe(12);
+    const inArea = await page(
+      `q=${encodeURIComponent(listFixtures.area.slice(4))}`
+    );
+    expect(suffixes(inArea)).toEqual(["C"]);
+  });
+
+  test("by the model · brand the row shows", async () => {
+    expect(await found(`${listFixtures.model} · ${listFixtures.brand}`)).toBe(
+      12
+    );
+  });
+
+  test("a term that looks like a pattern is meant literally", async () => {
+    expect(await found(`${listFixtures.tag}-_`)).toBe(0);
+    expect(await found(`${listFixtures.tag}%A`)).toBe(0);
+  });
+});
+
+describe("the web's list is narrowed by the Status filter", () => {
+  const picked = async (filter: string) => {
+    const result = await tagged(`pageSize=25&status=${filter}`);
+    return suffixes(result).sort();
+  };
+  const all = ["A", "B", "C", "D", ...listFixtures.ready.slice(1)].sort();
+
+  test("any of, over the status each unit reads as", async () => {
+    // B holds both flags: broken down, never standing by.
+    expect(await picked("in.breakdown")).toEqual(["B", "D"]);
+    expect(await picked("in.standby")).toEqual(["C"]);
+    expect(await picked("in.ready")).toEqual([...listFixtures.ready]);
+    expect(await picked("in.breakdown,standby")).toEqual(["B", "C", "D"]);
+  });
+
+  test("none of", async () => {
+    expect(await picked("notin.ready")).toEqual(["B", "C", "D"]);
+    expect(await picked("notin.breakdown,standby")).toEqual([
+      ...listFixtures.ready,
+    ]);
+  });
+
+  test("a malformed value narrows nothing", async () => {
+    for (const bad of ["breakdown", "in.broken", "empty", "like.ready"])
+      expect(await picked(bad)).toEqual(all);
+  });
+
+  test("the total is the filtered set's", async () => {
+    expect(await tagged("status=notin.ready&pageSize=5")).toMatchObject({
+      total: 3,
+    });
+  });
+});
+
+describe("the web's list reads worst first", () => {
+  const inOrder = ["B", "D", "C", ...listFixtures.ready];
+
+  test("breakdown, then standby, then ready, each by code", async () => {
+    expect(suffixes(await tagged("pageSize=25"))).toEqual(inOrder);
+  });
+
+  test("the pages cut that order without overlap or gap", async () => {
+    const pages = [];
+    for (const n of [1, 2, 3])
+      pages.push(...suffixes(await tagged(`page=${n}&pageSize=5`)));
+    expect(pages).toEqual(inOrder);
+  });
+});
+
+describe("the web's list counts the filtered set", () => {
+  const counts = async (query: string) => {
+    const { ready, breakdown, standby } = await tagged(query);
+    return { ready, breakdown, standby };
+  };
+
+  test("over every match, not the page", async () => {
+    const all = { ready: 9, breakdown: 2, standby: 1 };
+    expect(await counts("pageSize=5")).toEqual(all);
+    expect(await counts("pageSize=5&page=3")).toEqual(all);
+    expect(await counts("pageSize=5&page=9")).toEqual(all);
+  });
+
+  test("narrowed with the rows", async () => {
+    expect(await counts("status=in.breakdown")).toEqual({
+      ready: 0,
+      breakdown: 2,
+      standby: 0,
+    });
+    expect(await counts("status=notin.ready")).toEqual({
+      ready: 0,
+      breakdown: 2,
+      standby: 1,
+    });
+  });
+
+  test("a view nothing matches counts nothing", async () => {
+    expect(await page(`q=${listFixtures.tag}-NOPE`)).toMatchObject({
+      rows: [],
+      total: 0,
+      ready: 0,
+      breakdown: 0,
+      standby: 0,
+    });
+  });
+});
+
+describe("the web's list says when it was read", () => {
+  test("readAt is the server's clock at the read", async () => {
+    const before = Date.now();
+    const { readAt } = await tagged();
+    const at = Date.parse(readAt);
+    expect(new Date(at).toISOString()).toBe(readAt);
+    expect(at).toBeGreaterThanOrEqual(before);
+    expect(at).toBeLessThanOrEqual(Date.now());
+  });
+});
+
+describe("the web's list needs the unit-status grant", () => {
+  test("401 without a session", async () => {
+    const response = await send("GET", "/unit-status/list", "");
+    expect(response.status).toBe(401);
+  });
+
+  test("403 without the grant", async () => {
+    const response = await send("GET", "/unit-status/list", stranger.cookie);
+    expect(response.status).toBe(403);
+  });
+});
+
+describe("the phone's list is not the web's", () => {
+  test("it takes no paging and answers every active unit at once", async () => {
+    const response = await send(
+      "GET",
+      "/unit-status?pageSize=5&status=in.breakdown",
+      viewer.cookie
+    );
+    const rows = (await response.json()) as Row[];
+    expect(Array.isArray(rows)).toBe(true);
+    for (const suffix of ["A", "B", "C", "D", "M"])
+      expect(rowOf(rows, { code: listFixtures.code(suffix) })).toBeDefined();
+    expect(rowOf(rows, { code: listFixtures.code("F") })).toBeUndefined();
   });
 });

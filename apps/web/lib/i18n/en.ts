@@ -1278,6 +1278,9 @@ export const en: Dict = {
   btnChangeSt: "Change status",
   usEmptyT: "No units",
   usEmptyB: "Try another status filter or keyword.",
+  usSearch: "Search code, model or location…",
+  usNoneB: "There is no active unit yet.",
+  usLoadFail: "Could not load the unit list",
   histTitle: "Status history",
   usDlgT: "Change status of",
   usDlgB: "The change is recorded in the unit history with your name and time.",
@@ -1879,7 +1882,6 @@ export const en: Dict = {
   ftwFltRosterOther: "Other code",
   ftwNoShiftT: "No Shift {n} uploads yet",
   /* --- unit status --- */
-  usFilter: "Filter status",
   /* --- display walls: shared shell --- */
   wlDisconnected: "Connection lost, data is not updating",
   wlStaleSince: "Showing the last data from {time} WITA. Reconnecting…",

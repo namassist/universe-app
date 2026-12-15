@@ -193,7 +193,8 @@ fill the gap from the spare pool.
   so past changes cannot compound into a unit both broken and standing by.
 - Changing status requires a reason; every change appends to a per-unit
   history timeline (`unit_status_history`), written in the same transaction
-  as the flags. The list reports only active units.
+  as the flags. The list reports only active units. The web's list is paged by
+  the server (see _#192 Status Unit list_).
 - A unit's displayed location is **its own** `work_area`. Members of a
   formation all carry their leader's, so the reading is unchanged for them —
   what changed is that a unit outside every formation now has one too.
@@ -3126,6 +3127,32 @@ server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
 - **Export** follows the sort, in the list's order.
 - **Malformed.** An unknown column or direction falls back to the colour order.
 - The headers show the active direction with `aria-sort` and an arrow.
+
+## #192 Status Unit list
+
+Part of spec #191. Status Unit (`/unit-status`) is paged by the server and
+keeps its view in the URL, as the other migrated lists do (ADR-0012,
+ADR-0013). The other pills, the Update terakhir sort, the drawer's address and
+the Ubah Status dialog follow in their own tickets.
+
+- **Default view.** Every active unit, no filter, 10 rows (5, 10 or 25). The
+  first page arrives with the HTML. Search, the Status pill, page and page size
+  are in the URL; a malformed value reads as its default and a page past the
+  last lands on the last. A change of search or filter returns to page 1.
+- **Order.** Breakdown, then standby, then ready, each by unit code. The rank
+  is one definition in `packages/contracts`.
+- **Search** matches the unit code, its model · brand and its location.
+- **Status** (any of / none of Breakdown, Standby, Ready) replaces the four
+  buttons Semua, Ready, Breakdown, Standby.
+- **Footer.** Which rows of how many, and how many of the whole filtered set
+  are ready, broken down and standing by. It used to count the broken-down
+  units of the whole register whatever the list showed.
+- **Data per** is the time the server read the data, in site time. It used to
+  be the browser's clock when the page was opened.
+- **Empty states.** A search or filter that leaves nothing says so and offers
+  to clear them.
+- **The phone is unchanged.** It keeps reading the unpaged list and each unit's
+  history; the web's paged list is a route beside them.
 
 ## Kiosk access
 

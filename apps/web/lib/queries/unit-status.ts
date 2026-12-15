@@ -1,22 +1,42 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api";
-
-export const unitStatusKey = ["unit-status"] as const;
+import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /**
- * The whole board in one read — the screen filters and sorts client-side,
- * because "show me the breakdowns" is a view of the same few hundred rows,
- * not a different question for the server.
+ * The list query Status Unit asks for: search, the filters and paging in the
+ * API's own parameter names (ADR-0012). Built from the parsed URL state by
+ * `unitStatusQuery`, on the server and in the browser.
  */
-export const unitStatusQueryOptions = () =>
+export type UnitStatusListQuery = {
+  q?: string;
+  status?: string;
+  page: number;
+  pageSize: number;
+};
+
+/** The root of every unit status read, for a status change to invalidate. */
+export const unitStatusKey = ["unit-status"] as const;
+
+export const unitStatusListKey = (query: UnitStatusListQuery) =>
+  [...unitStatusKey, "list", query] as const;
+
+/**
+ * One page of the active units with their status, and the counts of the whole
+ * filtered set. The route passes the server's client, so the prefetch and the
+ * screen share one key and one `queryFn`.
+ */
+export const unitStatusListQueryOptions = (
+  query: UnitStatusListQuery,
+  client: ApiClient = api
+) =>
   queryOptions({
-    queryKey: unitStatusKey,
-    queryFn: () => unwrap(api.v1["unit-status"].get()),
+    queryKey: unitStatusListKey(query),
+    queryFn: ({ signal }) =>
+      unwrap(client.v1["unit-status"].list.get({ query, fetch: { signal } })),
   });
 
 export const unitStatusHistoryKey = (code: string) =>
-  ["unit-status", code, "history"] as const;
+  [...unitStatusKey, code, "history"] as const;
 
 export const unitStatusHistoryQueryOptions = (code: string) =>
   queryOptions({
@@ -24,9 +44,12 @@ export const unitStatusHistoryQueryOptions = (code: string) =>
     queryFn: () => unwrap(api.v1["unit-status"]({ code }).history.get()),
   });
 
-export type UnitStatusRow = Awaited<
-  ReturnType<NonNullable<ReturnType<typeof unitStatusQueryOptions>["queryFn"]>>
->[number];
+export type UnitStatusList = Awaited<
+  ReturnType<
+    NonNullable<ReturnType<typeof unitStatusListQueryOptions>["queryFn"]>
+  >
+>;
+export type UnitStatusRow = UnitStatusList["rows"][number];
 
 export type UnitStatusHistoryRow = Awaited<
   ReturnType<

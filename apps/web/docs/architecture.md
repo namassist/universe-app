@@ -575,6 +575,20 @@ What this ticket pins down, in `lib/ticket-*.test.ts` and in the browser:
 - Jam is the only `SortHead`; its three clicks are `at.desc`, `at.asc`, then no
   `sort` parameter.
 
+## #192 Status Unit list
+
+`app/(app)/unit-status/page.tsx` is an async server component: it parses the
+URL with `unitStatusListState` (`lib/unit-status-url-state.ts`), prefetches
+that page through `prefetchUnitStatus` (`lib/unit-status-prefetch.ts`) and
+hydrates `UnitStatusMenu`. Both sides build the key with `unitStatusQuery` and
+`unitStatusListQueryOptions` (`lib/queries/unit-status.ts`). Every unit status
+read sits under the root key `["unit-status"]`, so one invalidation after a
+status change refreshes the list, its counts and a unit's history.
+`unitStatusFilterFields` (`lib/unit-status-filters.ts`) declares the Status
+pill from `UNIT_STATUS_FILTER_SPEC`; its choices are the contracts'
+`UNIT_STATUSES`, so nothing is fetched for them. "Data per" is the list's
+`readAt` through `siteClock`.
+
 ## #196 Fleet selection list
 
 `fleetOptionsQueryOptions` (`lib/queries/fleets.ts`) is what every picker of

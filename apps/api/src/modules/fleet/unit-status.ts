@@ -8,22 +8,44 @@
  * standing by. What the flags cannot hold — since when, and why — is
  * `unit_status_history`, appended inside the same transaction.
  *
- * A unit's location is its fleet's work area, whether it leads the fleet or
- * hauls in it. A unit no fleet holds has no location — an honest null, not a
- * blank to fill: parking areas are not recorded anywhere, and inventing a
- * column for them would put a second source of truth beside the fleet's.
+ * A unit's location is its own work area (a formation's members carry their
+ * leader's). A unit nobody placed has none: an honest null, not a blank to
+ * fill.
  */
 
-import { asc, desc, eq, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { Elysia, t } from "elysia";
-import type { UnitStatus } from "@universe/contracts";
+import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
+  parseFilters,
+  UNIT_STATUS_FILTER_SPEC,
+  UNIT_STATUS_RANK,
+  UNIT_STATUSES,
+  type UnitStatus,
+  type UnitStatusFilterField,
+} from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { statusOf } from "./service";
 import { db, schema } from "../../db/index";
+import { choiceClause, oneOf } from "../../libs/filter-where";
+import { literalPattern } from "../../libs/like";
 import {
   ErrorSchema,
   UnitStatusHistorySchema,
+  UnitStatusPageSchema,
   UnitStatusRowSchema,
   UnitStatusSchema,
 } from "../../libs/schemas";
@@ -37,11 +59,8 @@ const FLAGS: Record<UnitStatus, { standby: boolean; breakdown: boolean }> = {
 
 const notFound = { code: "unit_not_found", message: "Unit tidak ditemukan" };
 
-/**
- * The active units with model, brand, and — where a fleet holds the unit as
- * leader or hauler — that fleet's work area.
- */
-async function unitRows() {
+/** A unit as the status screens read it, whichever units a caller asks for. */
+function unitRowsQuery() {
   return db
     .select({
       id: schema.units.id,
@@ -70,17 +89,7 @@ async function unitRows() {
       schema.unitClasses,
       eq(schema.unitClasses.id, schema.units.classId)
     )
-    .innerJoin(schema.unitTypes, eq(schema.unitTypes.id, schema.units.typeId))
-    .leftJoin(schema.fleetUnits, eq(schema.fleetUnits.unitId, schema.units.id))
-    .leftJoin(
-      schema.fleets,
-      or(
-        eq(schema.fleets.leaderUnitId, schema.units.id),
-        eq(schema.fleets.id, schema.fleetUnits.fleetId)
-      )
-    )
-    .where(eq(schema.units.active, true))
-    .orderBy(asc(schema.units.code));
+    .innerJoin(schema.unitTypes, eq(schema.unitTypes.id, schema.units.typeId));
 }
 
 /** Latest change stamp per unit — one query however many units. */
@@ -97,30 +106,93 @@ async function latestChanges(unitIds: string[]): Promise<Map<string, Date>> {
   return new Map(rows.map((r) => [r.unitId, new Date(r.at)]));
 }
 
+/** The rows in the shape both lists answer, each with its latest change. */
+async function toStatusRows(
+  rows: Awaited<ReturnType<typeof unitRowsQuery>>
+): Promise<(typeof UnitStatusRowSchema.static)[]> {
+  const changed = await latestChanges(rows.map((r) => r.id));
+  return rows.map((r) => ({
+    id: r.id,
+    code: r.code,
+    modelName: r.modelName,
+    brandName: r.brandName,
+    className: r.className,
+    typeName: r.typeName,
+    unitKind: r.unitKind,
+    status: statusOf(r),
+    location: r.location,
+    updatedAt: changed.get(r.id)?.toISOString() ?? null,
+  }));
+}
+
+/** `statusOf` as SQL: each status's condition on a unit's two flags. */
+const { breakdown, standby } = schema.units;
+const READS_AS: Record<UnitStatus, SQL> = {
+  breakdown: sql`${breakdown}`,
+  standby: sql`(${standby} and not ${breakdown})`,
+  ready: sql`(not ${standby} and not ${breakdown})`,
+};
+
+/** The web list's default order: `UNIT_STATUS_RANK` over the same reading. */
+const statusRank = sql`case ${sql.join(
+  UNIT_STATUSES.map(
+    (s) => sql`when ${READS_AS[s]} then ${sql.raw(String(UNIT_STATUS_RANK[s]))}`
+  ),
+  sql` `
+)} end`;
+
+/** How many of the matched units read as `status`. */
+const countOf = (status: UnitStatus) =>
+  sql<number>`count(*) filter (where ${READS_AS[status]})`.mapWith(Number);
+
+/**
+ * What the web's list shows: the active units the search and the filters
+ * match. The page, its total and its counts read this one clause.
+ */
+function listWhere(query: { q?: string; status?: string }) {
+  const filters = parseFilters(
+    UNIT_STATUS_FILTER_SPEC,
+    (name) => query[name as UnitStatusFilterField]
+  );
+  const needle = query.q?.trim();
+  const pattern = needle ? literalPattern(needle) : "";
+  return and(
+    eq(schema.units.active, true),
+    choiceClause(
+      filters.status,
+      oneOf(UNIT_STATUSES),
+      (v) => READS_AS[v as UnitStatus]
+    ),
+    needle
+      ? or(
+          ilike(schema.units.code, pattern),
+          // As the row shows it, so "model · brand" is found whole.
+          ilike(
+            sql`${schema.unitModels.name} || ' · ' || ${schema.unitBrands.name}`,
+            pattern
+          ),
+          ilike(schema.units.workArea, pattern)
+        )
+      : undefined
+  );
+}
+
 export const unitStatusRoutes = new Elysia({
   prefix: "/unit-status",
   tags: ["unit-status"],
 })
   .use(requireAuth)
 
+  /* The phone's read: every active unit, unpaged. The web reads `/list`
+     (ADR-0012, amendment of 2026-12-15). */
   .get(
     "/",
-    async () => {
-      const rows = await unitRows();
-      const changed = await latestChanges(rows.map((r) => r.id));
-      return rows.map((r) => ({
-        id: r.id,
-        code: r.code,
-        modelName: r.modelName,
-        brandName: r.brandName,
-        className: r.className,
-        typeName: r.typeName,
-        unitKind: r.unitKind,
-        status: statusOf(r),
-        location: r.location,
-        updatedAt: changed.get(r.id)?.toISOString() ?? null,
-      }));
-    },
+    async () =>
+      toStatusRows(
+        await unitRowsQuery()
+          .where(eq(schema.units.active, true))
+          .orderBy(asc(schema.units.code))
+      ),
     {
       auth: { menu: "unit-status", mode: "view" },
       response: {
@@ -129,6 +201,69 @@ export const unitStatusRoutes = new Elysia({
         403: ErrorSchema,
       },
       detail: { summary: "List active units with their operational status" },
+    }
+  )
+
+  .get(
+    "/list",
+    async ({ query }) => {
+      const page = Math.min(query.page ?? 1, MAX_PAGE);
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const where = listWhere(query);
+      const readAt = new Date().toISOString();
+
+      const [rows, [totals]] = await Promise.all([
+        unitRowsQuery()
+          .where(where)
+          // Worst first, then the code; `id` keeps equal rows in one order.
+          .orderBy(statusRank, asc(schema.units.code), asc(schema.units.id))
+          .limit(pageSize)
+          .offset((page - 1) * pageSize),
+        /* The same joins as the page: the search reads model and brand. */
+        db
+          .select({
+            total: count(),
+            ready: countOf("ready"),
+            breakdown: countOf("breakdown"),
+            standby: countOf("standby"),
+          })
+          .from(schema.units)
+          .innerJoin(
+            schema.unitModels,
+            eq(schema.unitModels.id, schema.units.modelId)
+          )
+          .innerJoin(
+            schema.unitBrands,
+            eq(schema.unitBrands.id, schema.units.brandId)
+          )
+          .where(where),
+      ]);
+      return {
+        rows: await toStatusRows(rows),
+        total: totals?.total ?? 0,
+        page,
+        pageSize,
+        ready: totals?.ready ?? 0,
+        breakdown: totals?.breakdown ?? 0,
+        standby: totals?.standby ?? 0,
+        readAt,
+      };
+    },
+    {
+      auth: { menu: "unit-status", mode: "view" },
+      query: t.Object({
+        q: t.Optional(t.String()),
+        // `operator.value` filters (ADR-0013): see `UNIT_STATUS_FILTER_SPEC`.
+        status: t.Optional(t.String()),
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
+      response: {
+        200: UnitStatusPageSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+      },
+      detail: { summary: "A page of the active units with their status" },
     }
   )
 

@@ -1131,6 +1131,20 @@ export const UnitStatusRowSchema = t.Object({
   updatedAt: t.Nullable(t.String()),
 });
 
+/**
+ * A page of the web's unit status list. The three counts cover everything the
+ * search and filters matched, not this page; `readAt` is when the server read
+ * the data.
+ */
+export const UnitStatusPageSchema = t.Object({
+  rows: t.Array(UnitStatusRowSchema),
+  ...pageFields(),
+  ready: t.Integer(),
+  breakdown: t.Integer(),
+  standby: t.Integer(),
+  readAt: t.String(),
+});
+
 export const UnitStatusHistorySchema = t.Object({
   id: t.String(),
   status: UnitStatusSchema,
