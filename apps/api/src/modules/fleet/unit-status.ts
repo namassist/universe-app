@@ -65,6 +65,29 @@ const FLAGS: Record<UnitStatus, { standby: boolean; breakdown: boolean }> = {
 
 const notFound = { code: "unit_not_found", message: "Unit tidak ditemukan" };
 
+/* The two refusals of a change, each naming the body field it is about. */
+const blankReason = {
+  code: "validation_failed",
+  message: "Alasan perubahan status wajib diisi",
+  issues: [{ field: "reason", message: "Alasan perubahan status wajib diisi" }],
+};
+const unchanged = {
+  code: "status_unchanged",
+  message: "Unit sudah berstatus itu",
+  field: "status",
+};
+
+/* A plain string for `field`: `UnionEnum` would fill in its first value when
+   absent. */
+const RefusalSchema = t.Object({
+  code: t.String(),
+  message: t.String(),
+  field: t.Optional(t.String()),
+  issues: t.Optional(
+    t.Array(t.Object({ field: t.String(), message: t.String() }))
+  ),
+});
+
 /** A unit as the status screens read it, whichever units a caller asks for. */
 function unitRowsQuery() {
   return db
@@ -372,23 +395,26 @@ export const unitStatusRoutes = new Elysia({
     "/:code",
     async ({ params, body, status }) => {
       const reason = body.reason.trim();
-      if (!reason)
-        return status(422, {
-          code: "validation_failed",
-          message: "Alasan perubahan status wajib diisi",
-        });
-
-      const [unit] = await db
-        .select({ id: schema.units.id })
-        .from(schema.units)
-        .where(eq(schema.units.code, params.code))
-        .limit(1);
-      if (!unit) return status(404, notFound);
+      if (!reason) return status(422, blankReason);
 
       // The flags and the trail move together or not at all: a history row
       // claiming a change the flags never took would answer "since when"
-      // with a lie.
-      await db.transaction(async (tx) => {
+      // with a lie. The row lock makes two saves of one unit take turns, so
+      // the second compares itself with what the first wrote.
+      const refused = await db.transaction(async (tx) => {
+        const [unit] = await tx
+          .select({
+            id: schema.units.id,
+            standby: schema.units.standby,
+            breakdown: schema.units.breakdown,
+          })
+          .from(schema.units)
+          .where(eq(schema.units.code, params.code))
+          .limit(1)
+          .for("update");
+        if (!unit) return "missing";
+        if (statusOf(unit) === body.status) return "unchanged";
+
         await tx
           .update(schema.units)
           .set(FLAGS[body.status])
@@ -398,7 +424,10 @@ export const unitStatusRoutes = new Elysia({
           status: body.status,
           reason,
         });
+        return null;
       });
+      if (refused === "missing") return status(404, notFound);
+      if (refused === "unchanged") return status(422, unchanged);
 
       return { status: body.status };
     },
@@ -414,7 +443,7 @@ export const unitStatusRoutes = new Elysia({
         401: ErrorSchema,
         403: ErrorSchema,
         404: ErrorSchema,
-        422: ErrorSchema,
+        422: RefusalSchema,
       },
       detail: { summary: "Change a unit's status, with the reason on record" },
     }

@@ -191,7 +191,8 @@ fill the gap from the spare pool.
 - A unit's status is **derived**: `breakdown` > `standby` > `ready`, from the
   two existing boolean columns. A transition rewrites both flags every time,
   so past changes cannot compound into a unit both broken and standing by.
-- Changing status requires a reason; every change appends to a per-unit
+- Changing status requires a reason and a status the unit does not already have
+  (see _#195 Status Unit: Ubah Status_); every change appends to a per-unit
   history timeline (`unit_status_history`), written in the same transaction
   as the flags. The list reports only active units. The web's list is paged by
   the server (see _#192 Status Unit list_).
@@ -3179,7 +3180,8 @@ Part of spec #191. A unit's history drawer has an address that can be shared.
   entry. The drawer opens for that unit whether or not it is on the page or
   matches the filters, and arrives with the HTML when the link names it.
 - **Closing.** Only its close button and Escape close it, and remove `unit`.
-  Back leaves the screen.
+  Back leaves the screen. With a filter or menu popover, or the status dialog,
+  open over the drawer, Escape closes that first and the drawer the next time.
 - **The list stays usable.** The drawer no longer lays a scrim over the screen:
   search, filters, paging, another row's Riwayat and Ubah Status work while it
   is open, and none of them closes it. It used to close on a click outside. On
@@ -3188,6 +3190,24 @@ Part of spec #191. A unit's history drawer has an address that can be shared.
   line with the list and its counts.
 - **Unknown or inactive unit.** The code leaves the URL and no drawer opens;
   the list is shown as the rest of the URL says.
+
+## #195 Status Unit: Ubah Status
+
+Part of spec #191. The Ubah Status dialog follows the form standard (ADR-0015).
+
+- **Only real changes are recorded** (behaviour change). A status equal to the
+  unit's current one is refused, by the dialog and by the API, on the Status
+  field. It used to be accepted with a reason and added a history line that
+  changed nothing, which moved "since when". Two saves of the same change at
+  once record one.
+- **Refusals land on their fields.** Simpan is always pressable; pressing it
+  marks a blank Alasan and an unchanged Status. A unit someone else changed
+  while the dialog was open is refused by the API on Status.
+- **The save never gets stuck.** Simpan reads "Menyimpan…" only while the
+  request runs. After a failure it is usable again and the reason is kept.
+- **After a save** the list, its counts and an open drawer are refreshed, and
+  the toast names the unit, even when it has left the filtered list.
+- **View only** reads the list and every history, with no Ubah Status.
 
 ## Kiosk access
 

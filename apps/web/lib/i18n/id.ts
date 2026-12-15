@@ -1294,6 +1294,8 @@ export const id = {
   phReasonSt: "Contoh: hidrolik bocor, menunggu spare part…",
   helpReasonSt: "Wajib diisi. Muncul di riwayat & kiosk display.",
   btnSaveSt: "Simpan status",
+  usErrReason: "Alasan wajib diisi.",
+  usErrSame: "Unit sudah berstatus itu. Pilih status lain.",
   toastStD: "Alasan tercatat di riwayat unit & kiosk display.",
   thCompany: "Perusahaan",
   thSendTime: "Waktu kirim",

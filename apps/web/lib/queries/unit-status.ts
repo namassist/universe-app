@@ -39,8 +39,8 @@ export const unitStatusListQueryOptions = (
       unwrap(client.v1["unit-status"].list.get({ query, fetch: { signal } })),
   });
 
-/* A code is free text, sent as one path segment. */
-const unitRoute = (client: ApiClient, code: string) =>
+/** One unit's routes. A code is free text, sent as one path segment. */
+export const unitRoute = (client: ApiClient, code: string) =>
   client.v1["unit-status"]({ code: encodeURIComponent(code) });
 
 /* An unknown or inactive unit answers 404, which no retry changes. */

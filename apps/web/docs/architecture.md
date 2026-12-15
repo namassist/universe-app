@@ -622,8 +622,22 @@ unit, with `retry: false`, and a 404 in the browser removes `unit` from the
 URL.
 
 `Drawer` takes `modal={false}` here: no scrim, so the page beside it stays
-usable and only the close button and Escape close it. The screen ignores that
-Escape while the status dialog is open over the drawer.
+usable and only the close button and Escape close it. A popover or dialog open
+over it gets Escape first. Next hydrates on `document`, where React's own
+handlers, `Dialog` and `DropMenuWrap` all listen, so `stopPropagation` cannot
+order them: they claim the key with `preventDefault`, and `Drawer` listens on
+`window`, which hears it after all of them.
+
+## #195 Status Unit Ubah Status dialog
+
+`UnitStatusDialog` (`components/menus/unit-status-dialog.tsx`) is open while it
+is given a unit, and its form is mounted only then, so every opening starts
+clean. Its decisions are in `lib/unit-status-form-rules.ts`, on the shared form
+rules (ADR-0015): `status` then `reason`, both checked before a request against
+the status the screen holds, and the API's `status_unchanged` mapped to
+`status`. That refusal also invalidates `["unit-status"]`, as the screen's
+status was stale. A refusal that arrives after the dialog was closed is a
+toast.
 
 ## #197 Setting Fleet list
 

@@ -339,6 +339,68 @@ describe("a status change rewrites both flags and leaves a trail", () => {
   });
 });
 
+/* --------------------------------------------------------- the refusals */
+
+describe("a status change is refused on the field it is about", () => {
+  const change = (code: string, status: string, reason: string) =>
+    send("POST", `/unit-status/${code}`, admin.cookie, { status, reason });
+
+  const trail = async (code: string) =>
+    (await (
+      await send("GET", `/unit-status/${code}/history`, admin.cookie)
+    ).json()) as { status: string; reason: string }[];
+
+  test("a blank reason, on `reason`", async () => {
+    const unit = await makeUnit(`ZZSC0${uid()}`);
+    const response = await change(unit.code, "breakdown", "   ");
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      code: "validation_failed",
+      issues: [
+        { field: "reason", message: "Alasan perubahan status wajib diisi" },
+      ],
+    });
+    expect(await trail(unit.code)).toEqual([]);
+  });
+
+  test("the status the unit already has, on `status`, leaving no trace", async () => {
+    const unit = await makeUnit(`ZZSC1${uid()}`);
+
+    // Never changed, so it reads ready.
+    const fresh = await change(unit.code, "ready", "masih jalan");
+    expect(fresh.status).toBe(422);
+    expect(await fresh.json()).toMatchObject({
+      code: "status_unchanged",
+      field: "status",
+    });
+    expect(await trail(unit.code)).toEqual([]);
+
+    expect((await change(unit.code, "breakdown", "ban pecah")).status).toBe(
+      200
+    );
+    const again = await change(unit.code, "breakdown", "masih pecah");
+    expect(again.status).toBe(422);
+    expect(await again.json()).toMatchObject({
+      code: "status_unchanged",
+      field: "status",
+    });
+    expect(await trail(unit.code)).toMatchObject([
+      { status: "breakdown", reason: "ban pecah" },
+    ]);
+  });
+
+  test("two saves of one unit at once record one change", async () => {
+    const unit = await makeUnit(`ZZSC2${uid()}`);
+    const answers = await Promise.all(
+      Array.from({ length: 6 }, () => change(unit.code, "standby", "sekaligus"))
+    );
+    expect(answers.map((a) => a.status).sort()).toEqual([
+      200, 422, 422, 422, 422, 422,
+    ]);
+    expect(await trail(unit.code)).toHaveLength(1);
+  });
+});
+
 /* --------------------------------------------------------- the one unit */
 
 describe("one unit is read for the history drawer", () => {

@@ -6,7 +6,12 @@ import { cn } from "@/lib/utils";
 
 /* Drawer kanan (riwayat status unit). `modal={false}` drops the scrim, so the
    page beside the drawer stays usable and only the close button and Escape
-   close it. */
+   close it.
+
+   Escape belongs to whatever is open over the drawer first. A dialog or a
+   popover claims it with `preventDefault` (or stops it), and the drawer listens
+   on `window`, which hears a key after every listener on `document`, React's
+   included: whichever of them registered first. */
 function Drawer({
   open,
   onClose,
@@ -25,10 +30,10 @@ function Drawer({
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
   if (!open) return null;

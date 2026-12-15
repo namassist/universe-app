@@ -1297,6 +1297,8 @@ export const en: Dict = {
   phReasonSt: "e.g. hydraulic leak, waiting for spare parts…",
   helpReasonSt: "Required. It appears in the history & kiosk display.",
   btnSaveSt: "Save status",
+  usErrReason: "A reason is required.",
+  usErrSame: "The unit already has that status. Choose another.",
   toastStD: "The reason is recorded in the unit history & kiosk display.",
   thCompany: "Company",
   thSendTime: "Sent at",
