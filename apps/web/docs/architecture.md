@@ -340,7 +340,7 @@ parameterised by kind, as the list is:
   server's client; an unknown id (404) or a wall of the other kind is
   `notFound()` in the route, and the component repeats the check for a client
   load. `deviceQueryOptions`, `fleetUnitOptionsQueryOptions` and
-  `fleetsQueryOptions` take the client as the list's options do.
+  `fleetOptionsQueryOptions` take the client as the list's options do.
 - The component is split in two for the same reason as the integration form:
   `WallAdd` and `WallEdit` wait for the suggested ID or the wall, and only then
   mount `WallFields`, which seeds its state once so a background refetch never
@@ -574,3 +574,120 @@ What this ticket pins down, in `lib/ticket-*.test.ts` and in the browser:
   `nullable` from `TICKET_FILTER_SPEC`.
 - Jam is the only `SortHead`; its three clicks are `at.desc`, `at.asc`, then no
   `sort` parameter.
+
+## #192 Status Unit list
+
+`app/(app)/unit-status/page.tsx` is an async server component: it parses the
+URL with `unitStatusListState` (`lib/unit-status-url-state.ts`), prefetches
+that page through `prefetchUnitStatus` (`lib/unit-status-prefetch.ts`) and
+hydrates `UnitStatusMenu`. Both sides build the key with `unitStatusQuery` and
+`unitStatusListQueryOptions` (`lib/queries/unit-status.ts`). Every unit status
+read sits under the root key `["unit-status"]`, so one invalidation after a
+status change refreshes the list, its counts and a unit's history.
+`unitStatusFilterFields` (`lib/unit-status-filters.ts`) declares the pills from
+`UNIT_STATUS_FILTER_SPEC`; Status's choices are the contracts'
+`UNIT_STATUSES`. "Data per" is the list's `readAt` through `siteClock`.
+
+## #193 Status Unit pills and sort
+
+Jenis Unit and Kelas Unit choose from `masterOptionsQueryOptions("jenis-unit")`
+and `("kelas-unit")`, which `prefetchUnitStatus` reads beside the page
+(`UNIT_STATUS_CATALOGUES`) and the API serves under `unit-status` view. Peran's
+choices are the contracts' `UNIT_ROLES`, shown under Lainnya. Update terakhir
+is the one `SortHead`: `unitStatusListState` carries `sort` through
+`UNIT_STATUS_SORT_SPEC`.
+
+## #196 Fleet selection list
+
+`fleetOptionsQueryOptions` (`lib/queries/fleets.ts`) is what every picker of
+formations reads: the Display wall list, the wall form with its prefetch, and
+the Fleet Setting form's "already held by another formation" check. A picker
+never reads the fleet list's rows, which belong to the screen showing them. Its
+key sits under `fleetsKey`, so the invalidation after a fleet write or an import
+refreshes it with the list.
+
+## #194 Status Unit history drawer
+
+`unit` is part of `unitStatusListState` but not a filter: `parse`, `serialize`
+and `resetView` carry it beside the shared list state, `withUnit` opens and
+closes the drawer, and `unitStatusQuery` leaves it out of the list's query. A
+value that cannot be a path segment naming a unit (`.`, `..`, `list`) is
+dropped.
+
+The drawer reads its header from `unitStatusUnitQueryOptions` (one unit, in
+the list's row shape) and its history from `unitStatusHistoryQueryOptions`,
+both keyed under `["unit-status"]`; the list's row stands in for the header
+until the read answers. `prefetchUnitStatus` fills both when the URL names a
+unit, with `retry: false`, and a 404 in the browser removes `unit` from the
+URL.
+
+`Drawer` takes `modal={false}` here: no scrim, so the page beside it stays
+usable and only the close button and Escape close it. A popover or dialog open
+over it gets Escape first. Next hydrates on `document`, where React's own
+handlers, `Dialog` and `DropMenuWrap` all listen, so `stopPropagation` cannot
+order them: they claim the key with `preventDefault`, and `Drawer` listens on
+`window`, which hears it after all of them.
+
+## #195 Status Unit Ubah Status dialog
+
+`UnitStatusDialog` (`components/menus/unit-status-dialog.tsx`) is open while it
+is given a unit, and its form is mounted only then, so every opening starts
+clean. Its decisions are in `lib/unit-status-form-rules.ts`, on the shared form
+rules (ADR-0015): `status` then `reason`, both checked before a request against
+the status the screen holds, and the API's `status_unchanged` mapped to
+`status`. That refusal also invalidates `["unit-status"]`, as the screen's
+status was stale. A refusal that arrives after the dialog was closed is a
+toast.
+
+## #197 Setting Fleet list
+
+`menus/fleet-setting.tsx` is a server-paged list like the others: URL state
+`lib/fleets-url-state.ts` (the shared list state with `FLEET_FILTER_SPEC`;
+`fleetsNarrowed` says whether the fixed entries show), filter fields
+`lib/fleets-filters.ts`, the paged read `fleetsQueryOptions(query)` (key
+`["fleets", "list", query]`, under `fleetsKey`), and
+`app/(app)/fleet-setting/page.tsx`, an async server component that prefetches
+through `lib/fleets-prefetch.ts` the page and what its first paint reads beside
+it (no-fleet, spare ride, unit options, the selection list). The bulk selection
+is a set of ids, named for the confirmation from the selection list, since a
+ticked formation need not be on the page shown.
+
+## #198 Setting Fleet Angkutan pill
+
+`fleetFilterFields(t, units)` (`lib/fleets-filters.ts`) takes the unit options
+the screen already reads and lists the vehicles among them as Angkutan's
+choices; the route prefetches those options, so a linked filter's pill names its
+vehicles on the first paint.
+
+## #201 Tambah ke Support dialog
+
+`lib/support-form-rules.ts` (pure, on the shared form rules) is the dialog's
+rules: what is missing, the rows sent, where an API refusal lands and the first
+wrong field. Its fields are per row (`area:<unit id>`, `ride:<unit id>`, plus
+`units` for the picker), and the API names a row by index
+(`units/1/workArea`), so the declaration is built from the rows that were sent,
+in on-screen order.
+
+## #199 Fleet form pages
+
+`app/(app)/fleet-setting/new` and `[id]/edit` are async server components that
+prefetch through `lib/fleets-form-prefetch.ts` (the unit options, the fleet
+selection list and, on edit, `fleetQueryOptions(id)`), each with a
+`loading.tsx` showing `FleetFormSkeleton`. `menus/fleet-form.tsx` is the form;
+its decisions are `lib/fleets-form-rules.ts` on the shared form rules: the field
+order (`fleetFieldOrder`, with one `ride:<unit id>` per unit), the required
+checks and member bounds, what the pickers leave out (`unitsHeldElsewhere`),
+the request body, and the safe return address with the add, edit and import
+hrefs that carry it. The form holds unit ids, not codes.
+
+The list removes a formation's cached one-row read before opening its edit
+page: a copy from an earlier visit would otherwise seed the form before the
+hydration boundary replaces it, and a save would write old values back.
+
+## #200 Fleet composition refusals
+
+`lib/fleets-form-rules.ts` maps the API's composition codes: the leader's to
+`leader`, the members' to `units`, and `ride_not_vehicle` to `ride:<unit id>`
+from the body's `unitId` (one field per unit, which the shared code-to-field
+table cannot name). The `*_not_found` codes are left unmapped, so they are a
+toast. Each ride row is a `Field` of its own, which draws that unit's error.

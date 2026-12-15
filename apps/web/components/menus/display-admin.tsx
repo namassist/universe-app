@@ -39,7 +39,7 @@ import {
   wallsQueryOptions,
   type DeviceRow,
 } from "@/lib/queries/devices";
-import { fleetsQueryOptions } from "@/lib/queries/fleets";
+import { fleetOptionsQueryOptions } from "@/lib/queries/fleets";
 import { useNavigation } from "@/lib/use-navigation";
 import { wallFilterFields } from "@/lib/walls-filters";
 import { addWallHref, editWallHref } from "@/lib/walls-form-rules";
@@ -218,7 +218,7 @@ export function DisplayAdminMenu({
   /* The real formations, from Fleet Settings. Only a fleet wall has anything
      to point at, so the other three kinds never ask. */
   const fleetsQ = useQuery({
-    ...fleetsQueryOptions(),
+    ...fleetOptionsQueryOptions(),
     enabled: kind === "fleet",
   });
   const fleets = React.useMemo(() => fleetsQ.data ?? [], [fleetsQ.data]);

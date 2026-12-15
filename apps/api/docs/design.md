@@ -335,7 +335,10 @@ with the TV or the ops console:
   `ops/muster-stages.ts`, which `/v1/ops/overview` now uses too. Nothing else
   of the Operations Center leaves through it.
 - **The Pengawas Lapangan reads what the web reads** (S5): unit status and
-  its trail (`/unit-status`), and a scanned card (`/id-card/:nik` and its
+  its trail (`/unit-status`, unpaged; the web's screen reads the paged
+  `/unit-status/list` beside it, ADR-0012 amendment of 2026-12-15, and one
+  unit's row at `/unit-status/:code` for its history drawer), and a
+  scanned card (`/id-card/:nik` and its
   photo, scoped as every read of the register; the photo's 200 is published as
   `image/*`). Since 2026-12-02 also every card it may open at once
   (`GET /id-card/`, for scanning without signal), assembled by `modules/ticket/cards.ts`

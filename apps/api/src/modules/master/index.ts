@@ -104,6 +104,12 @@ const ATTENDANCE_OPTION_KINDS: readonly MasterKind[] = [
 /** Tiket's Departemen filter, readable with `tiket` view. */
 const TIKET_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
 
+/** Status Unit's Jenis and Kelas filters, readable with `unit-status` view. */
+const UNIT_STATUS_OPTION_KINDS: readonly MasterKind[] = [
+  "jenis-unit",
+  "kelas-unit",
+];
+
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
 const duplicate = (name: string) => ({
@@ -175,12 +181,18 @@ export const masterRoutes = new Elysia({
       const forTiketFilter =
         TIKET_OPTION_KINDS.includes(params.kind) &&
         permissions["tiket"] !== undefined;
+      /* Status Unit's Jenis and Kelas filters (spec #191): `unit-status` view
+         opens those two choices, nothing else. */
+      const forUnitStatusFilter =
+        UNIT_STATUS_OPTION_KINDS.includes(params.kind) &&
+        permissions["unit-status"] !== undefined;
       if (
         !forFtwFilter &&
         !forCorrectionFilter &&
         !forRosterDataFilter &&
         !forAttendanceFilter &&
         !forTiketFilter &&
+        !forUnitStatusFilter &&
         !holds(permissions, params.kind, "view")
       )
         return status(403, forbidden(params.kind));
@@ -195,6 +207,7 @@ export const masterRoutes = new Elysia({
           "roster-data",
           "attendance",
           "tiket",
+          "unit-status",
         ],
         mode: "view",
       },

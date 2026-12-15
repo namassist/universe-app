@@ -14,6 +14,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
+import { app as wholeApi } from "../../../app";
 import { redis } from "../../../libs/redis";
 import { fleetsRoutes } from "../index";
 
@@ -57,7 +58,11 @@ let unitRefs = { classId: "", modelId: "", brandId: "" };
 
 /* ------------------------------------------------------------- fixtures */
 
-async function makeUser(mode: "view" | "manage") {
+async function makeUser(
+  mode: "view" | "manage",
+  menuSlug:
+    "fleet-setting" | "display-fleet" | "database-unit" = "fleet-setting"
+) {
   const [role] = await db
     .insert(schema.roles)
     .values({ slug: `zz-fleet-${uid()}`, name: tag, scope: "all" })
@@ -65,7 +70,7 @@ async function makeUser(mode: "view" | "manage") {
   made.roles.push(role!.id);
   await db
     .insert(schema.rolePermissions)
-    .values([{ roleId: role!.id, menuSlug: "fleet-setting", mode }]);
+    .values([{ roleId: role!.id, menuSlug, mode }]);
   const [user] = await db
     .insert(schema.users)
     .values({
@@ -385,10 +390,10 @@ describe("editing replaces the member list; deleting releases it", () => {
   test("an edit keeps what it keeps and frees what it drops", async () => {
     // Found by digger code, not by list position — the dev database holds the
     // seeded sample fleets beside this file's fixtures.
-    const all = (await (
-      await send("GET", "/fleets", admin.cookie)
-    ).json()) as (FleetBody & { leaderCode: string })[];
-    const fleet = all.find((f) => f.leaderCode === digger1.code);
+    const { rows } = (await (
+      await send("GET", `/fleets?q=${digger1.code}`, admin.cookie)
+    ).json()) as { rows: FleetBody[] };
+    const fleet = rows.find((f) => f.leaderCode === digger1.code);
     expect(fleet).toBeDefined();
 
     // Keeping hauler2 must not read as "already in a fleet" — it is in *this*
@@ -439,6 +444,471 @@ describe("editing replaces the member list; deleting releases it", () => {
 
     const again = await send("DELETE", `/fleets/${second}`, admin.cookie);
     expect(again.status).toBe(404);
+  });
+});
+
+/* -------------------------------------------------------------- the list */
+
+/**
+ * The Setting Fleet list (#197): one page of formations, searched, filtered and
+ * ordered by the server (ADR-0012). Its fixtures share a code prefix of their
+ * own, so a search for it reads exactly them whatever else the database holds.
+ */
+describe("the list of formations", () => {
+  const prefix = `ZZLS${uid()}`;
+
+  type Page = {
+    rows: FleetBody[];
+    total: number;
+    page: number;
+    pageSize: number;
+  };
+
+  const list = async (params: Record<string, string> = {}) => {
+    const response = await send(
+      "GET",
+      `/fleets?${new URLSearchParams(params)}`,
+      viewer.cookie
+    );
+    expect(response.status).toBe(200);
+    return (await response.json()) as Page;
+  };
+  const leadersOf = (page: Page) => page.rows.map((f) => f.leaderCode);
+
+  const unit = (suffix: string, typeId = unitTypeId) =>
+    makeUnit(`${prefix}-${suffix}`, typeId, unitRefs);
+
+  beforeAll(async () => {
+    const leaderA = await unit("A");
+    const leaderB = await unit("B");
+    const leaderC = await unit("C");
+    const haulerA = await unit("HA");
+    const haulerB = await unit("HB");
+    const haulerC = await unit("HC");
+    // One vehicle only a leader rides, one only a member does.
+    const leaderRide = await unit("RIDE1", busTypeId);
+    const memberRide = await unit("RIDE2", busTypeId);
+    // Created out of the order the list gives, so creation cannot pass for it.
+    await createFleet({
+      leaderUnitId: leaderB.id,
+      workArea: `${prefix} AREA B`,
+      unitIds: [haulerB.id],
+      active: false,
+    });
+    await createFleet({
+      leaderUnitId: leaderC.id,
+      workArea: `${prefix} AREA C`,
+      unitIds: [haulerC.id],
+      transports: { [haulerC.id]: memberRide.id },
+    });
+    await createFleet({
+      leaderUnitId: leaderA.id,
+      workArea: `${prefix} AREA A`,
+      unitIds: [haulerA.id],
+      transports: { [leaderA.id]: leaderRide.id },
+    });
+  });
+
+  test("answers one page, ten rows unless asked, with the whole total", async () => {
+    const first = await list({ q: prefix });
+    expect(first).toMatchObject({ total: 3, page: 1, pageSize: 10 });
+    expect(first.rows).toHaveLength(3);
+    // A row is a formation as before: leader, area, rides, members, active.
+    expect(
+      first.rows.find((f) => f.leaderCode === `${prefix}-A`)
+    ).toMatchObject({
+      workArea: `${prefix} AREA A`,
+      units: [{ code: `${prefix}-HA`, transportCode: null }],
+      active: true,
+    });
+
+    const second = await list({ q: prefix, pageSize: "2", page: "2" });
+    expect(second).toMatchObject({ total: 3, page: 2, pageSize: 2 });
+    expect(second.rows).toHaveLength(1);
+  });
+
+  test("a page past the end is empty and still says the total", async () => {
+    for (const page of ["9", "100000000000000000"]) {
+      const body = await list({ q: prefix, page });
+      expect(body.rows).toEqual([]);
+      expect(body.total).toBe(3);
+    }
+  });
+
+  /** The leaders of the fixtures a search finds, by their suffix. */
+  const found = async (q: string) => {
+    const page = await list({ q });
+    expect(page.total).toBe(page.rows.length);
+    return leadersOf(page)
+      .map((code) => code.slice(prefix.length + 1))
+      .sort();
+  };
+
+  test("search reaches the leader, the members, the area and every ride", async () => {
+    expect(await found(`${prefix}-A`)).toEqual(["A"]);
+    expect(await found(`${prefix}-HB`)).toEqual(["B"]);
+    expect(await found(`${prefix} AREA C`)).toEqual(["C"]);
+    expect(await found(`${prefix}-RIDE1`)).toEqual(["A"]);
+    expect(await found(`${prefix}-RIDE2`)).toEqual(["C"]);
+    expect(await found(`  ${prefix.toLowerCase()}-hc `)).toEqual(["C"]);
+  });
+
+  test("search reads % and _ as themselves, and can find nothing", async () => {
+    expect(await found(`${prefix}%A`)).toEqual([]);
+    expect(await found(`${prefix}_A`)).toEqual([]);
+    expect(await found(`${prefix} NOWHERE`)).toEqual([]);
+  });
+
+  /* Postgres refuses a NUL in a text value, so none is ever sent to it. */
+  test("a NUL byte in the term is dropped", async () => {
+    expect(await found(`${prefix}-HB\0`)).toEqual(["B"]);
+  });
+
+  test("Status narrows to the formations switched on or off", async () => {
+    const statused = async (status: string) =>
+      leadersOf(await list({ q: prefix, status })).map((code) =>
+        code.slice(prefix.length + 1)
+      );
+    expect(await statused("in.active")).toEqual(["A", "C"]);
+    expect(await statused("in.inactive")).toEqual(["B"]);
+    expect(await statused("notin.active")).toEqual(["B"]);
+    expect(await statused("notin.inactive")).toEqual(["A", "C"]);
+    expect(await statused("in.active,inactive")).toEqual(["A", "C", "B"]);
+    // Anything it cannot read is no filter at all, never an error.
+    expect(await statused("in.gone")).toEqual(["A", "C", "B"]);
+    expect(await statused("active")).toEqual(["A", "C", "B"]);
+  });
+
+  test("active formations first, then by leader code", async () => {
+    expect(leadersOf(await list({ q: prefix }))).toEqual(
+      ["A", "C", "B"].map((s) => `${prefix}-${s}`)
+    );
+  });
+
+  test("paging one by one meets every formation exactly once", async () => {
+    const whole = await list({ pageSize: "100" });
+    const seen: string[] = [];
+    for (let page = 1; page <= whole.total; page++)
+      seen.push(
+        ...leadersOf(await list({ pageSize: "1", page: String(page) }))
+      );
+    expect(seen).toEqual(leadersOf(whole));
+    expect(new Set(seen).size).toBe(whole.total);
+  });
+
+  test("display-fleet reads it; 401 without a session, 403 without either grant", async () => {
+    const display = await makeUser("view", "display-fleet");
+    expect((await send("GET", "/fleets", display.cookie)).status).toBe(200);
+
+    expect((await send("GET", "/fleets", "")).status).toBe(401);
+
+    const outsider = await makeUser("manage", "database-unit");
+    expect((await send("GET", "/fleets", outsider.cookie)).status).toBe(403);
+  });
+
+  test("there is no unbounded mode", async () => {
+    for (const query of ["pageSize=0", "pageSize=101", "page=0"]) {
+      const response = await send("GET", `/fleets?${query}`, viewer.cookie);
+      expect(response.status).toBe(422);
+    }
+    expect((await list()).rows.length).toBeLessThanOrEqual(10);
+  });
+});
+
+/**
+ * The Angkutan filter (#198): a formation is judged by every ride in it, the
+ * leader's and each member's.
+ */
+describe("the list of formations by Angkutan", () => {
+  const prefix = `ZZTR${uid()}`;
+  const unit = (suffix: string, typeId = unitTypeId) =>
+    makeUnit(`${prefix}-${suffix}`, typeId, unitRefs);
+
+  /** Vehicle ids: RIDE1 carries A's leader, RIDE2 and RIDE3 carry B. */
+  let ride1 = "";
+  let ride2 = "";
+  let ride3 = "";
+
+  beforeAll(async () => {
+    // A: only the leader has a ride. B: the leader has none and the members
+    // ride different vehicles. C: nobody has a ride.
+    const [leaderA, leaderB, leaderC] = [
+      await unit("A"),
+      await unit("B"),
+      await unit("C"),
+    ];
+    const haulerA = await unit("HA");
+    const haulerB1 = await unit("HB1");
+    const haulerB2 = await unit("HB2");
+    const haulerC = await unit("HC");
+    ride1 = (await unit("RIDE1", busTypeId)).id;
+    ride2 = (await unit("RIDE2", busTypeId)).id;
+    ride3 = (await unit("RIDE3", busTypeId)).id;
+    await createFleet({
+      leaderUnitId: leaderA.id,
+      workArea: `${prefix} AREA`,
+      unitIds: [haulerA.id],
+      transports: { [leaderA.id]: ride1 },
+    });
+    await createFleet({
+      leaderUnitId: leaderB.id,
+      workArea: `${prefix} AREA`,
+      unitIds: [haulerB1.id, haulerB2.id],
+      transports: { [haulerB1.id]: ride2, [haulerB2.id]: ride3 },
+    });
+    await createFleet({
+      leaderUnitId: leaderC.id,
+      workArea: `${prefix} AREA`,
+      unitIds: [haulerC.id],
+    });
+  });
+
+  /** The fixtures `transport` leaves, by their leader's suffix. */
+  const carried = async (transport: string) => {
+    const response = await send(
+      "GET",
+      `/fleets?${new URLSearchParams({ q: prefix, transport })}`,
+      viewer.cookie
+    );
+    expect(response.status).toBe(200);
+    const page = (await response.json()) as {
+      rows: FleetBody[];
+      total: number;
+    };
+    expect(page.total).toBe(page.rows.length);
+    return page.rows.map((f) => f.leaderCode.slice(prefix.length + 1));
+  };
+
+  test("any of: at least one unit rides one of them, the leader included", async () => {
+    expect(await carried(`in.${ride1}`)).toEqual(["A"]);
+    expect(await carried(`in.${ride2}`)).toEqual(["B"]);
+    expect(await carried(`in.${ride3}`)).toEqual(["B"]);
+    expect(await carried(`in.${ride1},${ride3}`)).toEqual(["A", "B"]);
+  });
+
+  test("none of: no unit rides any of them", async () => {
+    expect(await carried(`notin.${ride1}`)).toEqual(["B", "C"]);
+    // One of B's members riding it is enough, whatever the others ride.
+    expect(await carried(`notin.${ride2}`)).toEqual(["A", "C"]);
+    expect(await carried(`notin.${ride1},${ride3}`)).toEqual(["C"]);
+  });
+
+  test("empty and not empty: whether any unit has a ride at all", async () => {
+    expect(await carried("empty")).toEqual(["C"]);
+    expect(await carried("notempty")).toEqual(["A", "B"]);
+  });
+
+  test("an unreadable value is no filter at all, never an error", async () => {
+    for (const transport of ["in.bus-7", "notin.bus-7", "in.", "RIDE1"])
+      expect(await carried(transport)).toEqual(["A", "B", "C"]);
+  });
+});
+
+/* --------------------------------------------------------- selection list */
+
+/**
+ * The formations a picker may offer (#196): the Display wall list, the wall
+ * form and the fleet form's "already held elsewhere" check. It is a selection
+ * list in the ADR-0012 sense, so it is never paged and never narrowed, and it
+ * carries only what a picker reads.
+ */
+describe("the selection list of formations", () => {
+  type FleetOption = {
+    id: string;
+    leaderUnitId: string;
+    leaderCode: string;
+    workArea: string;
+    active: boolean;
+    unitIds: string[];
+  };
+
+  test("every formation, slim, inactive ones too, in leader code order", async () => {
+    const leader1 = await makeUnit(`ZZOPTA${uid()}`, unitTypeId, unitRefs);
+    const leader2 = await makeUnit(`ZZOPTB${uid()}`, unitTypeId, unitRefs);
+    const truck1 = await makeUnit(`ZZOPTC${uid()}`, unitTypeId, unitRefs);
+    const truck2 = await makeUnit(`ZZOPTD${uid()}`, unitTypeId, unitRefs);
+    const truck3 = await makeUnit(`ZZOPTE${uid()}`, unitTypeId, unitRefs);
+    // Created out of code order, so creation order cannot pass for it.
+    const second = await createFleet({
+      leaderUnitId: leader2.id,
+      workArea: `${tag} OPT B`,
+      unitIds: [truck3.id],
+      active: false,
+    });
+    const first = await createFleet({
+      leaderUnitId: leader1.id,
+      workArea: `${tag} OPT A`,
+      unitIds: [truck2.id, truck1.id],
+      transports: { [truck1.id]: busUnit.id },
+    });
+
+    const response = await send("GET", "/fleets/options", viewer.cookie);
+    expect(response.status).toBe(200);
+    const options = (await response.json()) as FleetOption[];
+
+    expect(options.filter((f) => [first.id, second.id].includes(f.id))).toEqual(
+      [
+        {
+          id: first.id,
+          leaderUnitId: leader1.id,
+          leaderCode: leader1.code,
+          workArea: `${tag} OPT A`,
+          active: true,
+          unitIds: [truck1.id, truck2.id],
+        },
+        {
+          id: second.id,
+          leaderUnitId: leader2.id,
+          leaderCode: leader2.code,
+          workArea: `${tag} OPT B`,
+          active: false,
+          unitIds: [truck3.id],
+        },
+      ]
+    );
+    // Every formation there is, not a page of them.
+    const all = await db.select({ id: schema.fleets.id }).from(schema.fleets);
+    expect(options.map((f) => f.id).sort()).toEqual(
+      all.map((f) => f.id).sort()
+    );
+  });
+
+  test("either grant reads it: fleet-setting or display-fleet", async () => {
+    const display = await makeUser("view", "display-fleet");
+    for (const { cookie } of [viewer, display]) {
+      const response = await send("GET", "/fleets/options", cookie);
+      expect(response.status).toBe(200);
+    }
+  });
+
+  test("401 without a session, 403 without either grant", async () => {
+    const anonymous = await send("GET", "/fleets/options", "");
+    expect(anonymous.status).toBe(401);
+
+    const outsider = await makeUser("manage", "database-unit");
+    const refused = await send("GET", "/fleets/options", outsider.cookie);
+    expect(refused.status).toBe(403);
+  });
+});
+
+/* ------------------------------------------------------------ one formation */
+
+describe("one formation, for its edit page", () => {
+  test("answers the formation in the list's row shape", async () => {
+    const leader = await makeUnit(`ZZONEA${uid()}`, unitTypeId, unitRefs);
+    const truck = await makeUnit(`ZZONEB${uid()}`, unitTypeId, unitRefs);
+    const fleet = await createFleet({
+      leaderUnitId: leader.id,
+      workArea: `${tag} ONE`,
+      unitIds: [truck.id],
+      transports: { [leader.id]: busUnit.id, [truck.id]: busUnit2.id },
+    });
+
+    const response = await send("GET", `/fleets/${fleet.id}`, viewer.cookie);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: fleet.id,
+      leaderUnitId: leader.id,
+      leaderCode: leader.code,
+      workArea: `${tag} ONE`,
+      leaderTransportUnitId: busUnit.id,
+      leaderTransportCode: busUnit.code,
+      units: [
+        {
+          id: truck.id,
+          code: truck.code,
+          transportUnitId: busUnit2.id,
+          transportCode: busUnit2.code,
+        },
+      ],
+      active: true,
+    });
+  });
+
+  test("404 for a formation that was disbanded", async () => {
+    const leader = await makeUnit(`ZZONEC${uid()}`, unitTypeId, unitRefs);
+    const truck = await makeUnit(`ZZONED${uid()}`, unitTypeId, unitRefs);
+    const fleet = await createFleet({
+      leaderUnitId: leader.id,
+      workArea: `${tag} GONE`,
+      unitIds: [truck.id],
+    });
+    await send("DELETE", `/fleets/${fleet.id}`, admin.cookie);
+
+    const response = await send("GET", `/fleets/${fleet.id}`, admin.cookie);
+    expect(response.status).toBe(404);
+    expect(await response.json()).toMatchObject({ code: "fleet_not_found" });
+  });
+
+  test("401 without a session, 403 without fleet-setting, display-fleet included", async () => {
+    const id = crypto.randomUUID();
+    const anonymous = await send("GET", `/fleets/${id}`, "");
+    expect(anonymous.status).toBe(401);
+
+    const display = await makeUser("manage", "display-fleet");
+    const outsider = await makeUser("manage", "database-unit");
+    for (const { cookie } of [display, outsider]) {
+      const refused = await send("GET", `/fleets/${id}`, cookie);
+      expect(refused.status).toBe(403);
+    }
+  });
+});
+
+/* ----------------------------------------------------------- display-fleet */
+
+describe("display-fleet only reads formations", () => {
+  test("403 on every fleet write, even at manage, and nothing changes", async () => {
+    const display = await makeUser("manage", "display-fleet");
+    const suffix = uid();
+    const lead = await makeUnit(`ZZDW-L${suffix}`, unitTypeId, unitRefs);
+    const haul = await makeUnit(`ZZDW-H${suffix}`, unitTypeId, unitRefs);
+    const loose = await makeUnit(`ZZDW-S${suffix}`, unitTypeId, unitRefs);
+    const fleet = await createFleet({
+      leaderUnitId: lead.id,
+      workArea: pit,
+      unitIds: [haul.id],
+    });
+
+    /* Bodies the schema accepts, so what refuses them is the grant. */
+    const composition = {
+      leaderUnitId: loose.id,
+      workArea: pit,
+      unitIds: [haul.id],
+    };
+    for (const [method, path, body] of [
+      ["POST", "/fleets", composition],
+      ["PATCH", `/fleets/${fleet.id}`, composition],
+      ["DELETE", `/fleets/${fleet.id}`, undefined],
+      ["POST", "/fleets/bulk-delete", { ids: [fleet.id] }],
+      [
+        "POST",
+        "/fleets/support",
+        { units: [{ unitId: loose.id, workArea: pit }] },
+      ],
+      ["POST", "/fleets/support/release", { unitIds: [haul.id] }],
+    ] as const) {
+      const response = await send(method, path, display.cookie, body);
+      expect([path, response.status]).toEqual([path, 403]);
+    }
+    for (const path of ["/fleets/import/validate", "/fleets/import/commit"]) {
+      const body = new FormData();
+      body.set("file", new File(["x"], "fleet.xlsx"));
+      const response = await app.handle(
+        new Request(`http://localhost${path}`, {
+          method: "POST",
+          headers: { cookie: display.cookie },
+          body,
+        })
+      );
+      expect([path, response.status]).toEqual([path, 403]);
+    }
+
+    const after = await send("GET", `/fleets/${fleet.id}`, admin.cookie);
+    expect(await after.json()).toMatchObject({
+      leaderCode: lead.code,
+      workArea: pit,
+      units: [{ code: haul.code }],
+    });
   });
 });
 
@@ -612,6 +1082,23 @@ describe("fleet support is written by hand as well as by the file", () => {
     expect(fleet.units.map((u) => u.code)).toEqual([spare2.code]);
     // Otherwise the support entry would keep claiming a machine now listed
     // under its fleet.
+    expect(await supportOf(spare2.id)).toMatchObject({
+      fleetSupport: false,
+      workArea: `${tag} PANEL`,
+    });
+  });
+
+  test("releasing leaves a formation's unit as it is", async () => {
+    /* Release is for support units. A unit crewed through its fleet, as
+       spare2 now is, takes its location from that fleet; clearing it here
+       would leave the formation reading as if the unit had none. */
+    const response = await send(
+      "POST",
+      "/fleets/support/release",
+      admin.cookie,
+      { unitIds: [spare2.id] }
+    );
+    expect(response.status).toBe(200);
     expect(await supportOf(spare2.id)).toMatchObject({
       fleetSupport: false,
       workArea: `${tag} PANEL`,
@@ -794,5 +1281,264 @@ describe("several formations disband at once", () => {
       ids: [],
     });
     expect(response.status).toBe(422);
+  });
+});
+
+/* ------------------------------------------------------------- refusals */
+
+/**
+ * Each composition refusal carries a code of its own and names the field it is
+ * about (#200), so the form can mark that field. Create and edit share the
+ * check, so each is asked for both.
+ */
+describe("a composition refusal names its field", () => {
+  const prefix = `ZZRF${uid()}`;
+  const unit = (suffix: string, typeId = unitTypeId) =>
+    makeUnit(`${prefix}-${suffix}`, typeId, unitRefs);
+
+  type Unit = { id: string; code: string };
+  let leading: Unit;
+  let held: Unit;
+  let held2: Unit;
+  let free: Unit;
+  let freeHauler: Unit;
+  let editedLeader: Unit;
+  let editedHauler: Unit;
+  let edited = "";
+
+  beforeAll(async () => {
+    leading = await unit("L");
+    held = await unit("H1");
+    held2 = await unit("H2");
+    free = await unit("F");
+    freeHauler = await unit("FH");
+    editedLeader = await unit("E");
+    editedHauler = await unit("EH");
+    await createFleet({
+      leaderUnitId: leading.id,
+      workArea: pit,
+      unitIds: [held.id, held2.id],
+    });
+    edited = (
+      await createFleet({
+        leaderUnitId: editedLeader.id,
+        workArea: pit,
+        unitIds: [editedHauler.id],
+      })
+    ).id;
+  });
+
+  /** The same composition as a create and as an edit of another formation. */
+  async function refused(
+    composition: {
+      leaderUnitId: string;
+      unitIds: string[];
+      transports?: Record<string, string | null>;
+    },
+    status: number,
+    body: Record<string, unknown>
+  ) {
+    for (const [method, path] of [
+      ["POST", "/fleets"],
+      ["PATCH", `/fleets/${edited}`],
+    ] as const) {
+      const response = await send(method, path, admin.cookie, {
+        workArea: pit,
+        ...composition,
+      });
+      expect(response.status).toBe(status);
+      expect(await response.json()).toEqual(body);
+    }
+  }
+
+  test("a leader ticked as its own member: the leader", async () => {
+    await refused(
+      { leaderUnitId: free.id, unitIds: [free.id, freeHauler.id] },
+      422,
+      {
+        code: "leader_is_member",
+        field: "leaderUnitId",
+        message:
+          "Unit pemimpin tidak bisa sekaligus menjadi anggota fleet-nya sendiri",
+      }
+    );
+  });
+
+  test("a leader hauling for another formation: the leader", async () => {
+    await refused({ leaderUnitId: held.id, unitIds: [freeHauler.id] }, 422, {
+      code: "leader_in_fleet",
+      field: "leaderUnitId",
+      message: `Unit ${held.code} sudah menjadi anggota fleet lain`,
+    });
+  });
+
+  test("a leader already leading another formation", async () => {
+    await refused({ leaderUnitId: leading.id, unitIds: [freeHauler.id] }, 409, {
+      code: "fleet_exists",
+      message: "Unit ini sudah memimpin fleet lain",
+    });
+  });
+
+  test("members hauling for another formation: the units, named", async () => {
+    await refused(
+      { leaderUnitId: free.id, unitIds: [held.id, held2.id, freeHauler.id] },
+      422,
+      {
+        code: "members_in_fleet",
+        field: "unitIds",
+        message: expect.stringMatching(
+          new RegExp(
+            `^Unit (${held.code}, ${held2.code}|${held2.code}, ${held.code}) sudah menjadi anggota fleet lain$`
+          )
+        ) as unknown as string,
+      }
+    );
+  });
+
+  test("a member leading another formation: the units, named", async () => {
+    await refused({ leaderUnitId: free.id, unitIds: [leading.id] }, 422, {
+      code: "members_lead_fleet",
+      field: "unitIds",
+      message: `Unit ${leading.code} memimpin fleet lain dan tidak bisa menjadi anggota`,
+    });
+  });
+
+  test("a ride that is no vehicle: that unit's ride", async () => {
+    await refused(
+      {
+        leaderUnitId: free.id,
+        unitIds: [freeHauler.id],
+        transports: { [free.id]: busUnit.id, [freeHauler.id]: held.id },
+      },
+      422,
+      {
+        code: "ride_not_vehicle",
+        field: "transports",
+        unitId: freeHauler.id,
+        message: `Unit ${held.code} bukan BUS atau MANHAUL TRUCK`,
+      }
+    );
+  });
+
+  test("a leader gone from master names the leader", async () => {
+    await refused(
+      { leaderUnitId: crypto.randomUUID(), unitIds: [freeHauler.id] },
+      422,
+      {
+        code: "leader_not_found",
+        field: "leaderUnitId",
+        message: "Unit pemimpin yang dipilih tidak ada di master",
+      }
+    );
+  });
+
+  test("members gone from master name the members", async () => {
+    await refused(
+      { leaderUnitId: free.id, unitIds: [crypto.randomUUID()] },
+      422,
+      {
+        code: "members_not_found",
+        field: "unitIds",
+        message: "1 unit anggota tidak ada di master",
+      }
+    );
+  });
+
+  test("a ride gone from master names that unit's ride", async () => {
+    await refused(
+      {
+        leaderUnitId: free.id,
+        unitIds: [freeHauler.id],
+        transports: { [free.id]: crypto.randomUUID() },
+      },
+      422,
+      {
+        code: "ride_not_found",
+        field: "transports",
+        unitId: free.id,
+        message: "Unit transport yang dipilih tidak ada di master",
+      }
+    );
+  });
+
+  /* `transports` is keyed by unit id: a key that is neither the leader nor a
+     member would set or clear another unit's ride. */
+  test("a ride keyed by a unit outside the formation: refused, nothing written", async () => {
+    const outsider = await unit("O");
+    await createFleet({
+      leaderUnitId: outsider.id,
+      workArea: pit,
+      unitIds: [(await unit("OH")).id],
+      transports: { [outsider.id]: busUnit.id },
+    });
+    const loose = await unit("LO");
+
+    for (const [key, ride] of [
+      [outsider.id, null],
+      [outsider.id, busUnit2.id],
+      [loose.id, busUnit.id],
+      ["bukan-uuid", busUnit.id],
+      ["bukan-uuid", null],
+    ] as const)
+      await refused(
+        {
+          leaderUnitId: free.id,
+          unitIds: [freeHauler.id],
+          transports: { [key]: ride },
+        },
+        422,
+        {
+          code: "ride_outside_fleet",
+          field: "transports",
+          unitId: key,
+          message: "Angkutan hanya untuk pemimpin dan anggota fleet ini",
+        }
+      );
+
+    const list = await send("GET", `/fleets?q=${outsider.code}`, admin.cookie);
+    const { rows } = (await list.json()) as {
+      rows: { leaderTransportUnitId: string | null }[];
+    };
+    expect(rows.map((r) => r.leaderTransportUnitId)).toEqual([busUnit.id]);
+  });
+
+  /* The bounds are the body schema's, whose issues the whole API flattens, so
+     these go through it. */
+  test("too few or too many members: the units", async () => {
+    for (const unitIds of [
+      [],
+      Array.from({ length: 21 }, () => crypto.randomUUID()),
+    ])
+      for (const [method, path] of [
+        ["POST", "/v1/fleets"],
+        ["PATCH", `/v1/fleets/${edited}`],
+      ] as const) {
+        const response = await wholeApi.handle(
+          new Request(`http://localhost${path}`, {
+            method,
+            headers: {
+              cookie: admin.cookie,
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              leaderUnitId: free.id,
+              workArea: pit,
+              unitIds,
+            }),
+          })
+        );
+        expect(response.status).toBe(422);
+        expect(await response.json()).toMatchObject({
+          code: "validation_failed",
+          issues: [{ field: "unitIds" }],
+        });
+      }
+  });
+
+  test("a refusal writes nothing", async () => {
+    const response = await send("GET", `/fleets/${edited}`, admin.cookie);
+    const fleet = (await response.json()) as FleetBody;
+    expect(fleet.leaderCode).toBe(editedLeader.code);
+    expect(fleet.units.map((u) => u.code)).toEqual([editedHauler.code]);
   });
 });

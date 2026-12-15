@@ -27,7 +27,9 @@ function DropMenuWrap({
       if (ref.current && !ref.current.contains(e.target as Node)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key !== "Escape") return;
+      e.preventDefault(); // claimed: a drawer beneath stays open
+      onClose();
     };
     document.addEventListener("click", onDoc);
     document.addEventListener("keydown", onKey);

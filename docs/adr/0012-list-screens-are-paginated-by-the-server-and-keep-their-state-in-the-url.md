@@ -23,3 +23,10 @@ Monitoring FTW (spec #166, ticket #171) is the first list whose columns sort. Wi
 ## Amendment 2026-12-14: Roster Detail is no longer an exception
 
 Spec #174 (ticket #176) migrates Roster Detail's grid. The exception named under **Migration** is closed: the grid keeps its search, Tanggal, page and page size in the URL beside `p` through the shared list-state module, prefetches the document and the requested grid page on the server, and uses the standard page sizes (5/10/25, default 10) in place of 10/25/50 (default 25). The people page and its total are the database's (`LIMIT`/`OFFSET` and a count). The response keeps its extra members (`days`, `summary`) beside `{ rows, total, page, pageSize }`.
+
+## Amendment 2026-12-15: the phone's unit status reads are not list screens
+
+Status Unit (spec #191, ticket #192) migrates the web's list, and the Pengawas Lapangan app keeps what it reads today.
+
+- `GET /v1/unit-status/` (every active unit, unpaged) and `GET /v1/unit-status/:code/history` are not list screens. They are a separate audience with a published contract, as the Integration API is, and they stay exactly as they were.
+- The web's list is its own route, `GET /v1/unit-status/list`, paged like every other. It is not an unbounded mode behind a flag on one route: the phone's read takes no paging parameter and the web's read has no way to ask for everything.

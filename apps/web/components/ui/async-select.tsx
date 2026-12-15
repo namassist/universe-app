@@ -74,6 +74,7 @@ function AsyncSelect<T = unknown>({
   const [hi, setHi] = React.useState(0);
   const wrapRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const seqRef = React.useRef(0);
   /* identitas load boleh berubah tiap render — simpan yang terbaru di ref
      agar effect fetch cukup bergantung pada (open, q) */
@@ -150,11 +151,7 @@ function AsyncSelect<T = unknown>({
     setOpen(false);
   }
   function onKey(e: React.KeyboardEvent) {
-    if (e.key === "Escape") {
-      /* closes the list only, not the dialog behind it */
-      e.stopPropagation();
-      setOpen(false);
-    } else if (e.key === "ArrowDown") {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
       setHi((i) => Math.min(i + 1, shown.length - 1));
     } else if (e.key === "ArrowUp") {
@@ -165,11 +162,22 @@ function AsyncSelect<T = unknown>({
       if (shown[hi]) pick(shown[hi]);
     }
   }
+  /* Escape anywhere in the open panel — the search, or an option tabbed to —
+     closes the list only, not the dialog or drawer behind it. Claimed with
+     `preventDefault` as well, which is what `Drawer` and `Dialog` look for. */
+  function onPanelKey(e: React.KeyboardEvent) {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
 
   return (
     <div ref={wrapRef} className={cn("relative w-full", wrapperClassName)}>
       {/* data-slot="select" agar styling error Field ikut berlaku */}
       <button
+        ref={triggerRef}
         type="button"
         id={id}
         data-slot="select"
@@ -192,7 +200,7 @@ function AsyncSelect<T = unknown>({
         <ChevronDown className="size-[15px] flex-none text-(--text-secondary)" />
       </button>
       {open ? (
-        <div className={popClass}>
+        <div className={popClass} onKeyDown={onPanelKey}>
           <div className="flex h-9 items-center gap-2 rounded-control border border-(--border-input) bg-(--fill-input) px-2.5">
             <Search className="size-[14px] flex-none text-(--text-tertiary)" />
             <input
@@ -355,6 +363,7 @@ function AsyncSuggest<T = unknown>({
     if (e.key === "Tab") return setOpen(false);
     if (!expanded) return;
     if (e.key === "Escape") {
+      e.preventDefault();
       e.stopPropagation();
       setOpen(false);
     } else if (e.key === "ArrowDown") {

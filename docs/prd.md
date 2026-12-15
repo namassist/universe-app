@@ -37,10 +37,12 @@ fill the gap from the spare pool.
   on write rather than by storing an area on the fleet as well. Support units
   are not one formation, so they may each work somewhere different.
 - **Transport is per unit and changes daily.** Two units of one formation may
-  legitimately ride different vehicles. The dialog edits one value for a whole
-  formation; when its units already differ it opens on "leave as they are" and
-  submits no transport at all, so an edit about something else cannot flatten
-  them. Type is route-enforced: BUS or MANHAUL TRUCK.
+  legitimately ride different vehicles. The formation's form (#199) offers each
+  unit's ride on its own row, the leader's included, opening on what the unit
+  rides now, so an edit about something else cannot flatten them; "samakan
+  semua" copies the leader's to every unit. A save states the ride of every unit
+  in the formation and of no other. Type is route-enforced: BUS or MANHAUL
+  TRUCK.
 - The work location is **free text**, not a catalogue (owner, 2026-09-03).
   Pits open and close within days, so a master list of them would grow without
   bound and be mostly dead rows. Two consequences are accepted knowingly:
@@ -63,7 +65,9 @@ fill the gap from the spare pool.
   had nowhere to be recorded. Adding states what the units are rather than
   appending to a list, so pressing save twice changes nothing — and silence
   about a unit's vehicle means it has none, rather than keeping the old one.
-  Releasing clears the same three columns the import's sweep does.
+  Releasing clears the same three columns the import's sweep does, and only on
+  units that are support: a unit crewed through a formation keeps the location
+  and ride its fleet gave it, whatever id a caller sends.
 - **Work area and transport are both per unit there.** A support group is not a
   formation: two dozers may work on different panels and be brought by
   different buses, so the dialog offers a row per selected unit carrying both,
@@ -191,9 +195,11 @@ fill the gap from the spare pool.
 - A unit's status is **derived**: `breakdown` > `standby` > `ready`, from the
   two existing boolean columns. A transition rewrites both flags every time,
   so past changes cannot compound into a unit both broken and standing by.
-- Changing status requires a reason; every change appends to a per-unit
+- Changing status requires a reason and a status the unit does not already have
+  (see _#195 Status Unit: Ubah Status_); every change appends to a per-unit
   history timeline (`unit_status_history`), written in the same transaction
-  as the flags. The list reports only active units.
+  as the flags. The list reports only active units. The web's list is paged by
+  the server (see _#192 Status Unit list_).
 - A unit's displayed location is **its own** `work_area`. Members of a
   formation all carry their leader's, so the reading is unchanged for them —
   what changed is that a unit outside every formation now has one too.
@@ -1560,9 +1566,10 @@ until someone pressed Sync at 07:07 — although they were on time.
   dwell costs it nothing; a control-room screen carrying every formation needs
   to move along. `?interval=` still overrides, so a preview can be hurried
   without touching what the TV in the yard is set to.
-- `GET /v1/fleets` is readable from `display-fleet` as well as `fleet-setting`,
-  because that is where a wall is pointed at its formations. Only the list:
-  creating, editing and disbanding a fleet stay `fleet-setting` alone.
+- `GET /v1/fleets` and its selection list `GET /v1/fleets/options` (#196) are
+  readable from `display-fleet` as well as `fleet-setting`, because that is
+  where a wall is pointed at its formations. Only these reads: creating,
+  editing and disbanding a fleet stay `fleet-setting` alone.
 - `lib/display-data.ts` — the last of the display sample data, four invented
   fleets whose selection was discarded on submit — is gone.
 
@@ -3125,6 +3132,87 @@ server (ADR-0012, amendment of 2026-12-14); the sort lives in the URL as
 - **Export** follows the sort, in the list's order.
 - **Malformed.** An unknown column or direction falls back to the colour order.
 - The headers show the active direction with `aria-sort` and an arrow.
+
+## #192 Status Unit list
+
+Part of spec #191. Status Unit (`/unit-status`) is paged by the server and
+keeps its view in the URL, as the other migrated lists do (ADR-0012,
+ADR-0013). The other pills and the Update terakhir sort are under #193, the
+drawer's address under #194 and the Ubah Status dialog under #195, below.
+
+- **Default view.** Every active unit, no filter, 10 rows (5, 10 or 25). The
+  first page arrives with the HTML. Search, the Status pill, page and page size
+  are in the URL; a malformed value reads as its default and a page past the
+  last lands on the last. A change of search or filter returns to page 1.
+- **Order.** Breakdown, then standby, then ready, each by unit code. The rank
+  is one definition in `packages/contracts`.
+- **Search** matches the unit code, its model · brand and its location.
+- **Status** (any of / none of Breakdown, Standby, Ready) replaces the four
+  buttons Semua, Ready, Breakdown, Standby.
+- **Footer.** Which rows of how many, and how many of the whole filtered set
+  are ready, broken down and standing by. It used to count the broken-down
+  units of the whole register whatever the list showed.
+- **Data per** is the time the server read the data, in site time. It used to
+  be the browser's clock when the page was opened.
+- **Empty states.** A search or filter that leaves nothing says so and offers
+  to clear them.
+- **The phone is unchanged.** It keeps reading the unpaged list and each unit's
+  history; the web's paged list is a route beside them.
+
+## #193 Status Unit pills and the Update terakhir sort
+
+Part of spec #191, on top of _#192 Status Unit list_.
+
+- **Jenis Unit** and **Kelas Unit** (any of / none of) choose from the unit
+  type and unit class catalogues' active entries. `unit-status` view opens those
+  two selection lists; no catalogue grant is widened.
+- **Peran** (any of / none of), under Lainnya. **Formasi**: the unit leads or
+  hauls for a formation, active or not. **Support**: a support unit that is in
+  no formation. **Tanpa fleet**: in no formation and not support. Every unit has
+  exactly one of the three.
+- **Update terakhir** sorts by the unit's latest status change: newest first on
+  the first click, oldest first on the second, the default order on the third.
+  Units that never changed come last both ways; equal times are read by unit
+  code. The sort is in the URL, returns to page 1, and stays when the search or
+  a filter changes. The column shows the date at site: a change at 01:30 WITA
+  on the 16th reads the 16th, not the UTC 15th.
+
+## #194 Status Unit history drawer
+
+Part of spec #191. A unit's history drawer has an address that can be shared.
+
+- **Address.** Riwayat writes `unit=<code>` into the URL, replacing the history
+  entry. The drawer opens for that unit whether or not it is on the page or
+  matches the filters, and arrives with the HTML when the link names it.
+- **Closing.** Only its close button and Escape close it, and remove `unit`.
+  Back leaves the screen. With a filter or menu popover, or the status dialog,
+  open over the drawer, Escape closes that first and the drawer the next time.
+- **The list stays usable.** The drawer no longer lays a scrim over the screen:
+  search, filters, paging, another row's Riwayat and Ubah Status work while it
+  is open, and none of them closes it. It used to close on a click outside. On
+  a wide screen the list makes room for it.
+- **After a status change** the open drawer shows the new status and history
+  line with the list and its counts.
+- **Unknown or inactive unit.** The code leaves the URL and no drawer opens;
+  the list is shown as the rest of the URL says.
+
+## #195 Status Unit: Ubah Status
+
+Part of spec #191. The Ubah Status dialog follows the form standard (ADR-0015).
+
+- **Only real changes are recorded** (behaviour change). A status equal to the
+  unit's current one is refused, by the dialog and by the API, on the Status
+  field. It used to be accepted with a reason and added a history line that
+  changed nothing, which moved "since when". Two saves of the same change at
+  once record one.
+- **Refusals land on their fields.** Simpan is always pressable; pressing it
+  marks a blank Alasan and an unchanged Status. A unit someone else changed
+  while the dialog was open is refused by the API on Status.
+- **The save never gets stuck.** Simpan reads "Menyimpan…" only while the
+  request runs. After a failure it is usable again and the reason is kept.
+- **After a save** the list, its counts and an open drawer are refreshed, and
+  the toast names the unit, even when it has left the filtered list.
+- **View only** reads the list and every history, with no Ubah Status.
 
 ## Kiosk access
 
@@ -5279,3 +5367,148 @@ shape and no behaviour of the list; it adds one test.
   clicks; a refresh keeping the view; a department-scoped account whose menu
   offers Tipe, Shift, Status and Printer but no Departemen.
 - The OpenAPI baseline is unchanged: no route moved.
+
+## #196 Fleet selection list for the pickers
+
+Part of spec #191, ahead of the paged fleet list: a picker needs every choice it
+may offer, so it stops reading the list screen's rows (a selection list in the
+ADR-0012 sense). Nothing on screen changes.
+
+- **`GET /v1/fleets/options`** answers every formation, active or not, unpaged
+  and slim: `id`, `leaderUnitId`, `leaderCode`, `workArea`, `active` and
+  `unitIds` (the members, without the leader), ordered by leader code.
+- **Grants** are the fleet list's: view on `fleet-setting` or `display-fleet`.
+- **Its readers** are the Display wall list (naming a wall's formations), the
+  wall form and its prefetch (offering them), and the Fleet Setting form
+  (leaving out the units another formation holds).
+
+## #197 Setting Fleet list: paging, search and Status
+
+Part of spec #191. Setting Fleet follows the list and filter standards
+(ADR-0012, ADR-0013): the server pages it and the URL holds its view. The
+support and no-fleet viewers are unchanged; the support dialog is under #201
+and the add and edit form under #199 and #200, below.
+
+- **Default view.** Page 1, 10 formations (5, 10 or 25 offered), no search, no
+  filter: a bare `/fleet-setting`. The first page arrives with the HTML. Back, a
+  refresh or a shared link returns to the same view; a page past the last clamps
+  to the last.
+- **Order.** Active formations first, then by leader code. Not sortable.
+- **Search** matches the leader code, every member unit's code, the work area
+  and every ride's code (the leader's and the members'), so "which formation is
+  DT4027 in" is one search.
+- **Status** (Aktif, Nonaktif; any of or none of) reads the formation's own
+  active flag.
+- **The fixed entries** (Support, Tanpa fleet, Fleet Spare) sit above the
+  formations on every page, outside the total, and are hidden while a search or
+  a filter is applied. A list with no formation still shows them.
+- **Footer.** Which formations of how many, over the whole filtered set.
+- **Bulk delete** keeps its selection across pages, searches and filters (not
+  across a reload), the header checkbox ticks only the page shown, and the
+  confirmation lists the leader code of every selected formation.
+- **`GET /v1/fleets`** takes `q`, `status`, `page` and `pageSize` and answers
+  `{ rows, total, page, pageSize }`, each row a formation as before. There is no
+  unbounded mode: a picker reads `GET /v1/fleets/options` (#196). Grants are
+  unchanged (view on `fleet-setting` or `display-fleet`).
+
+## #198 Setting Fleet Angkutan pill
+
+Part of spec #191, on top of _#197 Setting Fleet list_.
+
+- **Angkutan** filters the formations by their rides. Its choices are the
+  active BUS and MANHAUL TRUCK units, buses first. A formation is judged across
+  every unit in it, the leader included:
+  - **salah satu dari**: at least one unit rides one of the chosen vehicles.
+  - **bukan salah satu dari**: no unit rides any of them.
+  - **kosong**: no unit has a ride.
+  - **tidak kosong**: at least one unit has a ride.
+- It combines with the search and Status, and hides the fixed entries like any
+  other filter.
+- **`GET /v1/fleets`** takes `transport` in the list filter grammar (ADR-0013):
+  `in.<unit ids>`, `notin.<unit ids>`, `empty` or `notempty`. A value it cannot
+  read is ignored.
+
+## #201 Tambah ke Support on the form standard
+
+Part of spec #191. The dialog behind the Support entry's add button follows the
+create/edit form standard (ADR-0015). What it writes, the route and the Support
+and Tanpa fleet viewers are unchanged.
+
+- **Refused on the field.** Pressing the save button with no unit chosen marks
+  the unit picker; a blank work location is marked on that unit's own row. The
+  first wrong field in on-screen order is focused and scrolled into view, and a
+  field's error clears when that field changes.
+- **The API's refusals** that name a row's location or ride land on that row.
+  The route's own refusals (a unit already in a formation, a ride that is not a
+  BUS or MANHAUL TRUCK, a unit no longer in master) name no field, so they are a
+  toast with the API's message.
+- **The save never gets stuck.** The button is disabled and reads "Menyimpan…"
+  only while the request runs. After a refusal or a network failure the dialog
+  stays open with every chosen unit, location and ride kept.
+
+## #199 Setting Fleet: the fleet form on its own pages
+
+Part of spec #191. **Behaviour change:** adding and editing a formation is no
+longer a dialog on the list. Tambah Fleet opens `/fleet-setting/new` and a
+row's edit opens `/fleet-setting/:id/edit`, both following ADR-0015. The dialog
+is gone.
+
+- **By id.** The edit address holds the formation's id, so it stays valid when
+  the leader changes. A disbanded or unknown id is the not-found page.
+- **Manage only.** A view-only account is offered no way in, and both addresses
+  are the not-found page for it.
+- **Leader.** A searchable picker showing each unit's code and model · brand,
+  empty on a new formation. Any unit may lead.
+- **Held units are left out** of both the leader picker and the member list: a
+  unit another formation holds, as leader or as member. The formation being
+  edited keeps offering its own.
+- **Members and rides** work as before: a searchable checklist with its count
+  against the maximum, and each unit's ride from the BUS and MANHAUL TRUCK
+  select, with "samakan semua" copying the leader's to every unit.
+- **Simpan** marks a missing leader, a missing work area and too few members on
+  their fields and focuses the first; a twenty-first member is refused on the
+  Unit field as it is ticked. A leader or member another admin took meanwhile
+  is marked on its picker. Any other refusal of the API is marked on the field
+  it names (#200, below), and is otherwise a toast in its own words. A failed
+  save keeps everything typed and the button usable.
+- **Unsaved changes** are confirmed before a refresh, a closed tab or Batal.
+  There is no "Simpan & tambah lagi".
+- **Return.** Save and Batal go back to the list as it was (search, Status,
+  page, page size), as do Cancel and a completed import on the import page. Only
+  the list's own path with at most a query string is followed; anything else is
+  the bare list.
+- **`GET /v1/fleets/:id`** answers one formation in the list's row shape. View
+  on `fleet-setting` only (`display-fleet` is refused); 404 `fleet_not_found`
+  for a disbanded one.
+
+## #200 Setting Fleet: composition refusals on their fields
+
+Part of spec #191, on top of _#199 Setting Fleet: the fleet form on its own
+pages_. A refused create or edit now lands on the field it is about, in the
+API's own words.
+
+| Refusal                                                                            | `code`                                                    | Shown on         |
+| ---------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------- |
+| The leader ticked as its own member                                                | `leader_is_member`                                        | Leader           |
+| The leader hauls for another formation                                             | `leader_in_fleet`                                         | Leader           |
+| The leader already leads another formation                                         | `fleet_exists` (409)                                      | Leader           |
+| Members haul for another formation, named                                          | `members_in_fleet`                                        | Unit             |
+| A member leads another formation, named                                            | `members_lead_fleet`                                      | Unit             |
+| Too few or too many members                                                        | `validation_failed`                                       | Unit             |
+| A bound checked after repeated ids are dropped, unreachable while the minimum is 1 | `members_out_of_bounds`                                   | Unit             |
+| A ride that is not a BUS or MANHAUL TRUCK                                          | `ride_not_vehicle`                                        | That unit's ride |
+| A ride keyed by a unit outside the formation                                       | `ride_outside_fleet`                                      | A toast          |
+| A leader, member or ride gone from master                                          | `leader_not_found`, `members_not_found`, `ride_not_found` | A toast          |
+
+- **`transports` is keyed by the formation's own units.** A key that is neither
+  the leader nor a member is refused, a `null` value included, so a save never
+  sets or clears another unit's ride. The form never sends one.
+- **`POST /v1/fleets`** and **`PATCH /v1/fleets/:id`**: the composition
+  refusals are 422 with a code of their own and `field`, the body field at fault
+  (`leaderUnitId`, `unitIds` or `transports`); a `transports` refusal also
+  carries `unitId`, the unit whose ride it is. They used to be
+  `validation_failed` with no field. The messages are unchanged. The bounds are
+  the body schema's refusal, whose `issues` name `unitIds`.
+- **Anything else** is a toast. Everything typed is kept either way.
+- **The fleet import** runs the same composition check and keeps reading its
+  message: its preview is unchanged.

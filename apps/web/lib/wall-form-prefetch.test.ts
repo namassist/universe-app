@@ -7,7 +7,7 @@ import {
   fleetUnitOptionsQueryOptions,
   nextWallIdQueryOptions,
 } from "@/lib/queries/devices";
-import { fleetsQueryOptions } from "@/lib/queries/fleets";
+import { fleetOptionsQueryOptions } from "@/lib/queries/fleets";
 import { prefetchWallFormWith } from "@/lib/wall-form-prefetch";
 
 /*
@@ -18,7 +18,7 @@ import { prefetchWallFormWith } from "@/lib/wall-form-prefetch";
  * the reads the page needs.
  */
 
-const FLEETS = [{ id: "f1", leaderCode: "EX-1" }];
+const FLEETS = [{ id: "f1", leaderCode: "EX-1", unitIds: ["u1"] }];
 const UNITS = [{ id: "u1", code: "DT-01" }];
 const WALL = { id: "DSP-F01", kind: "fleet", name: "Fleet EX-1", runTexts: [] };
 
@@ -27,7 +27,12 @@ const fakeClient = (calls: string[]) =>
   ({
     v1: {
       fleets: {
-        get: async () => (calls.push("fleets"), { data: FLEETS, error: null }),
+        options: {
+          get: async () => (
+            calls.push("fleet-options"),
+            { data: FLEETS, error: null }
+          ),
+        },
       },
       devices: Object.assign(
         (params: { id: string }) => ({
@@ -72,11 +77,17 @@ describe("the add page's prefetch", () => {
     expect(
       cached(queryClient, nextWallIdQueryOptions("fleet").queryKey)
     ).toEqual({ id: "DSP-F02" });
-    expect(cached(queryClient, fleetsQueryOptions().queryKey)).toEqual(FLEETS);
+    expect(cached(queryClient, fleetOptionsQueryOptions().queryKey)).toEqual(
+      FLEETS
+    );
     expect(
       cached(queryClient, fleetUnitOptionsQueryOptions().queryKey)
     ).toEqual(UNITS);
-    expect(calls.sort()).toEqual(["fleet-units", "fleets", "next-id:fleet"]);
+    expect(calls.sort()).toEqual([
+      "fleet-options",
+      "fleet-units",
+      "next-id:fleet",
+    ]);
   });
 
   test("an attendance wall reads only the next ID: it has nothing to pick", async () => {
@@ -96,7 +107,11 @@ describe("the edit page's prefetch", () => {
     expect(cached(queryClient, deviceQueryOptions("DSP-F01").queryKey)).toEqual(
       WALL
     );
-    expect(calls.sort()).toEqual(["device:DSP-F01", "fleet-units", "fleets"]);
+    expect(calls.sort()).toEqual([
+      "device:DSP-F01",
+      "fleet-options",
+      "fleet-units",
+    ]);
   });
 
   test("an attendance wall reads only the wall", async () => {

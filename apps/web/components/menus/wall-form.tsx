@@ -38,7 +38,7 @@ import {
   wallsKey,
   type DeviceDetail,
 } from "@/lib/queries/devices";
-import { fleetsQueryOptions } from "@/lib/queries/fleets";
+import { fleetOptionsQueryOptions } from "@/lib/queries/fleets";
 import { useDirtyGuard } from "@/lib/use-dirty-guard";
 import { useNavigation } from "@/lib/use-navigation";
 import { cn } from "@/lib/utils";
@@ -249,7 +249,7 @@ function WallFields({
   /* The real formations and the units a unit wall may be given: only a fleet
      wall has anything to point at. Both were prefetched by the route. */
   const fleetsQ = useQuery({
-    ...fleetsQueryOptions(),
+    ...fleetOptionsQueryOptions(),
     enabled: kind === "fleet",
   });
   const unitOptionsQ = useQuery({
@@ -752,7 +752,7 @@ function WallFields({
                                   <span className="text-(--text-tertiary)">
                                     {` ${fmt(t.dspFleetUnits, {
                                       area: String(fleet.workArea),
-                                      n: fleet.units.length + 1,
+                                      n: fleet.unitIds.length + 1,
                                     })}`}
                                   </span>
                                 </span>

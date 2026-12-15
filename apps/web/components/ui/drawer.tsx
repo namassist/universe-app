@@ -4,42 +4,58 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-/* Drawer kanan (riwayat status unit) */
+/* Drawer kanan (riwayat status unit). `modal={false}` drops the scrim, so the
+   page beside the drawer stays usable and only the close button and Escape
+   close it.
+
+   Escape belongs to whatever is open over the drawer first. A dialog or a
+   popover claims it with `preventDefault` (or stops it), and the drawer listens
+   on `window`, which hears a key after every listener on `document`, React's
+   included: whichever of them registered first. */
 function Drawer({
   open,
   onClose,
   labelledBy,
+  modal = true,
   className,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   labelledBy?: string;
+  modal?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented) onClose();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
   if (!open) return null;
   return (
-    <div role="presentation" className="fixed inset-0 z-100">
-      <div
-        className="absolute inset-0 bg-(--scrim) backdrop-blur-xs"
-        onClick={onClose}
-      />
+    <div
+      role="presentation"
+      className={cn("fixed inset-0 z-100", !modal && "pointer-events-none")}
+    >
+      {modal ? (
+        <div
+          className="absolute inset-0 bg-(--scrim) backdrop-blur-xs"
+          onClick={onClose}
+        />
+      ) : null}
       <aside
         role="dialog"
-        aria-modal="true"
+        aria-modal={modal}
         aria-labelledby={labelledBy}
         className={cn(
-          "absolute top-0 right-0 bottom-0 w-[min(440px,92vw)] overflow-y-auto border-l border-(--glass-2-border) bg-(--overlay-fill) p-6 shadow-(--shadow-modal)",
+          "pointer-events-auto absolute top-0 right-0 bottom-0 w-[min(440px,92vw)] overflow-y-auto border-l border-(--glass-2-border) bg-(--overlay-fill) p-6 shadow-(--shadow-modal)",
+          /* No scrim blurs the page, so the near-opaque panel does it. */
+          !modal && "backdrop-blur-xl",
           className
         )}
       >

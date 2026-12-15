@@ -6,7 +6,7 @@ import {
   fleetUnitOptionsQueryOptions,
   nextWallIdQueryOptions,
 } from "@/lib/queries/devices";
-import { fleetsQueryOptions } from "@/lib/queries/fleets";
+import { fleetOptionsQueryOptions } from "@/lib/queries/fleets";
 import type { WallScreenKind } from "@/lib/walls-url-state";
 
 /**
@@ -39,7 +39,7 @@ export async function prefetchWallFormWith(
         }),
     kind === "fleet"
       ? queryClient.prefetchQuery({
-          ...fleetsQueryOptions(client),
+          ...fleetOptionsQueryOptions(client),
           retry: false,
         })
       : undefined,
