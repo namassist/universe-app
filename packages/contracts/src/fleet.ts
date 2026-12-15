@@ -54,6 +54,14 @@ export const FLEET_TRANSPORT_TYPES_TEXT =
 export const UNIT_STATUSES = ["breakdown", "standby", "ready"] as const;
 export type UnitStatus = (typeof UNIT_STATUSES)[number];
 
+/**
+ * A status's place in that worst-first order, 0 the worst: what the API orders
+ * the status list by.
+ */
+export const UNIT_STATUS_RANK = Object.fromEntries(
+  UNIT_STATUSES.map((status, rank) => [status, rank])
+) as Record<UnitStatus, number>;
+
 /** What happened to a standing PLAN pairing — an operator put on or taken off. */
 export const PLAN_HISTORY_ACTIONS = ["assigned", "released"] as const;
 export type PlanHistoryAction = (typeof PLAN_HISTORY_ACTIONS)[number];
