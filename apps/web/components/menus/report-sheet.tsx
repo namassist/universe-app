@@ -10,6 +10,7 @@ import {
 import {
   Download,
   FileSpreadsheet,
+  Search,
   SearchX,
   TriangleAlert,
 } from "lucide-react";
@@ -40,6 +41,7 @@ import {
 import { reportQueryOptions } from "@/lib/queries/reports";
 import { reportFilterFields } from "@/lib/report-filters";
 import {
+  isNarrowed,
   reportHref,
   reportListState,
   reportQuery,
@@ -57,6 +59,7 @@ import {
   PanelFoot,
   ToolbarTitle,
 } from "@/components/ui/panel";
+import { SearchInput } from "@/components/ui/search-input";
 import { Segmented, SegmentedLink } from "@/components/ui/segmented";
 import { StateBox } from "@/components/ui/state-box";
 import {
@@ -71,6 +74,8 @@ import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
 import { REPORT_ICONS } from "./report";
+
+const SEARCH_DEBOUNCE_MS = 250;
 
 /** The six reports as a row of pages, above the panel of the one on screen. */
 function ReportTabs({
@@ -97,7 +102,7 @@ function ReportTabs({
           return (
             <SegmentedLink
               key={k}
-              href={reportHref(k, state)}
+              href={reportHref(k, state, kind)}
               active={k === kind}
               /* Six names in one row beside the open sidebar. */
               className="gap-1.5 px-2.5 text-[13px]"
@@ -154,6 +159,34 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
     )
       update(state);
   }, [kind, searchParams, state, update]);
+
+  /* The search box keeps what is typed; only the debounced value reaches the
+     URL. `lastQ` tells our own write apart from Back or a link changing `q`. */
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, list, state, update]);
+
+  /* The box follows at once: waiting for the debounce would leave the old word
+     in it over the new rows. */
+  function setSearch(q: string, next: ReportListState) {
+    lastQ.current = q;
+    setQInput(q);
+    update(next);
+  }
 
   const listQ = useQuery({
     ...reportQueryOptions(kind, reportQuery(kind, state)),
@@ -263,9 +296,18 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
   const columns = REPORT_COLUMNS[kind];
   const noBoard =
     REPORT_NEEDS_BOARD[kind] && listQ.data?.boardGenerated === false;
+  const searchLabel =
+    kind === "equipment-no-operator"
+      ? t.rptSearchUnit
+      : kind === "final-validation"
+        ? t.rptSearchFinal
+        : t.searchEmp;
 
   const body = (() => {
-    if (listQ.isPending || pastEnd) return <TableSkeleton />;
+    /* Rows of the view being left say nothing when there are none: its empty
+       state would read as this one's. */
+    if (listQ.isPending || pastEnd || (listQ.isPlaceholderData && !rows.length))
+      return <TableSkeleton />;
     if (listQ.isError)
       return (
         <StateBox
@@ -281,6 +323,22 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
           title={t.rptNoBoardT}
           body={t.rptNoBoardB}
         />
+      );
+    if (!rows.length && isNarrowed(state))
+      return (
+        <StateBox
+          icon={<Search className="text-(--color-primary-bright)" />}
+          title={t.noResTitle}
+          body={t.rptNoMatchB}
+        >
+          <Button
+            variant="secondary"
+            className="mx-auto"
+            onClick={() => setSearch("", list.resetView(state))}
+          >
+            {t.fltClearAll}
+          </Button>
+        </StateBox>
       );
     if (!rows.length)
       return (
@@ -352,6 +410,17 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
           }}
           onRemove={(key) => update(list.withoutFilter(state, key))}
           onClear={() => update(list.withoutFilters(state))}
+          search={
+            <SearchInput
+              className="w-[280px] max-sm:w-full"
+              placeholder={searchLabel}
+              aria-label={searchLabel}
+              value={qInput}
+              onChange={(e) => setQInput(e.target.value)}
+              onClear={() => setSearch("", list.withSearch(state, ""))}
+              clearLabel={t.clearSearch}
+            />
+          }
           actions={
             <Button
               variant="secondary"

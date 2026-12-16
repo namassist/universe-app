@@ -67,15 +67,32 @@ export const reportQuery = (
 ): ReportQuery => reportListState(kind).toFilters(state) as ReportQuery;
 
 /**
+ * Whether the search or a filter narrows the sheet. Tanggal and Shift say which
+ * sheet it is, so they narrow nothing.
+ */
+export const isNarrowed = ({ q, filters }: ReportListState): boolean =>
+  q !== "" ||
+  Object.keys(filters).some((field) => field !== "date" && field !== "shift");
+
+/* Equipment No Operator lists units, and its search is a unit code. */
+const listsPeople = (kind: ReportKind) => kind !== "equipment-no-operator";
+
+/**
  * A tab's address: what carries from the report on screen to another. The
  * filters the target has go with it (serialising by its own fields drops the
  * rest, so Induction Operators gets no Tanggal and no Shift), the page size
- * stays and the page is the first.
+ * stays and the page is the first. The search goes between reports that search
+ * the same thing, so a person's name is never searched as a unit code.
  */
-export function reportHref(to: ReportKind, from: ReportListState): string {
+export function reportHref(
+  to: ReportKind,
+  from: ReportListState,
+  fromKind: ReportKind
+): string {
   const list = reportListState(to);
   const query = list.serialize({
     ...list.defaults,
+    q: listsPeople(to) === listsPeople(fromKind) ? from.q : "",
     pageSize: from.pageSize,
     filters: from.filters,
   });
