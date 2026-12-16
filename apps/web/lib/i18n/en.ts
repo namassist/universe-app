@@ -1626,6 +1626,9 @@ export const en: Dict = {
     "The allocation board for this date and shift has not been generated, so there is nothing to report yet.",
   rptEmptyT: "Nothing to report",
   rptEmptyB: "No rows for this date, shift and department.",
+  rptNoMatchB: "Try another filter or keyword.",
+  rptSearchUnit: "Search unit code…",
+  rptSearchFinal: "Search name / NIK / unit…",
   rptLoadErr: "Could not load the report.",
   rptNowNote:
     "FTW and finger columns read the data as it stands now, the same as the Fit To Work and Attendance menus.",
@@ -1950,7 +1953,6 @@ export const en: Dict = {
   rtkGeneral: "General",
   /* --- report menu: position filter --- */
   rptPosition: "Position",
-  rptNoMatchB: "Try another filter, or clear them all.",
   /* --- display wall: attendance (and the shared wait line) --- */
   wlWaitShift: "Waiting for the shift schedule from the timeline",
   wlaTitle: "Attendance Display",

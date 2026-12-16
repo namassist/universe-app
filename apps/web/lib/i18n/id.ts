@@ -1623,6 +1623,9 @@ export const id = {
     "Papan alokasi untuk tanggal dan shift ini belum dibuat, jadi belum ada yang bisa dilaporkan.",
   rptEmptyT: "Tidak ada yang dilaporkan",
   rptEmptyB: "Tidak ada baris untuk tanggal, shift, dan departemen ini.",
+  rptNoMatchB: "Coba filter atau kata kunci lain.",
+  rptSearchUnit: "Cari kode unit…",
+  rptSearchFinal: "Cari nama / NIK / unit…",
   rptLoadErr: "Gagal memuat laporan.",
   rptNowNote:
     "Kolom FTW dan finger dibaca sesuai data saat ini, sama seperti menu Fit To Work dan Attendance.",
@@ -1949,7 +1952,6 @@ export const id = {
   rtkGeneral: "Umum",
   /* --- report menu: position filter --- */
   rptPosition: "Posisi",
-  rptNoMatchB: "Coba filter lain, atau hapus semuanya.",
   /* --- display wall: attendance (and the shared wait line) --- */
   wlWaitShift: "Menunggu jadwal shift dari timeline",
   wlaTitle: "Display Absensi",

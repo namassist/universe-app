@@ -36,7 +36,7 @@ import {
 import { localDate } from "../muster/service";
 import { reportWorkbook } from "./export";
 import { listDayAndShift, listPosition } from "./list-query";
-import { narrowToPositionIds, positionNote } from "./rows";
+import { narrowToPositionIds, positionNote, searchRows } from "./rows";
 import { pageFields } from "../../libs/page";
 import {
   ErrorSchema,
@@ -127,6 +127,7 @@ const WebReportQuery = {
   shift: t.Optional(t.String()),
   department: t.Optional(t.String({ format: "uuid" })),
   position: t.Optional(t.String()),
+  q: t.Optional(t.String()),
 };
 
 const PositionSchema = t.Object({ id: t.String(), name: t.String() });
@@ -151,6 +152,7 @@ type WebReportQueryValue = {
   shift?: string;
   department?: string;
   position?: string;
+  q?: string;
 };
 
 type ReportQueryValue = {
@@ -242,7 +244,7 @@ async function resolveWebReport(
   if (report.kind === "refused") return report;
 
   const position = listPosition(kind, query);
-  const { rows, choices } = narrowToPositionIds(
+  const narrowed = narrowToPositionIds(
     report.data.rows,
     report.data.positionIds,
     position
@@ -258,10 +260,12 @@ async function resolveWebReport(
       position.operator,
       chosen.map((p) => p.name)
     );
+  /* Posisi's choices are read above, so neither it nor the search thins them. */
+  const rows = searchRows(narrowed.rows, query.q?.trim() ?? "");
   return {
     ...report,
     data: { ...report.data, rows },
-    choices,
+    choices: narrowed.choices,
     chosen,
     positionNote: note,
   };
@@ -367,12 +371,12 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
       detail: {
         summary: "A page of one report",
         description:
-          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `position` is `in.<id>,…` or `notin.<id>,…` over the register's position ids; a unit has no position, so Equipment No Operator ignores it. `positions` are the ones the sheet holds for the date, shift and department, whatever `position` says, and `chosenPositions` names those `position` asks for. `date` and `shift` in the response are the resolved ones.",
+          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `position` is `in.<id>,…` or `notin.<id>,…` over the register's position ids; a unit has no position, so Equipment No Operator ignores it. `positions` are the ones the sheet holds for the date, shift and department, whatever `position` says, and `chosenPositions` names those `position` asks for. `q` searches, contains and case aside: name and NIK on the reports about people, the unit code on Equipment No Operator, all three on Final Validation; `total` counts what matched. `date` and `shift` in the response are the resolved ones.",
       },
     }
   )
 
-  /** The same report as the site's template workbook, every row of it. */
+  /** The same report as the site's template workbook, every matching row. */
   .get(
     "/:kind/export",
     async ({ params, query, principal, status }) => {
@@ -382,12 +386,14 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
           ? status(403, report.error)
           : status(422, report.error);
 
+      const q = query.q?.trim();
       const buffer = await reportWorkbook({
         kind: params.kind,
         date: report.date,
         shift: report.shift,
         department: report.department?.name ?? null,
         positionNote: report.positionNote,
+        searchNote: q ? `Pencarian: "${q}"` : undefined,
         rows: report.data.rows,
       });
       const shiftPart = report.shift

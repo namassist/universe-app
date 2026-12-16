@@ -11,7 +11,8 @@
  *
  * One addition: Department on row 5, which the templates leave blank. A sheet
  * narrowed to one department that did not say so would read as the whole site.
- * A narrowing to positions is named beside it, so a short sheet says why.
+ * What else narrowed it is named beside the department, so a printed sheet
+ * says why it is short and the header stays on row 6.
  *
  * A report about the whole day (Induction Operators) leaves the Shift row
  * empty: its template prints one, but the sheet is not about a shift.
@@ -99,6 +100,8 @@ export type ReportSheet = {
   department: string | null;
   /** How Posisi narrowed it ("Posisi: A, B"); absent when it did not. */
   positionNote?: string;
+  /** The search that narrowed the rows, as row 5 prints it (#217). */
+  searchNote?: string;
   rows: ReportRow[];
 };
 
@@ -122,7 +125,11 @@ function writeHeading(ws: ExcelJS.Worksheet, sheet: ReportSheet, span: number) {
     [
       DEPARTMENT_ROW,
       "Department",
-      [sheet.department ?? ALL_DEPARTMENTS, sheet.positionNote]
+      [
+        sheet.department ?? ALL_DEPARTMENTS,
+        sheet.positionNote,
+        sheet.searchNote,
+      ]
         .filter(Boolean)
         .join(" · "),
     ],

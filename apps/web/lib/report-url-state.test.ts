@@ -6,7 +6,12 @@ import {
   type ReportKind,
 } from "@universe/contracts";
 
-import { reportHref, reportListState, reportQuery } from "./report-url-state";
+import {
+  isNarrowed,
+  reportHref,
+  reportListState,
+  reportQuery,
+} from "./report-url-state";
 
 const today: Filter = { type: "date", operator: "today", value: "" };
 const deskShift: Filter = { type: "choice", operator: "in", values: ["now"] };
@@ -129,10 +134,81 @@ describe("a report's Posisi", () => {
   test("goes with a tab to the reports about people, not to the units", () => {
     const from = parse("operator-no-finger", "position=in.p1&page=2");
     for (const kind of people)
-      expect(reportHref(kind, from)).toBe(`/report/${kind}?position=in.p1`);
-    expect(reportHref("equipment-no-operator", from)).toBe(
-      "/report/equipment-no-operator"
+      expect(reportHref(kind, from, "operator-no-finger")).toBe(
+        `/report/${kind}?position=in.p1`
+      );
+    expect(
+      reportHref("equipment-no-operator", from, "operator-no-finger")
+    ).toBe("/report/equipment-no-operator");
+  });
+});
+
+/* #217 */
+describe("a report's search", () => {
+  test("is kept in the URL, asked of the list and the export", () => {
+    const state = parse("final-validation", "q=ali&page=2");
+    expect(reportListState("final-validation").serialize(state)).toBe(
+      "q=ali&page=2"
     );
+    expect(reportQuery("final-validation", state)).toEqual({
+      q: "ali",
+      page: 2,
+      pageSize: 10,
+    });
+    expect(reportListState("final-validation").toExportQuery(state)).toBe(
+      "q=ali"
+    );
+  });
+
+  test("returns to page 1", () => {
+    const list = reportListState("final-validation");
+    const state = list.withSearch(parse("final-validation", "page=3"), " ali ");
+    expect(list.serialize(state)).toBe("q=ali");
+  });
+
+  const people = REPORT_KINDS.filter((k) => k !== "equipment-no-operator");
+
+  test("is carried by a tab between the reports about people", () => {
+    for (const from of people)
+      for (const to of people)
+        expect(reportHref(to, parse(from, "q=ali&page=3"), from)).toBe(
+          `/report/${to}?q=ali`
+        );
+  });
+
+  test("is dropped moving to or from Equipment No Operator", () => {
+    for (const kind of people) {
+      expect(
+        reportHref("equipment-no-operator", parse(kind, "q=ali"), kind)
+      ).toBe("/report/equipment-no-operator");
+      expect(
+        reportHref(
+          kind,
+          parse("equipment-no-operator", "q=DT-01"),
+          "equipment-no-operator"
+        )
+      ).toBe(`/report/${kind}`);
+    }
+  });
+
+  test("stays on Equipment No Operator's own tab", () => {
+    expect(
+      reportHref(
+        "equipment-no-operator",
+        parse("equipment-no-operator", "q=DT-01"),
+        "equipment-no-operator"
+      )
+    ).toBe("/report/equipment-no-operator?q=DT-01");
+  });
+
+  test("narrows the sheet; Tanggal and Shift only say which sheet it is", () => {
+    for (const query of [
+      "",
+      "date=yesterday&shift=in.night&page=2&pageSize=5",
+      "q=%20%20",
+    ])
+      expect(isNarrowed(parse("final-validation", query))).toBe(false);
+    expect(isNarrowed(parse("final-validation", "q=ali"))).toBe(true);
   });
 });
 
@@ -143,16 +219,18 @@ describe("a report's tabs", () => {
   );
 
   test("carry Tanggal and Shift, keep the page size and open on page 1", () => {
-    expect(reportHref("final-validation", from)).toBe(
+    expect(reportHref("final-validation", from, "operator-no-finger")).toBe(
       "/report/final-validation?date=on.2026-12-01&shift=in.night&pageSize=25"
     );
-    expect(reportHref("equipment-no-operator", from)).toBe(
+    expect(
+      reportHref("equipment-no-operator", from, "operator-no-finger")
+    ).toBe(
       "/report/equipment-no-operator?date=on.2026-12-01&shift=in.night&pageSize=25"
     );
   });
 
   test("drop Tanggal and Shift to Induction Operators", () => {
-    expect(reportHref("induction-operators", from)).toBe(
+    expect(reportHref("induction-operators", from, "operator-no-finger")).toBe(
       "/report/induction-operators?pageSize=25"
     );
   });
@@ -160,6 +238,8 @@ describe("a report's tabs", () => {
   test("of a default view are the bare paths", () => {
     const bare = parse("final-validation", "");
     for (const kind of REPORT_KINDS)
-      expect(reportHref(kind, bare)).toBe(`/report/${kind}`);
+      expect(reportHref(kind, bare, "final-validation")).toBe(
+        `/report/${kind}`
+      );
   });
 });
