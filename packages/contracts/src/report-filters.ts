@@ -28,6 +28,9 @@ export const REPORT_SHIFT_FIELD = {
   single: true,
 } as const;
 
+/** Posisi: any of or none of the register's position ids (#219). */
+export const REPORT_POSITION_FIELD = { type: "choice" } as const;
+
 /**
  * The filter fields of `GET /v1/reports/:kind/list` and its export, by query
  * parameter, for one kind of report. A report about the whole day
@@ -39,5 +42,9 @@ export function reportFilterSpec(kind: ReportKind): FilterSpec {
     ...(REPORT_TODAY_ONLY[kind]
       ? {}
       : { date: REPORT_DATE_FIELD, shift: REPORT_SHIFT_FIELD }),
+    /* A unit has no position: every report but that one is about people. */
+    ...(kind === "equipment-no-operator"
+      ? {}
+      : { position: REPORT_POSITION_FIELD }),
   };
 }
