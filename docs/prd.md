@@ -2521,8 +2521,9 @@ answers at once, and a repeated click does nothing harmful; the admin never
 watches the old page and wonders whether the click registered. The owner's
 priority is the experience on a slow network or with large data, which wins
 over earlier wording that a page opens with no skeleton. This section holds
-four parts: the content area, the sidebar and topbar, how the topbar's
-breadcrumb fits beside its buttons, and the buttons inside pages.
+five parts: the content area, the sidebar and topbar, how the topbar's
+breadcrumb fits beside its buttons, reaching every menu in the sidebar drawer,
+and the buttons inside pages.
 
 ### The content area changes at once
 
@@ -2591,6 +2592,17 @@ Owner decision, 2026-12-15 (#135).
   both themes: a long breadcrumb never squeezes them, so the account name
   never wraps to make room. Where the breadcrumb already fits, nothing
   changes.
+
+### Every menu in the sidebar drawer can be reached
+
+Fixed 2026-12-16 (#207).
+
+- **Below 1280 px the sidebar drawer is exactly as tall as the screen.** The
+  logo and menu search at its top and Setting at its foot stay in place, and
+  only the menu list between them scrolls, so on a short screen (a phone, or a
+  tablet) the last menus (Master, User Management) can be scrolled into view
+  and tapped, with any group open.
+- The desktop sidebar (from 1280 px up, expanded or collapsed) is unchanged.
 
 ### Buttons inside pages answer too
 

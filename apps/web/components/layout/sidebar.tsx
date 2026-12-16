@@ -364,7 +364,12 @@ export function Sidebar() {
         className={cn(
           "sticky top-6 z-30 flex h-[calc(100vh-48px)] flex-none flex-col self-start rounded-panel px-3 py-5 shadow-[var(--shadow-panel),inset_0_1px_40px_var(--inset-glow)] glass-panel transition-[width] duration-250",
           collapsed ? "w-18 px-2 py-4" : "w-70",
-          "max-xl:fixed max-xl:top-0 max-xl:bottom-0 max-xl:left-0 max-xl:z-120 max-xl:h-auto max-xl:w-[min(300px,84vw)] max-xl:rounded-l-none max-xl:bg-(--overlay-fill) max-xl:px-3 max-xl:py-5 max-xl:shadow-(--shadow-modal) max-xl:transition-transform",
+          /* The drawer has to stretch between top-0 and bottom-0, so it is the
+             screen's height and the menu list below scrolls. Browsers apply
+             align-self to fixed boxes too, and the desktop `self-start` would
+             size it to its content instead, pushing the last menus off screen
+             (#207): hence `max-xl:self-auto`. */
+          "max-xl:fixed max-xl:top-0 max-xl:bottom-0 max-xl:left-0 max-xl:z-120 max-xl:h-auto max-xl:w-[min(300px,84vw)] max-xl:self-auto max-xl:rounded-l-none max-xl:bg-(--overlay-fill) max-xl:px-3 max-xl:py-5 max-xl:shadow-(--shadow-modal) max-xl:transition-transform",
           sideOpen ? "max-xl:translate-x-0" : "max-xl:-translate-x-[105%]"
         )}
       >
