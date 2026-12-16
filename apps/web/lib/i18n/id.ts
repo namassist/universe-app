@@ -1948,10 +1948,8 @@ export const id = {
   rtkSafety: "Pesan safety",
   rtkGeneral: "Umum",
   /* --- report menu: position filter --- */
-  rptPosFilter: "Filter posisi",
-  rptPosSearch: "Cari posisi…",
-  rptPosNone: "Posisi tidak ditemukan",
-  rptPosAll: "Semua posisi",
+  rptPosition: "Posisi",
+  rptNoMatchB: "Coba filter lain, atau hapus semuanya.",
   /* --- display wall: attendance (and the shared wait line) --- */
   wlWaitShift: "Menunggu jadwal shift dari timeline",
   wlaTitle: "Display Absensi",

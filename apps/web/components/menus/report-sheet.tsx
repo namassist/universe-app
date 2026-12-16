@@ -229,11 +229,16 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
   /* The browser's calendar only marks today; the API decides what "today" and
      "now" are for the report. */
   const today = localToday();
-  const fields = reportFilterFields(t, kind, { today });
+  const positions = {
+    positions: listQ.data?.positions,
+    chosen: listQ.data?.chosenPositions,
+  };
+  const fields = reportFilterFields(t, kind, { today, ...positions });
   /* The pills name Shift's default as the desk shift, which the answer on
      screen says; one for another view would name the wrong shift. */
   const pillFields = reportFilterFields(t, kind, {
     today,
+    ...positions,
     withNow: true,
     now: listQ.isPlaceholderData ? undefined : (listQ.data?.shift ?? undefined),
   });
@@ -263,6 +268,8 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
   const columns = REPORT_COLUMNS[kind];
   const noBoard =
     REPORT_NEEDS_BOARD[kind] && listQ.data?.boardGenerated === false;
+  /* Whether something the reader chose may be why the sheet is empty. */
+  const narrowed = !!state.filters.position;
 
   const body = (() => {
     if (listQ.isPending || pastEnd) return <TableSkeleton />;
@@ -281,6 +288,18 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
           title={t.rptNoBoardT}
           body={t.rptNoBoardB}
         />
+      );
+    if (!rows.length && narrowed)
+      return (
+        <StateBox icon={<SearchX />} title={t.noResTitle} body={t.rptNoMatchB}>
+          <Button
+            variant="secondary"
+            className="mx-auto"
+            onClick={() => update(list.withoutFilters(state))}
+          >
+            {t.fltClearAll}
+          </Button>
+        </StateBox>
       );
     if (!rows.length)
       return (

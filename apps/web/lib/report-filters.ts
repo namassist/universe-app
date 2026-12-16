@@ -1,6 +1,7 @@
 import {
   REPORT_DATE_FIELD,
   REPORT_TODAY_ONLY,
+  reportFilterSpec,
   type ReportKind,
   type ShiftKind,
 } from "@universe/contracts";
@@ -14,6 +15,9 @@ import {
 import { fmt } from "@/lib/i18n/fmt";
 import type { Dict } from "@/lib/i18n/id";
 
+/** A position as the report list names it. */
+type Position = { id: string; name: string };
+
 /**
  * One report's filter fields (ADR-0013), for the pill builder. Tanggal and
  * Shift are required: always shown, never in the menu, their × back to the
@@ -24,15 +28,26 @@ import type { Dict } from "@/lib/i18n/id";
  * editor never offers it. `now` is the desk shift the API reported (its site
  * clock): until the first answer it is unknown and the option reads "Sekarang"
  * alone. `today` only marks the calendar.
+ *
+ * Posisi offers `positions`, those the sheet holds. `chosen` are those the URL
+ * names: one the sheet does not hold is offered too, so its pill reads as a
+ * name and it can be unticked.
  */
 export function reportFilterFields(
   t: Dict,
   kind: ReportKind,
-  opts: { today?: string; now?: ShiftKind; withNow?: boolean } = {}
+  opts: {
+    today?: string;
+    now?: ShiftKind;
+    withNow?: boolean;
+    positions?: readonly Position[];
+    chosen?: readonly Position[];
+  } = {}
 ): FilterFieldDef[] {
   const label = (op: string) =>
     ({
       in: t.fltOpIn,
+      notin: t.fltOpNotIn,
       on: t.fltOpOn,
       today: t.fltPrToday,
       yesterday: t.fltPrYesterday,
@@ -60,7 +75,30 @@ export function reportFilterFields(
     single: true,
     ...(todayOnly ? { locked: true } : {}),
   };
-  if (todayOnly) return [date];
+  const held = opts.positions ?? [];
+  const position: FilterFieldDef[] =
+    "position" in reportFilterSpec(kind)
+      ? [
+          {
+            key: "position",
+            label: t.rptPosition,
+            type: "choice",
+            section: "column",
+            operators: operatorsFor(
+              "choice",
+              label,
+              (op) => op === "in" || op === "notin"
+            ),
+            options: [
+              ...held,
+              ...(opts.chosen ?? []).filter(
+                (c) => !held.some((p) => p.id === c.id)
+              ),
+            ].map((p) => ({ value: p.id, label: p.name })),
+          },
+        ]
+      : [];
+  if (todayOnly) return [date, ...position];
 
   const shifts: Record<ShiftKind, string> = {
     day: t.shiftDay,
@@ -90,5 +128,5 @@ export function reportFilterFields(
     required: true,
     single: true,
   };
-  return [date, shift];
+  return [date, shift, ...position];
 }

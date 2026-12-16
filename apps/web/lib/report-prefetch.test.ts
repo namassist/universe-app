@@ -34,6 +34,16 @@ describe("a report's query keys", () => {
     ]);
   });
 
+  test("Posisi is part of the key, as the URL spells it", () => {
+    const query = keyOf("final-validation", { position: "notin.p1,p2" });
+    expect(query).toEqual(keyOf("final-validation", "position=notin.p1%2Cp2"));
+    expect(query[3]).toEqual({
+      position: "notin.p1,p2",
+      page: 1,
+      pageSize: 10,
+    });
+  });
+
   test("each report has its own", () => {
     expect(keyOf("operator-no-ftw", "")).not.toEqual(
       keyOf("operator-no-finger", "")

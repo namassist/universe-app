@@ -20,6 +20,7 @@ export const reportDepartmentsQueryOptions = () =>
 export type ReportQuery = {
   date?: string;
   shift?: string;
+  position?: string;
   page: number;
   pageSize: number;
 };

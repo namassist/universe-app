@@ -1949,10 +1949,8 @@ export const en: Dict = {
   rtkSafety: "Safety message",
   rtkGeneral: "General",
   /* --- report menu: position filter --- */
-  rptPosFilter: "Filter by position",
-  rptPosSearch: "Search positions…",
-  rptPosNone: "No position found",
-  rptPosAll: "All positions",
+  rptPosition: "Position",
+  rptNoMatchB: "Try another filter, or clear them all.",
   /* --- display wall: attendance (and the shared wait line) --- */
   wlWaitShift: "Waiting for the shift schedule from the timeline",
   wlaTitle: "Attendance Display",

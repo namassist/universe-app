@@ -100,6 +100,42 @@ describe("a report's URL state", () => {
   });
 });
 
+describe("a report's Posisi", () => {
+  const people = REPORT_KINDS.filter((k) => k !== "equipment-no-operator");
+
+  test("is kept on the reports about people, ids as written", () => {
+    for (const kind of people) {
+      expect(roundTrip(kind, "position=in.p1,p2")).toBe("position=in.p1%2Cp2");
+      expect(reportQuery(kind, parse(kind, "position=notin.p1"))).toMatchObject(
+        { position: "notin.p1" }
+      );
+    }
+    expect(roundTrip("equipment-no-operator", "position=in.p1")).toBe("");
+  });
+
+  test("returns to page 1, and reads a form it does not take as none", () => {
+    const list = reportListState("final-validation");
+    const chosen = list.withFilter(
+      parse("final-validation", "page=3"),
+      "position",
+      { type: "choice", operator: "in", values: ["p1"] }
+    );
+    expect(chosen.page).toBe(1);
+    expect(list.serialize(list.withoutFilters(chosen))).toBe("");
+    for (const query of ["position=all", "position=empty", "position=eq.p1"])
+      expect(roundTrip("final-validation", query)).toBe("");
+  });
+
+  test("goes with a tab to the reports about people, not to the units", () => {
+    const from = parse("operator-no-finger", "position=in.p1&page=2");
+    for (const kind of people)
+      expect(reportHref(kind, from)).toBe(`/report/${kind}?position=in.p1`);
+    expect(reportHref("equipment-no-operator", from)).toBe(
+      "/report/equipment-no-operator"
+    );
+  });
+});
+
 describe("a report's tabs", () => {
   const from = parse(
     "operator-no-finger",
