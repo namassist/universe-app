@@ -12,18 +12,31 @@
  *   bun run check:load-order
  */
 
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 import { withPlaceholderEnv } from "./placeholder-env";
 
 const src = join(import.meta.dir, "../src");
+// Files that act when imported, so loading them here would start something.
 const SKIP = [
   join(src, "index.ts"), // listens and starts the scheduler and prober
   join(src, "db/seed.ts"),
   join(src, "db/seed-master.ts"),
   join(src, "db/bootstrap.ts"),
 ];
+
+// A skipped file that was moved or deleted would leave its new path unchecked
+// without a word; refuse to run until the list is fixed.
+const stale = SKIP.filter((path) => !existsSync(path));
+if (stale.length) {
+  const names = stale.map((path) => `  ${path.replace(`${src}/`, "")}`);
+  console.error(
+    "SKIP names files that no longer exist; fix the list in scripts/check-load-order.ts:"
+  );
+  console.error(names.join("\n"));
+  process.exit(1);
+}
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

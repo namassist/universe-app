@@ -652,9 +652,8 @@ const planNotice: Hook = async (dispatch) => {
     dispatch,
     `plan for the ${shift} shift of ${date} sent to the rostered`
   );
-  /* Loaded here, not at the top: the reminder reads the PLAN through
-     `modules/mobile/service.ts`, which imports this module, and a static import would
-     close that loop at load time. */
+  /* The reminder itself loads lazily, on first use, in the wrapper in
+     `modules/notice/service.ts`; that file says why. */
   void safely("plan-reminder", async () => {
     return announcePlanReminders(date, shift);
   });

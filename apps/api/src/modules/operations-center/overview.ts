@@ -4,8 +4,8 @@
  * Read-only throughout: every figure here is something the application
  * already keeps — the health probes, the timeline and the scheduler's claims,
  * the boards, readings and tickets, the device registry — plus the request
- * metrics and stage log `ops/` records. Nothing is pulled from an external
- * source and nothing is written.
+ * metrics and stage log this module records (`metrics.ts`, `stage-log.ts`).
+ * Nothing is pulled from an external source and nothing is written.
  *
  * One request rather than one per panel, like the dashboard: the page polls,
  * and a dozen round trips every fifteen seconds would cost more than the page
