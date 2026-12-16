@@ -5721,3 +5721,33 @@ API's own words.
 - **Anything else** is a toast. Everything typed is kept either way.
 - **The fleet import** runs the same composition check and keeps reading its
   message: its preview is unchanged.
+
+## #221 The date filter's calendar: the arrows and the month grid
+
+Every date filter's calendar (Karyawan, Attendance, Monitoring FTW, Tiket,
+Laporan, Data Roster, Koreksi Roster) behaves the same; this is the shared
+`Calendar`, not a per-screen rule.
+
+- **The arrows** ‹ and › move both months by one and leave the calendar open.
+  They used to close it: the click re-rendered the arrow it hit, and the
+  popover read the detached target as a click outside. An outside click and
+  Escape still close it, and closing still discards the draft.
+- **The month title** of either month opens a **month grid** in place of the
+  two months: the twelve months of one year under a year stepper (‹ year ›).
+  Picking a month shows it where the clicked title was and returns to the days;
+  the month the title showed is marked. So any month of any year is one or two
+  clicks from the open calendar.
+- **Bounds:** a field's `min`/`max` still decide what can be picked. A month
+  with no day inside them cannot be picked, and the stepper does not step to a
+  year with none. The day arrows are not bounded: they show months whose days
+  are all disabled, as before; the month grid then opens on the bound's month,
+  never on a year with nothing to pick.
+- **Keyboard:** the title is a button. Opening the grid puts the focus on the
+  month shown; the arrows walk the three-column grid (Home/End to the year's
+  ends, off its edge into the next or previous year, never into a year out of
+  bounds), Tab reaches the stepper, Enter or Space picks, and the focus goes
+  back to a day of the picked month: the same day of the month, kept inside
+  the month and the bounds. Escape in the month grid goes back to the days
+  with the focus on the title; Escape anywhere else closes the calendar. After
+  the arrows move the months, Tab still enters the grid on a shown day that
+  can be picked.
