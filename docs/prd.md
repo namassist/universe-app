@@ -2147,6 +2147,27 @@ exactly as the section above describes.
   department or position control: a site-wide role reads the whole site, and a
   department-scoped role is narrowed to its own by the server as before.
 
+## #217 Laporan: search
+
+- **A search box first in the row, on every report.** It matches anywhere in
+  the text, case aside: name and NIK on Operator No Equipment, Operator No FTW,
+  Operator No Finger and Induction Operators; the unit code on Equipment No
+  Operator; name, NIK and unit on Final Validation. It is `q`, in the screen's
+  address and on `GET /v1/reports/{kind}/list` and its export. A change returns
+  to page 1. The phone's route does not take it.
+- **A tab carries the search** between the five reports about people, and drops
+  it moving to or from Equipment No Operator, so a name is never searched as a
+  unit code or the reverse.
+- **No match is not an empty sheet.** A sheet emptied by the search or a filter
+  says _Tidak ada hasil_ and offers **Hapus semua**, which clears the search
+  and every filter and returns Tanggal and Shift to their defaults. Tanggal and
+  Shift say which sheet is read, so a sheet empty under them alone keeps its
+  own message. _Papan belum dibuat_ comes before either.
+- **The workbook follows the search.** It holds only the matching rows and
+  names the search on row 5 beside the department
+  (`Semua · Pencarian: "ali"`), so a printed sheet says why it is short. The
+  header stays on row 6.
+
 ## Operator Leaderboard (Peringkat Operator) — shipped
 
 - **A menu of its own** (owner, 2026-10-31), slug `leaderboard`, label

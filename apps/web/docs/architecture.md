@@ -723,3 +723,18 @@ through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
 - **A locked field** (`FilterFieldDef.locked`) draws a read-only pill with a
   lock: no editor, no ×. The pill builder also leaves out _Tambah filter_ when
   no field can be added, and _Hapus semua_ when every pill is locked.
+
+## #217 Report search
+
+- **`q` is the shared list state's search**, so the prefetch, the list's query
+  key and the export take it with no work of their own. The box follows
+  Attendance's: it keeps what is typed and only the debounced value reaches the
+  URL.
+- **Tabs** need to know the report being left: `reportHref(to, state, from)`
+  carries `q` only when both reports search the same thing (people, or unit
+  codes on Equipment No Operator).
+- **`isNarrowed(state)`** (`lib/report-url-state.ts`) picks between the "no
+  match" state and the report's own empty message: the search, or any filter
+  but Tanggal and Shift.
+- While a new view loads over one that had no rows, the screen shows the
+  skeleton: the old empty state would read as the new view's.
