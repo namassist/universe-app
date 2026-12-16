@@ -23,6 +23,9 @@ jobs:
       # Each source file loaded alone, to expose load-order cycles.
       - run: bun run check:load-order
         working-directory: apps/api
+      # Every API test is named after the file it covers (apps/api/AGENTS.md).
+      - run: bun run check:test-names
+        working-directory: apps/api
       - run: bun test
         working-directory: apps/web
       # Repo scripts: the commit-message check and the worktree database tools.

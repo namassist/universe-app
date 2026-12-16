@@ -66,6 +66,11 @@ Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
   named by role (`rules.ts`, `breakdown.ts`), `service.ts`, an optional pure
   `model.ts`, and `test/`. A test is named after the file it covers
   (`test/service.test.ts`; `test/index.test.ts` for the HTTP controller).
+  A file tested from several sides gets one test per side, named
+  `<file>.<aspect>.test.ts` (`test/employees.scope.test.ts`): the part before
+  the first dot is always a file beside `test/`. `db/` keeps its tests in
+  `db/test/` the same way; `src/test/` holds the cross-feature tests, which
+  cover no one file (ADR-0011).
 - `service.ts` is the one file other modules import: it holds, or re-exports,
   what they need (see `modules/points`, the pilot). `app.ts` mounts the
   controllers.
@@ -89,12 +94,14 @@ Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
 cd apps/api
 bun run openapi:check      # the HTTP contract equals docs/openapi-baseline.json
 bun run check:load-order   # every source file loads alone; catches import cycles
+bun run check:test-names   # every test is named after a file it covers
 ```
 
-CI runs both. `openapi:check` is the proof that a refactor changed no endpoint,
-request or response. Only a PR meant to change the contract refreshes the
-baseline (`bun run openapi:dump --write`). `check:load-order` exists because
+CI runs all three. `openapi:check` is the proof that a refactor changed no
+endpoint, request or response. Only a PR meant to change the contract refreshes
+the baseline (`bun run openapi:dump --write`). `check:load-order` exists because
 a cycle between modules fails only when the wrong file happens to load first.
+`check:test-names` holds the naming rule above, so review no longer has to.
 
 To see the contract or run the app code, use these scripts, not `src/index.ts`:
 starting it runs the scheduler and prober against the configured database.
