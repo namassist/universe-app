@@ -173,9 +173,12 @@ const isDatePreset = (s: string): s is DatePreset =>
 const presetsOf = (field?: FilterField): readonly DatePreset[] =>
   field?.presets ?? EXPIRY_DATE_PRESETS;
 
-/** A real calendar date in `YYYY-MM-DD` form (no 30 Feb). */
+/**
+ * A real calendar date in `YYYY-MM-DD` form (no 30 Feb), from year 0001: the
+ * database has no year 0, and asking it for one is an error.
+ */
 export function isIsoDate(s: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || s.startsWith("0000")) return false;
   const at = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === s;
 }

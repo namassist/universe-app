@@ -174,3 +174,12 @@ describe("a maximum range", () => {
     ).toMatchObject({ operator: "between" });
   });
 });
+
+/* Postgres has no year 0, so a date in it would be a 500 wherever it is asked. */
+describe("year 0000", () => {
+  test("is malformed, on and between alike", () => {
+    expect(parseFilter("date", "on.0000-01-01")).toBeNull();
+    expect(parseFilter("date", "between.0000-01-01,2026-01-01")).toBeNull();
+    expect(parseFilter("date", "on.0001-01-01")).not.toBeNull();
+  });
+});

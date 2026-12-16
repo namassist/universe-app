@@ -1117,6 +1117,22 @@ describe("the report list's Tanggal and Shift", () => {
       });
   });
 
+  /* Postgres has no year 0: asked as a date it would be a 500. */
+  test("reads year 0000 as malformed", async () => {
+    for (const suffix of ["list", "export"])
+      expect(
+        (
+          await get(
+            `/reports/equipment-no-operator/${suffix}?date=on.0000-01-01&shift=in.day`,
+            all
+          )
+        ).status
+      ).toBe(200);
+    expect(await at("1998-03-04T09:00:00", "date=on.0000-01-01")).toMatchObject(
+      { date: NO_BOARD_DATE }
+    );
+  });
+
   test("takes any one day, past or future", async () => {
     const body = await list(
       "equipment-no-operator",
