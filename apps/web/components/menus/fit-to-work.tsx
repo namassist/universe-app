@@ -395,143 +395,141 @@ export function FitToWorkMenu({ mode }: { mode: AccessMode }) {
             body={errorMessage(listQ.error, t.ftwLoadErr)}
           />
         ) : rows.length ? (
-          <div className="overflow-x-auto">
-            <Table className="min-w-360">
-              <TableHeader>
-                <tr>
-                  <TableHead>{t.thOperator}</TableHead>
-                  <TableHead>{t.thCompany}</TableHead>
-                  <TableHead>{t.thDept}</TableHead>
-                  <TableHead>{t.thPos}</TableHead>
-                  <TableHead>{t.cmMess}</TableHead>
-                  <TableHead>{t.thEmpStatus}</TableHead>
-                  <TableHead>{t.thRoster}</TableHead>
-                  <TableHead>{t.thShift}</TableHead>
-                  <SortHead
-                    label={t.thSleep}
-                    column="sleep"
-                    sort={state.sort}
-                    onSort={(column) => update(list.withSort(state, column))}
-                  />
-                  <TableHead>{t.thStatus}</TableHead>
-                  <TableHead>{t.cmFtw}</TableHead>
-                  <SortHead
-                    label={t.lblDate}
-                    column="date"
-                    sort={state.sort}
-                    onSort={(column) => update(list.withSort(state, column))}
-                  />
-                  <SortHead
-                    label={t.thSendTime}
-                    column="sentAt"
-                    sort={state.sort}
-                    onSort={(column) => update(list.withSort(state, column))}
-                  />
-                  <TableHead>{t.thHist}</TableHead>
-                </tr>
-              </TableHeader>
-              <TableBody>
-                {rows.map((r) => {
-                  const rowCat = catOf(r.sleepCategory);
-                  const strip = r.strip as Strip[];
-                  const bad = strip.filter((s) => s === "bad").length;
-                  return (
-                    <TableRow key={`${r.nik}-${r.date}`}>
-                      {/* Name over NIK in one cell, as the allocation plan
-                          shows its crew. */}
-                      <TableCell>
-                        <b
-                          className="block truncate text-[13px] font-semibold"
-                          title={r.name}
-                        >
-                          {r.name}
-                        </b>
-                        <span className="block font-mono text-xs text-(--text-tertiary) tabular-nums">
-                          {r.nik}
-                        </span>
-                      </TableCell>
-                      <TableCell>{r.company ?? "—"}</TableCell>
-                      <TableCell>{r.department ?? "—"}</TableCell>
-                      <TableCell>{r.position ?? "—"}</TableCell>
-                      <TableCell>{r.mess ?? "—"}</TableCell>
-                      {/* Whether this person is on a unit today at all. On
-                          2026-10-03 two of the fifteen refusals here were
-                          standby for induction — no unit, so not on the
-                          dashboard's count — and nothing on the row said so. */}
-                      <TableCell>{empStatusBadge(r)}</TableCell>
-                      {/* The roster's own code, beside the upload's half of
-                          the day, because the two answer different questions:
-                          this one says which shift the person was on, and the
-                          next says when they filed. Two operators filing at
-                          04:26 look alike without it even when one is on days
-                          and the other is filing early for tonight. */}
-                      <TableCell className="font-mono">
-                        {r.rosterCode ?? "—"}
-                      </TableCell>
-                      <TableCell>{shiftLabel(r, t)}</TableCell>
-                      <TableCell className={sleepClass(rowCat)}>
-                        {sleepText(r.sleepMinutes)}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={CAT_BADGE[rowCat]} dot>
-                          {r.sleepCategory ?? t.ftwStatBelum}
+          <Table className="min-w-360">
+            <TableHeader>
+              <tr>
+                <TableHead>{t.thOperator}</TableHead>
+                <TableHead>{t.thCompany}</TableHead>
+                <TableHead>{t.thDept}</TableHead>
+                <TableHead>{t.thPos}</TableHead>
+                <TableHead>{t.cmMess}</TableHead>
+                <TableHead>{t.thEmpStatus}</TableHead>
+                <TableHead>{t.thRoster}</TableHead>
+                <TableHead>{t.thShift}</TableHead>
+                <SortHead
+                  label={t.thSleep}
+                  column="sleep"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
+                />
+                <TableHead>{t.thStatus}</TableHead>
+                <TableHead>{t.cmFtw}</TableHead>
+                <SortHead
+                  label={t.lblDate}
+                  column="date"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
+                />
+                <SortHead
+                  label={t.thSendTime}
+                  column="sentAt"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
+                />
+                <TableHead>{t.thHist}</TableHead>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {rows.map((r) => {
+                const rowCat = catOf(r.sleepCategory);
+                const strip = r.strip as Strip[];
+                const bad = strip.filter((s) => s === "bad").length;
+                return (
+                  <TableRow key={`${r.nik}-${r.date}`}>
+                    {/* Name over NIK in one cell, as the allocation plan
+                        shows its crew. */}
+                    <TableCell>
+                      <b
+                        className="block truncate text-[13px] font-semibold"
+                        title={r.name}
+                      >
+                        {r.name}
+                      </b>
+                      <span className="block font-mono text-xs text-(--text-tertiary) tabular-nums">
+                        {r.nik}
+                      </span>
+                    </TableCell>
+                    <TableCell>{r.company ?? "—"}</TableCell>
+                    <TableCell>{r.department ?? "—"}</TableCell>
+                    <TableCell>{r.position ?? "—"}</TableCell>
+                    <TableCell>{r.mess ?? "—"}</TableCell>
+                    {/* Whether this person is on a unit today at all. On
+                        2026-10-03 two of the fifteen refusals here were
+                        standby for induction — no unit, so not on the
+                        dashboard's count — and nothing on the row said so. */}
+                    <TableCell>{empStatusBadge(r)}</TableCell>
+                    {/* The roster's own code, beside the upload's half of
+                        the day, because the two answer different questions:
+                        this one says which shift the person was on, and the
+                        next says when they filed. Two operators filing at
+                        04:26 look alike without it even when one is on days
+                        and the other is filing early for tonight. */}
+                    <TableCell className="font-mono">
+                      {r.rosterCode ?? "—"}
+                    </TableCell>
+                    <TableCell>{shiftLabel(r, t)}</TableCell>
+                    <TableCell className={sleepClass(rowCat)}>
+                      {sleepText(r.sleepMinutes)}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={CAT_BADGE[rowCat]} dot>
+                        {r.sleepCategory ?? t.ftwStatBelum}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {r.ftwDecision ? (
+                        <Badge variant={decisionBadge(r.ftwDecision)}>
+                          {r.ftwDecision}
                         </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {r.ftwDecision ? (
-                          <Badge variant={decisionBadge(r.ftwDecision)}>
-                            {r.ftwDecision}
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                    <TableCell className="font-mono whitespace-nowrap">
+                      {dLabel(r.date)}
+                    </TableCell>
+                    {/* The upload time is where lateness is legible, so the
+                        flag sits on it rather than in a column of its own. */}
+                    <TableCell className="font-mono whitespace-nowrap">
+                      {r.sentAt ? (
+                        r.late ? (
+                          <Badge variant="warning" dot>
+                            {r.sentAt.slice(11, 16)}
                           </Badge>
                         ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell className="font-mono whitespace-nowrap">
-                        {dLabel(r.date)}
-                      </TableCell>
-                      {/* The upload time is where lateness is legible, so the
-                          flag sits on it rather than in a column of its own. */}
-                      <TableCell className="font-mono whitespace-nowrap">
-                        {r.sentAt ? (
-                          r.late ? (
-                            <Badge variant="warning" dot>
-                              {r.sentAt.slice(11, 16)}
-                            </Badge>
-                          ) : (
-                            r.sentAt.slice(11, 16)
-                          )
-                        ) : (
-                          "—"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          {strip.map((s, i) => (
-                            <i
-                              key={i}
-                              className={cn(
-                                "size-2.5 flex-none rounded-[3px]",
-                                STRIP_CLS[s]
-                              )}
-                            />
-                          ))}
-                          <span className="ml-1.5 text-xs text-(--text-tertiary)">
-                            {bad === 0 ? t.histStable : `${bad}${t.histBad}`}
-                          </span>
-                        </div>
-                        <Link
-                          href={`/fit-to-work?q=${encodeURIComponent(r.nik)}&date=last.30&shift=all`}
-                          className="mt-1 inline-block text-xs"
-                        >
-                          {t.ftwSeeAll}
-                        </Link>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+                          r.sentAt.slice(11, 16)
+                        )
+                      ) : (
+                        "—"
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        {strip.map((s, i) => (
+                          <i
+                            key={i}
+                            className={cn(
+                              "size-2.5 flex-none rounded-[3px]",
+                              STRIP_CLS[s]
+                            )}
+                          />
+                        ))}
+                        <span className="ml-1.5 text-xs text-(--text-tertiary)">
+                          {bad === 0 ? t.histStable : `${bad}${t.histBad}`}
+                        </span>
+                      </div>
+                      <Link
+                        href={`/fit-to-work?q=${encodeURIComponent(r.nik)}&date=last.30&shift=all`}
+                        className="mt-1 inline-block text-xs"
+                      >
+                        {t.ftwSeeAll}
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         ) : shiftOnly ? (
           /* The shift the clock chose is what emptied the list, so the screen
              says so and offers the way out, instead of looking like missing

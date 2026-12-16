@@ -53,11 +53,6 @@ function statusVariant(status: number) {
   return "success" as const;
 }
 
-/** A table that scrolls sideways inside its panel instead of the page. */
-function Scroll({ children }: { children: React.ReactNode }) {
-  return <div className="-mx-2 overflow-x-auto px-2">{children}</div>;
-}
-
 function Empty({ text }: { text: string }) {
   return (
     <p className="py-6 text-center text-sm text-(--text-tertiary)">{text}</p>
@@ -102,51 +97,49 @@ export function MusterPanel({ data, now }: { data: OpsOverview; now: Date }) {
         />
       </div>
 
-      <Scroll>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Shift</TableHead>
-              <TableHead>Jam</TableHead>
-              <TableHead>Tahap</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Catatan terakhir</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {muster.stages.map((stage) => {
-              const status = stageStatus(stage);
-              return (
-                <TableRow key={stage.id}>
-                  <TableCell className="whitespace-nowrap text-(--text-secondary)">
-                    <div>{stage.shift ? SHIFT_LABEL[stage.shift] : "—"}</div>
-                    <div className="font-mono text-xs text-(--text-tertiary)">
-                      {stage.date}
-                    </div>
-                  </TableCell>
-                  <TableCell className="font-mono">{stage.at}</TableCell>
-                  <TableCell>
-                    <div className="font-medium">{stage.name}</div>
-                    <div className="font-mono text-xs text-(--text-tertiary)">
-                      {stage.action}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={status.tone} dot>
-                      {status.label}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="max-w-90 text-xs break-words text-(--text-secondary)">
-                    {stage.lastRun
-                      ? `${clock(stage.lastRun.at).slice(0, 5)} — ${stage.lastRun.note}`
-                      : "—"}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </Scroll>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Shift</TableHead>
+            <TableHead>Jam</TableHead>
+            <TableHead>Tahap</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Catatan terakhir</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {muster.stages.map((stage) => {
+            const status = stageStatus(stage);
+            return (
+              <TableRow key={stage.id}>
+                <TableCell className="whitespace-nowrap text-(--text-secondary)">
+                  <div>{stage.shift ? SHIFT_LABEL[stage.shift] : "—"}</div>
+                  <div className="font-mono text-xs text-(--text-tertiary)">
+                    {stage.date}
+                  </div>
+                </TableCell>
+                <TableCell className="font-mono">{stage.at}</TableCell>
+                <TableCell>
+                  <div className="font-medium">{stage.name}</div>
+                  <div className="font-mono text-xs text-(--text-tertiary)">
+                    {stage.action}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Badge variant={status.tone} dot>
+                    {status.label}
+                  </Badge>
+                </TableCell>
+                <TableCell className="max-w-90 text-xs break-words text-(--text-secondary)">
+                  {stage.lastRun
+                    ? `${clock(stage.lastRun.at).slice(0, 5)} — ${stage.lastRun.note}`
+                    : "—"}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
     </Panel>
   );
 }
@@ -223,44 +216,42 @@ export function DevicesPanel({ data, now }: { data: OpsOverview; now: Date }) {
         </div>
       ) : null}
 
-      <Scroll>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Layar TV</TableHead>
-              <TableHead>Jenis</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Terakhir terlihat</TableHead>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Layar TV</TableHead>
+            <TableHead>Jenis</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Terakhir terlihat</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {devices.screens.map((screen) => (
+            <TableRow key={screen.id}>
+              <TableCell className="font-medium">{screen.name}</TableCell>
+              <TableCell className="text-(--text-secondary)">
+                {KIND_LABEL[screen.kind]}
+              </TableCell>
+              <TableCell>
+                {!screen.active ? (
+                  <Badge variant="neutral">Nonaktif</Badge>
+                ) : screen.online ? (
+                  <Badge variant="success" dot>
+                    Online
+                  </Badge>
+                ) : (
+                  <Badge variant="danger" dot>
+                    Offline
+                  </Badge>
+                )}
+              </TableCell>
+              <TableCell className="text-(--text-secondary)">
+                {sinceLabel(screen.lastSeenAt, now)}
+              </TableCell>
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {devices.screens.map((screen) => (
-              <TableRow key={screen.id}>
-                <TableCell className="font-medium">{screen.name}</TableCell>
-                <TableCell className="text-(--text-secondary)">
-                  {KIND_LABEL[screen.kind]}
-                </TableCell>
-                <TableCell>
-                  {!screen.active ? (
-                    <Badge variant="neutral">Nonaktif</Badge>
-                  ) : screen.online ? (
-                    <Badge variant="success" dot>
-                      Online
-                    </Badge>
-                  ) : (
-                    <Badge variant="danger" dot>
-                      Offline
-                    </Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-(--text-secondary)">
-                  {sinceLabel(screen.lastSeenAt, now)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Scroll>
+          ))}
+        </TableBody>
+      </Table>
       {devices.screens.length ? null : (
         <Empty text="Belum ada layar terdaftar." />
       )}
@@ -281,57 +272,55 @@ export function UsersPanel({ data, now }: { data: OpsOverview; now: Date }) {
         </span>
       </SectionTitle>
       {data.users.length ? (
-        <Scroll>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>User</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Perangkat</TableHead>
-                <TableHead>Request terakhir</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Terakhir aktif</TableHead>
-                <TableHead className="text-right">Req</TableHead>
-                <TableHead className="text-right">Error</TableHead>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>User</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead>Perangkat</TableHead>
+              <TableHead>Request terakhir</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Terakhir aktif</TableHead>
+              <TableHead className="text-right">Req</TableHead>
+              <TableHead className="text-right">Error</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.users.map((user) => (
+              <TableRow key={user.userId}>
+                <TableCell className="font-medium">{user.name}</TableCell>
+                <TableCell className="text-(--text-secondary)">
+                  {user.roleName}
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-(--text-secondary)">
+                  {browserOf(user.userAgent)}
+                </TableCell>
+                <TableCell className="font-mono text-xs">
+                  {user.lastRoute}
+                </TableCell>
+                <TableCell>
+                  <Badge variant={statusVariant(user.lastStatus)}>
+                    {user.lastStatus}
+                  </Badge>
+                </TableCell>
+                <TableCell className="whitespace-nowrap text-(--text-secondary)">
+                  {sinceLabel(user.lastSeenAt, now)}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {user.requests}
+                </TableCell>
+                <TableCell
+                  className={cn(
+                    "text-right tabular-nums",
+                    user.errors && "text-(--color-danger-text)"
+                  )}
+                >
+                  {user.errors}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.users.map((user) => (
-                <TableRow key={user.userId}>
-                  <TableCell className="font-medium">{user.name}</TableCell>
-                  <TableCell className="text-(--text-secondary)">
-                    {user.roleName}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-(--text-secondary)">
-                    {browserOf(user.userAgent)}
-                  </TableCell>
-                  <TableCell className="font-mono text-xs">
-                    {user.lastRoute}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant={statusVariant(user.lastStatus)}>
-                      {user.lastStatus}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-(--text-secondary)">
-                    {sinceLabel(user.lastSeenAt, now)}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {user.requests}
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      "text-right tabular-nums",
-                      user.errors && "text-(--color-danger-text)"
-                    )}
-                  >
-                    {user.errors}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Scroll>
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <Empty text="Belum ada user yang memakai aplikasi dalam 24 jam terakhir." />
       )}
@@ -389,49 +378,47 @@ export function RoutesPanel({ data }: { data: OpsOverview }) {
         Route API · 60 menit terakhir
       </SectionTitle>
       {routes.length ? (
-        <Scroll>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Route</TableHead>
-                <TableHead className="text-right">Req</TableHead>
-                <TableHead className="text-right">4xx</TableHead>
-                <TableHead className="text-right">5xx</TableHead>
-                <TableHead className="text-right">Rata-rata</TableHead>
-                <TableHead className="text-right">Terlama</TableHead>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Route</TableHead>
+              <TableHead className="text-right">Req</TableHead>
+              <TableHead className="text-right">4xx</TableHead>
+              <TableHead className="text-right">5xx</TableHead>
+              <TableHead className="text-right">Rata-rata</TableHead>
+              <TableHead className="text-right">Terlama</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {routes.map((route) => (
+              <TableRow key={route.route}>
+                <TableCell className="font-mono text-xs">
+                  {route.route}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {route.requests}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {route.clientErrors}
+                </TableCell>
+                <TableCell
+                  className={cn(
+                    "text-right tabular-nums",
+                    route.serverErrors && "text-(--color-danger-text)"
+                  )}
+                >
+                  {route.serverErrors}
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {route.avgMs} ms
+                </TableCell>
+                <TableCell className="text-right tabular-nums">
+                  {route.maxMs} ms
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {routes.map((route) => (
-                <TableRow key={route.route}>
-                  <TableCell className="font-mono text-xs">
-                    {route.route}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {route.requests}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {route.clientErrors}
-                  </TableCell>
-                  <TableCell
-                    className={cn(
-                      "text-right tabular-nums",
-                      route.serverErrors && "text-(--color-danger-text)"
-                    )}
-                  >
-                    {route.serverErrors}
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {route.avgMs} ms
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {route.maxMs} ms
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Scroll>
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <Empty text="Belum ada request dalam 60 menit terakhir." />
       )}

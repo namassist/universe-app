@@ -167,7 +167,10 @@ export function NetcheckDialog({
         </ToggleRow>
       </div>
 
-      <div className="mt-3 min-h-0 flex-1 overflow-auto">
+      {/* The list scrolls both ways in this one box, so its sideways
+          scrollbar stays at the bottom of the dialog instead of under the
+          last row of a long list: the table's own scroller stands down. */}
+      <div className="mt-3 min-h-0 flex-1 overflow-auto [&>[data-slot=table-container]]:overflow-visible">
         {!sum.total ? (
           <p className="py-6 text-center text-sm text-(--text-tertiary)">
             {t.mfPingNone}

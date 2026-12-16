@@ -442,7 +442,7 @@ export function MasterImport({
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={`${t.mdImpTitle} — ${label}`} sub={t.mdImpSub}>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="ghost"
             pending={nav.isPending(listHref)}

@@ -227,7 +227,7 @@ export function AccountImport({
   return (
     <div className="flex flex-col gap-6">
       <PageTitle title={t.umImpTitle} sub={t.umImpSub}>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="ghost"
             pending={nav.isPending(listHref)}

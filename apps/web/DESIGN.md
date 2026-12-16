@@ -436,7 +436,8 @@ stays quiet glass.
 A 10px-radius group with an input fill, a hairline border and 4px padding.
 Each option is 13px semibold. The active option gets a cyan 12% fill, a 40%
 border and Cyan Bright text. Inactive options use secondary text and gain the
-hover fill.
+hover fill. Options never wrap: on a narrow screen the group stays as wide as
+its container and its options scroll sideways inside the outline.
 
 The `tabs` variant draws the same choice as an underlined row for switching
 between views of one panel (the unit types on Peringkat Operator), so it is
@@ -451,7 +452,9 @@ instead of wrapping.
 row of 12px uppercase labels with wide tracking on the Console Blue
 `--gradient-thead` wash, with its ends rounded to the control radius. Code and
 number cells use mono, and `NameCell` and `IOCell` carry identity and time
-pairs.
+pairs. A table wider than its panel scrolls sideways inside it (`Table` owns
+that container), so no page is ever wider than the screen; a page never wraps
+a `Table` in a scroller of its own.
 
 ### Dialogs
 

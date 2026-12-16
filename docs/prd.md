@@ -2604,6 +2604,26 @@ Fixed 2026-12-16 (#207).
   and tapped, with any group open.
 - The desktop sidebar (from 1280 px up, expanded or collapsed) is unchanged.
 
+### No table page is wider than the screen
+
+Fixed 2026-12-16 (#210).
+
+- **A table wider than its panel scrolls sideways inside the panel.** Every
+  column can be reached by scrolling the table itself; the page around it
+  stays put. This holds for every table, on a phone, in a narrow desktop
+  window, and on a wide screen too (the Integrations list used to be cut off
+  at the right even at 1440 px).
+- **A page with a table never scrolls sideways.** On a phone it is exactly as
+  wide as the screen, so the sidebar drawer is as tall as the screen and
+  Setting at its foot is on screen. What used to push pages wider gives way
+  instead: the pagination wraps (rows-per-page above the page buttons, the
+  buttons onto a second line), a row of filter options scrolls sideways inside
+  its own outline, and a page's or toolbar's buttons wrap onto the next line.
+- From 1280 px up, every page that already fitted looks exactly as before.
+- Not yet covered: Prioritas Alokasi, a ranked list rather than a table,
+  whose rows of code badges and move buttons do not wrap; on a phone that
+  page is still wider than the screen.
+
 ### Buttons inside pages answer too
 
 - A button that leads to another page (View, Edit, Add, Import, Photos, Back,

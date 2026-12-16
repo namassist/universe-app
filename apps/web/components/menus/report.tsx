@@ -223,38 +223,36 @@ function ReportView({
         <StateBox icon={<SearchX />} title={t.rptEmptyT} body={t.rptEmptyB} />
       );
     return (
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-14 text-center">{t.cmNo}</TableHead>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-14 text-center">{t.cmNo}</TableHead>
+            {columns.map((c) => (
+              <TableHead key={c.key}>{c.header}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {pg.rows.map((row, i) => (
+            <TableRow key={`${row.nik ?? row.unit}-${i}`}>
+              <TableCell className="text-center font-mono text-(--text-secondary)">
+                {(pg.page - 1) * Number(pg.per) + i + 1}
+              </TableCell>
               {columns.map((c) => (
-                <TableHead key={c.key}>{c.header}</TableHead>
+                <TableCell
+                  key={c.key}
+                  className={cn(
+                    (c.key === "nik" || c.key === "jamIn") && "font-mono",
+                    c.key === "unit" && "font-semibold"
+                  )}
+                >
+                  {row[c.key] || "—"}
+                </TableCell>
               ))}
             </TableRow>
-          </TableHeader>
-          <TableBody>
-            {pg.rows.map((row, i) => (
-              <TableRow key={`${row.nik ?? row.unit}-${i}`}>
-                <TableCell className="text-center font-mono text-(--text-secondary)">
-                  {(pg.page - 1) * Number(pg.per) + i + 1}
-                </TableCell>
-                {columns.map((c) => (
-                  <TableCell
-                    key={c.key}
-                    className={cn(
-                      (c.key === "nik" || c.key === "jamIn") && "font-mono",
-                      c.key === "unit" && "font-semibold"
-                    )}
-                  >
-                    {row[c.key] || "—"}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+          ))}
+        </TableBody>
+      </Table>
     );
   })();
 

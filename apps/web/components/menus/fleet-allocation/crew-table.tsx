@@ -432,31 +432,29 @@ export function CrewTable({
         ) : null}
       </p>
       {pg.rows.length ? (
-        <div className="overflow-x-auto">
-          <Table className="min-w-[980px]">
-            <TableHeader>
-              <tr>
-                <TableHead>{t.faCrewThOp}</TableHead>
-                <TableHead>{t.faCrewThDept}</TableHead>
-                <TableHead className="w-[280px]">{t.faSkillFilter}</TableHead>
-                <TableHead>{t.faCrewThRoster}</TableHead>
-                <TableHead>{t.faCrewThFleet}</TableHead>
-                <TableHead>{t.faCrewThUnit}</TableHead>
-              </tr>
-            </TableHeader>
-            <TableBody>
-              {pg.rows.map((r) => (
-                <UnitRows
-                  key={r.key}
-                  t={t}
-                  row={r}
-                  shift={shiftF}
-                  onLocate={onLocate}
-                />
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+        <Table className="min-w-[980px]">
+          <TableHeader>
+            <tr>
+              <TableHead>{t.faCrewThOp}</TableHead>
+              <TableHead>{t.faCrewThDept}</TableHead>
+              <TableHead className="w-[280px]">{t.faSkillFilter}</TableHead>
+              <TableHead>{t.faCrewThRoster}</TableHead>
+              <TableHead>{t.faCrewThFleet}</TableHead>
+              <TableHead>{t.faCrewThUnit}</TableHead>
+            </tr>
+          </TableHeader>
+          <TableBody>
+            {pg.rows.map((r) => (
+              <UnitRows
+                key={r.key}
+                t={t}
+                row={r}
+                shift={shiftF}
+                onLocate={onLocate}
+              />
+            ))}
+          </TableBody>
+        </Table>
       ) : (
         <p className="text-sm text-(--text-tertiary)">
           {all.length ? t.faNoMatch : t.faCrewEmpty}

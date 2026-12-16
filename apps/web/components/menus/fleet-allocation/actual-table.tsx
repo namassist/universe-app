@@ -172,88 +172,86 @@ export function ActualTable({ canManage }: { canManage: boolean }) {
         </Toolbar>
 
         {pg.rows.length ? (
-          <div className="overflow-x-auto">
-            <Table className="min-w-[1000px]">
-              <TableHeader>
-                <tr>
-                  <TableHead>{t.lblDate}</TableHead>
-                  <TableHead>{t.thShift}</TableHead>
-                  <TableHead>{t.fahThGen}</TableHead>
-                  <TableHead>{t.fahThAlloc}</TableHead>
-                  <TableHead>{t.fahThPlan}</TableHead>
-                  <TableHead>{t.faViaSpare}</TableHead>
-                  <TableHead>{t.faViaManual}</TableHead>
-                  <TableHead>{t.faDowntime}</TableHead>
-                  <TableHead />
-                </tr>
-              </TableHeader>
-              <TableBody>
-                {pg.rows.map((r) => (
-                  <TableRow key={`${r.date}-${r.shift}`}>
-                    <TableCell className="font-mono whitespace-nowrap">
-                      {r.date}
-                    </TableCell>
-                    <TableCell>{shiftLabel(r.shift)}</TableCell>
-                    <TableCell className="font-mono whitespace-nowrap">
-                      {siteClock(r.generatedAt)}
-                    </TableCell>
-                    <TableCell className="font-mono">{r.total}</TableCell>
-                    <TableCell className="font-mono">{r.viaPlan}</TableCell>
-                    <TableCell>
-                      {r.viaSpare ? (
-                        <Badge variant="warning" dot>
-                          {r.viaSpare}
-                        </Badge>
-                      ) : (
-                        <span className="font-mono text-(--text-tertiary)">
-                          0
-                        </span>
+          <Table className="min-w-[1000px]">
+            <TableHeader>
+              <tr>
+                <TableHead>{t.lblDate}</TableHead>
+                <TableHead>{t.thShift}</TableHead>
+                <TableHead>{t.fahThGen}</TableHead>
+                <TableHead>{t.fahThAlloc}</TableHead>
+                <TableHead>{t.fahThPlan}</TableHead>
+                <TableHead>{t.faViaSpare}</TableHead>
+                <TableHead>{t.faViaManual}</TableHead>
+                <TableHead>{t.faDowntime}</TableHead>
+                <TableHead />
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {pg.rows.map((r) => (
+                <TableRow key={`${r.date}-${r.shift}`}>
+                  <TableCell className="font-mono whitespace-nowrap">
+                    {r.date}
+                  </TableCell>
+                  <TableCell>{shiftLabel(r.shift)}</TableCell>
+                  <TableCell className="font-mono whitespace-nowrap">
+                    {siteClock(r.generatedAt)}
+                  </TableCell>
+                  <TableCell className="font-mono">{r.total}</TableCell>
+                  <TableCell className="font-mono">{r.viaPlan}</TableCell>
+                  <TableCell>
+                    {r.viaSpare ? (
+                      <Badge variant="warning" dot>
+                        {r.viaSpare}
+                      </Badge>
+                    ) : (
+                      <span className="font-mono text-(--text-tertiary)">
+                        0
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {r.viaManual ? (
+                      <Badge variant="info" dot>
+                        {r.viaManual}
+                      </Badge>
+                    ) : (
+                      <span className="font-mono text-(--text-tertiary)">
+                        0
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {/* The number this screen is for: units nobody is on. */}
+                    {r.idle ? (
+                      <Badge variant="danger" dot>
+                        {r.idle}
+                      </Badge>
+                    ) : (
+                      <Badge variant="success" dot>
+                        0
+                      </Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right whitespace-nowrap">
+                    <Button
+                      variant="secondary"
+                      className="h-8 text-[13px]"
+                      pending={nav.isPending(
+                        `/fleet-allocation/detail?date=${r.date}&shift=${r.shift}`
                       )}
-                    </TableCell>
-                    <TableCell>
-                      {r.viaManual ? (
-                        <Badge variant="info" dot>
-                          {r.viaManual}
-                        </Badge>
-                      ) : (
-                        <span className="font-mono text-(--text-tertiary)">
-                          0
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {/* The number this screen is for: units nobody is on. */}
-                      {r.idle ? (
-                        <Badge variant="danger" dot>
-                          {r.idle}
-                        </Badge>
-                      ) : (
-                        <Badge variant="success" dot>
-                          0
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right whitespace-nowrap">
-                      <Button
-                        variant="secondary"
-                        className="h-8 text-[13px]"
-                        pending={nav.isPending(
+                      onClick={() =>
+                        nav.push(
                           `/fleet-allocation/detail?date=${r.date}&shift=${r.shift}`
-                        )}
-                        onClick={() =>
-                          nav.push(
-                            `/fleet-allocation/detail?date=${r.date}&shift=${r.shift}`
-                          )
-                        }
-                      >
-                        {t.fahDetail}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                        )
+                      }
+                    >
+                      {t.fahDetail}
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         ) : (
           /* Two different silences. Before the default filter existed, an
              empty table always meant "nothing has ever been generated"; now

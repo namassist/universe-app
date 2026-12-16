@@ -417,76 +417,70 @@ export function UmRolesMenu({ mode }: { mode: AccessMode }) {
           <Toolbar>
             <ToolbarTitle>{t.umRbacT}</ToolbarTitle>
           </Toolbar>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <tr>
-                  <TableHead>{t.umRbacPageCol}</TableHead>
-                  {matrixRoles.map((r) => (
-                    <TableHead key={r.id} className="text-center">
-                      {r.name}
-                    </TableHead>
-                  ))}
-                </tr>
-              </TableHeader>
-              <TableBody>
-                <TableRow>
-                  <TableCell className="font-semibold">{t.umScopeT}</TableCell>
-                  {matrixRoles.map((r) => (
-                    <TableCell key={r.id} className="text-center">
-                      <Badge variant="info">{scopeLabel(t, r.scope)}</Badge>
-                    </TableCell>
-                  ))}
-                </TableRow>
-                {sections.map((s) => (
-                  <React.Fragment key={s.key}>
-                    {s.pages.length > 1 ? (
-                      <tr>
-                        <td
-                          colSpan={matrixRoles.length + 1}
-                          className="px-4 pt-4 pb-1.5 text-xs font-semibold tracking-wide text-(--text-tertiary) uppercase"
-                        >
-                          {s.label}
-                        </td>
-                      </tr>
-                    ) : null}
-                    {s.pages.map(([m, label]) => (
-                      <TableRow key={m}>
-                        <TableCell
-                          className={cn(
-                            "text-(--text-secondary)",
-                            s.pages.length > 1 && "pl-8"
-                          )}
-                        >
-                          {label}
-                        </TableCell>
-                        {matrixRoles.map((r) => {
-                          const perm = r.permissions[m];
-                          return (
-                            <TableCell key={r.id} className="text-center">
-                              {!perm ? (
-                                <span className="text-(--text-disabled)">
-                                  —
-                                </span>
-                              ) : (
-                                <Badge
-                                  variant={
-                                    perm === "manage" ? "info" : "neutral"
-                                  }
-                                >
-                                  {perm === "manage" ? t.umPManage : t.umPView}
-                                </Badge>
-                              )}
-                            </TableCell>
-                          );
-                        })}
-                      </TableRow>
-                    ))}
-                  </React.Fragment>
+          <Table>
+            <TableHeader>
+              <tr>
+                <TableHead>{t.umRbacPageCol}</TableHead>
+                {matrixRoles.map((r) => (
+                  <TableHead key={r.id} className="text-center">
+                    {r.name}
+                  </TableHead>
                 ))}
-              </TableBody>
-            </Table>
-          </div>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              <TableRow>
+                <TableCell className="font-semibold">{t.umScopeT}</TableCell>
+                {matrixRoles.map((r) => (
+                  <TableCell key={r.id} className="text-center">
+                    <Badge variant="info">{scopeLabel(t, r.scope)}</Badge>
+                  </TableCell>
+                ))}
+              </TableRow>
+              {sections.map((s) => (
+                <React.Fragment key={s.key}>
+                  {s.pages.length > 1 ? (
+                    <tr>
+                      <td
+                        colSpan={matrixRoles.length + 1}
+                        className="px-4 pt-4 pb-1.5 text-xs font-semibold tracking-wide text-(--text-tertiary) uppercase"
+                      >
+                        {s.label}
+                      </td>
+                    </tr>
+                  ) : null}
+                  {s.pages.map(([m, label]) => (
+                    <TableRow key={m}>
+                      <TableCell
+                        className={cn(
+                          "text-(--text-secondary)",
+                          s.pages.length > 1 && "pl-8"
+                        )}
+                      >
+                        {label}
+                      </TableCell>
+                      {matrixRoles.map((r) => {
+                        const perm = r.permissions[m];
+                        return (
+                          <TableCell key={r.id} className="text-center">
+                            {!perm ? (
+                              <span className="text-(--text-disabled)">—</span>
+                            ) : (
+                              <Badge
+                                variant={perm === "manage" ? "info" : "neutral"}
+                              >
+                                {perm === "manage" ? t.umPManage : t.umPView}
+                              </Badge>
+                            )}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  ))}
+                </React.Fragment>
+              ))}
+            </TableBody>
+          </Table>
           <p className="mt-4 text-xs leading-normal text-(--text-secondary)">
             {t.umRbacNote}
           </p>
