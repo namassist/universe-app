@@ -197,6 +197,15 @@ describe("a report's search", () => {
     ])
       expect(isNarrowed(parse("final-validation", query))).toBe(false);
     expect(isNarrowed(parse("final-validation", "q=ali"))).toBe(true);
+
+    /* Departemen narrows the sheet, but not for a scoped caller: their own
+       department is applied whether or not the address names it. */
+    const named = parse("final-validation", "department=in.d1");
+    expect(isNarrowed(named)).toBe(true);
+    expect(isNarrowed(named, true)).toBe(false);
+    expect(
+      isNarrowed(parse("final-validation", "q=ali&department=in.d1"), true)
+    ).toBe(true);
   });
 });
 

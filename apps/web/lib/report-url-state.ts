@@ -68,11 +68,20 @@ export const reportQuery = (
 
 /**
  * Whether the search or a filter narrows the sheet. Tanggal and Shift say which
- * sheet it is, so they narrow nothing.
+ * sheet it is, so they narrow nothing; nor does a `scoped` caller's Departemen,
+ * which the API applies whether or not the address names it.
  */
-export const isNarrowed = ({ q, filters }: ReportListState): boolean =>
+export const isNarrowed = (
+  { q, filters }: ReportListState,
+  scoped = false
+): boolean =>
   q !== "" ||
-  Object.keys(filters).some((field) => field !== "date" && field !== "shift");
+  Object.keys(filters).some(
+    (field) =>
+      field !== "date" &&
+      field !== "shift" &&
+      !(scoped && field === "department")
+  );
 
 /* Equipment No Operator lists units, and its search is a unit code. */
 const listsPeople = (kind: ReportKind) => kind !== "equipment-no-operator";

@@ -332,7 +332,7 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
           body={t.rptNoBoardB}
         />
       );
-    if (!rows.length && isNarrowed(state))
+    if (!rows.length && isNarrowed(state, scoped))
       return (
         <StateBox
           icon={<Search className="text-(--color-primary-bright)" />}
