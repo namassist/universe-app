@@ -254,6 +254,10 @@ destructive thing here, and it refuses to run with `NODE_ENV=production`.
 - API: http://localhost:3001/health — reports `database`, `cache`, and both upload directories separately, 503 if any is down
 - OpenAPI: http://localhost:3001/openapi
 
+The API tests need a database and a Redis index of their own
+(`TEST_DATABASE_URL`, `TEST_REDIS_URL`) and refuse to run against the dev
+ones: how to make them is in `apps/api/AGENTS.md`, "Running the API tests".
+
 ## Code style & tooling
 
 Prettier formats, ESLint lints, and a Husky `pre-commit` hook runs `lint-staged`
