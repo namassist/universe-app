@@ -52,6 +52,21 @@ describe("reportWorkbook", () => {
     expect(ws.getCell("C5").value).toBe("Semua");
   });
 
+  test("row 5 names the search beside the department", async () => {
+    const ws = await read(
+      await reportWorkbook({
+        kind: "operator-no-finger",
+        date: "2026-09-11",
+        shift: "day",
+        department: "Mining Operation",
+        searchNote: 'Pencarian: "ali"',
+        rows: [],
+      })
+    );
+    expect(ws.getCell("C5").value).toBe('Mining Operation · Pencarian: "ali"');
+    expect(ws.getCell("B6").value).toBe("NIK");
+  });
+
   test("the header row is row 6, NO first, in the template's words and colour", async () => {
     const ws = await read(
       await reportWorkbook({

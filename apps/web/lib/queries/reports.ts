@@ -18,6 +18,7 @@ export const reportDepartmentsQueryOptions = (client: ApiClient = api) =>
  * parsed URL state by `reportQuery`, on the server and in the browser.
  */
 export type ReportQuery = {
+  q?: string;
   date?: string;
   shift?: string;
   department?: string;

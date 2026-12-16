@@ -11,6 +11,8 @@
  *
  * One addition: Department on row 5, which the templates leave blank. A sheet
  * narrowed to one department that did not say so would read as the whole site.
+ * What else narrowed it is named beside the department, so a printed sheet
+ * says why it is short and the header stays on row 6.
  *
  * A report about the whole day (Induction Operators) leaves the Shift row
  * empty: its template prints one, but the sheet is not about a shift.
@@ -96,6 +98,8 @@ export type ReportSheet = {
   shift: ShiftKind | null;
   /** The department it was narrowed to, or null for the whole site. */
   department: string | null;
+  /** The search that narrowed the rows, as row 5 prints it (#217). */
+  searchNote?: string;
   rows: ReportRow[];
 };
 
@@ -116,7 +120,13 @@ function writeHeading(ws: ExcelJS.Worksheet, sheet: ReportSheet, span: number) {
        UTC because exceljs writes a Date's UTC day. */
     [DATE_ROW, "Date", new Date(`${sheet.date}T00:00:00Z`)],
     ...shift,
-    [DEPARTMENT_ROW, "Department", sheet.department ?? ALL_DEPARTMENTS],
+    [
+      DEPARTMENT_ROW,
+      "Department",
+      [sheet.department ?? ALL_DEPARTMENTS, sheet.searchNote]
+        .filter(Boolean)
+        .join(" · "),
+    ],
   ];
   for (const [row, label, value] of labels) {
     const key = ws.getCell(row, 2);

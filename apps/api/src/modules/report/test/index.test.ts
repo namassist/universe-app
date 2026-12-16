@@ -950,6 +950,80 @@ describe("the report list", () => {
   });
 });
 
+/* Search (#217): the reports about people by name and NIK, Equipment No
+   Operator by unit code, Final Validation by all three. */
+describe("the report list's search", () => {
+  const search = (kind: string, q: string, query = board()) =>
+    list(kind, `${query}&pageSize=25&q=${encodeURIComponent(q)}`);
+
+  test("matches the unit code on Equipment No Operator, case aside", async () => {
+    const body = await search(
+      "equipment-no-operator",
+      `${tag}-e`.toLowerCase()
+    );
+    expect(body.total).toBe(2);
+    expect(body.rows.map((r) => r.unit).sort()).toEqual([
+      `${tag}-EA`,
+      `${tag}-EB`,
+    ]);
+  });
+
+  test("matches name and NIK on the reports about people, case aside", async () => {
+    for (const kind of ["operator-no-finger", "final-validation"]) {
+      const byName = await search(kind, `${tag} PLACED`.toUpperCase());
+      expect(byName.rows.map((r) => r.nik)).toEqual([nikPlaced]);
+      const byNik = await search(kind, nikPlaced);
+      expect(byNik.rows.map((r) => r.nik)).toEqual([nikPlaced]);
+    }
+    /* Placed tapped nowhere, so he is on neither of these; the fixtures that
+       tapped are. */
+    for (const kind of ["operator-no-ftw", "operator-no-equipment"]) {
+      const whole = await list(kind, `${board()}&pageSize=25`);
+      expect(whole.total).toBeGreaterThan(0);
+      const one = whole.rows[0]!;
+      expect((await search(kind, one.name!.toLowerCase())).rows).toContainEqual(
+        one
+      );
+      expect((await search(kind, one.nik!)).rows).toEqual([one]);
+    }
+  });
+
+  test("matches the unit on Final Validation", async () => {
+    const body = await search("final-validation", `${tag}-p`);
+    expect(body.rows.map((r) => r.nik)).toEqual([nikPlaced]);
+  });
+
+  test("matches name and NIK on Induction Operators", async () => {
+    const byName = await search("induction-operators", `${tag} held a`, "");
+    expect(byName.rows.map((r) => r.nik)).toEqual([nikHeldA]);
+    const byNik = await search("induction-operators", nikHeldB, "");
+    expect(byNik.rows.map((r) => r.nik)).toEqual([nikHeldB]);
+  });
+
+  test("counts and pages what matched; a blank search is none", async () => {
+    const page = await list(
+      "equipment-no-operator",
+      `${board()}&q=${encodeURIComponent(`${tag}-e`)}&pageSize=1&page=2`
+    );
+    expect(page).toMatchObject({ total: 2, page: 2 });
+    expect(page.rows).toHaveLength(1);
+    expect((await search("equipment-no-operator", "  ")).total).toBe(3);
+    expect((await search("equipment-no-operator", "no such unit")).total).toBe(
+      0
+    );
+  });
+
+  test("leaves the phone's read alone", async () => {
+    const body = await read(
+      await get(
+        `/reports/equipment-no-operator?date=${DATE}&shift=day&q=nothing`,
+        all
+      )
+    );
+    expect(body.rows).toHaveLength(3);
+  });
+});
+
 /* The site's clock is the server's. Set to the board's own day, so a bare
    address is that board at 11:59 and the night after it at noon. */
 describe("the report list's Tanggal and Shift", () => {
@@ -1335,6 +1409,19 @@ describe("the export of the web's list", () => {
       3,
       null,
     ]);
+  });
+
+  test("holds only what the search matches, and names it on row 5", async () => {
+    const res = await get(
+      `/reports/equipment-no-operator/export?date=on.${DATE}&shift=in.day&q=${encodeURIComponent(`${tag}-eb`)}`,
+      all
+    );
+    expect(res.status).toBe(200);
+    const ws = await sheetOf(res);
+    expect(ws.getCell("C5").value).toBe(`Semua · Pencarian: "${tag}-eb"`);
+    expect(ws.getCell("B6").value).toBe("UNIT");
+    expect(ws.getCell("B7").value).toBe(`${tag}-EB`);
+    expect(ws.getCell("B8").value).toBeNull();
   });
 
   test("of Induction Operators ignores a date and a shift", async () => {
