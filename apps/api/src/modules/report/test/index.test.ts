@@ -10,10 +10,17 @@
  *   bun --env-file=.env test src/modules/report/test/index.test.ts
  */
 
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  expect,
+  setSystemTime,
+  test,
+} from "bun:test";
 import ExcelJS from "exceljs";
 import { Elysia } from "elysia";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
@@ -572,7 +579,7 @@ describe("a department-scoped role", () => {
 
   test("the export is narrowed the same way", async () => {
     const res = await get(
-      `/reports/equipment-no-operator/export?date=${DATE}&shift=day&department=${deptB}`,
+      `/reports/equipment-no-operator/export?date=on.${DATE}&shift=in.day&department=${deptB}`,
       deptAdmin
     );
     expect(res.status).toBe(403);
@@ -659,8 +666,8 @@ describe("the person reports", () => {
     expect(byNik.has(nikLeftB)).toBe(false);
   });
 
-  /* Narrowed to one position, on screen and in the workbook alike (owner,
-     2026-10-11). The choices stay whole whatever is chosen. */
+  /* The phone's narrowing to one position (owner, 2026-10-11). The choices
+     stay whole whatever is chosen. */
   test("Final Validation narrows to one position, and offers them all", async () => {
     const whole = await person("final-validation");
     if (!whole) return;
@@ -674,12 +681,6 @@ describe("the person reports", () => {
     expect(narrowed!.rows.length).toBeGreaterThan(0);
     expect(narrowed!.rows.every((r) => r.position === chosen)).toBe(true);
     expect(narrowed!.positions).toEqual(whole.positions);
-
-    const sheet = await get(
-      `/reports/final-validation/export?date=${DATE}&shift=day&position=${encodeURIComponent(chosen)}`,
-      all
-    );
-    expect(sheet.status).toBe(200);
   });
 
   /* Placed and Left A/B never tapped in: the unplaced are the No Finger
@@ -767,7 +768,7 @@ describe("the person reports", () => {
 describe("the export", () => {
   test("is the report as a workbook, named for what it holds", async () => {
     const res = await get(
-      `/reports/equipment-no-operator/export?date=${DATE}&shift=day&department=${deptA}`,
+      `/reports/equipment-no-operator/export?date=on.${DATE}&shift=in.day&department=${deptA}`,
       all
     );
     expect(res.status).toBe(200);
@@ -884,5 +885,265 @@ describe("a per-shift report", () => {
     expect(
       (await get(`/reports/final-validation?date=${DATE}`, all)).status
     ).toBe(422);
+  });
+});
+
+/** The web's list (#216): server paging over the same rows as the phone's read. */
+type ReportListBody = {
+  kind: string;
+  date: string;
+  shift: string | null;
+  boardGenerated: boolean;
+  rows: Record<string, string>[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+const list = async (kind: string, query = "", cookie = all) => {
+  const res = await get(
+    `/reports/${kind}/list${query ? `?${query}` : ""}`,
+    cookie
+  );
+  expect(res.status).toBe(200);
+  return (await res.json()) as ReportListBody;
+};
+
+/* Department A's and B's empty seats and the site's own: three rows on this
+   board, all of them ours on a date nothing else uses. */
+const board = () => `date=on.${DATE}&shift=in.day`;
+
+describe("the report list", () => {
+  test("cuts one page out of the report and counts it whole", async () => {
+    const whole = await read(
+      await get(`/reports/equipment-no-operator?date=${DATE}&shift=day`, all)
+    );
+    const body = await list("equipment-no-operator", `${board()}&pageSize=2`);
+    expect(body).toMatchObject({
+      kind: "equipment-no-operator",
+      date: DATE,
+      shift: "day",
+      boardGenerated: true,
+      total: 3,
+      page: 1,
+      pageSize: 2,
+    });
+    expect(body.rows).toEqual(whole.rows.slice(0, 2));
+
+    const second = await list(
+      "equipment-no-operator",
+      `${board()}&pageSize=2&page=2`
+    );
+    expect(second.rows).toEqual(whole.rows.slice(2));
+  });
+
+  test("opens on page 1 of 10 rows", async () => {
+    const body = await list("equipment-no-operator", board());
+    expect(body).toMatchObject({ total: 3, page: 1, pageSize: 10 });
+    expect(body.rows).toHaveLength(3);
+  });
+
+  test("answers a page past the end with no rows and the true total", async () => {
+    const body = await list("equipment-no-operator", `${board()}&page=9`);
+    expect(body).toMatchObject({ rows: [], total: 3, page: 9 });
+  });
+});
+
+/* The site's clock is the server's. Set to the board's own day, so a bare
+   address is that board at 11:59 and the night after it at noon. */
+describe("the report list's Tanggal and Shift", () => {
+  const at = async (time: string, query = "") => {
+    setSystemTime(new Date(time));
+    try {
+      return await list("equipment-no-operator", query);
+    } finally {
+      setSystemTime();
+    }
+  };
+
+  test("opens on today and the desk shift: day before noon, night from noon", async () => {
+    expect(await at("1998-03-03T11:59:00")).toMatchObject({
+      date: DATE,
+      shift: "day",
+      total: 3,
+    });
+    expect(await at("1998-03-03T12:00:00")).toMatchObject({
+      date: DATE,
+      shift: "night",
+      boardGenerated: false,
+      total: 0,
+    });
+  });
+
+  test("reads today, yesterday and now by the site's clock", async () => {
+    expect(
+      await at("1998-03-04T00:30:00", "date=today&shift=in.now")
+    ).toMatchObject({ date: NO_BOARD_DATE, shift: "day" });
+    expect(
+      await at("1998-03-04T00:30:00", "date=yesterday&shift=in.night")
+    ).toMatchObject({ date: DATE, shift: "night" });
+  });
+
+  test("takes one day and one shift; anything wider is the default", async () => {
+    for (const wider of [
+      "date=all&shift=all",
+      `date=between.${DATE},${NO_BOARD_DATE}&shift=in.day,night`,
+      `date=${DATE}&shift=notin.night`,
+      "date=on.1998-02-30&shift=in.evening",
+      "date=last.7&shift=empty",
+    ])
+      expect(await at("1998-03-04T09:00:00", wider)).toMatchObject({
+        date: NO_BOARD_DATE,
+        shift: "day",
+      });
+  });
+
+  test("takes any one day, past or future", async () => {
+    const body = await list(
+      "equipment-no-operator",
+      "date=on.2999-01-01&shift=in.night"
+    );
+    expect(body).toMatchObject({
+      date: "2999-01-01",
+      shift: "night",
+      boardGenerated: false,
+      total: 0,
+    });
+  });
+});
+
+describe("the report list's states and refusals", () => {
+  test("Induction Operators ignores a date and a shift, never a 422", async () => {
+    for (const query of [
+      "",
+      `date=on.${DATE}&shift=in.night`,
+      "date=yesterday&shift=in.day",
+      "date=nonsense&shift=nonsense",
+    ]) {
+      const body = await list(
+        "induction-operators",
+        `${query}&department=${deptA}&pageSize=25`
+      );
+      expect(body).toMatchObject({
+        date: TODAY,
+        shift: null,
+        boardGenerated: false,
+        total: 1,
+      });
+      expect(body.rows.map((r) => r.nik)).toEqual([nikHeldA]);
+    }
+  });
+
+  test("says when the board was never built", async () => {
+    const body = await list(
+      "equipment-no-operator",
+      `date=on.${NO_BOARD_DATE}&shift=in.day`
+    );
+    expect(body).toMatchObject({ boardGenerated: false, rows: [], total: 0 });
+  });
+
+  test("refuses a shift the timeline gives no deadline", async () => {
+    const ids = (
+      await db
+        .select({ id: schema.timelineStages.id })
+        .from(schema.timelineStages)
+        .where(
+          and(
+            eq(schema.timelineStages.action, "finger-in"),
+            eq(schema.timelineStages.active, true)
+          )
+        )
+    ).map((r) => r.id);
+    const setActive = async (active: boolean) => {
+      if (ids.length)
+        await db
+          .update(schema.timelineStages)
+          .set({ active })
+          .where(inArray(schema.timelineStages.id, ids));
+    };
+    await setActive(false);
+    try {
+      for (const suffix of ["list", "export"]) {
+        const res = await get(
+          `/reports/final-validation/${suffix}?date=on.${DATE}&shift=in.day`,
+          all
+        );
+        expect(res.status).toBe(422);
+        expect(((await res.json()) as { code: string }).code).toBe(
+          "no_deadline"
+        );
+      }
+    } finally {
+      await setActive(true);
+    }
+  });
+
+  test("keeps the phone's department scope until the grammar replaces it", async () => {
+    const own = await list("equipment-no-operator", board(), deptAdmin);
+    expect(own.rows.map((r) => r.unit)).toEqual([`${tag}-EA`]);
+    expect(
+      (
+        await get(
+          `/reports/equipment-no-operator/list?${board()}&department=${deptB}`,
+          deptAdmin
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (await get(`/reports/equipment-no-operator/list?${board()}`, selfUser))
+        .status
+    ).toBe(403);
+    expect(
+      (await get(`/reports/equipment-no-operator/list`, noGrant)).status
+    ).toBe(403);
+    expect((await get(`/reports/equipment-no-operator/list`)).status).toBe(401);
+  });
+});
+
+describe("the export of the web's list", () => {
+  const sheetOf = async (res: Response) => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await res.arrayBuffer());
+    return wb.worksheets[0]!;
+  };
+
+  test("holds every row, not the page, named for the day and shift it resolved", async () => {
+    setSystemTime(new Date("1998-03-03T08:00:00"));
+    let res: Response;
+    try {
+      /* A page asked of the export is no page: the sheet is whole. */
+      res = await get(
+        "/reports/equipment-no-operator/export?page=2&pageSize=1",
+        all
+      );
+    } finally {
+      setSystemTime();
+    }
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toBe(
+      `attachment; filename="equipment-no-operator-${DATE}-siang.xlsx"`
+    );
+    const ws = await sheetOf(res);
+    expect(ws.getCell("C4").value).toBe("Siang");
+    expect([7, 8, 9, 10].map((row) => ws.getCell(row, 1).value)).toEqual([
+      1,
+      2,
+      3,
+      null,
+    ]);
+  });
+
+  test("of Induction Operators ignores a date and a shift", async () => {
+    const res = await get(
+      `/reports/induction-operators/export?date=on.${DATE}&shift=in.night&department=${deptA}`,
+      all
+    );
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toBe(
+      `attachment; filename="induction-operators-${TODAY}.xlsx"`
+    );
+    const ws = await sheetOf(res);
+    expect(ws.getCell("B4").value).toBeNull();
+    expect(ws.getCell("B7").value).toBe(nikHeldA);
   });
 });
