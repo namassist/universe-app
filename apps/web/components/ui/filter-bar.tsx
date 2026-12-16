@@ -422,7 +422,14 @@ function LockedPill({ item, label }: { item: FilterItem; label?: string }) {
       className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-(--divider) bg-(--fill-subtle) px-3 text-[13px] font-medium text-(--text-secondary)"
     >
       <PillBody item={item} />
-      <Lock role="img" aria-label={label} className="size-3.5 flex-none" />
+      {/* An image only when the screen names it: a role with no name is read
+          out as a nameless graphic. */}
+      <Lock
+        {...(label
+          ? { role: "img", "aria-label": label }
+          : { "aria-hidden": true })}
+        className="size-3.5 flex-none"
+      />
     </span>
   );
 }
