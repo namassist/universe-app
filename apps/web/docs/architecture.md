@@ -691,3 +691,11 @@ hydration boundary replaces it, and a save would write old values back.
 from the body's `unitId` (one field per unit, which the shared code-to-field
 table cannot name). The `*_not_found` codes are left unmapped, so they are a
 toast. Each ride row is a `Field` of its own, which draws that unit's error.
+
+## #215 Filter grammar: a required, single-value field
+
+The shared grammar and pill builder gain what the report's Tanggal and Shift need, with no screen changed (ADR-0013, amendment 2026-12-16).
+
+- A `FilterSpec` field may declare `required` (with a `default`: `all` is malformed) and `single` (a choice is `in` with one value; a date is `on` or a declared preset). Malformed reads as the default.
+- A `FilterFieldDef` mirrors both. A `required` field with no applied filter reads as its default, not "Semua". A `single` choice edits as radios (`CheckboxList`'s `single`, with `Radio` from `components/ui/checkbox.tsx`) and its pill names no operator; a `single` date uses `Calendar`'s `single`, where each click picks one day. The editor shows no operator select.
+- A screen's `onApply` hands the spec's field to `parseFilter`, so the editor's draft is held to the same rule as the URL, and a past preset is accepted.
