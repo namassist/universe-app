@@ -31,3 +31,53 @@ jobs:
       # Repo scripts: the commit-message check and the worktree database tools.
       - run: bun run test:scripts
       - run: bun run build
+
+  # The API suite against throwaway stores, migrated and seeded the way a
+  # worktree's test database is (apps/api/AGENTS.md, "Running the API tests").
+  api-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: universe
+          POSTGRES_PASSWORD: universe
+          POSTGRES_DB: universe_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U universe" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      # Makes the migration, the seed and the app read the TEST_ stores. There
+      # is no dev store here, so DATABASE_URL and REDIS_URL are left unset.
+      NODE_ENV: test
+      TEST_DATABASE_URL: postgresql://universe:universe@localhost:5432/universe_test
+      TEST_REDIS_URL: redis://localhost:6379/0
+      SUPERADMIN_PASSWORD: ci-superadmin-password
+      DEFAULT_USER_PASSWORD: ci-default-password
+      # The rest of what src/env.ts requires, as in scripts/placeholder-env.ts.
+      # The outside sources are faked in every test; nothing listens here.
+      FTW_SOURCE_URL: postgresql://ci@127.0.0.1:1/ftw
+      ATTENDANCE_SOURCE_URL: postgresql://ci@127.0.0.1:1/attendance
+      ROSTER_SOURCE_URL: http://127.0.0.1:1
+      ROSTER_SOURCE_SC: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+        working-directory: .
+      - run: bun run db:migrate
+      # The tests borrow the seed's roles, timeline and sample workforce.
+      - run: bun run db:seed
+      - run: bun test

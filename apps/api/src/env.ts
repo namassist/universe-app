@@ -1,3 +1,5 @@
+import { storeUrl, type StoreName } from "./libs/test-store";
+
 /**
  * Fail fast on boot rather than at the first request that needs a missing var.
  */
@@ -8,20 +10,20 @@ function required(name: string, fallback?: string): string {
 }
 
 /**
- * The test run's own store, when there is one.
+ * The test run's own store (`libs/test-store.ts`).
  *
- * `bun test` sets `NODE_ENV=test`, and `.env` has carried `TEST_DATABASE_URL`
- * and `TEST_REDIS_URL` all along — but nothing read them, so every suite ran
+ * `bun test` sets `NODE_ENV=test`, and `.env` carried `TEST_DATABASE_URL`
+ * and `TEST_REDIS_URL` long before anything read them, so every suite ran
  * against the **dev** database and left its fixtures there. Twenty units named
  * `ZZ…` were sitting in the owner's Fleet Setting on 2026-09-04, from runs that
  * failed part-way and could not clean up after themselves.
  *
- * Falls through to the ordinary var when the test one is absent, so a machine
- * that has not set one keeps working exactly as before.
+ * Reading them was not enough: a machine without them still fell through to
+ * the dev store, a copy of production. Under `bun test` they are now required,
+ * and refused when they name the dev store (#75).
  */
-function store(name: string): string {
-  const test = process.env.NODE_ENV === "test" && process.env[`TEST_${name}`];
-  return test || required(name);
+function store(name: StoreName): string {
+  return storeUrl(name, process.env);
 }
 
 function number(name: string, fallback: string): number {
@@ -52,8 +54,8 @@ export const env = {
    *  database. Postgres and Redis are shared dev containers, so a typo would
    *  land in another project's data rather than failing.
    *
-   *  Under `bun test` these resolve to `TEST_DATABASE_URL` / `TEST_REDIS_URL`
-   *  when set; see `store`. */
+   *  Under `bun test` these are `TEST_DATABASE_URL` / `TEST_REDIS_URL`, which
+   *  must be set and name stores other than these; see `store`. */
   DATABASE_URL: store("DATABASE_URL"),
   REDIS_URL: store("REDIS_URL"),
 

@@ -59,7 +59,8 @@ root `README.md` ("Conventions worth keeping").
 ## Tests
 
 12. Tests sit in the `test/` folder beside the code they cover, named after
-    its file (`apps/api/AGENTS.md`), and run against the **dev** Postgres and
-    Redis: `bun --env-file=.env test [path]`. They drive the real route modules
-    (no mocked db). Clean up what you create; never point `.env` at a database
-    you care about.
+    its file (`apps/api/AGENTS.md`), and run against a Postgres and Redis of
+    their own, `TEST_DATABASE_URL` and `TEST_REDIS_URL`, never the dev ones:
+    `bun test [path]` refuses to start otherwise. They drive the real route
+    modules (no mocked db). Clean up what you create. How to make the test
+    stores: `apps/api/AGENTS.md`, "Running the API tests".

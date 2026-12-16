@@ -6,11 +6,17 @@
  *
  * When `src/env.ts` starts to require another variable, add it here: the CI
  * run of `bun run openapi:check` fails with `Missing required env var: <name>`.
+ * Add it to the `api-test` job's `env` in `.github/workflows/ci.yml` too,
+ * which runs the real suite and so cannot use this file.
  */
 
 const PLACEHOLDERS: Record<string, string> = {
   DATABASE_URL: "postgresql://placeholder@localhost:5432/placeholder",
   REDIS_URL: "redis://localhost:6379/0",
+  // Read instead of the two above when NODE_ENV=test is in the shell, and
+  // refused when they name the same store (`src/libs/test-store.ts`).
+  TEST_DATABASE_URL: "postgresql://placeholder@localhost:5432/placeholder_test",
+  TEST_REDIS_URL: "redis://localhost:6379/1",
   SUPERADMIN_PASSWORD: "placeholder-password",
   DEFAULT_USER_PASSWORD: "placeholder-default",
   FTW_SOURCE_URL: "postgresql://placeholder@localhost:5432/ftw",
