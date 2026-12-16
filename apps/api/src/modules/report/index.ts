@@ -27,10 +27,16 @@ import {
 
 import { requireAuth } from "../../plugins/auth";
 import { departmentsFor, reportDepartment, type Department } from "./service";
-import { loadInductionReport, loadReport, type ReportData } from "./data";
+import {
+  loadInductionReport,
+  loadReport,
+  positionNames,
+  type ReportData,
+} from "./data";
 import { localDate } from "../muster/service";
 import { reportWorkbook } from "./export";
-import { listDayAndShift } from "./list-query";
+import { listDayAndShift, listPosition } from "./list-query";
+import { narrowToPositionIds, positionNote } from "./rows";
 import { pageFields } from "../../libs/page";
 import {
   ErrorSchema,
@@ -120,7 +126,10 @@ const WebReportQuery = {
   date: t.Optional(t.String()),
   shift: t.Optional(t.String()),
   department: t.Optional(t.String({ format: "uuid" })),
+  position: t.Optional(t.String()),
 };
+
+const PositionSchema = t.Object({ id: t.String(), name: t.String() });
 
 const ReportPageSchema = t.Object({
   kind: t.UnionEnum(REPORT_KINDS),
@@ -130,6 +139,10 @@ const ReportPageSchema = t.Object({
   shift: t.Nullable(ShiftKindSchema),
   boardGenerated: t.Boolean(),
   rows: t.Array(ReportRowSchema),
+  /** Posisi's choices: what the sheet holds, before Posisi narrows it. */
+  positions: t.Array(PositionSchema),
+  /** The positions `position` names, whether the sheet holds them or not. */
+  chosenPositions: t.Array(PositionSchema),
   ...pageFields(),
 });
 
@@ -137,6 +150,7 @@ type WebReportQueryValue = {
   date?: string;
   shift?: string;
   department?: string;
+  position?: string;
 };
 
 type ReportQueryValue = {
@@ -212,12 +226,12 @@ async function resolveReport(
  * The report the web's list and export ask for: the same resolver as the
  * phone's, so the three cannot name a different outcome for one operator.
  */
-const resolveWebReport = (
+async function resolveWebReport(
   kind: ReportKind,
   query: WebReportQueryValue,
   principal: SessionPrincipal
-) =>
-  resolveReport(
+) {
+  const report = await resolveReport(
     kind,
     {
       ...listDayAndShift(kind, query, new Date()),
@@ -225,6 +239,33 @@ const resolveWebReport = (
     },
     principal
   );
+  if (report.kind === "refused") return report;
+
+  const position = listPosition(kind, query);
+  const { rows, choices } = narrowToPositionIds(
+    report.data.rows,
+    report.data.positionIds,
+    position
+  );
+  const register = position ? await positionNames() : null;
+  const chosen = (position?.values ?? []).flatMap((id) => {
+    const name = register?.get(id);
+    return name ? [{ id, name }] : [];
+  });
+  const note =
+    position &&
+    positionNote(
+      position.operator,
+      chosen.map((p) => p.name)
+    );
+  return {
+    ...report,
+    data: { ...report.data, rows },
+    choices,
+    chosen,
+    positionNote: note,
+  };
+}
 
 export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
   .use(requireAuth)
@@ -302,6 +343,8 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
         shift: report.shift,
         boardGenerated: report.data.boardGenerated,
         rows: rows.slice((page - 1) * pageSize, page * pageSize),
+        positions: report.choices,
+        chosenPositions: report.chosen,
         total: rows.length,
         page,
         pageSize,
@@ -324,7 +367,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
       detail: {
         summary: "A page of one report",
         description:
-          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `date` and `shift` in the response are the resolved ones.",
+          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `position` is `in.<id>,…` or `notin.<id>,…` over the register's position ids; a unit has no position, so Equipment No Operator ignores it. `positions` are the ones the sheet holds for the date, shift and department, whatever `position` says, and `chosenPositions` names those `position` asks for. `date` and `shift` in the response are the resolved ones.",
       },
     }
   )
@@ -344,6 +387,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
         date: report.date,
         shift: report.shift,
         department: report.department?.name ?? null,
+        positionNote: report.positionNote,
         rows: report.data.rows,
       });
       const shiftPart = report.shift

@@ -8,7 +8,9 @@ import {
   isReportShiftValue,
   parseFilters,
   reportFilterSpec,
+  type ChoiceFilter,
   type Filter,
+  type Filters,
   type ReportKind,
   type ShiftKind,
 } from "@universe/contracts";
@@ -32,6 +34,25 @@ function reportShift(filter: Filter, now: Date): ShiftKind {
     : deskShift(now).shift;
 }
 
+/** The filters a query holds, of those this kind of report has. */
+const listFilters = (
+  kind: ReportKind,
+  query: Record<string, unknown>
+): Filters =>
+  parseFilters(reportFilterSpec(kind), (name) => {
+    const value = query[name];
+    return typeof value === "string" ? value : undefined;
+  });
+
+/** Posisi as a query asks it; undefined where it narrows nothing. */
+export function listPosition(
+  kind: ReportKind,
+  query: Record<string, unknown>
+): ChoiceFilter | undefined {
+  const { position } = listFilters(kind, query);
+  return position?.type === "choice" ? position : undefined;
+}
+
 /**
  * The date and shift a query asks a report for, both resolved. Neither for a
  * report about the whole day, whatever the query carries.
@@ -41,11 +62,7 @@ export function listDayAndShift(
   query: Record<string, unknown>,
   now: Date
 ): { date?: string; shift?: ShiftKind } {
-  const filters = parseFilters(reportFilterSpec(kind), (name) => {
-    const value = query[name];
-    return typeof value === "string" ? value : undefined;
-  });
-  const { date, shift } = filters;
+  const { date, shift } = listFilters(kind, query);
   return {
     ...(date ? { date: reportDate(date, now) } : {}),
     ...(shift ? { shift: reportShift(shift, now) } : {}),

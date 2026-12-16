@@ -11,6 +11,7 @@
  *
  * One addition: Department on row 5, which the templates leave blank. A sheet
  * narrowed to one department that did not say so would read as the whole site.
+ * A narrowing to positions is named beside it, so a short sheet says why.
  *
  * A report about the whole day (Induction Operators) leaves the Shift row
  * empty: its template prints one, but the sheet is not about a shift.
@@ -96,6 +97,8 @@ export type ReportSheet = {
   shift: ShiftKind | null;
   /** The department it was narrowed to, or null for the whole site. */
   department: string | null;
+  /** How Posisi narrowed it ("Posisi: A, B"); absent when it did not. */
+  positionNote?: string;
   rows: ReportRow[];
 };
 
@@ -116,7 +119,13 @@ function writeHeading(ws: ExcelJS.Worksheet, sheet: ReportSheet, span: number) {
        UTC because exceljs writes a Date's UTC day. */
     [DATE_ROW, "Date", new Date(`${sheet.date}T00:00:00Z`)],
     ...shift,
-    [DEPARTMENT_ROW, "Department", sheet.department ?? ALL_DEPARTMENTS],
+    [
+      DEPARTMENT_ROW,
+      "Department",
+      [sheet.department ?? ALL_DEPARTMENTS, sheet.positionNote]
+        .filter(Boolean)
+        .join(" · "),
+    ],
   ];
   for (const [row, label, value] of labels) {
     const key = ws.getCell(row, 2);

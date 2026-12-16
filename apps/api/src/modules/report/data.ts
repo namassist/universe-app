@@ -36,6 +36,8 @@ export type ReportData =
       rows: ReportRow[];
       /** The positions the rows hold, read before any narrowing to one. */
       positions: string[];
+      /** NIK → position id, for the web's Posisi. Never printed. */
+      positionIds: Map<string, string>;
     };
 
 async function departmentNames(): Promise<Map<string, string>> {
@@ -43,6 +45,29 @@ async function departmentNames(): Promise<Map<string, string>> {
     .select({ id: schema.departments.id, name: schema.departments.name })
     .from(schema.departments);
   return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** The register's name of every position, by id. */
+export async function positionNames(): Promise<Map<string, string>> {
+  const rows = await db
+    .select({ id: schema.positions.id, name: schema.positions.name })
+    .from(schema.positions);
+  return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** NIK → position id, for the people given. */
+async function positionIdsByNik(
+  employeeIds: string[]
+): Promise<Map<string, string>> {
+  if (!employeeIds.length) return new Map();
+  const emp = schema.employees;
+  const rows = await db
+    .select({ nik: emp.nik, positionId: emp.positionId })
+    .from(emp)
+    .where(inArray(emp.id, employeeIds));
+  return new Map(
+    rows.flatMap((r) => (r.positionId ? [[r.nik, r.positionId]] : []))
+  );
 }
 
 /** normalized NIK → savera's texts, for the NIKs given. */
@@ -187,6 +212,7 @@ export async function loadReport(
       boardGenerated: seats !== null,
       rows: equipmentNoOperatorRows(seats ?? []),
       positions: [],
+      positionIds: new Map(),
     };
   }
 
@@ -202,6 +228,7 @@ export async function loadReport(
     boardGenerated: audit.boardGenerated,
     rows: narrowed.rows,
     positions: narrowed.positions,
+    positionIds: await positionIdsByNik(audit.lines.map((l) => l.employeeId)),
   };
 }
 
@@ -216,13 +243,14 @@ export async function loadReport(
 async function inductionHolders(
   date: string,
   departmentId: string | null
-): Promise<InductionHolder[]> {
+): Promise<(InductionHolder & { positionId: string | null })[]> {
   const emp = schema.employees;
   return db
     .select({
       nik: emp.nik,
       name: emp.name,
       position: schema.positions.name,
+      positionId: emp.positionId,
       departmentId: emp.departmentId,
     })
     .from(schema.inductionHolds)
@@ -260,5 +288,8 @@ export async function loadInductionReport(
     boardGenerated: false,
     rows: inductionOperatorRows(holders, departments, readings),
     positions: [],
+    positionIds: new Map(
+      holders.flatMap((h) => (h.positionId ? [[h.nik, h.positionId]] : []))
+    ),
   };
 }

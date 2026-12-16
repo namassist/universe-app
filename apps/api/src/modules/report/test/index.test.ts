@@ -70,6 +70,9 @@ let nikTapFail: string, nikTapNoFtw: string;
 let nikHeldA: string, nikHeldB: string;
 let nikReactivated: string, nikHeldYesterday: string;
 let nikReleased: string, nikHandStandby: string;
+/** Positions by their register ids: A's and B's share a name, and a third in A
+    holds a comma, which only Both has. */
+let posA: string, posB: string, posComma: string;
 let unitPlaced: string,
   unitEmptyA: string,
   unitEmptyB: string,
@@ -137,10 +140,19 @@ beforeAll(async () => {
     .values([
       { name: `${tag} Operator`, departmentId: deptA, fleetAllocation: true },
       { name: `${tag} Operator`, departmentId: deptB, fleetAllocation: true },
+      {
+        name: `${tag} Operator, HD`,
+        departmentId: deptA,
+        fleetAllocation: true,
+      },
     ])
     .returning({ id: schema.positions.id });
   made.positions.push(...positions.map((p) => p.id));
-  const [posA, posB] = positions.map((p) => p.id) as [string, string];
+  [posA, posB, posComma] = positions.map((p) => p.id) as [
+    string,
+    string,
+    string,
+  ];
 
   const [cl] = await db
     .insert(schema.unitClasses)
@@ -247,7 +259,7 @@ beforeAll(async () => {
         name: `${tag} Both`,
         companyId: co!.id,
         departmentId: deptA,
-        positionId: posA,
+        positionId: posComma,
       },
       {
         nik: nikTapFail,
@@ -898,6 +910,8 @@ type ReportListBody = {
   total: number;
   page: number;
   pageSize: number;
+  positions: { id: string; name: string }[];
+  chosenPositions: { id: string; name: string }[];
 };
 
 const list = async (kind: string, query = "", cookie = all) => {
@@ -1133,6 +1147,40 @@ describe("the export of the web's list", () => {
     ]);
   });
 
+  test("follows Posisi, and row 5 names it beside the department", async () => {
+    const sheet = async (query: string) =>
+      sheetOf(
+        await get(
+          `/reports/final-validation/export?date=on.${DATE}&shift=in.day&${query}`,
+          all
+        )
+      );
+    const one = await sheet(`position=in.${posComma}`);
+    expect(one.getCell("C5").value).toBe(`Semua · Posisi: ${tag} Operator, HD`);
+    expect(one.getCell("B7").value).toBe(nikBoth);
+    expect(one.getCell("B8").value).toBeNull();
+    expect(one.getRow(6).getCell(1).value).toBe("NO");
+
+    const rest = await sheet(`position=notin.${posComma}&department=${deptA}`);
+    expect(rest.getCell("C5").value).toBe(
+      `${tag} Dept A · Posisi: semua kecuali ${tag} Operator, HD`
+    );
+    expect([7, 8, 9, 10, 11].map((r) => rest.getCell(r, 1).value)).toEqual([
+      1,
+      2,
+      3,
+      4,
+      null,
+    ]);
+
+    /* Two departments' positions of one name read once. */
+    const both = await sheet(`position=in.${posComma},${posA},${posB}`);
+    expect(both.getCell("C5").value).toBe(
+      `Semua · Posisi: ${tag} Operator, ${tag} Operator, HD`
+    );
+    expect((await sheet("")).getCell("C5").value).toBe("Semua");
+  });
+
   test("of Induction Operators ignores a date and a shift", async () => {
     const res = await get(
       `/reports/induction-operators/export?date=on.${DATE}&shift=in.night&department=${deptA}`,
@@ -1145,5 +1193,167 @@ describe("the export of the web's list", () => {
     const ws = await sheetOf(res);
     expect(ws.getCell("B4").value).toBeNull();
     expect(ws.getCell("B7").value).toBe(nikHeldA);
+  });
+});
+
+/* Posisi (#219): by the register's id, since a name may hold a comma and two
+   departments may each have a position of one name. */
+describe("the report list's Posisi", () => {
+  const shiftOf = () => `date=on.${DATE}&shift=in.day&pageSize=100`;
+  const niksOf = async (kind: string, position: string, cookie = all) =>
+    (await list(kind, `${shiftOf()}&position=${position}`, cookie)).rows.map(
+      (r) => r.nik
+    );
+
+  test("any of and none of, several ids, on each report about people", async () => {
+    expect(await niksOf("final-validation", `in.${posComma}`)).toEqual([
+      nikBoth,
+    ]);
+    expect(await niksOf("final-validation", `notin.${posComma}`)).toEqual([
+      nikDozerOnly,
+      nikPlaced,
+      nikTapFail,
+      nikTapNoFtw,
+    ]);
+    expect(await niksOf("operator-no-ftw", `in.${posComma}`)).toEqual([
+      nikBoth,
+    ]);
+    expect(await niksOf("operator-no-ftw", `notin.${posComma}`)).toEqual([
+      nikTapFail,
+      nikTapNoFtw,
+    ]);
+    expect(await niksOf("operator-no-finger", `in.${posB}`)).toEqual([
+      nikLeftB,
+    ]);
+    expect(await niksOf("operator-no-finger", `notin.${posB}`)).toEqual([
+      nikLeftA,
+      nikPlaced,
+    ]);
+    expect(await niksOf("operator-no-finger", `in.${posA},${posB}`)).toEqual([
+      nikLeftA,
+      nikLeftB,
+      nikPlaced,
+    ]);
+    expect(await niksOf("operator-no-equipment", `in.${posA}`)).toEqual([
+      nikDozerOnly,
+    ]);
+    expect(await niksOf("operator-no-equipment", `in.${posComma}`)).toEqual([]);
+
+    const induction = await niksOf("induction-operators", `in.${posB}`);
+    expect(induction).toContain(nikHeldB);
+    expect(induction).not.toContain(nikHeldA);
+    const others = await niksOf("induction-operators", `notin.${posB}`);
+    expect(others).toContain(nikHeldA);
+    expect(others).not.toContain(nikHeldB);
+  });
+
+  test("counts and pages what it kept", async () => {
+    const body = await list(
+      "final-validation",
+      `date=on.${DATE}&shift=in.day&position=notin.${posComma}&pageSize=3&page=2`
+    );
+    expect(body).toMatchObject({ total: 4, page: 2 });
+    expect(body.rows.map((r) => r.nik)).toEqual([nikTapNoFtw]);
+  });
+
+  test("keeps the phone's row shape: the id is no column", async () => {
+    const body = await list(
+      "final-validation",
+      `${shiftOf()}&position=in.${posComma}`
+    );
+    expect(Object.keys(body.rows[0]!).sort()).toEqual([
+      "bus",
+      "department",
+      "fleet",
+      "jamIn",
+      "location",
+      "name",
+      "nik",
+      "position",
+      "unit",
+    ]);
+  });
+
+  test("reads nothing into an id no position has, or a form it does not take", async () => {
+    expect(await niksOf("final-validation", "in.abc")).toEqual([]);
+    for (const ignored of ["all", "empty", "notempty", `eq.${posComma}`])
+      expect(await niksOf("final-validation", ignored)).toHaveLength(5);
+  });
+
+  test("is not on Equipment No Operator", async () => {
+    const body = await list(
+      "equipment-no-operator",
+      `${board()}&position=in.${posA}`
+    );
+    expect(body).toMatchObject({
+      total: 3,
+      positions: [],
+      chosenPositions: [],
+    });
+  });
+
+  test("offers the positions the sheet holds, whatever Posisi or a search says", async () => {
+    const held = [
+      { id: posA, name: `${tag} Operator` },
+      { id: posComma, name: `${tag} Operator, HD` },
+    ];
+    for (const narrowing of [
+      "",
+      `position=in.${posComma}`,
+      `position=notin.${posA},${posComma}`,
+      `position=in.${posB}`,
+      `q=nobody`,
+    ])
+      expect(
+        (await list("final-validation", `${shiftOf()}&${narrowing}`)).positions
+      ).toEqual(held);
+  });
+
+  test("offers those of the day, shift and department asked", async () => {
+    const whole = await list("operator-no-finger", shiftOf());
+    expect(whole.positions.map((p) => p.id).sort()).toEqual(
+      [posA, posB].sort()
+    );
+    const ofB = [{ id: posB, name: `${tag} Operator` }];
+    expect(
+      (await list("operator-no-finger", `${shiftOf()}&department=${deptB}`))
+        .positions
+    ).toEqual(ofB);
+    expect(
+      (await list("operator-no-finger", shiftOf(), deptAdmin)).positions
+    ).toEqual([{ id: posA, name: `${tag} Operator` }]);
+    expect(
+      (
+        await list(
+          "operator-no-finger",
+          `date=on.${DATE}&shift=in.night&position=in.${posA}`
+        )
+      ).positions
+    ).toEqual([]);
+  });
+
+  /* The web names a carried position the sheet does not hold: its pill stays. */
+  test("names the positions asked for, held by the sheet or not", async () => {
+    const body = await list(
+      "final-validation",
+      `${shiftOf()}&position=in.${posB},abc`
+    );
+    expect(body).toMatchObject({
+      total: 0,
+      chosenPositions: [{ id: posB, name: `${tag} Operator` }],
+    });
+    expect((await list("final-validation", shiftOf())).chosenPositions).toEqual(
+      []
+    );
+  });
+
+  test("leaves the phone's name-based position as it was", async () => {
+    const res = await get(
+      `/reports/final-validation?date=${DATE}&shift=day&position=${encodeURIComponent(`${tag} Operator, HD`)}`,
+      all
+    );
+    const body = await read(res);
+    expect(body.rows.map((r) => r.nik)).toEqual([nikBoth]);
+    expect(body.positions).toEqual([`${tag} Operator`, `${tag} Operator, HD`]);
   });
 });
