@@ -2951,6 +2951,9 @@ without scrolling (ADR-0015, amended 2026-12-12). The add/edit dialog is gone.
   the request runs, and is re-enabled after a failure.
 - **A locked role** (Superadmin) opens read-only: every field and the matrix
   disabled, the note that it is locked, no Save, and a **Kembali** button.
+  It cannot be changed through the API either: `PATCH /v1/roles/:id` refuses
+  it with 409 `role_locked`, as the delete does, and writes nothing (#152).
+  Only the seed and the bootstrap reconcile it.
 - **Return and guard.** The list passes its own address as `returnTo`; Save,
   Cancel and Kembali go back to it (the filtered, paged list as it was), through
   the one safe-return function that accepts only `/roles` with a query. While

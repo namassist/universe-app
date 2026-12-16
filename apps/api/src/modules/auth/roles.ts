@@ -496,7 +496,6 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
   .patch(
     "/:id",
     async ({ params, body, status }) => {
-      if (body.name?.includes(",")) return status(422, NAME_WITH_COMMA);
       const [row] = await db
         .select()
         .from(schema.roles)
@@ -507,6 +506,16 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
           code: "role_not_found",
           message: "Role tidak ditemukan",
         });
+
+      // The bootstrap superadmin is reconciled by the seed, never edited here:
+      // an edit could take `roles:manage` away and leave nobody to manage roles.
+      if (row.locked)
+        return status(409, {
+          code: "role_locked",
+          message: `Role "${row.name}" terkunci dan tidak bisa diubah`,
+        });
+
+      if (body.name?.includes(",")) return status(422, NAME_WITH_COMMA);
 
       if (body.permissions) {
         const unknown = invalidSlugs(body.permissions);
@@ -603,7 +612,11 @@ export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
         }),
         422: ErrorSchema,
       },
-      detail: { summary: "Edit a role's name, scope, or permissions" },
+      detail: {
+        summary: "Edit a role's name, scope, or permissions",
+        description:
+          "A locked role (the bootstrap superadmin) is refused with 409 `role_locked` and nothing is written.",
+      },
     }
   )
 
