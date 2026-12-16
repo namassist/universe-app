@@ -1343,6 +1343,26 @@ describe("the report list's Posisi", () => {
     expect(body.rows.map((r) => r.nik)).toEqual([nikTapNoFtw]);
   });
 
+  test("narrows with the search, and row 5 names both", async () => {
+    const query = `position=notin.${posComma}&q=tap`;
+    const body = await list("final-validation", `${shiftOf()}&${query}`);
+    expect(body.rows.map((r) => r.nik)).toEqual([nikTapFail, nikTapNoFtw]);
+    expect(body.positions.map((p) => p.id)).toEqual([posA, posComma]);
+
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(
+      await (
+        await get(
+          `/reports/final-validation/export?date=on.${DATE}&shift=in.day&${query}`,
+          all
+        )
+      ).arrayBuffer()
+    );
+    expect(wb.worksheets[0]!.getCell("C5").value).toBe(
+      `Semua · Posisi: semua kecuali ${tag} Operator, HD · Pencarian: "tap"`
+    );
+  });
+
   test("keeps the phone's row shape: the id is no column", async () => {
     const body = await list(
       "final-validation",
