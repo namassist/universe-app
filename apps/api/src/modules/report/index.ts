@@ -32,7 +32,7 @@ import {
   oneDepartment,
   reportDepartment,
   reportDepartments,
-  type DepartmentsScope,
+  type SheetDepartments,
 } from "./service";
 import {
   loadInductionReport,
@@ -130,13 +130,13 @@ const ReportSchema = t.Object({
  * filter grammar, read by `list-query.ts`, so they are plain strings here and a
  * malformed one is its default rather than a 422.
  */
-const WebReportQuery = {
+const WebReportQuery = t.Object({
   date: t.Optional(t.String()),
   shift: t.Optional(t.String()),
   department: t.Optional(t.String()),
   position: t.Optional(t.String()),
   q: t.Optional(t.String()),
-};
+});
 
 const PositionSchema = t.Object({ id: t.String(), name: t.String() });
 
@@ -155,14 +155,6 @@ const ReportPageSchema = t.Object({
   ...pageFields(),
 });
 
-type WebReportQueryValue = {
-  date?: string;
-  shift?: string;
-  department?: string;
-  position?: string;
-  q?: string;
-};
-
 /** What a report is asked for, departments aside: those are the scope's. */
 type ReportQueryValue = {
   date?: string;
@@ -179,7 +171,7 @@ type ResolvedReport =
       date: string;
       /** Null for a report about the whole day. */
       shift: ShiftKind | null;
-      departments: Extract<DepartmentsScope, { kind: "ok" }>;
+      departments: Extract<SheetDepartments, { kind: "ok" }>;
       data: Extract<ReportData, { kind: "ok" }>;
     };
 
@@ -203,7 +195,7 @@ const refuse = (status: 403 | 422, error: Refusal): ResolvedReport => ({
 async function resolveReport(
   kind: ReportKind,
   query: ReportQueryValue,
-  departments: DepartmentsScope
+  departments: SheetDepartments
 ): Promise<ResolvedReport> {
   if (departments.kind === "forbidden") return refuse(403, forbidden);
   if (departments.kind === "unknown") return refuse(422, unknownDepartment);
@@ -235,7 +227,7 @@ async function resolveReport(
  */
 async function resolveWebReport(
   kind: ReportKind,
-  query: WebReportQueryValue,
+  query: typeof WebReportQuery.static,
   principal: SessionPrincipal
 ) {
   const report = await resolveReport(
@@ -377,7 +369,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
       auth: { menu: "report", mode: "view" },
       params: ReportParams,
       query: t.Object({
-        ...WebReportQuery,
+        ...WebReportQuery.properties,
         page: t.Optional(t.Integer({ minimum: 1 })),
         pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
       }),
@@ -429,7 +421,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
     {
       auth: { menu: "report", mode: "view" },
       params: ReportParams,
-      query: t.Object(WebReportQuery),
+      query: WebReportQuery,
       detail: {
         summary: "One report as an .xlsx in the site's template layout",
         responses: {

@@ -1,12 +1,25 @@
-import type { FilterSpec } from "./filters";
-import { REPORT_TODAY_ONLY, type ReportKind } from "./report";
+import type { Filter, FilterSpec } from "./filters";
+import {
+  REPORT_LISTS_PEOPLE,
+  REPORT_TODAY_ONLY,
+  type ReportKind,
+} from "./report";
 
 /** What Shift may hold: a shift, or `now`, the desk shift the API resolves. */
 export const REPORT_SHIFT_VALUES = ["day", "night", "now"] as const;
 export type ReportShiftValue = (typeof REPORT_SHIFT_VALUES)[number];
 
-export const isReportShiftValue = (value: string): value is ReportShiftValue =>
+const isReportShiftValue = (value: string): value is ReportShiftValue =>
   (REPORT_SHIFT_VALUES as readonly string[]).includes(value);
+
+/**
+ * What Shift asks for. The grammar takes any one id, so a word that is no
+ * shift reads as the default, `now`, for the screen and the API alike.
+ */
+export function reportShiftValue(filter: Filter): ReportShiftValue {
+  const value = filter.type === "choice" ? filter.values[0]! : "";
+  return isReportShiftValue(value) ? value : "now";
+}
 
 /**
  * Tanggal and Shift are always applied and hold one value each (spec #214):
@@ -50,9 +63,7 @@ export function reportFilterSpec(kind: ReportKind): FilterSpec {
       ? {}
       : { date: REPORT_DATE_FIELD, shift: REPORT_SHIFT_FIELD }),
     department: REPORT_DEPARTMENT_FIELD,
-    /* A unit has no position: every report but that one is about people. */
-    ...(kind === "equipment-no-operator"
-      ? {}
-      : { position: REPORT_POSITION_FIELD }),
+    /* A unit has no position. */
+    ...(REPORT_LISTS_PEOPLE[kind] ? { position: REPORT_POSITION_FIELD } : {}),
   };
 }

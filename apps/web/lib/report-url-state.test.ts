@@ -22,6 +22,9 @@ const parse = (kind: ReportKind, query: string) =>
 const roundTrip = (kind: ReportKind, query: string) =>
   reportListState(kind).serialize(parse(kind, query));
 
+const narrowed = (state: ReturnType<typeof parse>, scoped?: boolean) =>
+  isNarrowed("final-validation", state, scoped);
+
 describe("a report's URL state", () => {
   test("the bare path is today, on the desk shift, page 1 of 10", () => {
     expect(parse("final-validation", "")).toMatchObject({
@@ -233,16 +236,16 @@ describe("a report's search", () => {
       "date=yesterday&shift=in.night&page=2&pageSize=5",
       "q=%20%20",
     ])
-      expect(isNarrowed(parse("final-validation", query))).toBe(false);
-    expect(isNarrowed(parse("final-validation", "q=ali"))).toBe(true);
+      expect(narrowed(parse("final-validation", query))).toBe(false);
+    expect(narrowed(parse("final-validation", "q=ali"))).toBe(true);
 
     /* Departemen narrows the sheet, but not for a scoped caller: their own
        department is applied whether or not the address names it. */
     const named = parse("final-validation", "department=in.d1");
-    expect(isNarrowed(named)).toBe(true);
-    expect(isNarrowed(named, true)).toBe(false);
+    expect(narrowed(named)).toBe(true);
+    expect(narrowed(named, true)).toBe(false);
     expect(
-      isNarrowed(parse("final-validation", "q=ali&department=in.d1"), true)
+      narrowed(parse("final-validation", "q=ali&department=in.d1"), true)
     ).toBe(true);
   });
 });

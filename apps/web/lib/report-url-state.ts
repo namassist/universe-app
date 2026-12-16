@@ -1,11 +1,9 @@
 import {
   DEFAULT_PAGE_SIZE,
-  isReportShiftValue,
   PAGE_SIZES,
-  parseFilter,
-  REPORT_SHIFT_FIELD,
+  REPORT_LISTS_PEOPLE,
   reportFilterSpec,
-  type Filter,
+  reportShiftValue,
   type PageSize,
   type ReportKind,
 } from "@universe/contracts";
@@ -21,12 +19,6 @@ export type { SearchParamsInput } from "@/lib/list-state";
 
 export type ReportListState = ListState<PageSize>;
 
-const DESK_SHIFT: Filter = parseFilter(
-  "choice",
-  REPORT_SHIFT_FIELD.default,
-  REPORT_SHIFT_FIELD
-)!;
-
 function createReportListState(kind: ReportKind) {
   const list = createListState<PageSize>({
     spec: reportFilterSpec(kind),
@@ -35,13 +27,18 @@ function createReportListState(kind: ReportKind) {
   });
   return {
     ...list,
-    /* The grammar takes any one id for Shift; a word that is no shift reads
-       as the default, as the API reads it. */
+    /* A word that is no shift reads as the default, as the API reads it. */
     parse: (input: SearchParamsInput): ReportListState => {
       const state = list.parse(input);
       const { shift } = state.filters;
-      return shift?.type === "choice" && !isReportShiftValue(shift.values[0]!)
-        ? { ...state, filters: { ...state.filters, shift: DESK_SHIFT } }
+      return shift?.type === "choice"
+        ? {
+            ...state,
+            filters: {
+              ...state.filters,
+              shift: { ...shift, values: [reportShiftValue(shift)] },
+            },
+          }
         : state;
     },
   };
@@ -67,24 +64,24 @@ export const reportQuery = (
 ): ReportQuery => reportListState(kind).toFilters(state) as ReportQuery;
 
 /**
- * Whether the search or a filter narrows the sheet. Tanggal and Shift say which
- * sheet it is, so they narrow nothing; nor does a `scoped` caller's Departemen,
- * which the API applies whether or not the address names it.
+ * Whether the search or a filter narrows the sheet. A required field (Tanggal,
+ * Shift) says which sheet it is, so it narrows nothing; nor does a `scoped`
+ * caller's Departemen, which the API applies whether or not the address names
+ * it.
  */
 export const isNarrowed = (
+  kind: ReportKind,
   { q, filters }: ReportListState,
   scoped = false
-): boolean =>
-  q !== "" ||
-  Object.keys(filters).some(
-    (field) =>
-      field !== "date" &&
-      field !== "shift" &&
-      !(scoped && field === "department")
+): boolean => {
+  const spec = reportFilterSpec(kind);
+  return (
+    q !== "" ||
+    Object.keys(filters).some(
+      (field) => !spec[field]?.required && !(scoped && field === "department")
+    )
   );
-
-/* Equipment No Operator lists units, and its search is a unit code. */
-const listsPeople = (kind: ReportKind) => kind !== "equipment-no-operator";
+};
 
 /**
  * A tab's address: what carries from the report on screen to another. The
@@ -101,7 +98,7 @@ export function reportHref(
   const list = reportListState(to);
   const query = list.serialize({
     ...list.defaults,
-    q: listsPeople(to) === listsPeople(fromKind) ? from.q : "",
+    q: REPORT_LISTS_PEOPLE[to] === REPORT_LISTS_PEOPLE[fromKind] ? from.q : "",
     pageSize: from.pageSize,
     filters: from.filters,
   });

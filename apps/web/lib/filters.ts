@@ -1,8 +1,10 @@
 import {
   DATE_PRESETS,
+  draftRaw,
   filterValueText,
   inclusiveDays,
   OPERATORS_BY_TYPE,
+  parseFilter,
   type Filter,
   type Filters,
   type FilterType,
@@ -133,11 +135,9 @@ function whenAbsent(field: FilterFieldDef): Filter | undefined {
   if (!field.default) return undefined;
   if (!field.required) return ALL;
   const { operator, value } = field.default;
-  return (
-    field.type === "choice" || field.type === "set"
-      ? { type: field.type, operator, values: value ? value.split(",") : [] }
-      : { type: field.type, operator, value }
-  ) as Filter;
+  /* The field's own default, so any preset it names is one it takes. */
+  const any = { type: field.type, presets: DATE_PRESETS };
+  return parseFilter(field.type, draftRaw(operator, value), any) ?? undefined;
 }
 
 export type FilterFieldDef = {

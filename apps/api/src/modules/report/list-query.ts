@@ -5,9 +5,9 @@
  */
 
 import {
-  isReportShiftValue,
   parseFilters,
   reportFilterSpec,
+  reportShiftValue,
   type ChoiceFilter,
   type Filter,
   type ReportKind,
@@ -44,12 +44,10 @@ function reportDate(filter: Filter, now: Date): string {
   return localDate(day);
 }
 
-/** A shift as asked; `now`, and any word that is no shift, is the desk's. */
+/** A shift as asked; `now` is the desk's. */
 function reportShift(filter: Filter, now: Date): ShiftKind {
-  const value = filter.type === "choice" ? filter.values[0]! : "now";
-  return isReportShiftValue(value) && value !== "now"
-    ? value
-    : deskShift(now).shift;
+  const value = reportShiftValue(filter);
+  return value === "now" ? deskShift(now).shift : value;
 }
 
 /** Posisi as a query asks it; undefined where it narrows nothing. */

@@ -21,6 +21,7 @@ import {
   parseFilter,
   REPORT_COLUMNS,
   REPORT_KINDS,
+  REPORT_LISTS_PEOPLE,
   REPORT_NEEDS_BOARD,
   REPORT_TODAY_ONLY,
   reportFilterSpec,
@@ -312,12 +313,11 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
   const columns = REPORT_COLUMNS[kind];
   const noBoard =
     REPORT_NEEDS_BOARD[kind] && listQ.data?.boardGenerated === false;
-  const searchLabel =
-    kind === "equipment-no-operator"
-      ? t.rptSearchUnit
-      : kind === "final-validation"
-        ? t.rptSearchFinal
-        : t.searchEmp;
+  const searchLabel = !REPORT_LISTS_PEOPLE[kind]
+    ? t.rptSearchUnit
+    : kind === "final-validation"
+      ? t.rptSearchFinal
+      : t.searchEmp;
 
   const body = (() => {
     /* Rows of the view being left say nothing when there are none: its empty
@@ -340,7 +340,7 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
           body={t.rptNoBoardB}
         />
       );
-    if (!rows.length && isNarrowed(state, scoped))
+    if (!rows.length && isNarrowed(kind, state, scoped))
       return (
         <StateBox
           icon={<Search className="text-(--color-primary-bright)" />}
@@ -454,7 +454,7 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
           }
         />
 
-        {kind !== "equipment-no-operator" ? (
+        {REPORT_LISTS_PEOPLE[kind] ? (
           <p className="mb-4 text-xs text-(--text-tertiary)">
             {REPORT_TODAY_ONLY[kind] ? t.rptTodayNote : t.rptNowNote}
           </p>

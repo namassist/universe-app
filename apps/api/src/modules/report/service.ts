@@ -55,7 +55,9 @@ export async function reportDepartment(
 /** The departments a query names: these, or (`negate`) every one but these. */
 export type DepartmentFilter = { ids: string[]; negate: boolean };
 
-export type DepartmentsScope =
+/** `DepartmentScope` for several departments: what a sheet holds and is named
+    by. */
+export type SheetDepartments =
   | {
       kind: "ok";
       /** The departments whose rows are kept; null for every row. */
@@ -68,7 +70,7 @@ export type DepartmentsScope =
   | { kind: "unknown" };
 
 /** A one-department answer of the rule above, as the report's rows take it. */
-export function oneDepartment(scope: DepartmentScope): DepartmentsScope {
+export function oneDepartment(scope: DepartmentScope): SheetDepartments {
   if (scope.kind !== "ok") return scope;
   const { department } = scope;
   return {
@@ -125,7 +127,7 @@ export function departmentNamesApart(
 export async function reportDepartments(
   principal: SessionPrincipal,
   filter: DepartmentFilter | undefined
-): Promise<DepartmentsScope> {
+): Promise<SheetDepartments> {
   const own = oneDepartment(await reportDepartment(principal, undefined));
   if (own.kind !== "ok" || !filter) return own;
 
@@ -157,7 +159,7 @@ export async function reportDepartments(
 
 /** How the sheet names what it was narrowed to; null for the whole site. */
 export function departmentsLabel(
-  scope: Extract<DepartmentsScope, { kind: "ok" }>
+  scope: Extract<SheetDepartments, { kind: "ok" }>
 ): string | null {
   if (!scope.named.length) return null;
   const names = scope.named.map((d) => d.name).join(", ");
