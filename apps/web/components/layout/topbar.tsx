@@ -17,9 +17,17 @@ import {
   User,
 } from "lucide-react";
 
+import { isReportKind } from "@universe/contracts";
+
 import { isMenuSlug } from "@/lib/access";
 import { api, errorMessage } from "@/lib/api";
-import { menuLabel, useI18n, type Dict, type Lang } from "@/lib/i18n";
+import {
+  menuLabel,
+  reportLabel,
+  useI18n,
+  type Dict,
+  type Lang,
+} from "@/lib/i18n";
 import { NAV } from "@/lib/nav";
 import { notifText, notifTime, notifToneDot } from "@/lib/notifications-data";
 import { sessionKey } from "@/lib/queries/session";
@@ -150,6 +158,11 @@ export function Topbar() {
   else if (slug === "profile") cur = t.profile;
   else if (slug === "notifications") cur = t.notifTitle;
   const group = slug ? groupLabelOf(slug) : null;
+  /* A report is a page under Laporan: the menu is its parent, the report the
+     page. */
+  const report = slug === "report" && sub && isReportKind(sub) ? sub : null;
+  const parent = report ? cur : group ? t[group] : null;
+  if (report) cur = reportLabel(t, report);
 
   return (
     <header className="sticky top-6 z-40 flex h-16 flex-none items-center gap-4 rounded-panel px-6 glass-panel max-xl:top-4">
@@ -168,13 +181,13 @@ export function Topbar() {
         aria-label={t.shBreadcrumb}
         className="flex min-w-0 items-center gap-2 text-sm max-sm:hidden"
       >
-        {group ? (
+        {parent ? (
           <>
             <span
-              title={t[group]}
+              title={parent}
               className="min-w-0 shrink-[9999] truncate text-(--text-tertiary)"
             >
-              {t[group]}
+              {parent}
             </span>
             <ChevronRight className="size-3.5 flex-none text-(--text-disabled)" />
           </>

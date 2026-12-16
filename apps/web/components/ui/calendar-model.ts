@@ -61,15 +61,18 @@ export const NO_SELECTION: Selection = { start: null, end: null };
  * The next selection after a click. The first click is a pending start; the
  * second completes a range (a reversed pair is normalised; the same day twice
  * is a one-day range); a click after a completed range starts over. A disabled
- * day changes nothing.
+ * day changes nothing. A `single` calendar picks one day: each click replaces
+ * the last.
  */
 export function clickDay(
   sel: Selection,
   iso: string,
   min?: string,
-  max?: string
+  max?: string,
+  single?: boolean
 ): Selection {
   if (isDisabled(iso, min, max)) return sel;
+  if (single) return { start: iso, end: iso };
   if (sel.start === null || sel.end !== null) return { start: iso, end: null };
   return sel.start <= iso
     ? { start: sel.start, end: iso }

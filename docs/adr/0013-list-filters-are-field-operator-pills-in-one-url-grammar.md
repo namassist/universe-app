@@ -21,3 +21,21 @@ Monitoring FTW (spec #166, ticket #167) needs filters the expiry lists never did
 
 - **Faceted buttons** (one checkbox popover per field, always visible): fewer clicks and every criterion in view, but a row holds five or six at most, and there is no negation. Rejected by the owner in favour of the builder, which grows with the table's columns.
 - **Native date inputs for ranges**: cheaper, but the owner chose a two-month calendar with presets on its left.
+
+## Amendment 2026-12-16: a required, single-value field
+
+Laporan (spec #214, ticket #215) shows one board: one day and one shift. Its Tanggal and Shift can be neither removed, widened nor multiplied, so the grammar learns two declarations. Each is opt-in per field; every existing field parses exactly as before.
+
+- **Required** (`required`). A field with a default that does not accept `all`: `all` is malformed and falls back to the default. The pill builder treats it as any field with a default (always shown, never in the menu, × resets it), and never reads it as "Semua".
+- **Single-valued choice** (`single`). Exactly one value, with `in`. `notin`, several values, `empty` and `notempty` are malformed and fall back to the default, or are dropped without one. The editor is a radio instead of a checklist, with no operator to pick, and the pill names the value without an operator.
+- **Single-valued date** (`single`). `on` and the field's declared presets. `between` is malformed, even over one day. The editor is a calendar that picks one day.
+
+## Amendment 2026-12-16: the report refuses an out-of-scope department
+
+On every other list a department-scoped caller's Departemen filter narrows inside their scope: whatever it names, the query keeps their own department's rows, so naming another one leaves an empty list. Laporan (spec #214, ticket #218) does not: a `department` parameter naming any department but the caller's own, under `in` or `notin` (`notin` their own included), is a **403**, on the screen's list and on the workbook as on the phone's `GET /v1/reports/:kind`.
+
+- A report is read as a statement about a whole shift. An empty sheet, on screen or printed under the caller's own heading, reads as "nobody is without a unit" or "nobody missed the finger", which is the wrong answer to a question the caller was not allowed to ask. A refusal cannot be read that way.
+- The phone's route has refused since the reports shipped. One rule for the three routes means they cannot name a different outcome for one operator.
+- An id that names no department stays a 422 (`department_not_found`) for a site-wide role. A scoped role gets the 403 for it too.
+
+The grammar is unchanged: a malformed value is still no filter, so it cannot widen a scoped caller's rows.

@@ -6,7 +6,7 @@
  * decided (`board-audit`, the board's empty seats, the readings) and nothing
  * here writes. The grant is `report: view`.
  *
- * **Scope is decided here, not by the query string.** A `dept` role (admin,
+ * **Scope is decided by the caller's role, not by the query string.** A `dept` role (admin,
  * manajer) reads its own department whatever it asks for, and asking for
  * another is a 403 rather than a silent swap, so a screen that drifted out of
  * step with the server fails loudly instead of printing the wrong sheet under
@@ -16,6 +16,8 @@
 
 import { Elysia, t } from "elysia";
 import {
+  DEFAULT_PAGE_SIZE,
+  MAX_PAGE,
   REPORT_KINDS,
   SHIFT_KIND_LABELS,
   type ReportKind,
@@ -24,10 +26,26 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
-import { departmentsFor, reportDepartment, type Department } from "./service";
-import { loadInductionReport, loadReport, type ReportData } from "./data";
+import {
+  departmentsFor,
+  departmentsLabel,
+  oneDepartment,
+  reportDepartment,
+  reportDepartments,
+  type SheetDepartments,
+} from "./service";
+import {
+  loadInductionReport,
+  loadReport,
+  positionIdsByNik,
+  positionRegister,
+  type ReportData,
+} from "./data";
 import { localDate } from "../muster/service";
 import { reportWorkbook } from "./export";
+import { listDayAndShift, listDepartments, listPosition } from "./list-query";
+import { narrowToPositionIds, positionNote, searchRows } from "./rows";
+import { pageFields } from "../../libs/page";
 import {
   ErrorSchema,
   OptionalShiftQuerySchema,
@@ -107,10 +125,40 @@ const ReportSchema = t.Object({
   positions: t.Array(t.String()),
 });
 
+/*
+ * The web's list and its export (#214): Tanggal, Shift and Departemen in the
+ * filter grammar, read by `list-query.ts`, so they are plain strings here and a
+ * malformed one is its default rather than a 422.
+ */
+const WebReportQuery = t.Object({
+  date: t.Optional(t.String()),
+  shift: t.Optional(t.String()),
+  department: t.Optional(t.String()),
+  position: t.Optional(t.String()),
+  q: t.Optional(t.String()),
+});
+
+const PositionSchema = t.Object({ id: t.String(), name: t.String() });
+
+const ReportPageSchema = t.Object({
+  kind: t.UnionEnum(REPORT_KINDS),
+  /** The day the rows are for, `today` and `yesterday` resolved. */
+  date: t.String(),
+  /** `now` resolved; null for a report about the whole day. */
+  shift: t.Nullable(ShiftKindSchema),
+  boardGenerated: t.Boolean(),
+  rows: t.Array(ReportRowSchema),
+  /** Posisi's choices: what the sheet holds, before Posisi narrows it. */
+  positions: t.Array(PositionSchema),
+  /** The positions `position` names, whether the sheet holds them or not. */
+  chosenPositions: t.Array(PositionSchema),
+  ...pageFields(),
+});
+
+/** What a report is asked for, departments aside: those are the scope's. */
 type ReportQueryValue = {
   date?: string;
   shift?: ShiftKind;
-  department?: string;
   position?: string;
 };
 
@@ -123,7 +171,7 @@ type ResolvedReport =
       date: string;
       /** Null for a report about the whole day. */
       shift: ShiftKind | null;
-      department: Department | null;
+      departments: Extract<SheetDepartments, { kind: "ok" }>;
       data: Extract<ReportData, { kind: "ok" }>;
     };
 
@@ -147,19 +195,16 @@ const refuse = (status: 403 | 422, error: Refusal): ResolvedReport => ({
 async function resolveReport(
   kind: ReportKind,
   query: ReportQueryValue,
-  principal: SessionPrincipal
+  departments: SheetDepartments
 ): Promise<ResolvedReport> {
-  const scope = await reportDepartment(principal, query.department);
-  if (scope.kind === "forbidden") return refuse(403, forbidden);
-  if (scope.kind === "unknown") return refuse(422, unknownDepartment);
-  const department = scope.department;
-  const departmentId = department?.id ?? null;
+  if (departments.kind === "forbidden") return refuse(403, forbidden);
+  if (departments.kind === "unknown") return refuse(422, unknownDepartment);
 
   if (kind === "induction-operators") {
     const today = localDate(new Date());
     if (query.date && query.date !== today) return refuse(422, todayOnly);
-    const data = await loadInductionReport(today, departmentId);
-    return { kind: "ok", date: today, shift: null, department, data };
+    const data = await loadInductionReport(today, departments.ids);
+    return { kind: "ok", date: today, shift: null, departments, data };
   }
 
   const { date, shift } = query;
@@ -169,11 +214,68 @@ async function resolveReport(
     kind,
     date,
     shift,
-    departmentId,
+    departments.ids,
     query.position ?? null
   );
   if (data.kind === "no-deadline") return refuse(422, noDeadline(shift));
-  return { kind: "ok", date, shift, department, data };
+  return { kind: "ok", date, shift, departments, data };
+}
+
+/**
+ * The report the web's list and export ask for: the same resolver as the
+ * phone's, so the three cannot name a different outcome for one operator.
+ */
+async function resolveWebReport(
+  kind: ReportKind,
+  query: typeof WebReportQuery.static,
+  principal: SessionPrincipal
+) {
+  const report = await resolveReport(
+    kind,
+    listDayAndShift(kind, query, new Date()),
+    await reportDepartments(principal, listDepartments(kind, query))
+  );
+  if (report.kind === "refused") return report;
+
+  const position = listPosition(kind, query);
+  const [register, positionIds] = await Promise.all([
+    positionRegister(),
+    positionIdsByNik(report.data.rows),
+  ]);
+  const narrowed = narrowToPositionIds(
+    report.data.rows,
+    positionIds,
+    position,
+    register
+  );
+  /* An id is no way to read the register: a scoped caller is told the names of
+     their own department's positions, and of those the sheet holds. */
+  const siteWide = principal.kind === "user" && principal.scope === "all";
+  const held = new Set(narrowed.choices.map((c) => c.id));
+  const chosen = (position?.values ?? []).flatMap((id) => {
+    const known = register.get(id);
+    const told =
+      known &&
+      (siteWide ||
+        held.has(id) ||
+        report.departments.ids?.includes(known.departmentId));
+    return told ? [{ id, name: known.name }] : [];
+  });
+  const note =
+    position &&
+    positionNote(
+      position.operator,
+      chosen.map((p) => p.name)
+    );
+  /* Posisi's choices are read above, so neither it nor the search thins them. */
+  const rows = searchRows(narrowed.rows, query.q?.trim() ?? "");
+  return {
+    ...report,
+    data: { ...report.data, rows },
+    choices: narrowed.choices,
+    chosen,
+    positionNote: note,
+  };
 }
 
 export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
@@ -200,7 +302,11 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
   .get(
     "/:kind",
     async ({ params, query, principal, status }) => {
-      const report = await resolveReport(params.kind, query, principal);
+      const report = await resolveReport(
+        params.kind,
+        query,
+        oneDepartment(await reportDepartment(principal, query.department))
+      );
       if (report.kind === "refused")
         return report.status === 403
           ? status(403, report.error)
@@ -210,7 +316,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
         kind: params.kind,
         date: report.date,
         shift: report.shift,
-        department: report.department,
+        department: report.departments.named[0] ?? null,
         boardGenerated: report.data.boardGenerated,
         rows: report.data.rows,
         positions: report.data.positions,
@@ -232,21 +338,73 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
     }
   )
 
-  /** The same report as the site's template workbook. */
+  /* The web's read: one page of the same rows. The phone keeps `/:kind`
+     (ADR-0012, amendment of 2026-12-16). */
   .get(
-    "/:kind/export",
+    "/:kind/list",
     async ({ params, query, principal, status }) => {
-      const report = await resolveReport(params.kind, query, principal);
+      const report = await resolveWebReport(params.kind, query, principal);
       if (report.kind === "refused")
         return report.status === 403
           ? status(403, report.error)
           : status(422, report.error);
 
+      const page = Math.min(query.page ?? 1, MAX_PAGE);
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
+      const { rows } = report.data;
+      return {
+        kind: params.kind,
+        date: report.date,
+        shift: report.shift,
+        boardGenerated: report.data.boardGenerated,
+        rows: rows.slice((page - 1) * pageSize, page * pageSize),
+        positions: report.choices,
+        chosenPositions: report.chosen,
+        total: rows.length,
+        page,
+        pageSize,
+      };
+    },
+    {
+      auth: { menu: "report", mode: "view" },
+      params: ReportParams,
+      query: t.Object({
+        ...WebReportQuery.properties,
+        page: t.Optional(t.Integer({ minimum: 1 })),
+        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+      }),
+      response: {
+        200: ReportPageSchema,
+        401: ErrorSchema,
+        403: ErrorSchema,
+        422: ErrorSchema,
+      },
+      detail: {
+        summary: "A page of one report",
+        description:
+          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is `in.<id>,…` or `notin.<id>,…`, several ids; the reports about people narrow by the operator's department, Equipment No Operator by the unit's, and a unit with no department is listed only when the parameter is absent. A department-scoped caller is narrowed to their own without it, and naming any other department, under `in` or `notin`, is a 403. An id that names no department is a 422 (`department_not_found`). `position` is `in.<id>,…` or `notin.<id>,…` over the register's position ids; a unit has no position, so Equipment No Operator ignores it. `positions` are the ones the sheet holds for the date, shift and department, whatever `position` says, and `chosenPositions` names those `position` asks for. `q` searches, contains and case aside: name and NIK on the reports about people, the unit code on Equipment No Operator, all three on Final Validation; `total` counts what matched. `date` and `shift` in the response are the resolved ones.",
+      },
+    }
+  )
+
+  /** The same report as the site's template workbook, every matching row. */
+  .get(
+    "/:kind/export",
+    async ({ params, query, principal, status }) => {
+      const report = await resolveWebReport(params.kind, query, principal);
+      if (report.kind === "refused")
+        return report.status === 403
+          ? status(403, report.error)
+          : status(422, report.error);
+
+      const q = query.q?.trim();
       const buffer = await reportWorkbook({
         kind: params.kind,
         date: report.date,
         shift: report.shift,
-        department: report.department?.name ?? null,
+        department: departmentsLabel(report.departments),
+        positionNote: report.positionNote,
+        searchNote: q ? `Pencarian: "${q}"` : undefined,
         rows: report.data.rows,
       });
       const shiftPart = report.shift
@@ -263,7 +421,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
     {
       auth: { menu: "report", mode: "view" },
       params: ReportParams,
-      query: ReportQuery,
+      query: WebReportQuery,
       detail: {
         summary: "One report as an .xlsx in the site's template layout",
         responses: {
@@ -276,8 +434,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
           401: { description: "No session" },
           403: { description: "No grant on report, or outside the scope" },
           422: {
-            description:
-              "Bad query, no deadline for the shift, or another day asked of a today-only report",
+            description: "Bad query or no deadline for the shift",
           },
         },
       },

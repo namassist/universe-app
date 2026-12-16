@@ -20,7 +20,8 @@ import {
 } from "./calendar-model";
 
 /*
- * A two-month calendar for picking one day or a range, with a column of
+ * A two-month calendar for picking one day or a range (`single`: one day only),
+ * with a column of
  * presets the caller supplies. It knows no data and no language: month and day
  * names, the hint and the aria labels come in as props, and the click logic is
  * `calendar-model.ts`. Apply and clear live in the caller (the filter editor's
@@ -36,6 +37,7 @@ export type { CalendarLabels };
 export type CalendarPreset = { value: string; label: string };
 
 function Calendar({
+  single,
   selection,
   onSelectionChange,
   presets = [],
@@ -47,6 +49,8 @@ function Calendar({
   labels,
   className,
 }: {
+  /** Picks one day, never a range. */
+  single?: boolean;
   selection: Selection;
   onSelectionChange: (next: Selection) => void;
   presets?: readonly CalendarPreset[];
@@ -216,7 +220,7 @@ function Calendar({
                             onClick={() => {
                               setFocus(c.iso);
                               onSelectionChange(
-                                clickDay(selection, c.iso, min, max)
+                                clickDay(selection, c.iso, min, max, single)
                               );
                             }}
                             className={cn(
@@ -245,7 +249,7 @@ function Calendar({
           className="text-[12px] text-(--text-tertiary)"
           data-step={stepKey}
         >
-          {labels.hint[stepKey]}
+          {(single && labels.hint.day) || labels.hint[stepKey]}
         </p>
       </div>
     </div>

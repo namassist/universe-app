@@ -103,11 +103,14 @@ function SectionTitle({ className, ...props }: React.ComponentProps<"h2">) {
 function PageTitle({
   className,
   title,
+  titleAction,
   sub,
   children,
   ...props
 }: Omit<React.ComponentProps<"div">, "title"> & {
   title: React.ReactNode;
+  /** A control that belongs to the title itself, beside it (not in the h1). */
+  titleAction?: React.ReactNode;
   sub?: React.ReactNode;
 }) {
   return (
@@ -120,7 +123,14 @@ function PageTitle({
       {...props}
     >
       <div>
-        <h1 className="text-2xl font-bold">{title}</h1>
+        {titleAction ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-2xl font-bold">{title}</h1>
+            {titleAction}
+          </div>
+        ) : (
+          <h1 className="text-2xl font-bold">{title}</h1>
+        )}
         {sub ? (
           <p className="mt-0.5 text-sm text-(--text-secondary)">{sub}</p>
         ) : null}

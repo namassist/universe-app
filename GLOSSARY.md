@@ -156,6 +156,10 @@ _Avoid_: Roster, schedule
 **Prioritas Alokasi**:
 The rank of a unit description. It orders vacancies and defines SIMPER class.
 
+**Report** (_Laporan_):
+A read-only sheet in the site's template layout about one board's outcome, for one date and shift, or about today as a whole (Induction Operators). The six reports keep their template names untranslated; _Equipment No Operator_ keeps the template's word "equipment" for a unit.
+_Avoid_: Export, recap
+
 ### Muster
 
 **Muster**:
@@ -163,6 +167,14 @@ One shift's run through the timeline gates.
 
 **Gate** (stage):
 A timed step of the muster, such as `finger-in` or `spare-validate`.
+
+**Running shift**:
+The shift whose board the muster is on now, turning over at the timeline's shift-start gate; at 01:00 it is still yesterday's night. What a wall shows.
+_Avoid_: Current shift (ambiguous with desk shift)
+
+**Desk shift**:
+The shift a person in the office is asking about: the day shift before noon, tonight's from noon on. Where an office screen opens.
+_Avoid_: Current shift (ambiguous with running shift)
 
 **Wall**:
 A paired TV page shown on the floor.

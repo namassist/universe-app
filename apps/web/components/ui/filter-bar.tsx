@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Plus, X } from "lucide-react";
+import { Lock, Plus, X } from "lucide-react";
 
 import {
   dateRangeError,
@@ -33,7 +33,9 @@ import { Select } from "./select";
  * their pill sentence already written) and its labels, and gets changes back.
  *
  * Value editors are chosen by `field.type`. Text, choice, set and date exist; a new
- * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`.
+ * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`. A
+ * `single` field edits one value: radios for a choice, a one-day calendar for
+ * a date.
  */
 
 /** Whether a draft says enough to apply. A date preset needs no value. */
@@ -71,6 +73,8 @@ export type FilterBarLabels = {
   removeOne: (field: string) => string;
   /** Aria label for the × of a field with a default, which resets it. */
   resetOne?: (field: string) => string;
+  /** Names the lock on a locked field's pill. */
+  locked?: string;
   /** Aria label for a pill's body, from the field's label. */
   editOne: (field: string) => string;
   /** Copy for a choice field's checkbox list. */
@@ -126,6 +130,7 @@ function DateValueEditor({
   if (!date) return null;
   return (
     <Calendar
+      single={field.single}
       selection={selection}
       onSelectionChange={(next) => {
         setSelection(next);
@@ -171,6 +176,7 @@ function FilterValueEditor({
       return (
         <CheckboxList
           inline
+          single={field.single}
           label={label}
           options={[...(field.options ?? [])]}
           value={value ? value.split(",") : []}
@@ -253,17 +259,20 @@ function FilterEditor({
         />
       ) : (
         <>
-          <Select
-            aria-label={labels.operator}
-            value={operator}
-            onChange={(e) => setOperator(e.target.value)}
-          >
-            {field.operators.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+          {/* A single-value field has one operator: nothing to choose. */}
+          {field.single ? null : (
+            <Select
+              aria-label={labels.operator}
+              value={operator}
+              onChange={(e) => setOperator(e.target.value)}
+            >
+              {field.operators.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          )}
           {noValue ? null : (
             <FilterValueEditor
               field={field}
@@ -369,6 +378,65 @@ function FilterFieldMenu({
   );
 }
 
+/* The parts of a pill's sentence: field, operator, value chips. */
+function PillBody({ item, long }: { item: FilterItem; long?: boolean }) {
+  return (
+    <>
+      <span className="flex-none font-semibold">{item.parts.field}</span>
+      {item.parts.operator ? (
+        <span
+          className={cn(
+            "flex-none text-xs font-normal",
+            item.parts.negative
+              ? "text-(--badge-warning-text)"
+              : "text-(--text-tertiary)"
+          )}
+        >
+          {item.parts.operator}
+        </span>
+      ) : null}
+      {item.parts.values.map((v) => (
+        <span
+          key={v}
+          className={cn(
+            "min-w-0 truncate rounded-md bg-(--fill-subtle) px-1.5 text-xs",
+            long ? "max-w-[420px]" : "max-w-[200px]"
+          )}
+        >
+          {v}
+        </span>
+      ))}
+      {item.parts.more > 0 ? (
+        <span className="flex-none rounded-md bg-(--fill-subtle) px-1.5 text-xs text-(--text-secondary)">
+          +{item.parts.more}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/* A locked field's pill: it says what applies, with nothing to press. */
+function LockedPill({ item, label }: { item: FilterItem; label?: string }) {
+  return (
+    <span
+      data-slot="filter-pill"
+      data-locked=""
+      title={item.text}
+      className="inline-flex h-8 max-w-full items-center gap-1.5 rounded-full border border-(--divider) bg-(--fill-subtle) px-3 text-[13px] font-medium text-(--text-secondary)"
+    >
+      <PillBody item={item} />
+      {/* An image only when the screen names it: a role with no name is read
+          out as a nameless graphic. */}
+      <Lock
+        {...(label
+          ? { role: "img", "aria-label": label }
+          : { "aria-hidden": true })}
+        className="size-3.5 flex-none"
+      />
+    </span>
+  );
+}
+
 function FilterPill({
   item,
   field,
@@ -395,32 +463,7 @@ function FilterPill({
         onClick={onEdit}
         className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-l-full py-1 pr-1 pl-3 hover:bg-(--fill-hover) focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <span className="flex-none font-semibold">{item.parts.field}</span>
-        {item.parts.operator ? (
-          <span
-            className={cn(
-              "flex-none text-xs font-normal",
-              item.parts.negative
-                ? "text-(--badge-warning-text)"
-                : "text-(--text-tertiary)"
-            )}
-          >
-            {item.parts.operator}
-          </span>
-        ) : null}
-        {item.parts.values.map((v) => (
-          <span
-            key={v}
-            className="max-w-[200px] min-w-0 truncate rounded-md bg-(--fill-subtle) px-1.5 text-xs"
-          >
-            {v}
-          </span>
-        ))}
-        {item.parts.more > 0 ? (
-          <span className="flex-none rounded-md bg-(--fill-subtle) px-1.5 text-xs text-(--text-secondary)">
-            +{item.parts.more}
-          </span>
-        ) : null}
+        <PillBody item={item} long={field.longValues} />
       </button>
       <button
         type="button"
@@ -483,6 +526,10 @@ function FilterBar({
   };
 
   const newField = editing?.isNew ? fieldOf(editing.key) : undefined;
+  /* A screen whose fields are all applied by default or kept from this reader
+     has nothing to add; a row of locked pills has nothing to clear. */
+  const addable = fields.some((f) => !f.hidden && !f.default);
+  const clearable = items.some((i) => !i.locked);
 
   return (
     <div
@@ -492,58 +539,60 @@ function FilterBar({
     >
       <div className="flex flex-wrap items-center gap-2">
         {search}
-        <DropMenuWrap
-          open={menuOpen || !!newField}
-          onClose={() => {
-            setMenuOpen(false);
-            setEditing((cur) => (cur?.isNew ? null : cur));
-          }}
-        >
-          <Button
-            variant="secondary"
-            data-filter-trigger="add"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            onClick={() => {
+        {addable ? (
+          <DropMenuWrap
+            open={menuOpen || !!newField}
+            onClose={() => {
+              setMenuOpen(false);
               setEditing((cur) => (cur?.isNew ? null : cur));
-              setQuery("");
-              setMenuOpen((o) => !o);
             }}
           >
-            <Plus />
-            {labels.add}
-          </Button>
-          {menuOpen ? (
-            <FilterFieldMenu
-              sections={menu(query)}
-              labels={labels}
-              query={query}
-              onQuery={setQuery}
-              onPick={(key) => {
-                setMenuOpen(false);
-                setEditing({ key, isNew: true });
+            <Button
+              variant="secondary"
+              data-filter-trigger="add"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              onClick={() => {
+                setEditing((cur) => (cur?.isNew ? null : cur));
+                setQuery("");
+                setMenuOpen((o) => !o);
               }}
-              onClose={() => {
-                setMenuOpen(false);
-                focusTrigger(rootRef.current, "add");
-              }}
-            />
-          ) : null}
-          {newField ? (
-            <FilterEditor
-              field={newField}
-              labels={labels}
-              onApply={(draft) => {
-                onApply(newField.key, draft);
-                closeEditor(newField.key, true);
-              }}
-              onClose={() => {
-                setEditing(null);
-                focusTrigger(rootRef.current, "add");
-              }}
-            />
-          ) : null}
-        </DropMenuWrap>
+            >
+              <Plus />
+              {labels.add}
+            </Button>
+            {menuOpen ? (
+              <FilterFieldMenu
+                sections={menu(query)}
+                labels={labels}
+                query={query}
+                onQuery={setQuery}
+                onPick={(key) => {
+                  setMenuOpen(false);
+                  setEditing({ key, isNew: true });
+                }}
+                onClose={() => {
+                  setMenuOpen(false);
+                  focusTrigger(rootRef.current, "add");
+                }}
+              />
+            ) : null}
+            {newField ? (
+              <FilterEditor
+                field={newField}
+                labels={labels}
+                onApply={(draft) => {
+                  onApply(newField.key, draft);
+                  closeEditor(newField.key, true);
+                }}
+                onClose={() => {
+                  setEditing(null);
+                  focusTrigger(rootRef.current, "add");
+                }}
+              />
+            ) : null}
+          </DropMenuWrap>
+        ) : null}
         {extras}
         {actions ? (
           <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -561,6 +610,10 @@ function FilterBar({
           {items.map((item) => {
             const field = fieldOf(item.key);
             if (!field) return null;
+            if (item.locked)
+              return (
+                <LockedPill key={item.key} item={item} label={labels.locked} />
+              );
             const open = editing?.key === item.key && !editing.isNew;
             return (
               <DropMenuWrap
@@ -579,7 +632,8 @@ function FilterBar({
                   onRemove={() => {
                     onRemove(item.key);
                     closeEditor(item.key, false);
-                    focusTrigger(rootRef.current, "add");
+                    // With nothing to add, the reset pill keeps the focus.
+                    focusTrigger(rootRef.current, addable ? "add" : item.key);
                   }}
                 />
                 {open ? (
@@ -602,9 +656,11 @@ function FilterBar({
               </DropMenuWrap>
             );
           })}
-          <Button variant="ghost" size="sm" onClick={onClear}>
-            {labels.clearAll}
-          </Button>
+          {clearable ? (
+            <Button variant="ghost" size="sm" onClick={onClear}>
+              {labels.clearAll}
+            </Button>
+          ) : null}
         </div>
       ) : null}
     </div>

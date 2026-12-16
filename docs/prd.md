@@ -2050,11 +2050,12 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     **Whoever never tapped and holds no seat is left out** (owner,
     2026-10-11): they did not take part, and Operator No Finger lists them.
     A late tap stays, and so does somebody placed on a unit by hand without
-    a tap, so the sheet agrees with the board. It can be **narrowed to one
-    position** with a searchable filter (`?position=`, applied to the
-    workbook too); the choices are the positions the sheet holds, read
-    before narrowing, and the choice resets when date, shift or department
-    changes.
+    a tap, so the sheet agrees with the board. **On the phone** it can be
+    **narrowed to one position**, by name (`?position=` on
+    `GET /v1/reports/{kind}`); the choices are the positions the sheet holds,
+    read before narrowing. The web and the workbook narrow by the **Posisi**
+    pill instead, on all five reports about people, several positions at once
+    and by the register's id (see #219 below).
   - **Induction Operators** (owner, 2026-10-30): everyone on standby for
     today's induction, the first day back from leave (`modules/allocation/induction-hold.ts`).
     The rule is the employee register's _Standby · Induksi_ badge (an open
@@ -2107,6 +2108,142 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
 - **Rows read by name** in the person reports — a printed list is searched for
   a person — and board-order (formation, support, no fleet; unit code within)
   in Equipment No Operator.
+
+## #216 Laporan: a page per report, server paging, Tanggal and Shift
+
+The first ticket of spec #214, which moves Laporan to the list and filter
+standards (ADR-0012, ADR-0013). Search, Departemen and Posisi follow in their
+own tickets. **The phone is unchanged**: `GET /v1/reports/{kind}` answers
+exactly as the section above describes.
+
+- **A page per report.** Each report is at `/report/<kind>`: its name is the
+  page's title, its description the line under it, and the topbar reads
+  _Laporan › <report>_. `/report` has no page of its own: the menu opens
+  Equipment No Operator, the first report. **Ganti laporan**, beside the title,
+  lists the six with their descriptions, the one on screen ticked, each a link
+  (owner, 2026-12-16, on review: the first build's grid of cards followed by a
+  row of tabs was two ways to do one thing). An unknown kind is the ordinary
+  not-found page. The `report` grant guards every one, and the sidebar keeps
+  _Laporan_ lit.
+- **The panel is Attendance's shape**: the search, _Tambah filter_ and Export,
+  the pills, the table. The note on how the readiness columns are read sits in
+  the footer under the row count, on the reports about people.
+- **Paged by the server** at 5/10/25 rows (default 10), from
+  `GET /v1/reports/{kind}/list`. NO keeps counting across pages, a page past
+  the last clamps to it, and the first page arrives with the HTML. The URL holds
+  Tanggal, Shift, page and page size; a default is not written, a malformed
+  value is the default, and a filter change returns to page 1. Which rows each
+  report holds, and their order, are as before.
+- **Tanggal and Shift are always applied, one value each.** Tanggal is one day:
+  _Hari ini_ (the default), _Kemarin_ or a day from the calendar, future ones
+  included. Shift is _Siang_ or _Malam_ and opens on the **desk shift** (day
+  before noon, night from noon, by the site's clock), written as `now`, so a
+  saved link opens on the current desk shift. Their × returns the default.
+  Both are resolved by the API, which echoes what it resolved, and the pills
+  say it: _Hari ini_ and _Kemarin_ name the day the rows are for
+  (_Hari ini · 16 Des 2026_), _Sekarang_ names its shift. A date in year 0000
+  is malformed, like 30 February.
+- **Induction Operators** shows Tanggal locked to _Hari ini_ and no Shift. Its
+  address carries neither; one that does (old or hand-edited) opens today's
+  sheet and drops them, never a 422 on the web.
+- **Picking another report keeps the day.** It carries Tanggal and Shift (neither to Induction
+  Operators) and the page size, and opens on page 1. Back leaves the report
+  rather than stepping through filter changes.
+- **States.** An empty sheet keeps its own message; _Papan belum dibuat_ and
+  the no-deadline refusal are as before.
+- **The workbook** is asked with the screen's query, holds every row of the
+  report and is named from the resolved date and shift. The toast counts the
+  rows.
+- **The web's old toolbar is gone.** Departemen and Posisi are filter pills
+  instead (see #218 and #219 below).
+
+## #217 Laporan: search
+
+- **A search box first in the row, on every report.** It matches anywhere in
+  the text, case aside: name and NIK on Operator No Equipment, Operator No FTW,
+  Operator No Finger and Induction Operators; the unit code on Equipment No
+  Operator; name, NIK and unit on Final Validation. It is `q`, in the screen's
+  address and on `GET /v1/reports/{kind}/list` and its export. A change returns
+  to page 1. The phone's route does not take it.
+- **Picking another report carries the search** between the five reports about people, and drops
+  it moving to or from Equipment No Operator, so a name is never searched as a
+  unit code or the reverse.
+- **No match is not an empty sheet.** A sheet emptied by the search or a filter
+  says _Tidak ada hasil_ and offers **Hapus semua**, which clears the search
+  and every filter and returns Tanggal and Shift to their defaults. Tanggal and
+  Shift say which sheet is read, so a sheet empty under them alone keeps its
+  own message. _Papan belum dibuat_ comes before either.
+- **The workbook follows the search.** It holds only the matching rows and
+  names the search on row 5 beside the department
+  (`Semua · Pencarian: "ali"`), so a printed sheet says why it is short. The
+  header stays on row 6.
+
+## #218 Laporan: the Departemen pill and its scope
+
+Departemen is back on the web's report pages, as the standard choice filter.
+**The phone is unchanged**: `GET /v1/reports/{kind}` still takes one
+`?department=<id>`.
+
+- **Any of / none of, several departments**, on all six reports:
+  `department=in.<id>,…` or `notin.<id>,…` on the page, the list and the
+  export. The choices are `GET /v1/reports/departments`, named with their
+  company. Reports about people narrow by the operator's department, Equipment
+  No Operator by the unit's; a unit with no department appears only when no
+  Departemen filter is applied, so "none of" leaves it out too. Picking another
+  report carries Departemen to every report. Anything malformed (a bare id included) is no
+  filter.
+- **A department-scoped role does not see the pill**; the server applies their
+  own department. A `department` naming any other department, under `in` or
+  `notin`, is a **403** ("Akses ditolak" on the panel), never an empty sheet,
+  and so is `notin` their own, which asks for every other one. A `self` role
+  reads nothing, as before.
+- **This is a deliberate exception** to the other lists, which keep the filter
+  inside the scope and answer with what is left: an empty report under the right
+  heading reads as "nobody", which is the wrong answer here (ADR-0013,
+  amendment of 2026-12-16).
+- **An id that names no department is a 422** (`department_not_found`), as on
+  the phone's route. A scoped role gets the 403 instead, and learns nothing
+  about whether the id exists.
+- **Row 5 of the workbook** names one department, several joined by commas (by
+  name), _Semua departemen kecuali …_ for "none of", or _Semua_ for the whole
+  site. Where a site-wide role **chose** the departments on the web, a name two
+  companies share carries its company code (`MINING OPERATION (UDU)`). A
+  department-scoped role's row 5 is its own department's **bare name**, with
+  no code, whether or not the address names it.
+
+## #219 Laporan: the Posisi pill
+
+Part of spec #214. **The phone is unchanged**: `GET /v1/reports/{kind}` keeps
+its name-based `?position=` and its list of position names.
+
+- **Posisi** is a choice pill on the five reports about people, _any of_ or
+  _none of_, several at once. Equipment No Operator has none: a unit has no
+  position.
+- **By the register's position id** (`position=in.<id>,…` / `notin.<id>,…`), not
+  by name: a name may hold a comma, and two departments may each have a
+  position of one name. **A name more than one position of the register carries
+  (case aside) is shown with its department**, _HELPER (PLANT)_, in the
+  choices, the pill and row 5 (with the company code where two companies share
+  the department: _HELPER (MINING OPERATION (UDU))_). The POSITION column
+  prints the bare name, beside the DEPARTMENT column.
+- **Its choices are what the sheet holds** for the date, shift and department,
+  read before Posisi and the search narrow it (`positions` on
+  `GET /v1/reports/{kind}/list`), so choosing one never hides the others.
+- **Picking another report carries it** to the reports about people and drops it to Equipment No
+  Operator. A carried position the target sheet does not hold stays as a pill,
+  by its name, and can be unticked.
+- **`chosenPositions`** on the list's answer (`{ id, name }`) names the
+  positions `position` asks for, so the pill never reads as an id. A
+  department-scoped role is told only the names of **its own department's
+  positions and of those the sheet holds**; any other id stays unnamed, and row
+  5 does not name it. Until a name is known (loading, a refusal, or such an id)
+  the pill counts the choice (_2 dipilih_).
+- **A sheet Posisi emptied** reads _Tidak ada hasil_ with _Hapus semua_, not the
+  report's own empty message.
+- **The workbook follows it**, and row 5 names it beside the department
+  (_Semua · Posisi: A, B_, or _Posisi: semua kecuali A, B_), so a short sheet
+  says why. The header stays on row 6. Like every text cell of the rows, row 5
+  is neutralised against formulas and drops what XML cannot hold.
 
 ## Operator Leaderboard (Peringkat Operator) — shipped
 

@@ -52,6 +52,41 @@ describe("reportWorkbook", () => {
     expect(ws.getCell("C5").value).toBe("Semua");
   });
 
+  test("row 5 names a narrowing to positions beside the department", async () => {
+    const c5 = async (department: string | null) =>
+      (
+        await read(
+          await reportWorkbook({
+            kind: "operator-no-finger",
+            date: "2026-09-11",
+            shift: "day",
+            department,
+            positionNote: "Posisi: Dozer Operator",
+            rows: [],
+          })
+        )
+      ).getCell("C5").value;
+    expect(await c5("Mining Operation")).toBe(
+      "Mining Operation · Posisi: Dozer Operator"
+    );
+    expect(await c5(null)).toBe("Semua · Posisi: Dozer Operator");
+  });
+
+  test("row 5 names the search beside the department", async () => {
+    const ws = await read(
+      await reportWorkbook({
+        kind: "operator-no-finger",
+        date: "2026-09-11",
+        shift: "day",
+        department: "Mining Operation",
+        searchNote: 'Pencarian: "ali"',
+        rows: [],
+      })
+    );
+    expect(ws.getCell("C5").value).toBe('Mining Operation · Pencarian: "ali"');
+    expect(ws.getCell("B6").value).toBe("NIK");
+  });
+
   test("the header row is row 6, NO first, in the template's words and colour", async () => {
     const ws = await read(
       await reportWorkbook({
@@ -151,5 +186,36 @@ describe("reportWorkbook", () => {
     expect(ws.getCell("F7").value).toBe("'-Mining");
     /* Nothing else is touched. */
     expect(ws.getCell("B7").value).toBe("501");
+  });
+
+  /* A character XML cannot hold leaves a file no client opens: a search term
+     off the address may carry one, and so may savera's free text. */
+  test("drops what XML cannot hold, wherever the text came from", async () => {
+    const ws = await read(
+      await reportWorkbook({
+        kind: "operator-no-ftw",
+        date: "2026-09-11",
+        shift: "day",
+        department: null,
+        searchNote: 'Pencarian: "a\uFFFFl\uFFFEi\u0007\uD800"',
+        rows: [{ nik: "501", name: "Ali\uFFFF", saveraStatus: "OK 👍" }],
+      })
+    );
+    expect(ws.getCell("C5").value).toBe('Semua · Pencarian: "ali"');
+    expect(ws.getCell("C7").value).toBe("Ali");
+    expect(ws.getCell("G7").value).toBe("OK 👍");
+  });
+
+  test("row 5 is written as text, like the rows", async () => {
+    const ws = await read(
+      await reportWorkbook({
+        kind: "operator-no-finger",
+        date: "2026-09-11",
+        shift: "day",
+        department: "=1+1",
+        rows: [],
+      })
+    );
+    expect(ws.getCell("C5").value).toBe("'=1+1");
   });
 });

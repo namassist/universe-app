@@ -4,8 +4,8 @@
  * they print.
  *
  * The department filter is applied to ids here, after scope has already been
- * decided by the route — this module takes the department it is given and
- * never widens it.
+ * decided by the route — this module takes the departments it is given and
+ * never widens them.
  */
 
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -26,6 +26,7 @@ import {
   type VacantSeat,
 } from "./rows";
 import { normalizeNik } from "../external-sources/service";
+import { departmentNamesApart, departmentsWithCompany } from "./service";
 
 export type ReportData =
   /** The timeline names no deadline for this shift, so nobody can be judged. */
@@ -43,6 +44,67 @@ async function departmentNames(): Promise<Map<string, string>> {
     .select({ id: schema.departments.id, name: schema.departments.name })
     .from(schema.departments);
   return new Map(rows.map((r) => [r.id, r.name]));
+}
+
+/** A position as the web's Posisi names it, and whose it is. */
+export type RegisterPosition = { name: string; departmentId: string };
+
+/**
+ * Every position of the register by id. A name more than one department uses
+ * (case aside) carries its department, "HELPER (PLANT)": the two would read
+ * alike as choices, and "all but HELPER" would be untrue of a sheet still
+ * holding the other one.
+ */
+export async function positionRegister(): Promise<
+  Map<string, RegisterPosition>
+> {
+  const [positions, departments] = await Promise.all([
+    db
+      .select({
+        id: schema.positions.id,
+        name: schema.positions.name,
+        departmentId: schema.positions.departmentId,
+      })
+      .from(schema.positions),
+    departmentsWithCompany(),
+  ]);
+  const uses = new Map<string, number>();
+  for (const { name } of positions) {
+    const key = name.toLowerCase();
+    uses.set(key, (uses.get(key) ?? 0) + 1);
+  }
+  const departmentOf = departmentNamesApart(departments);
+  return new Map(
+    positions.map(({ id, name, departmentId }) => [
+      id,
+      {
+        name:
+          uses.get(name.toLowerCase())! > 1
+            ? `${name} (${departmentOf.get(departmentId)})`
+            : name,
+        departmentId,
+      },
+    ])
+  );
+}
+
+/**
+ * NIK → position id for the people a report lists, by the NIK its rows print.
+ * The web's Posisi alone asks: the phone narrows by the printed name.
+ */
+export async function positionIdsByNik(
+  rows: readonly ReportRow[]
+): Promise<Map<string, string>> {
+  const niks = rows.flatMap((r) => (r.nik ? [r.nik] : []));
+  if (!niks.length) return new Map();
+  const emp = schema.employees;
+  const found = await db
+    .select({ nik: emp.nik, positionId: emp.positionId })
+    .from(emp)
+    .where(inArray(emp.nik, niks));
+  return new Map(
+    found.flatMap((r) => (r.positionId ? [[r.nik, r.positionId]] : []))
+  );
 }
 
 /** normalized NIK → savera's texts, for the NIKs given. */
@@ -72,12 +134,12 @@ async function ftwTexts(
  *
  * A unit with no department is the whole site's, so it is listed only when no
  * department was asked for — naming it on one department's sheet would claim
- * that department owns it.
+ * that department owns it. That holds under "none of" too.
  */
 async function vacantSeats(
   date: string,
   shift: ShiftKind,
-  departmentId: string | null
+  departmentIds: string[] | null
 ): Promise<VacantSeat[] | null> {
   const [doc] = await db
     .select({ id: schema.fleetActualDocuments.id })
@@ -120,7 +182,9 @@ async function vacantSeats(
       and(
         eq(schema.fleetActualSlots.documentId, doc.id),
         isNull(schema.fleetActualSlots.employeeId),
-        departmentId ? eq(schema.units.departmentId, departmentId) : undefined
+        departmentIds
+          ? inArray(schema.units.departmentId, departmentIds)
+          : undefined
       )
     )
     .orderBy(asc(schema.units.code));
@@ -169,7 +233,7 @@ async function personRows(
 }
 
 /**
- * One report's rows for a date and shift, narrowed to a department when one is
+ * One report's rows for a date and shift, narrowed to departments when they are
  * given, and to a position when one is (owner, 2026-10-11 — the people
  * reports only; a unit has no position).
  */
@@ -177,11 +241,11 @@ export async function loadReport(
   kind: ShiftReportKind,
   date: string,
   shift: ShiftKind,
-  departmentId: string | null,
+  departmentIds: string[] | null,
   position: string | null = null
 ): Promise<ReportData> {
   if (kind === "equipment-no-operator") {
-    const seats = await vacantSeats(date, shift, departmentId);
+    const seats = await vacantSeats(date, shift, departmentIds);
     return {
       kind: "ok",
       boardGenerated: seats !== null,
@@ -190,7 +254,7 @@ export async function loadReport(
     };
   }
 
-  const audit = await boardAudit(date, shift, departmentId);
+  const audit = await boardAudit(date, shift, departmentIds);
   if (audit.kind === "no-deadline") return audit;
 
   const narrowed = narrowToPosition(
@@ -215,7 +279,7 @@ export async function loadReport(
  */
 async function inductionHolders(
   date: string,
-  departmentId: string | null
+  departmentIds: string[] | null
 ): Promise<InductionHolder[]> {
   const emp = schema.employees;
   return db
@@ -233,7 +297,7 @@ async function inductionHolders(
         eq(schema.inductionHolds.date, date),
         isNull(schema.inductionHolds.releasedAt),
         eq(emp.status, "standby"),
-        departmentId ? eq(emp.departmentId, departmentId) : undefined
+        departmentIds ? inArray(emp.departmentId, departmentIds) : undefined
       )
     );
 }
@@ -245,9 +309,9 @@ async function inductionHolders(
  */
 export async function loadInductionReport(
   date: string,
-  departmentId: string | null
+  departmentIds: string[] | null
 ): Promise<Extract<ReportData, { kind: "ok" }>> {
-  const holders = await inductionHolders(date, departmentId);
+  const holders = await inductionHolders(date, departmentIds);
   const [departments, readings] = await Promise.all([
     departmentNames(),
     ftwTexts(

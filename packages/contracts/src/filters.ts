@@ -125,6 +125,16 @@ export type FilterField = {
    * `all` (not on a date field with a maximum range: it would be unbounded).
    */
   default?: string;
+  /**
+   * The field is always narrowed (2026-12-16): it has a `default` and does not
+   * accept `all`, which is malformed and falls back to the default.
+   */
+  required?: boolean;
+  /**
+   * The field holds one value (2026-12-16): a choice is `in` with exactly one
+   * id, a date is `on` or one of its presets. Anything else is malformed.
+   */
+  single?: boolean;
   /** A date field's longest `between`, in days, both ends counted. */
   maxRangeDays?: number;
 };
@@ -163,9 +173,12 @@ const isDatePreset = (s: string): s is DatePreset =>
 const presetsOf = (field?: FilterField): readonly DatePreset[] =>
   field?.presets ?? EXPIRY_DATE_PRESETS;
 
-/** A real calendar date in `YYYY-MM-DD` form (no 30 Feb). */
+/**
+ * A real calendar date in `YYYY-MM-DD` form (no 30 Feb), from year 0001: the
+ * database has no year 0, and asking it for one is an error.
+ */
 export function isIsoDate(s: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || s.startsWith("0000")) return false;
   const at = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(at.getTime()) && at.toISOString().slice(0, 10) === s;
 }
@@ -202,7 +215,7 @@ const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
         return isIsoDate(parts[1])
           ? { type: "date", operator: "on", value: parts[1] }
           : null;
-      if (parts[0] === "between") {
+      if (parts[0] === "between" && !field?.single) {
         const [from, to, ...rest] = parts[1].split(",");
         if (rest.length || !from || !to || !isIsoDate(from) || !isIsoDate(to))
           return null;
@@ -217,9 +230,11 @@ const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
       isDatePreset(f.operator) ? f.operator : `${f.operator}.${f.value}`,
   },
   choice: {
-    parse: (raw) => {
+    parse: (raw, field) => {
       if (raw === "empty" || raw === "notempty")
-        return { type: "choice", operator: raw, values: [] };
+        return field?.single
+          ? null
+          : { type: "choice", operator: raw, values: [] };
       const parts = splitOperator(raw);
       if (!parts || (parts[0] !== "in" && parts[0] !== "notin")) return null;
       const values = [
@@ -230,6 +245,8 @@ const CODECS: { [T in FilterType]: Codec<Extract<Filter, { type: T }>> } = {
             .filter(Boolean)
         ),
       ];
+      if (field?.single && (parts[0] !== "in" || values.length > 1))
+        return null;
       return values.length
         ? { type: "choice", operator: parts[0], values }
         : null;
@@ -286,9 +303,12 @@ export function formatFilter(filter: Filter): string {
   return (CODECS[filter.type] as Codec<Filter>).format(filter);
 }
 
-/** Whether `all` is valid on `field`: it has a default, and no maximum range bounds it. */
+/**
+ * Whether `all` is valid on `field`: it has a default, and neither a maximum
+ * range nor `required` forbids an unnarrowed list.
+ */
 const acceptsAll = (field: FilterField): boolean =>
-  field.default !== undefined && !field.maxRangeDays;
+  field.default !== undefined && !field.maxRangeDays && !field.required;
 
 /**
  * Reads every field `spec` declares through `read` (a URL's or a query's

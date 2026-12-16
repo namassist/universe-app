@@ -11,6 +11,8 @@
  *
  * One addition: Department on row 5, which the templates leave blank. A sheet
  * narrowed to one department that did not say so would read as the whole site.
+ * What else narrowed it is named beside the department, so a printed sheet
+ * says why it is short and the header stays on row 6.
  *
  * A report about the whole day (Induction Operators) leaves the Shift row
  * empty: its template prints one, but the sheet is not about a shift.
@@ -78,16 +80,26 @@ const THIN: Partial<ExcelJS.Borders> = {
 const FORMULA_LEAD = /^[=+\-@\t\r]/;
 
 /**
- * Text that cannot be taken for a formula (OWASP, CSV/formula injection).
+ * What XML 1.0 cannot hold. exceljs writes some of it as it is (U+FFFF among
+ * them), and the workbook then does not open.
+ */
+const NOT_XML = /[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
+/**
+ * Text a workbook can hold, that cannot be taken for a formula (OWASP,
+ * CSV/formula injection).
  *
  * exceljs writes a string as a string, and Excel opens it as one — but the
  * sheet is filed and reopened in other clients, and a cell edited and saved
  * again is re-parsed. STATUS SAVERA carries savera's free text, which this
  * system does not control, so every cell is neutralised the same way rather
- * than trusting any column to stay tame.
+ * than trusting any column to stay tame. Row 5 goes the same way: it carries
+ * the search as typed.
  */
-const asText = (value: string): string =>
-  FORMULA_LEAD.test(value) ? `'${value}` : value;
+const asText = (value: string): string => {
+  const text = value.replace(NOT_XML, "");
+  return FORMULA_LEAD.test(text) ? `'${text}` : text;
+};
 
 export type ReportSheet = {
   kind: ReportKind;
@@ -96,6 +108,10 @@ export type ReportSheet = {
   shift: ShiftKind | null;
   /** The department it was narrowed to, or null for the whole site. */
   department: string | null;
+  /** How Posisi narrowed it ("Posisi: A, B"); absent when it did not. */
+  positionNote?: string;
+  /** The search that narrowed the rows, as row 5 prints it (#217). */
+  searchNote?: string;
   rows: ReportRow[];
 };
 
@@ -116,7 +132,19 @@ function writeHeading(ws: ExcelJS.Worksheet, sheet: ReportSheet, span: number) {
        UTC because exceljs writes a Date's UTC day. */
     [DATE_ROW, "Date", new Date(`${sheet.date}T00:00:00Z`)],
     ...shift,
-    [DEPARTMENT_ROW, "Department", sheet.department ?? ALL_DEPARTMENTS],
+    [
+      DEPARTMENT_ROW,
+      "Department",
+      asText(
+        [
+          sheet.department ?? ALL_DEPARTMENTS,
+          sheet.positionNote,
+          sheet.searchNote,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      ),
+    ],
   ];
   for (const [row, label, value] of labels) {
     const key = ws.getCell(row, 2);

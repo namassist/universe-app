@@ -691,3 +691,81 @@ hydration boundary replaces it, and a save would write old values back.
 from the body's `unitId` (one field per unit, which the shared code-to-field
 table cannot name). The `*_not_found` codes are left unmapped, so they are a
 toast. Each ride row is a `Field` of its own, which draws that unit's error.
+
+## #215 Filter grammar: a required, single-value field
+
+The shared grammar and pill builder gain what the report's Tanggal and Shift need, with no screen changed (ADR-0013, amendment 2026-12-16).
+
+- A `FilterSpec` field may declare `required` (with a `default`: `all` is malformed) and `single` (a choice is `in` with one value; a date is `on` or a declared preset). Malformed reads as the default.
+- A `FilterFieldDef` mirrors both. A `required` field with no applied filter reads as its default, not "Semua". A `single` choice edits as radios (`CheckboxList`'s `single`, with `Radio` from `components/ui/checkbox.tsx`) and its pill names no operator; a `single` date uses `Calendar`'s `single`, where each click picks one day. The editor shows no operator select.
+- A screen's `onApply` hands the spec's field to `parseFilter`, so the editor's draft is held to the same rule as the URL, and a past preset is accepted.
+
+## #216 Report pages
+
+`/report` redirects to the first report (there is no card grid: removed on
+review, see `docs/prd.md` #216). `app/(app)/report/[kind]/page.tsx` is an async server component: an
+unknown kind is `notFound()`; otherwise it parses the URL with
+`reportListState(kind)` (`lib/report-url-state.ts`), prefetches that page
+through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
+`ReportSheetMenu` (`components/menus/report-sheet.tsx`), which checks the
+`report` grant itself. `loading.tsx` beside it is what picking another report shows.
+
+- **One state per kind.** `reportListState(kind)` is the shared list state over
+  `reportFilterSpec(kind)` (contracts, `report-filters.ts`). A field a kind does
+  not have is neither parsed nor written, which is how Induction Operators
+  never carries a date or shift.
+- **Ganti laporan** (`ReportSwitch` in `report-sheet.tsx`) is a `DropMenu` of
+  `DropMenuLink`s beside the title, through `PageTitle`'s `titleAction`; the
+  topbar names the report after _Laporan_. Each link is built by
+  `reportHref(to, state)`: it serialises
+  the current filters by the target's fields, keeps the page size and drops the
+  page, so a filter added to a kind's spec is carried to the kinds that have it.
+- **Pills.** `reportFilterFields` (`lib/report-filters.ts`) declares Tanggal and
+  Shift as `required` and `single`. As in Attendance, `withNow` adds the option
+  that names Shift's default for the pill only, from the shift the API echoed;
+  `date`, also pill only, makes Tanggal's presets name the day it echoed.
+- **A locked field** (`FilterFieldDef.locked`) draws a read-only pill with a
+  lock: no editor, no ×. The pill builder also leaves out _Tambah filter_ when
+  no field can be added, and _Hapus semua_ when every pill is locked.
+
+## #217 Report search
+
+- **`q` is the shared list state's search**, so the prefetch, the list's query
+  key and the export take it with no work of their own. The box follows
+  Attendance's: it keeps what is typed and only the debounced value reaches the
+  URL.
+- **The report links** need to know the report being left: `reportHref(to, state, from)`
+  carries `q` only when both reports search the same thing (people, or unit
+  codes on Equipment No Operator).
+- **`isNarrowed(kind, state, scoped)`** (`lib/report-url-state.ts`) picks
+  between the "no match" state and the report's own empty message: the search,
+  or any filter the spec does not mark `required` (so not Tanggal or Shift).
+  Which reports list people is `REPORT_LISTS_PEOPLE` (contracts).
+- While a new view loads over one that had no rows, the screen shows the
+  skeleton: the old empty state would read as the new view's.
+
+## #218 Report Departemen
+
+Departemen is a `choice` field of `reportFilterSpec` for every kind, so the URL
+state, the report links, the list query and the export carry it with no code of their
+own.
+
+- `reportFilterFields` takes `scoped` and `departments`. It marks the field
+  `hidden` for a scoped caller, and files it under _Lainnya_ on a report with
+  no department column (ADR-0013).
+- A hidden field still gets no pill: `ReportSheet` leaves it out of the fields
+  `pillItems` reads. The URL's value is still sent, which is how a link naming
+  another department shows the API's "Akses ditolak" instead of being
+  quietly dropped.
+- The choices are `reportDepartmentsQueryOptions`, prefetched by
+  `prefetchReport` with the server's client.
+
+## #219 Report Posisi
+
+- `reportFilterSpec` gives `position` to every kind but
+  `equipment-no-operator`; report links, URL state and the query key follow from that.
+- `reportFilterFields` takes the pill's choices from the list answer:
+  `positions` (what the sheet holds) and `chosenPositions` (the URL's ids, as
+  names). A chosen one the sheet does not hold is added to the options, so its
+  pill does not read as an id and it can be unticked. The field's `unnamed`
+  counts the ids no answer has named yet ("2 dipilih").

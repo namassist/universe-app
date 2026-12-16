@@ -65,6 +65,19 @@ export const REPORT_NEEDS_BOARD: Record<ReportKind, boolean> = {
 };
 
 /**
+ * Whether a report lists people. Equipment No Operator alone lists units: it
+ * has no Posisi, its search is a unit code, and it judges nobody's readiness.
+ */
+export const REPORT_LISTS_PEOPLE: Record<ReportKind, boolean> = {
+  "equipment-no-operator": false,
+  "operator-no-equipment": true,
+  "operator-no-ftw": true,
+  "operator-no-finger": true,
+  "final-validation": true,
+  "induction-operators": true,
+};
+
+/**
  * Whether a report is read for today, as a whole day, and nothing else: no
  * date to pick and no shift (owner, 2026-10-30).
  *

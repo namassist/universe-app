@@ -30,3 +30,12 @@ Status Unit (spec #191, ticket #192) migrates the web's list, and the Pengawas L
 
 - `GET /v1/unit-status/` (every active unit, unpaged) and `GET /v1/unit-status/:code/history` are not list screens. They are a separate audience with a published contract, as the Integration API is, and they stay exactly as they were.
 - The web's list is its own route, `GET /v1/unit-status/list`, paged like every other. It is not an unbounded mode behind a flag on one route: the phone's read takes no paging parameter and the web's read has no way to ask for everything.
+
+## Amendment 2026-12-16: the phone's report read is not a list screen
+
+Laporan (spec #214, ticket #216) migrates the web's screen, and the Pengawas Lapangan app keeps what it reads today, for the same reason as the unit status reads above.
+
+- `GET /v1/reports/:kind` (one whole report, unpaged, with its name-based `?position=` and its 422 `today_only`) is not a list screen. It is a separate audience with a published contract and it stays exactly as it was.
+- The web's list is its own route, `GET /v1/reports/:kind/list`, paged like every other. It is not an unbounded mode behind a flag: the phone's read takes no paging parameter and the web's read has no way to ask for the whole report. The workbook (`/:kind/export`) is web-only and takes the list's query without its paging.
+- One resolver decides scope, day, shift and rows for all three, so the phone, the screen and the workbook cannot name a different outcome for one operator.
+- The rows are built in memory, as before, and the page is cut from them; `total` counts them all.

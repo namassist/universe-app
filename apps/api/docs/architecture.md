@@ -70,9 +70,13 @@ src/
                   # through announce.ts (D14); person-notify.ts holds a person's seat notices
                   # until the slip would print; photos.ts: a photo an employee sent (D17);
                   # devices.ts, fcm.ts (push); safety-notices.ts; test/
-    report/       # index.ts (/v1/reports), dashboard.ts (/v1/dashboard) + dashboard-analytics.ts;
-                  # service.ts: which departments a caller may read; rows.ts builds the
-                  # sheets, data.ts loads their inputs, export.ts writes the workbook; test/
+    report/       # index.ts (/v1/reports), dashboard.ts (/v1/dashboard) + dashboard-analytics.ts.
+                  # /reports/:kind is the phone's whole read; /:kind/list (paged) and
+                  # /:kind/export are the web's, their Tanggal, Shift, Departemen and Posisi
+                  # read by list-query.ts. service.ts: which departments a caller may
+                  # read; rows.ts builds the sheets, then the web's search (`q`) and
+                  # Posisi narrow them; data.ts loads their inputs, export.ts writes the
+                  # workbook; test/
     mobile/       # index.ts controller (/v1/mobile); service.ts is "Unit saya": holder or
                   # spare and why, from plan or board (D13); apk-manifest.ts reads the
                   # package / versionCode / versionName from an APK; test/

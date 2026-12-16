@@ -16,6 +16,7 @@ import {
   NO_FINGER_LABEL,
   NO_FTW_READING_LABEL,
   SPARE_UNIT_LABEL,
+  type ChoiceFilter,
   type ReportRow,
 } from "@universe/contracts";
 
@@ -290,6 +291,70 @@ export function narrowToPosition<R extends { position?: string }>(
     rows: position ? rows.filter((r) => r.position === position) : rows,
     positions,
   };
+}
+
+/**
+ * The rows a search matches (#217): contains, case aside, over the name, NIK
+ * and unit a row holds. That is name and NIK on the reports about people, the
+ * unit code on Equipment No Operator, and all three on Final Validation.
+ */
+export function searchRows<
+  R extends { name?: string; nik?: string; unit?: string },
+>(rows: R[], q: string): R[] {
+  const needle = q.toLowerCase();
+  if (!needle) return rows;
+  return rows.filter((r) =>
+    [r.name, r.nik, r.unit].some((v) => v?.toLowerCase().includes(needle))
+  );
+}
+
+/** A position as the web's Posisi offers it: by the register's id. */
+export type PositionChoice = { id: string; name: string };
+
+/**
+ * The web's Posisi (#219): the same as `narrowToPosition`, by id, any of or
+ * none of. The choices are read from the rows before they are narrowed.
+ *
+ * `positionIds` is keyed by the NIK a row prints. The id stays beside the row
+ * rather than in it, so a row keeps the phone's shape. A choice is named as
+ * `register` names it, which tells apart two departments' positions of one
+ * name. A row with no position is never a choice, and only `notin` keeps it.
+ */
+export function narrowToPositionIds(
+  rows: ReportRow[],
+  positionIds: ReadonlyMap<string, string>,
+  filter: ChoiceFilter | undefined,
+  register: ReadonlyMap<string, { name: string }>
+): { rows: ReportRow[]; choices: PositionChoice[] } {
+  const idOf = (row: ReportRow) => positionIds.get(row.nik ?? "");
+  const names = new Map<string, string>();
+  for (const row of rows) {
+    const id = idOf(row);
+    if (id && row.position)
+      names.set(id, register.get(id)?.name ?? row.position);
+  }
+  const choices = [...names]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  if (!filter) return { rows, choices };
+
+  const asked = new Set(filter.values);
+  const keepAsked = filter.operator === "in";
+  return {
+    rows: rows.filter((row) => asked.has(idOf(row) ?? "") === keepAsked),
+    choices,
+  };
+}
+
+/** How the workbook says which positions it was narrowed to. */
+export function positionNote(
+  operator: ChoiceFilter["operator"],
+  names: string[]
+): string | undefined {
+  if (!names.length) return undefined;
+  const listed = [...names].sort((a, b) => a.localeCompare(b));
+  const except = operator === "notin" ? "semua kecuali " : "";
+  return `Posisi: ${except}${listed.join(", ")}`;
 }
 
 /** Formations by leader code, then support, then no fleet. */

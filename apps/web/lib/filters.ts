@@ -1,8 +1,10 @@
 import {
   DATE_PRESETS,
+  draftRaw,
   filterValueText,
   inclusiveDays,
   OPERATORS_BY_TYPE,
+  parseFilter,
   type Filter,
   type Filters,
   type FilterType,
@@ -27,8 +29,8 @@ export type CalendarLabels = {
   days: readonly string[];
   prev: string;
   next: string;
-  /** What the next click does, by click state. */
-  hint: { start: string; end: string; apply: string };
+  /** What the next click does, by click state; `day` for a one-day calendar. */
+  hint: { start: string; end: string; apply: string; day?: string };
 };
 
 /** The calendar's copy from the dictionary, one place for every date filter. */
@@ -41,6 +43,7 @@ export const calendarLabels = (t: Dict): CalendarLabels => ({
     start: t.calHintStart,
     end: t.calHintEnd,
     apply: t.calHintApply,
+    day: t.calHintDay,
   },
 });
 
@@ -115,7 +118,7 @@ export function appliedFilters(
   filters: Filters
 ): AppliedFilter[] {
   return fields.flatMap((field) => {
-    const filter = filters[field.key] ?? (field.default ? ALL : undefined);
+    const filter = filters[field.key] ?? whenAbsent(field);
     return filter
       ? [{ field, filter, isDefault: isDefaultFilter(field, filter) }]
       : [];
@@ -123,6 +126,19 @@ export function appliedFilters(
 }
 
 const ALL: Filter = { type: "all" };
+
+/**
+ * What a field with no applied filter reads as: nothing without a default,
+ * `all` with one, and the default itself when the field is `required`.
+ */
+function whenAbsent(field: FilterFieldDef): Filter | undefined {
+  if (!field.default) return undefined;
+  if (!field.required) return ALL;
+  const { operator, value } = field.default;
+  /* The field's own default, so any preset it names is one it takes. */
+  const any = { type: field.type, presets: DATE_PRESETS };
+  return parseFilter(field.type, draftRaw(operator, value), any) ?? undefined;
+}
 
 export type FilterFieldDef = {
   /** The query parameter, the same in the URL and the API. */
@@ -134,6 +150,17 @@ export type FilterFieldDef = {
   operators: FilterOperatorDef[];
   /** A choice or set field's closed list; the pill shows their labels. */
   options?: FilterOption[];
+  /**
+   * What chosen values with no option read as, counted ("2 dipilih"): for a
+   * field whose names arrive with the list, and so has none until they do.
+   * Without it a value nobody named reads as itself.
+   */
+  unnamed?: (count: number) => string;
+  /**
+   * Values that may differ only at their end ("… (MINING OPERATION (UDU))"):
+   * the pill gives each the room to say it, where the screen has it.
+   */
+  longValues?: boolean;
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
   /** A date field's calendar: the value-less presets offered, and its copy. */
@@ -154,6 +181,21 @@ export type FilterFieldDef = {
    * this instead of removing it.
    */
   default?: FilterDraft;
+  /**
+   * A field with a default that cannot be `all`: absent, it reads as the
+   * default. Mirrors the spec's `required`.
+   */
+  required?: boolean;
+  /**
+   * One value only, mirroring the spec's `single`: a choice edits as radios
+   * (and its pill names no operator), a date as a one-day calendar.
+   */
+  single?: boolean;
+  /**
+   * Shown at its default with nothing to edit or reset (2026-12-16): a report
+   * that can only be about today.
+   */
+  locked?: boolean;
   /** How the pill reads when the reader chose `all` ("Semua"). */
   allLabel?: string;
   /** Short month names, January first, for a date pill. */
@@ -238,9 +280,11 @@ function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
   if (filter.type === "text") return [filter.value];
   if (filter.type === "date")
     return [dateValueText(filter, field.months ?? [])];
-  const label = (v: string) =>
-    field.options?.find((o) => o.value === v)?.label ?? v;
-  return filter.values.map(label);
+  const label = (v: string) => field.options?.find((o) => o.value === v)?.label;
+  if (!field.unnamed) return filter.values.map((v) => label(v) ?? v);
+  const named = filter.values.flatMap((v) => label(v) ?? []);
+  const rest = filter.values.length - named.length;
+  return rest ? [...named, field.unnamed(rest)] : named;
 }
 
 const isPreset = (operator: string) =>
@@ -263,6 +307,10 @@ export type PillParts = {
   more: number;
   negative: boolean;
 };
+
+/** Whether the pill says the value alone, with no operator before it. */
+const isValueAlone = (field: FilterFieldDef, filter: Filter): boolean =>
+  filter.type === "choice" && !!field.single;
 
 /**
  * What a pill is made of. `pillText` is the same filter as one sentence, kept
@@ -297,7 +345,7 @@ export function pillParts(
   const all = valuesOf(field, filter).filter((v) => v !== "");
   return {
     field: field.label,
-    operator,
+    operator: isValueAlone(field, filter) ? "" : operator,
     values: all.slice(0, max),
     more: Math.max(0, all.length - max),
     negative,
@@ -321,6 +369,8 @@ export function pillText(
     filter.operator;
   if (filter.type === "date" && isPreset(filter.operator))
     return `${field.label}: ${operator}`;
+  if (isValueAlone(field, filter))
+    return `${field.label}: ${joinValues(valuesOf(field, filter), max)}`;
   return `${field.label} ${operator} ${joinValues(valuesOf(field, filter), max)}`.trimEnd();
 }
 
@@ -332,6 +382,8 @@ export type PillItem = FilterDraft & {
   parts: PillParts;
   /** A field with a default: its × resets it instead of removing it. */
   resettable: boolean;
+  /** A locked field: the pill is read only, with no editor and no ×. */
+  locked?: boolean;
 };
 
 /**
@@ -349,6 +401,7 @@ export function pillItems(
     value: filterValueText(filter),
     text: pillText(field, filter, Infinity),
     parts: pillParts(field, filter),
-    resettable: field.default !== undefined,
+    resettable: field.default !== undefined && !field.locked,
+    ...(field.locked ? { locked: true } : {}),
   }));
 }
