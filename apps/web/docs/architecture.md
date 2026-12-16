@@ -699,3 +699,27 @@ The shared grammar and pill builder gain what the report's Tanggal and Shift nee
 - A `FilterSpec` field may declare `required` (with a `default`: `all` is malformed) and `single` (a choice is `in` with one value; a date is `on` or a declared preset). Malformed reads as the default.
 - A `FilterFieldDef` mirrors both. A `required` field with no applied filter reads as its default, not "Semua". A `single` choice edits as radios (`CheckboxList`'s `single`, with `Radio` from `components/ui/checkbox.tsx`) and its pill names no operator; a `single` date uses `Calendar`'s `single`, where each click picks one day. The editor shows no operator select.
 - A screen's `onApply` hands the spec's field to `parseFilter`, so the editor's draft is held to the same rule as the URL, and a past preset is accepted.
+
+## #216 Report pages
+
+`/report` renders `ReportMenu` (`components/menus/report.tsx`): six cards, each
+a link. `app/(app)/report/[kind]/page.tsx` is an async server component: an
+unknown kind is `notFound()`; otherwise it parses the URL with
+`reportListState(kind)` (`lib/report-url-state.ts`), prefetches that page
+through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
+`ReportSheetMenu` (`components/menus/report-sheet.tsx`), which checks the
+`report` grant itself. `loading.tsx` beside it is what a tab click shows.
+
+- **One state per kind.** `reportListState(kind)` is the shared list state over
+  `reportFilterSpec(kind)` (contracts, `report-filters.ts`). A field a kind does
+  not have is neither parsed nor written, which is how Induction Operators
+  never carries a date or shift.
+- **Tabs** are `SegmentedLink`s built by `reportHref(to, state)`: it serialises
+  the current filters by the target's fields, keeps the page size and drops the
+  page, so a filter added to a kind's spec is carried to the kinds that have it.
+- **Pills.** `reportFilterFields` (`lib/report-filters.ts`) declares Tanggal and
+  Shift as `required` and `single`. As in Attendance, `withNow` adds the option
+  that names Shift's default for the pill only, from the shift the API echoed.
+- **A locked field** (`FilterFieldDef.locked`) draws a read-only pill with a
+  lock: no editor, no ×. The pill builder also leaves out _Tambah filter_ when
+  no field can be added, and _Hapus semua_ when every pill is locked.

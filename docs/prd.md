@@ -2108,6 +2108,45 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
   a person — and board-order (formation, support, no fleet; unit code within)
   in Equipment No Operator.
 
+## #216 Laporan: a page per report, server paging, Tanggal and Shift
+
+The first ticket of spec #214, which moves Laporan to the list and filter
+standards (ADR-0012, ADR-0013). Search, Departemen and Posisi follow in their
+own tickets. **The phone is unchanged**: `GET /v1/reports/{kind}` answers
+exactly as the section above describes.
+
+- **A page per report.** `/report` stays the six cards, now links. Each report
+  is at `/report/<kind>`, with a row of icon tabs above its panel and its
+  description as the panel's subtitle. An unknown kind is the ordinary
+  not-found page. The `report` grant guards every one, and the sidebar keeps
+  _Laporan_ lit.
+- **Paged by the server** at 5/10/25 rows (default 10), from
+  `GET /v1/reports/{kind}/list`. NO keeps counting across pages, a page past
+  the last clamps to it, and the first page arrives with the HTML. The URL holds
+  Tanggal, Shift, page and page size; a default is not written, a malformed
+  value is the default, and a filter change returns to page 1. Which rows each
+  report holds, and their order, are as before.
+- **Tanggal and Shift are always applied, one value each.** Tanggal is one day:
+  _Hari ini_ (the default), _Kemarin_ or a day from the calendar, future ones
+  included. Shift is _Siang_ or _Malam_ and opens on the **desk shift** (day
+  before noon, night from noon, by the site's clock), written as `now`, so a
+  saved link opens on the current desk shift. Their × returns the default.
+  Both are resolved by the API, which echoes what it resolved.
+- **Induction Operators** shows Tanggal locked to _Hari ini_ and no Shift. Its
+  address carries neither; one that does (old or hand-edited) opens today's
+  sheet and drops them, never a 422 on the web.
+- **A tab keeps the day.** It carries Tanggal and Shift (neither to Induction
+  Operators) and the page size, and opens on page 1. Back leaves the report
+  rather than stepping through filter changes.
+- **States.** An empty sheet keeps its own message; _Papan belum dibuat_ and
+  the no-deadline refusal are as before.
+- **The workbook** is asked with the screen's query, holds every row of the
+  report and is named from the resolved date and shift. The toast counts the
+  rows.
+- **The web's old toolbar is gone.** Until #218 and #219 the screen has no
+  department or position control: a site-wide role reads the whole site, and a
+  department-scoped role is narrowed to its own by the server as before.
+
 ## Operator Leaderboard (Peringkat Operator) — shipped
 
 - **A menu of its own** (owner, 2026-10-31), slug `leaderboard`, label
