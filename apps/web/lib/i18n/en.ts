@@ -1619,6 +1619,7 @@ export const en: Dict = {
   rptPick: "Choose a report",
   rptExport: "Export Excel",
   rptShift: "Shift",
+  rptShiftNow: "{shift} · now",
   rptRows: "rows",
   rptNoBoardT: "Board not generated yet",
   rptNoBoardB:
@@ -1884,6 +1885,7 @@ export const en: Dict = {
   fltPrLast30: "Last 30 days",
   fltRangeTooLong: "At most {n} days",
   fltResetOne: "Reset filter {field}",
+  fltLocked: "Locked",
   ftwShiftAll: "Every shift",
   ftwShiftNow: "Shift {n} · now",
   ftwFltTidak: "Not Fit to Work",

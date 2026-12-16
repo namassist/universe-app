@@ -180,6 +180,11 @@ export type FilterFieldDef = {
    * (and its pill names no operator), a date as a one-day calendar.
    */
   single?: boolean;
+  /**
+   * Shown at its default with nothing to edit or reset (2026-12-16): a report
+   * that can only be about today.
+   */
+  locked?: boolean;
   /** How the pill reads when the reader chose `all` ("Semua"). */
   allLabel?: string;
   /** Short month names, January first, for a date pill. */
@@ -364,6 +369,8 @@ export type PillItem = FilterDraft & {
   parts: PillParts;
   /** A field with a default: its × resets it instead of removing it. */
   resettable: boolean;
+  /** A locked field: the pill is read only, with no editor and no ×. */
+  locked?: boolean;
 };
 
 /**
@@ -381,6 +388,7 @@ export function pillItems(
     value: filterValueText(filter),
     text: pillText(field, filter, Infinity),
     parts: pillParts(field, filter),
-    resettable: field.default !== undefined,
+    resettable: field.default !== undefined && !field.locked,
+    ...(field.locked ? { locked: true } : {}),
   }));
 }

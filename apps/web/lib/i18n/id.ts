@@ -1616,6 +1616,7 @@ export const id = {
   rptPick: "Pilih laporan",
   rptExport: "Export Excel",
   rptShift: "Shift",
+  rptShiftNow: "{shift} · sekarang",
   rptRows: "baris",
   rptNoBoardT: "Papan belum dibuat",
   rptNoBoardB:
@@ -1882,6 +1883,7 @@ export const id = {
   fltPrLast30: "30 hari terakhir",
   fltRangeTooLong: "Maksimal {n} hari",
   fltResetOne: "Setel ulang filter {field}",
+  fltLocked: "Terkunci",
   ftwShiftAll: "Semua shift",
   ftwShiftNow: "Shift {n} · sekarang",
   ftwFltTidak: "Tidak Boleh Bekerja",
