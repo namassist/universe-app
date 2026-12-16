@@ -2147,6 +2147,29 @@ exactly as the section above describes.
   department or position control: a site-wide role reads the whole site, and a
   department-scoped role is narrowed to its own by the server as before.
 
+## #219 Laporan: the Posisi pill
+
+Part of spec #214. **The phone is unchanged**: `GET /v1/reports/{kind}` keeps
+its name-based `?position=` and its list of position names.
+
+- **Posisi** is a choice pill on the five reports about people, _any of_ or
+  _none of_, several at once. Equipment No Operator has none: a unit has no
+  position.
+- **By the register's position id** (`position=in.<id>,…` / `notin.<id>,…`), not
+  by name: a name may hold a comma, and two departments may each have a
+  position of one name. Such a pair is two choices that read alike.
+- **Its choices are what the sheet holds** for the date, shift and department,
+  read before Posisi and the search narrow it (`positions` on
+  `GET /v1/reports/{kind}/list`), so choosing one never hides the others.
+- **A tab carries it** to the reports about people and drops it to Equipment No
+  Operator. A carried position the target sheet does not hold stays as a pill,
+  by its name (`chosenPositions`), and can be unticked.
+- **A sheet Posisi emptied** reads _Tidak ada hasil_ with _Hapus semua_, not the
+  report's own empty message.
+- **The workbook follows it**, and row 5 names it beside the department
+  (_Semua · Posisi: A, B_, or _Posisi: semua kecuali A, B_), so a short sheet
+  says why. The header stays on row 6.
+
 ## Operator Leaderboard (Peringkat Operator) — shipped
 
 - **A menu of its own** (owner, 2026-10-31), slug `leaderboard`, label

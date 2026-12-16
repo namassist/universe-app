@@ -723,3 +723,12 @@ through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
 - **A locked field** (`FilterFieldDef.locked`) draws a read-only pill with a
   lock: no editor, no ×. The pill builder also leaves out _Tambah filter_ when
   no field can be added, and _Hapus semua_ when every pill is locked.
+
+## #219 Report Posisi
+
+- `reportFilterSpec` gives `position` to every kind but
+  `equipment-no-operator`; tabs, URL state and the query key follow from that.
+- `reportFilterFields` takes the pill's choices from the list answer:
+  `positions` (what the sheet holds) and `chosenPositions` (the URL's ids, as
+  names). A chosen one the sheet does not hold is added to the options, so its
+  pill does not read as an id and it can be unticked.
