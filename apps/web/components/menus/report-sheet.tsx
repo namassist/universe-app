@@ -277,12 +277,14 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
     chosen: listQ.data?.chosenPositions,
   };
   const fields = reportFilterFields(t, kind, choices);
-  /* The pills name Shift's default as the desk shift, which the answer on
-     screen says; one for another view would name the wrong shift. */
+  /* The pills say which day and desk shift the answer on screen resolved to;
+     one for another view would name the wrong ones. */
+  const answer = listQ.isPlaceholderData ? undefined : listQ.data;
   const pillFields = reportFilterFields(t, kind, {
     ...choices,
+    date: answer?.date,
     withNow: true,
-    now: listQ.isPlaceholderData ? undefined : (listQ.data?.shift ?? undefined),
+    now: answer?.shift ?? undefined,
   });
   const filterLabels = {
     add: t.fltAdd,

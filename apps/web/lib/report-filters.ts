@@ -10,6 +10,7 @@ import {
 import {
   calendarLabels,
   datePresetOptions,
+  dateValueText,
   operatorsFor,
   type FilterFieldDef,
 } from "@/lib/filters";
@@ -29,7 +30,9 @@ type Position = { id: string; name: string };
  * `withNow` adds the option that names Shift's default, for the pill only; the
  * editor never offers it. `now` is the desk shift the API reported (its site
  * clock): until the first answer it is unknown and the option reads "Sekarang"
- * alone. `today` only marks the calendar.
+ * alone. `today` only marks the calendar. `date` is the day the API resolved,
+ * for the pill only: a preset names it ("Hari ini · 16 Des 2026"), so the rows
+ * on screen say which day they are for.
  *
  * Posisi offers `positions`, those the sheet holds. `chosen` are those the URL
  * names: one the sheet does not hold is offered too, so its pill reads as a
@@ -40,6 +43,7 @@ export function reportFilterFields(
   kind: ReportKind,
   opts: {
     today?: string;
+    date?: string;
     now?: ShiftKind;
     withNow?: boolean;
     scoped?: boolean;
@@ -58,6 +62,9 @@ export function reportFilterFields(
     })[op] ?? op;
   const presets: readonly string[] = REPORT_DATE_FIELD.presets;
   const todayOnly = REPORT_TODAY_ONLY[kind];
+  const months = t.calMonthsShort.split(",");
+  const day =
+    opts.date && dateValueText({ operator: "on", value: opts.date }, months);
   const date: FilterFieldDef = {
     key: "date",
     label: t.lblDate,
@@ -65,10 +72,11 @@ export function reportFilterFields(
     section: "column",
     operators: operatorsFor(
       "date",
-      label,
+      (op) =>
+        day && presets.includes(op) ? `${label(op)} · ${day}` : label(op),
       (op) => op === "on" || presets.includes(op)
     ),
-    months: t.calMonthsShort.split(","),
+    months,
     date: {
       presets: datePresetOptions(presets, label),
       today: opts.today,
@@ -118,6 +126,7 @@ export function reportFilterFields(
                 (c) => !held.some((p) => p.id === c.id)
               ),
             ].map((p) => ({ value: p.id, label: p.name })),
+            unnamed: (n) => fmt(t.rptPosUnnamed, { n }),
           },
         ]
       : [];

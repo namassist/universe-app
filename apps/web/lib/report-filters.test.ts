@@ -28,6 +28,29 @@ describe("a report's filter pills", () => {
       ]);
   });
 
+  /* "Hari ini" alone would not say which day the rows on screen are of: the
+     laptop's today may not be the site's. */
+  test("say the day the rows are for, once the API has", () => {
+    const day = (kind: ReportKind, query: string, date?: string) =>
+      pillItems(
+        reportFilterFields(t, kind, { date }),
+        reportListState(kind).parse(new URLSearchParams(query)).filters
+      )[0]?.text;
+    expect(day("final-validation", "", "2026-12-16")).toBe(
+      "Tanggal: Hari ini · 16 Des 2026"
+    );
+    expect(day("final-validation", "date=yesterday", "2026-12-15")).toBe(
+      "Tanggal: Kemarin · 15 Des 2026"
+    );
+    expect(day("induction-operators", "", "2026-12-16")).toBe(
+      "Tanggal: Hari ini · 16 Des 2026"
+    );
+    expect(day("final-validation", "date=on.2026-12-01", "2026-12-01")).toBe(
+      "Tanggal pada 1 Des 2026"
+    );
+    expect(day("final-validation", "")).toBe("Tanggal: Hari ini");
+  });
+
   test("name the shift now alone until the API has said which it is", () => {
     expect(pills("final-validation", "")[1]?.text).toBe("Shift: Sekarang");
   });
@@ -120,6 +143,32 @@ describe("a report's Posisi pill", () => {
     ).find((p) => p.key === "position");
     expect(pill?.parts.values).toEqual(["Driver"]);
     expect(pill).toMatchObject({ resettable: false });
+  });
+
+  /* The names arrive with the list: while it loads, or after it was refused,
+     an id from the address has none, and a uuid says nothing to a reader. */
+  test("counts the chosen positions it cannot name, never their ids", () => {
+    const [a, b] = [crypto.randomUUID(), crypto.randomUUID()];
+    const pill = (
+      query: string,
+      opts: Parameters<typeof reportFilterFields>[2] = {}
+    ) =>
+      pillItems(
+        reportFilterFields(t, "final-validation", opts),
+        reportListState("final-validation").parse(new URLSearchParams(query))
+          .filters
+      ).find((p) => p.key === "position")!;
+
+    expect(pill(`position=in.${a},${b}`)).toMatchObject({
+      text: "Posisi salah satu dari 2 dipilih",
+      parts: { values: ["2 dipilih"], more: 0 },
+      /* What the editor ticks is still the ids. */
+      value: `${a},${b}`,
+    });
+    expect(
+      pill(`position=notin.p1,${a}`, { positions, chosen: [positions[0]!] })
+        .parts.values
+    ).toEqual(["Dozer Operator", "1 dipilih"]);
   });
 });
 

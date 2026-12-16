@@ -1952,6 +1952,7 @@ export const id = {
   rtkGeneral: "Umum",
   /* --- report menu: position filter --- */
   rptPosition: "Posisi",
+  rptPosUnnamed: "{n} dipilih",
   /* --- display wall: attendance (and the shared wait line) --- */
   wlWaitShift: "Menunggu jadwal shift dari timeline",
   wlaTitle: "Display Absensi",

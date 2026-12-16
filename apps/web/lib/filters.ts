@@ -150,6 +150,12 @@ export type FilterFieldDef = {
   operators: FilterOperatorDef[];
   /** A choice or set field's closed list; the pill shows their labels. */
   options?: FilterOption[];
+  /**
+   * What chosen values with no option read as, counted ("2 dipilih"): for a
+   * field whose names arrive with the list, and so has none until they do.
+   * Without it a value nobody named reads as itself.
+   */
+  unnamed?: (count: number) => string;
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
   /** A date field's calendar: the value-less presets offered, and its copy. */
@@ -269,9 +275,11 @@ function valuesOf(field: FilterFieldDef, filter: Filter): string[] {
   if (filter.type === "text") return [filter.value];
   if (filter.type === "date")
     return [dateValueText(filter, field.months ?? [])];
-  const label = (v: string) =>
-    field.options?.find((o) => o.value === v)?.label ?? v;
-  return filter.values.map(label);
+  const label = (v: string) => field.options?.find((o) => o.value === v)?.label;
+  if (!field.unnamed) return filter.values.map((v) => label(v) ?? v);
+  const named = filter.values.flatMap((v) => label(v) ?? []);
+  const rest = filter.values.length - named.length;
+  return rest ? [...named, field.unnamed(rest)] : named;
 }
 
 const isPreset = (operator: string) =>

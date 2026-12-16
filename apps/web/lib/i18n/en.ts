@@ -1953,6 +1953,7 @@ export const en: Dict = {
   rtkGeneral: "General",
   /* --- report menu: position filter --- */
   rptPosition: "Position",
+  rptPosUnnamed: "{n} selected",
   /* --- display wall: attendance (and the shared wait line) --- */
   wlWaitShift: "Waiting for the shift schedule from the timeline",
   wlaTitle: "Attendance Display",
