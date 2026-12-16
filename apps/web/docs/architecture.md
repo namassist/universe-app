@@ -242,7 +242,17 @@ nowhere.
   (`FilterBar`, `FilterFieldMenu`, `FilterEditor`, `FilterPill`), which take
   definitions and applied filters and hold no data. The date type's editor is
   `components/ui/calendar.tsx`, with its month grid and click state in the pure
-  `components/ui/calendar-model.ts` beside it.
+  `components/ui/calendar-model.ts` beside it. A month's title opens the
+  month picker (a year stepper over twelve months, #221); its bounds
+  (`monthOutOfRange`, `yearOutOfRange`) and where the focus lands
+  (`stepMonthPicker`, `sameDayIn`, `focusInView`) are in the model too. The
+  panes are keyed by position, so a pressed arrow survives the move. A click
+  that re-renders what it hit leaves a detached `e.target` by the time
+  `DropMenuWrap`'s `document` listener runs (React handles it first, on the
+  same node), so the wrap tests `e.composedPath()`, the path as the click
+  began, never `contains(e.target)`. As React hears a key first, the wrap leaves an
+  Escape that is already `defaultPrevented`: the month grid claims it to go
+  back to the days (`clampMonth` opens the grid inside the bounds).
 - Binary downloads go through `fetchBlob` (see `rules.md` for why).
 - Legacy: a few `lib/*-data.ts` sample modules feed menus the API does not
   serve yet (notifications, parts of display). They shrink over time; never

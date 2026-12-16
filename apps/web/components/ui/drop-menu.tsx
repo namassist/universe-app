@@ -24,10 +24,15 @@ function DropMenuWrap({
   React.useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      // The path as it was when the click began: a click that re-renders what
+      // it hit (a calendar's month arrows) has a detached target by now, and
+      // `contains` would read it as a click outside.
+      if (ref.current && !e.composedPath().includes(ref.current)) onClose();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // A key something inside already claimed is not ours: the calendar's
+      // month grid takes Escape back to the days.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault(); // claimed: a drawer beneath stays open
       onClose();
     };

@@ -52,6 +52,93 @@ export function monthGrid(m: Month): Cell[][] {
 export const isDisabled = (iso: string, min?: string, max?: string): boolean =>
   (min !== undefined && iso < min) || (max !== undefined && iso > max);
 
+const lastDayOf = (m: Month): number =>
+  new Date(Date.UTC(m.year, m.month + 1, 0)).getUTCDate();
+
+/** A month the month grid cannot pick: every one of its days is out of bounds. */
+export const monthOutOfRange = (
+  m: Month,
+  min?: string,
+  max?: string
+): boolean =>
+  (min !== undefined && toIso(m.year, m.month, lastDayOf(m)) < min) ||
+  (max !== undefined && toIso(m.year, m.month, 1) > max);
+
+/**
+ * `m`, or the month of the bound it lies past: where the month grid opens, so
+ * a view the day arrows took beyond the bounds never strands it in a year
+ * with nothing to pick.
+ */
+export function clampMonth(m: Month, min?: string, max?: string): Month {
+  if (min !== undefined && toIso(m.year, m.month, lastDayOf(m)) < min)
+    return monthOf(min);
+  if (max !== undefined && toIso(m.year, m.month, 1) > max) return monthOf(max);
+  return m;
+}
+
+/** A year the year stepper cannot reach: no day of it is within bounds. */
+export const yearOutOfRange = (
+  year: number,
+  min?: string,
+  max?: string
+): boolean =>
+  (min !== undefined && toIso(year, 11, 31) < min) ||
+  (max !== undefined && toIso(year, 0, 1) > max);
+
+/**
+ * The day of `m` at the same day of the month as `iso`, its last day when the
+ * month is shorter, and then pulled inside min/max: where the focus goes when
+ * the view moves to `m`.
+ */
+export function sameDayIn(
+  iso: string,
+  m: Month,
+  min?: string,
+  max?: string
+): string {
+  const day = Math.min(Number(iso.slice(8, 10)), lastDayOf(m));
+  const at = toIso(m.year, m.month, day);
+  if (min !== undefined && at < min) return min;
+  if (max !== undefined && at > max) return max;
+  return at;
+}
+
+/**
+ * The focus (the one day Tab enters the grid on) kept on the two months shown
+ * from `view`: a day off them moves to the nearer one, so the arrows never
+ * leave the grid without a tab stop.
+ */
+export function focusInView(
+  focus: string,
+  view: Month,
+  min?: string,
+  max?: string
+): string {
+  const at = (m: Month) => m.year * 12 + m.month;
+  const f = at(monthOf(focus));
+  if (f < at(view)) return sameDayIn(focus, view, min, max);
+  if (f > at(view) + 1) return sameDayIn(focus, shiftMonth(view, 1), min, max);
+  return focus;
+}
+
+/**
+ * Where a key moves the focus in the month grid (three columns, four rows):
+ * arrows by a month or a row, Home/End to the year's ends. Walking off the
+ * grid changes the year. Null for a key that is not a move.
+ */
+export function stepMonthPicker(m: Month, key: string): Month | null {
+  const step: Record<string, number> = {
+    ArrowLeft: -1,
+    ArrowRight: 1,
+    ArrowUp: -3,
+    ArrowDown: 3,
+    Home: -m.month,
+    End: 11 - m.month,
+  };
+  const n = step[key];
+  return n === undefined ? null : shiftMonth(m, n);
+}
+
 /** `start` alone is a pending start; both make a range, always ordered. */
 export type Selection = { start: string | null; end: string | null };
 

@@ -10,6 +10,7 @@ import {
   type FilterType,
 } from "@universe/contracts";
 
+import { fmt } from "@/lib/i18n/fmt";
 import type { Dict } from "@/lib/i18n/id";
 
 /*
@@ -29,6 +30,10 @@ export type CalendarLabels = {
   days: readonly string[];
   prev: string;
   next: string;
+  /** The month title button's name, from the title it shows ("Mei 2026"). */
+  pickMonth: (month: string) => string;
+  prevYear: string;
+  nextYear: string;
   /** What the next click does, by click state; `day` for a one-day calendar. */
   hint: { start: string; end: string; apply: string; day?: string };
 };
@@ -39,6 +44,9 @@ export const calendarLabels = (t: Dict): CalendarLabels => ({
   days: t.calDays.split(","),
   prev: t.calPrev,
   next: t.calNext,
+  pickMonth: (month) => fmt(t.calPickMonth, { month }),
+  prevYear: t.calPrevYear,
+  nextYear: t.calNextYear,
   hint: {
     start: t.calHintStart,
     end: t.calHintEnd,

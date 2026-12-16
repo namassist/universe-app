@@ -3,15 +3,21 @@ import { describe, expect, test } from "bun:test";
 import {
   activePreset,
   addDays,
+  clampMonth,
   clickDay,
   dayMark,
+  focusInView,
   isDisabled,
   monthGrid,
+  monthOutOfRange,
   NO_SELECTION,
+  sameDayIn,
   selectionOf,
   selectionToDraft,
   shiftMonth,
+  stepMonthPicker,
   stepOf,
+  yearOutOfRange,
 } from "./calendar-model";
 
 describe("monthGrid", () => {
@@ -216,5 +222,144 @@ describe("clickDay, one day only", () => {
   test("a disabled day changes nothing", () => {
     const sel = one(NO_SELECTION, "2027-01-02");
     expect(one(sel, "2027-01-09", "2027-01-05")).toEqual(sel);
+  });
+});
+
+describe("monthOutOfRange", () => {
+  test("a month is out only when every one of its days is", () => {
+    const min = "2026-03-15";
+    const max = "2026-09-10";
+    expect(monthOutOfRange({ year: 2026, month: 1 }, min, max)).toBe(true);
+    // March holds the 15th onward, September up to the 10th: both pickable.
+    expect(monthOutOfRange({ year: 2026, month: 2 }, min, max)).toBe(false);
+    expect(monthOutOfRange({ year: 2026, month: 8 }, min, max)).toBe(false);
+    expect(monthOutOfRange({ year: 2026, month: 9 }, min, max)).toBe(true);
+  });
+
+  test("with no bounds, no month is out", () => {
+    expect(monthOutOfRange({ year: 1999, month: 0 })).toBe(false);
+  });
+});
+
+describe("yearOutOfRange", () => {
+  test("the stepper stops at the last year holding a pickable day", () => {
+    const min = "2025-12-31";
+    const max = "2027-01-01";
+    expect(yearOutOfRange(2024, min, max)).toBe(true);
+    expect(yearOutOfRange(2025, min, max)).toBe(false);
+    expect(yearOutOfRange(2027, min, max)).toBe(false);
+    expect(yearOutOfRange(2028, min, max)).toBe(true);
+    expect(yearOutOfRange(1900)).toBe(false);
+  });
+});
+
+describe("sameDayIn", () => {
+  test("keeps the day of the month", () => {
+    expect(sameDayIn("2026-12-16", { year: 2027, month: 4 })).toBe(
+      "2027-05-16"
+    );
+  });
+
+  test("a day the month lacks becomes its last", () => {
+    expect(sameDayIn("2027-01-31", { year: 2027, month: 1 })).toBe(
+      "2027-02-28"
+    );
+    expect(sameDayIn("2027-01-31", { year: 2028, month: 1 })).toBe(
+      "2028-02-29"
+    );
+  });
+
+  test("lands inside the bounds when the month straddles one", () => {
+    const m = { year: 2026, month: 2 };
+    expect(sameDayIn("2026-01-05", m, "2026-03-15")).toBe("2026-03-15");
+    expect(sameDayIn("2026-01-25", m, undefined, "2026-03-10")).toBe(
+      "2026-03-10"
+    );
+  });
+});
+
+describe("stepMonthPicker", () => {
+  const may = { year: 2026, month: 4 };
+
+  test("arrows walk the three-column grid", () => {
+    expect(stepMonthPicker(may, "ArrowLeft")).toEqual({ year: 2026, month: 3 });
+    expect(stepMonthPicker(may, "ArrowRight")).toEqual({
+      year: 2026,
+      month: 5,
+    });
+    expect(stepMonthPicker(may, "ArrowUp")).toEqual({ year: 2026, month: 1 });
+    expect(stepMonthPicker(may, "ArrowDown")).toEqual({ year: 2026, month: 7 });
+  });
+
+  test("Home and End go to the year's ends", () => {
+    expect(stepMonthPicker(may, "Home")).toEqual({ year: 2026, month: 0 });
+    expect(stepMonthPicker(may, "End")).toEqual({ year: 2026, month: 11 });
+  });
+
+  test("walking off the grid changes the year", () => {
+    expect(stepMonthPicker({ year: 2026, month: 0 }, "ArrowLeft")).toEqual({
+      year: 2025,
+      month: 11,
+    });
+    expect(stepMonthPicker({ year: 2026, month: 10 }, "ArrowDown")).toEqual({
+      year: 2027,
+      month: 1,
+    });
+  });
+
+  test("any other key is not a move", () => {
+    expect(stepMonthPicker(may, "Enter")).toBeNull();
+  });
+});
+
+describe("focusInView", () => {
+  // The view shows December 2026 and January 2027.
+  const view = { year: 2026, month: 11 };
+
+  test("a focus on a shown month stays", () => {
+    expect(focusInView("2026-12-16", view)).toBe("2026-12-16");
+    expect(focusInView("2027-01-31", view)).toBe("2027-01-31");
+  });
+
+  test("a focus behind the view moves to the first month shown", () => {
+    expect(focusInView("2026-10-31", view)).toBe("2026-12-31");
+  });
+
+  test("a focus ahead of the view moves to the second month shown", () => {
+    expect(focusInView("2027-04-30", view)).toBe("2027-01-30");
+  });
+
+  test("and stays inside the bounds", () => {
+    expect(focusInView("2026-10-05", view, "2026-12-20")).toBe("2026-12-20");
+  });
+});
+
+describe("clampMonth", () => {
+  const min = "2026-03-15";
+  const max = "2026-09-10";
+
+  test("a month with a pickable day stays", () => {
+    expect(clampMonth({ year: 2026, month: 2 }, min, max)).toEqual({
+      year: 2026,
+      month: 2,
+    });
+  });
+
+  test("a month past a bound becomes the bound's month", () => {
+    expect(clampMonth({ year: 2029, month: 0 }, min, max)).toEqual({
+      year: 2026,
+      month: 8,
+    });
+    expect(clampMonth({ year: 2020, month: 11 }, min, max)).toEqual({
+      year: 2026,
+      month: 2,
+    });
+  });
+
+  test("with no bounds, every month stays", () => {
+    expect(clampMonth({ year: 1999, month: 4 })).toEqual({
+      year: 1999,
+      month: 4,
+    });
   });
 });

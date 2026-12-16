@@ -20,6 +20,9 @@ const calendarLabels = {
   days: [],
   prev: "",
   next: "",
+  pickMonth: () => "",
+  prevYear: "",
+  nextYear: "",
   hint: { start: "", end: "", apply: "" },
 };
 const rangeTooLong = (days: number) => `Maksimal ${days} hari`;
