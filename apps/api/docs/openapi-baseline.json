@@ -37730,7 +37730,6 @@
             "name": "department",
             "required": false,
             "schema": {
-              "format": "uuid",
               "type": "string"
             }
           },
@@ -37781,7 +37780,7 @@
     },
     "/v1/reports/{kind}/list": {
       "get": {
-        "description": "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `position` is `in.<id>,…` or `notin.<id>,…` over the register's position ids; a unit has no position, so Equipment No Operator ignores it. `positions` are the ones the sheet holds for the date, shift and department, whatever `position` says, and `chosenPositions` names those `position` asks for. `q` searches, contains and case aside: name and NIK on the reports about people, the unit code on Equipment No Operator, all three on Final Validation; `total` counts what matched. `date` and `shift` in the response are the resolved ones.",
+        "description": "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is `in.<id>,…` or `notin.<id>,…`, several ids; the reports about people narrow by the operator's department, Equipment No Operator by the unit's, and a unit with no department is listed only when the parameter is absent. A department-scoped caller is narrowed to their own without it, and naming any other department, under `in` or `notin`, is a 403. An id that names no department is a 422 (`department_not_found`). `position` is `in.<id>,…` or `notin.<id>,…` over the register's position ids; a unit has no position, so Equipment No Operator ignores it. `positions` are the ones the sheet holds for the date, shift and department, whatever `position` says, and `chosenPositions` names those `position` asks for. `q` searches, contains and case aside: name and NIK on the reports about people, the unit code on Equipment No Operator, all three on Final Validation; `total` counts what matched. `date` and `shift` in the response are the resolved ones.",
         "operationId": "getV1ReportsByKindList",
         "parameters": [
           {
@@ -37822,7 +37821,6 @@
             "name": "department",
             "required": false,
             "schema": {
-              "format": "uuid",
               "type": "string"
             }
           },

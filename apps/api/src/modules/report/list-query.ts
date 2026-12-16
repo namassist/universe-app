@@ -1,7 +1,7 @@
 /**
  * What the web's report list and its export ask with (ADR-0013), read into the
- * day and shift the resolver takes. The phone's route asks in its own query
- * and never comes through here.
+ * day, shift and departments the resolver takes. The phone's route asks in its
+ * own query and never comes through here.
  */
 
 import {
@@ -10,12 +10,30 @@ import {
   reportFilterSpec,
   type ChoiceFilter,
   type Filter,
-  type Filters,
   type ReportKind,
   type ShiftKind,
 } from "@universe/contracts";
 
 import { deskShift, localDate } from "../muster/service";
+import type { DepartmentFilter } from "./service";
+
+/** The filters a report has, read out of its query. */
+const filtersOf = (kind: ReportKind, query: Record<string, unknown>) =>
+  parseFilters(reportFilterSpec(kind), (name) => {
+    const value = query[name];
+    return typeof value === "string" ? value : undefined;
+  });
+
+/** The departments a query names, under `in` or `notin`; none when it names none. */
+export function listDepartments(
+  kind: ReportKind,
+  query: Record<string, unknown>
+): DepartmentFilter | undefined {
+  const { department } = filtersOf(kind, query);
+  return department?.type === "choice"
+    ? { ids: department.values, negate: department.operator === "notin" }
+    : undefined;
+}
 
 /** `today` and `yesterday` by the site's clock; `on.<day>` is that day. */
 function reportDate(filter: Filter, now: Date): string {
@@ -34,22 +52,12 @@ function reportShift(filter: Filter, now: Date): ShiftKind {
     : deskShift(now).shift;
 }
 
-/** The filters a query holds, of those this kind of report has. */
-const listFilters = (
-  kind: ReportKind,
-  query: Record<string, unknown>
-): Filters =>
-  parseFilters(reportFilterSpec(kind), (name) => {
-    const value = query[name];
-    return typeof value === "string" ? value : undefined;
-  });
-
 /** Posisi as a query asks it; undefined where it narrows nothing. */
 export function listPosition(
   kind: ReportKind,
   query: Record<string, unknown>
 ): ChoiceFilter | undefined {
-  const { position } = listFilters(kind, query);
+  const { position } = filtersOf(kind, query);
   return position?.type === "choice" ? position : undefined;
 }
 
@@ -62,7 +70,7 @@ export function listDayAndShift(
   query: Record<string, unknown>,
   now: Date
 ): { date?: string; shift?: ShiftKind } {
-  const { date, shift } = listFilters(kind, query);
+  const { date, shift } = filtersOf(kind, query);
   return {
     ...(date ? { date: reportDate(date, now) } : {}),
     ...(shift ? { shift: reportShift(shift, now) } : {}),

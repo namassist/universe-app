@@ -32,6 +32,13 @@ export const REPORT_SHIFT_FIELD = {
 export const REPORT_POSITION_FIELD = { type: "choice" } as const;
 
 /**
+ * Departemen, any of or none of (#218). Every report has it: the reports about
+ * people narrow by the operator's department, Equipment No Operator by the
+ * unit's. Whose departments a caller may ask for is the API's scope rule.
+ */
+export const REPORT_DEPARTMENT_FIELD = { type: "choice" } as const;
+
+/**
  * The filter fields of `GET /v1/reports/:kind/list` and its export, by query
  * parameter, for one kind of report. A report about the whole day
  * (`REPORT_TODAY_ONLY`) has no Tanggal and no Shift to ask for: a parameter
@@ -42,6 +49,7 @@ export function reportFilterSpec(kind: ReportKind): FilterSpec {
     ...(REPORT_TODAY_ONLY[kind]
       ? {}
       : { date: REPORT_DATE_FIELD, shift: REPORT_SHIFT_FIELD }),
+    department: REPORT_DEPARTMENT_FIELD,
     /* A unit has no position: every report but that one is about people. */
     ...(kind === "equipment-no-operator"
       ? {}

@@ -2143,9 +2143,8 @@ exactly as the section above describes.
 - **The workbook** is asked with the screen's query, holds every row of the
   report and is named from the resolved date and shift. The toast counts the
   rows.
-- **The web's old toolbar is gone.** Until #218 and #219 the screen has no
-  department or position control: a site-wide role reads the whole site, and a
-  department-scoped role is narrowed to its own by the server as before.
+- **The web's old toolbar is gone.** Departemen and Posisi are filter pills
+  instead (see #218 and #219 below).
 
 ## #217 Laporan: search
 
@@ -2167,6 +2166,37 @@ exactly as the section above describes.
   names the search on row 5 beside the department
   (`Semua · Pencarian: "ali"`), so a printed sheet says why it is short. The
   header stays on row 6.
+
+## #218 Laporan: the Departemen pill and its scope
+
+Departemen is back on the web's report pages, as the standard choice filter.
+**The phone is unchanged**: `GET /v1/reports/{kind}` still takes one
+`?department=<id>`.
+
+- **Any of / none of, several departments**, on all six reports:
+  `department=in.<id>,…` or `notin.<id>,…` on the page, the list and the
+  export. The choices are `GET /v1/reports/departments`, named with their
+  company. Reports about people narrow by the operator's department, Equipment
+  No Operator by the unit's; a unit with no department appears only when no
+  Departemen filter is applied, so "none of" leaves it out too. A tab carries
+  Departemen to every report. Anything malformed (a bare id included) is no
+  filter.
+- **A department-scoped role does not see the pill**; the server applies their
+  own department. A `department` naming any other department, under `in` or
+  `notin`, is a **403** ("Akses ditolak" on the panel), never an empty sheet,
+  and so is `notin` their own, which asks for every other one. A `self` role
+  reads nothing, as before.
+- **This is a deliberate exception** to the other lists, which keep the filter
+  inside the scope and answer with what is left: an empty report under the right
+  heading reads as "nobody", which is the wrong answer here (ADR-0013,
+  amendment of 2026-12-16).
+- **An id that names no department is a 422** (`department_not_found`), as on
+  the phone's route. A scoped role gets the 403 instead, and learns nothing
+  about whether the id exists.
+- **Row 5 of the workbook** names one department, several joined by commas (by
+  name), _Semua departemen kecuali …_ for "none of", or _Semua_ for the whole
+  site. A name two companies share carries its company code
+  (`MINING OPERATION (UDU)`).
 
 ## #219 Laporan: the Posisi pill
 

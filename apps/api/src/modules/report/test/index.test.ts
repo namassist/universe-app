@@ -21,6 +21,7 @@ import {
 import ExcelJS from "exceljs";
 import { Elysia } from "elysia";
 import { and, eq, inArray } from "drizzle-orm";
+import { REPORT_KINDS } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
@@ -591,7 +592,7 @@ describe("a department-scoped role", () => {
 
   test("the export is narrowed the same way", async () => {
     const res = await get(
-      `/reports/equipment-no-operator/export?date=on.${DATE}&shift=in.day&department=${deptB}`,
+      `/reports/equipment-no-operator/export?date=on.${DATE}&shift=in.day&department=in.${deptB}`,
       deptAdmin
     );
     expect(res.status).toBe(403);
@@ -780,7 +781,7 @@ describe("the person reports", () => {
 describe("the export", () => {
   test("is the report as a workbook, named for what it holds", async () => {
     const res = await get(
-      `/reports/equipment-no-operator/export?date=on.${DATE}&shift=in.day&department=${deptA}`,
+      `/reports/equipment-no-operator/export?date=on.${DATE}&shift=in.day&department=in.${deptA}`,
       all
     );
     expect(res.status).toBe(200);
@@ -858,7 +859,7 @@ describe("Induction Operators", () => {
 
   test("the workbook is the template's, with no Shift row", async () => {
     const res = await get(
-      `/reports/induction-operators/export?department=${deptA}`,
+      `/reports/induction-operators/export?department=in.${deptA}`,
       all
     );
     expect(res.status).toBe(200);
@@ -1110,7 +1111,7 @@ describe("the report list's states and refusals", () => {
     ]) {
       const body = await list(
         "induction-operators",
-        `${query}&department=${deptA}&pageSize=25`
+        `${query}&department=in.${deptA}&pageSize=25`
       );
       expect(body).toMatchObject({
         date: TODAY,
@@ -1165,26 +1166,229 @@ describe("the report list's states and refusals", () => {
       await setActive(true);
     }
   });
+});
 
-  test("keeps the phone's department scope until the grammar replaces it", async () => {
-    const own = await list("equipment-no-operator", board(), deptAdmin);
-    expect(own.rows.map((r) => r.unit)).toEqual([`${tag}-EA`]);
-    expect(
-      (
-        await get(
-          `/reports/equipment-no-operator/list?${board()}&department=${deptB}`,
-          deptAdmin
+/* Departemen (#218): any of / none of, under the report's own scope rule. */
+describe("the report list's Departemen", () => {
+  const PEOPLE = REPORT_KINDS.filter((k) => k !== "equipment-no-operator");
+
+  /** A report's rows on the board's day, narrowed or whole. */
+  const rowsOf = async (kind: string, department?: string, cookie = all) =>
+    (
+      await list(
+        kind,
+        `${board()}&pageSize=100${department ? `&department=${department}` : ""}`,
+        cookie
+      )
+    ).rows;
+
+  const units = async (department?: string) =>
+    (await rowsOf("equipment-no-operator", department)).map((r) => r.unit);
+
+  test("narrows Equipment No Operator by the unit's department", async () => {
+    expect(await units(`in.${deptB}`)).toEqual([`${tag}-EB`]);
+    /* Several at once; the unit with no department is nobody's. */
+    expect(await units(`in.${deptA},${deptB}`)).toEqual([
+      `${tag}-EA`,
+      `${tag}-EB`,
+    ]);
+    expect(await units(`notin.${deptA}`)).toEqual([`${tag}-EB`]);
+  });
+
+  test("lists a unit with no department only when unfiltered", async () => {
+    expect(await units()).toContain(`${tag}-G`);
+    for (const filter of [
+      `in.${deptA}`,
+      `notin.${deptA}`,
+      `notin.${deptA},${deptB}`,
+    ])
+      expect(await units(filter)).not.toContain(`${tag}-G`);
+  });
+
+  /* The department each row prints is the operator's, so the narrowed sheet is
+     the whole one filtered by it. */
+  test("narrows every report about people by the operator's department", async () => {
+    const [a, b] = [`${tag} Dept A`, `${tag} Dept B`];
+    for (const kind of PEOPLE) {
+      const whole = await rowsOf(kind);
+      const kept = (keep: (department: string) => boolean) =>
+        whole.filter((r) => keep(r.department!));
+      expect(await rowsOf(kind, `in.${deptA}`)).toEqual(kept((d) => d === a));
+      expect(await rowsOf(kind, `in.${deptB}`)).toEqual(kept((d) => d === b));
+      expect(await rowsOf(kind, `in.${deptA},${deptB}`)).toEqual(
+        kept((d) => d === a || d === b)
+      );
+      expect(await rowsOf(kind, `notin.${deptA}`)).toEqual(
+        kept((d) => d !== a)
+      );
+    }
+    /* And the fixtures do put people on both sides. */
+    const finger = async (department: string) =>
+      (await rowsOf("operator-no-finger", department)).map((r) => r.nik);
+    expect(await finger(`in.${deptB}`)).toEqual([nikLeftB]);
+    expect(await finger(`notin.${deptA}`)).toEqual([nikLeftB]);
+    expect((await finger(`in.${deptA},${deptB}`)).sort()).toEqual(
+      [nikPlaced, nikLeftA, nikLeftB].sort()
+    );
+    const induction = (await rowsOf("induction-operators", `in.${deptB}`)).map(
+      (r) => r.nik
+    );
+    expect(induction).toEqual([nikHeldB]);
+  });
+
+  /** A refusal's status and code. */
+  const refusal = async (path: string, cookie: string) => {
+    const res = await get(path, cookie);
+    const { code } = (await res.json()) as { code?: string };
+    return { status: res.status, code };
+  };
+  const webRoutes = REPORT_KINDS.flatMap((kind) =>
+    ["list", "export"].map(
+      (route) => `/reports/${kind}/${route}?${board()}&department=`
+    )
+  );
+
+  test("applies a scoped role's own department, asked for or not", async () => {
+    const own = [`${tag}-EA`];
+    for (const filter of [undefined, `in.${deptA}`])
+      expect(
+        (await rowsOf("equipment-no-operator", filter, deptAdmin)).map(
+          (r) => r.unit
         )
-      ).status
-    ).toBe(403);
+      ).toEqual(own);
+    for (const kind of PEOPLE) {
+      const rows = await rowsOf(kind, `in.${deptA}`, deptAdmin);
+      expect(rows).toEqual(await rowsOf(kind, undefined, deptAdmin));
+      expect(rows.every((r) => r.department === `${tag} Dept A`)).toBe(true);
+    }
+  });
+
+  test("refuses a scoped role any other department, on every web route", async () => {
+    const asked = [
+      `in.${deptB}`,
+      `in.${deptA},${deptB}`,
+      `notin.${deptB}`,
+      /* None of mine is every other one. */
+      `notin.${deptA}`,
+      /* An id that names nothing is still not theirs: nothing is learnt. */
+      `in.${crypto.randomUUID()}`,
+      `in.nonsense`,
+    ];
+    for (const route of webRoutes)
+      for (const filter of asked)
+        expect(await refusal(route + filter, deptAdmin)).toEqual({
+          status: 403,
+          code: "forbidden",
+        });
+  });
+
+  test("reads nothing for a self role, filtered or not", async () => {
+    for (const route of webRoutes)
+      for (const filter of ["", `in.${deptB}`, `notin.${deptA}`])
+        expect((await get(route + filter, selfUser)).status).toBe(403);
+    expect(await (await get("/reports/departments", selfUser)).json()).toEqual(
+      []
+    );
+  });
+
+  test("keeps the same rule on the phone's route", async () => {
+    for (const kind of REPORT_KINDS) {
+      const path = `/reports/${kind}?${
+        kind === "induction-operators" ? "" : `date=${DATE}&shift=day&`
+      }department=`;
+      expect((await get(path + deptB, deptAdmin)).status).toBe(403);
+      expect((await get(path + crypto.randomUUID(), deptAdmin)).status).toBe(
+        403
+      );
+      expect((await get(path + deptB, selfUser)).status).toBe(403);
+      /* The phone still asks with a bare id, and never in the grammar. */
+      expect((await get(`${path}in.${deptB}`, all)).status).toBe(422);
+    }
+  });
+
+  test("refuses an id that names no department", async () => {
+    const ghost = crypto.randomUUID();
+    for (const route of webRoutes)
+      for (const filter of [
+        `in.${ghost}`,
+        `notin.${ghost}`,
+        `in.${deptA},${ghost}`,
+        "in.nonsense",
+      ])
+        expect(await refusal(route + filter, all)).toEqual({
+          status: 422,
+          code: "department_not_found",
+        });
+  });
+
+  /* ADR-0012: a malformed value is its default, which is no filter. */
+  test("reads a malformed Departemen as no filter, never as a wider one", async () => {
+    for (const filter of [
+      deptB,
+      `eq.${deptB}`,
+      "empty",
+      "notempty",
+      "in.",
+      "all",
+    ]) {
+      expect(await units(filter)).toEqual(await units());
+      expect(
+        (await rowsOf("equipment-no-operator", filter, deptAdmin)).map(
+          (r) => r.unit
+        )
+      ).toEqual([`${tag}-EA`]);
+    }
+  });
+
+  const departmentCell = async (query: string, cookie = all) => {
+    const res = await get(
+      `/reports/equipment-no-operator/export?${board()}${query}`,
+      cookie
+    );
+    expect(res.status).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await res.arrayBuffer());
+    const ws = wb.worksheets[0]!;
+    const rows: unknown[] = [];
+    for (let row = 7; ws.getCell(row, 2).value; row++)
+      rows.push(ws.getCell(row, 2).value);
+    return { heading: ws.getCell("C5").value, rows };
+  };
+
+  test("names the departments on row 5 of the workbook", async () => {
+    expect(await departmentCell(`&department=in.${deptB}`)).toEqual({
+      heading: `${tag} Dept B`,
+      rows: [`${tag}-EB`],
+    });
+    /* By name, whatever order they were picked in. */
+    expect(await departmentCell(`&department=in.${deptB},${deptA}`)).toEqual({
+      heading: `${tag} Dept A, ${tag} Dept B`,
+      rows: [`${tag}-EA`, `${tag}-EB`],
+    });
+    const except = await departmentCell(`&department=notin.${deptB}`);
+    expect(except.heading).toBe(`Semua departemen kecuali ${tag} Dept B`);
+    expect(except.rows).toEqual([`${tag}-EA`]);
+    expect((await departmentCell("")).heading).toBe("Semua");
+    expect((await departmentCell("", deptAdmin)).heading).toBe(`${tag} Dept A`);
+  });
+
+  /* Two companies each have a "Mining Operation": the name alone would not say
+     which one the sheet leaves out. */
+  test("tells apart two departments of one name by their company", async () => {
+    const [company] = await db
+      .insert(schema.companies)
+      .values({ name: `${tag} Sub`, code: `ZS${uid()}` })
+      .returning({ id: schema.companies.id, code: schema.companies.code });
+    made.companies.push(company!.id);
+    const [twin] = await db
+      .insert(schema.departments)
+      .values({ name: `${tag} Dept B`, companyId: company!.id })
+      .returning({ id: schema.departments.id });
+    made.departments.push(twin!.id);
+
     expect(
-      (await get(`/reports/equipment-no-operator/list?${board()}`, selfUser))
-        .status
-    ).toBe(403);
-    expect(
-      (await get(`/reports/equipment-no-operator/list`, noGrant)).status
-    ).toBe(403);
-    expect((await get(`/reports/equipment-no-operator/list`)).status).toBe(401);
+      (await departmentCell(`&department=notin.${twin!.id}`)).heading
+    ).toBe(`Semua departemen kecuali ${tag} Dept B (${company!.code})`);
   });
 });
 
@@ -1235,7 +1439,9 @@ describe("the export of the web's list", () => {
     expect(one.getCell("B8").value).toBeNull();
     expect(one.getRow(6).getCell(1).value).toBe("NO");
 
-    const rest = await sheet(`position=notin.${posComma}&department=${deptA}`);
+    const rest = await sheet(
+      `position=notin.${posComma}&department=in.${deptA}`
+    );
     expect(rest.getCell("C5").value).toBe(
       `${tag} Dept A · Posisi: semua kecuali ${tag} Operator, HD`
     );
@@ -1270,7 +1476,7 @@ describe("the export of the web's list", () => {
 
   test("of Induction Operators ignores a date and a shift", async () => {
     const res = await get(
-      `/reports/induction-operators/export?date=on.${DATE}&shift=in.night&department=${deptA}`,
+      `/reports/induction-operators/export?date=on.${DATE}&shift=in.night&department=in.${deptA}`,
       all
     );
     expect(res.status).toBe(200);
@@ -1423,7 +1629,7 @@ describe("the report list's Posisi", () => {
     );
     const ofB = [{ id: posB, name: `${tag} Operator` }];
     expect(
-      (await list("operator-no-finger", `${shiftOf()}&department=${deptB}`))
+      (await list("operator-no-finger", `${shiftOf()}&department=in.${deptB}`))
         .positions
     ).toEqual(ofB);
     expect(

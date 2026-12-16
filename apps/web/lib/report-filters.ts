@@ -1,4 +1,5 @@
 import {
+  REPORT_COLUMNS,
   REPORT_DATE_FIELD,
   REPORT_TODAY_ONLY,
   reportFilterSpec,
@@ -22,7 +23,8 @@ type Position = { id: string; name: string };
  * One report's filter fields (ADR-0013), for the pill builder. Tanggal and
  * Shift are required: always shown, never in the menu, their × back to the
  * default. A report about the whole day shows Tanggal locked to today and has
- * no Shift.
+ * no Shift. Departemen is on every report, hidden from a `scoped` caller (the
+ * API applies their own); `departments` are the ones the caller may read.
  *
  * `withNow` adds the option that names Shift's default, for the pill only; the
  * editor never offers it. `now` is the desk shift the API reported (its site
@@ -40,6 +42,8 @@ export function reportFilterFields(
     today?: string;
     now?: ShiftKind;
     withNow?: boolean;
+    scoped?: boolean;
+    departments?: readonly { id: string; name: string; company: string }[];
     positions?: readonly Position[];
     chosen?: readonly Position[];
   } = {}
@@ -75,6 +79,25 @@ export function reportFilterFields(
     single: true,
     ...(todayOnly ? { locked: true } : {}),
   };
+  const department: FilterFieldDef = {
+    key: "department",
+    label: t.thDept,
+    type: "choice",
+    /* ADR-0013: a field the table does not show is under Lainnya. */
+    section: REPORT_COLUMNS[kind].some((c) => c.key === "department")
+      ? "column"
+      : "other",
+    operators: operatorsFor(
+      "choice",
+      label,
+      (op) => op === "in" || op === "notin"
+    ),
+    options: (opts.departments ?? []).map((d) => ({
+      value: d.id,
+      label: `${d.name} · ${d.company}`,
+    })),
+    ...(opts.scoped ? { hidden: true } : {}),
+  };
   const held = opts.positions ?? [];
   const position: FilterFieldDef[] =
     "position" in reportFilterSpec(kind)
@@ -98,7 +121,7 @@ export function reportFilterFields(
           },
         ]
       : [];
-  if (todayOnly) return [date, ...position];
+  if (todayOnly) return [date, department, ...position];
 
   const shifts: Record<ShiftKind, string> = {
     day: t.shiftDay,
@@ -128,5 +151,5 @@ export function reportFilterFields(
     required: true,
     single: true,
   };
-  return [date, shift, ...position];
+  return [date, shift, department, ...position];
 }

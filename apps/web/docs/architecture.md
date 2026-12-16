@@ -739,6 +739,22 @@ through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
 - While a new view loads over one that had no rows, the screen shows the
   skeleton: the old empty state would read as the new view's.
 
+## #218 Report Departemen
+
+Departemen is a `choice` field of `reportFilterSpec` for every kind, so the URL
+state, the tabs, the list query and the export carry it with no code of their
+own.
+
+- `reportFilterFields` takes `scoped` and `departments`. It marks the field
+  `hidden` for a scoped caller, and files it under _Lainnya_ on a report with
+  no department column (ADR-0013).
+- A hidden field still gets no pill: `ReportSheet` leaves it out of the fields
+  `pillItems` reads. The URL's value is still sent, which is how a link naming
+  another department shows the API's "Akses ditolak" instead of being
+  quietly dropped.
+- The choices are `reportDepartmentsQueryOptions`, prefetched by
+  `prefetchReport` with the server's client.
+
 ## #219 Report Posisi
 
 - `reportFilterSpec` gives `position` to every kind but

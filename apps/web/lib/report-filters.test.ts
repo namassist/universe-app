@@ -52,7 +52,11 @@ describe("a report's filter pills", () => {
         menuSections(reportFilterFields(t, kind), {}).flatMap((s) =>
           s.fields.map((f) => f.key)
         )
-      ).toEqual(kind === "equipment-no-operator" ? [] : ["position"]);
+      ).toEqual(
+        kind === "equipment-no-operator"
+          ? ["department"]
+          : ["department", "position"]
+      );
   });
 
   test("edit one day and one shift, never Sekarang", () => {
@@ -93,7 +97,7 @@ describe("a report's Posisi pill", () => {
       reportFilterFields(t, "equipment-no-operator", { positions }).map(
         (f) => f.key
       )
-    ).toEqual(["date", "shift"]);
+    ).toEqual(["date", "shift", "department"]);
   });
 
   /* Carried by a tab to a sheet that does not hold it (#219): the pill still
@@ -116,5 +120,77 @@ describe("a report's Posisi pill", () => {
     ).find((p) => p.key === "position");
     expect(pill?.parts.values).toEqual(["Driver"]);
     expect(pill).toMatchObject({ resettable: false });
+  });
+});
+
+describe("a report's Departemen", () => {
+  const departments = [
+    { id: "d1", name: "Plant", company: "BUMA" },
+    { id: "d2", name: "Plant", company: "KPP" },
+  ];
+  const fieldsOf = (kind: ReportKind, scoped = false) =>
+    reportFilterFields(t, kind, { scoped, departments });
+  const department = (kind: ReportKind, scoped = false) =>
+    fieldsOf(kind, scoped).find((f) => f.key === "department")!;
+
+  test("is on every report, after Tanggal and Shift", () => {
+    for (const kind of shiftKinds)
+      expect(fieldsOf(kind).map((f) => f.key)).toEqual([
+        "date",
+        "shift",
+        "department",
+        ...(kind === "equipment-no-operator" ? [] : ["position"]),
+      ]);
+    expect(fieldsOf("induction-operators").map((f) => f.key)).toEqual([
+      "date",
+      "department",
+      "position",
+    ]);
+  });
+
+  test("takes any of or none of the departments the caller may read", () => {
+    const field = department("final-validation");
+    expect(field.operators.map((o) => o.value)).toEqual(["in", "notin"]);
+    expect(field.options).toEqual([
+      { value: "d1", label: "Plant · BUMA" },
+      { value: "d2", label: "Plant · KPP" },
+    ]);
+    expect(field.single).toBeUndefined();
+    expect(field.hidden).toBeUndefined();
+  });
+
+  test("is filed with the columns, or under Lainnya where no column prints it", () => {
+    for (const kind of REPORT_KINDS)
+      expect(department(kind).section).toBe(
+        kind === "equipment-no-operator" ? "other" : "column"
+      );
+  });
+
+  test("is hidden from a department-scoped caller, and never offered", () => {
+    for (const kind of REPORT_KINDS) {
+      expect(department(kind, true).hidden).toBe(true);
+      expect(
+        menuSections(fieldsOf(kind, true), {}).flatMap((s) =>
+          s.fields.map((f) => f.key)
+        )
+      ).toEqual(kind === "equipment-no-operator" ? [] : ["position"]);
+    }
+  });
+
+  test("reads as a pill, several departments and none of them", () => {
+    const text = (query: string) =>
+      pillItems(
+        fieldsOf("induction-operators"),
+        reportListState("induction-operators").parse(new URLSearchParams(query))
+          .filters
+      ).map((p) => p.text);
+    expect(text("department=in.d1,d2")).toEqual([
+      "Tanggal: Hari ini",
+      "Departemen salah satu dari Plant · BUMA, Plant · KPP",
+    ]);
+    expect(text("department=notin.d2")).toEqual([
+      "Tanggal: Hari ini",
+      "Departemen bukan salah satu dari Plant · KPP",
+    ]);
   });
 });
