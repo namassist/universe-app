@@ -6,6 +6,9 @@
  * from the PLAN on 2026-09-23, and standby operators and inactive units are
  * admitted to it — the engine, not the plan, is what refuses them a seat. Needs the dev Postgres and Redis:
  *   bun --env-file=.env test src/modules/allocation/test/index.test.ts
+ *
+ * The test that fakes the clock signs in again after each `setSystemTime`
+ * (#138): a session older than the 12-hour cap at the faked time is deleted.
  */
 
 import {
@@ -46,7 +49,7 @@ const made = {
 };
 
 let admin: { id: string; cookie: string };
-let viewer: { cookie: string };
+let viewer: { id: string; cookie: string };
 
 let deptA = "";
 let deptB = "";
@@ -103,9 +106,25 @@ async function makeUser(mode: "view" | "manage") {
     })
     .returning({ id: schema.users.id });
   made.users.push(user!.id);
-  const session = await createSession("user", user!.id, "cookie");
-  return { id: user!.id, cookie: `${SESSION_COOKIE}=${session.id}` };
+  return { id: user!.id, cookie: await cookieFor(user!.id) };
 }
+
+/** A web session issued at the clock as it now reads, faked or not. */
+async function cookieFor(userId: string) {
+  const session = await createSession("user", userId, "cookie");
+  return `${SESSION_COOKIE}=${session.id}`;
+}
+
+/* A web session dies `SESSION_ABSOLUTE_SECONDS` (12 h) after it was issued,
+   checked against the clock. A test that moves the clock signs in again at
+   each new time and once more when it puts the clock back, so no session is
+   older than the cap where it is used, whatever hour the suite runs at. The
+   viewer too: when the whole file runs on a faked clock (the #138 probe),
+   putting the clock back to the real one can age every session at once. */
+const signInAgain = async () => {
+  admin.cookie = await cookieFor(admin.id);
+  viewer.cookie = await cookieFor(viewer.id);
+};
 
 const send = (method: string, path: string, cookie: string, body?: unknown) =>
   app.handle(
@@ -570,12 +589,14 @@ describe("who a unit may be paired with, and why not", () => {
     };
     try {
       setSystemTime(at(13));
+      await signInAgain();
       const afternoon = await candidateListFor(unitReq.code);
       expect(afternoon.shift).toEqual({ date: today, shift: "night" });
       expect(candidateOf(afternoon.candidates, opNight)?.onShift).toBe(true);
       expect(candidateOf(afternoon.candidates, opDay)?.onShift).toBe(false);
 
       setSystemTime(at(2));
+      await signInAgain();
       const night = await candidateListFor(unitReq.code);
       expect(night.shift).toEqual({ date: today, shift: "day" });
       expect(candidateOf(night.candidates, opDay)).toMatchObject({
@@ -586,6 +607,7 @@ describe("who a unit may be paired with, and why not", () => {
       expect(candidateOf(night.candidates, opNight)?.onShift).toBe(false);
     } finally {
       setSystemTime();
+      await signInAgain();
     }
   });
 
