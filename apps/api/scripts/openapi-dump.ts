@@ -1,15 +1,16 @@
 /**
  * Print the composed app's OpenAPI document in a stable, key-sorted form.
  *
- * The proof that a refactor did not change the HTTP contract (ADR-0011): run
- * it before and after, diff the two outputs, and expect no difference.
+ * The proof that a refactor did not change the HTTP contract (ADR-0011):
+ * `--check` compares the document with `docs/openapi-baseline.json` and exits
+ * 1 on any difference. CI runs it; run it before you push.
  *
- *   bun run openapi:dump > /tmp/after.json
- *   diff apps/api/docs/openapi-baseline.json /tmp/after.json
+ *   bun run openapi:check           compare with the baseline
+ *   bun run openapi:dump --write    rewrite the baseline
+ *   bun run openapi:dump            print the document
  *
- * `bun run openapi:check` does the diff for you and exits 1 on any difference
- * (CI runs it). `bun run openapi:dump --write` rewrites the baseline instead:
- * do that only in a PR that is meant to change the contract.
+ * Rewrite the baseline only in a PR that is meant to change the contract, and
+ * say so in the PR.
  *
  * Opens no port, starts no scheduler or prober and reads no table: the
  * document is built from the route definitions in `src/app.ts`. The composed

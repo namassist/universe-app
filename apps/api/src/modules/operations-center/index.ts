@@ -4,7 +4,7 @@
  *
  * Outside roles and menus by the owner's decision (2026-10-02): it is opened
  * with its own password, not an account. Everything here therefore sits
- * behind `ops` rather than `auth` — see `ops/session.ts` for why the two
+ * behind `ops` rather than `auth` — see `session.ts` for why the two
  * session kinds can never stand in for each other.
  *
  * With no `OPS_PASSWORD_HASH` configured every route answers 404, so a

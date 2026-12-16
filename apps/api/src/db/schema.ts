@@ -2383,7 +2383,7 @@ export const deviceRequests = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     ip: text("ip").notNull(),
-    /** The command sent. Only ever one that reads — see `sources/fingerprint.ts`. */
+    /** The command sent. Only ever one that reads — see `modules/external-sources/fingerprint.ts`. */
     command: text("command").notNull(),
     ok: boolean("ok").notNull(),
     /** Short and safe to show: a count and a duration, or why it failed. */

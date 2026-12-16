@@ -332,8 +332,8 @@ with the TV or the ops console:
 - **The timeline monitor is the Operations Center's reading.**
   `GET /v1/timeline/runs` (menu `timeline`, view) returns the running shift,
   each stage with its claim and last logged run, and the heartbeat, from
-  `ops/muster-stages.ts`, which `/v1/ops/overview` now uses too. Nothing else
-  of the Operations Center leaves through it.
+  `modules/operations-center/muster-stages.ts`, which `/v1/ops/overview` now
+  uses too. Nothing else of the Operations Center leaves through it.
 - **The Pengawas Lapangan reads what the web reads** (S5): unit status and
   its trail (`/unit-status`, unpaged; the web's screen reads the paged
   `/unit-status/list` beside it, ADR-0012 amendment of 2026-12-15, and one

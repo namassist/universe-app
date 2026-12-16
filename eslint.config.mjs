@@ -21,16 +21,17 @@ const MODULES = readdirSync(
   path.join(import.meta.dirname, "apps/api/src/modules")
 ).filter((name) => !name.includes("."));
 
+const MODULE_INTERNALS_MESSAGE =
+  "Import another module through its service.ts or model.ts, never its controller or internals (ADR-0011).";
+
 const MODULE_INTERNALS = [
   {
     group: ["**/modules/*/*", "!**/modules/*/service", "!**/modules/*/model"],
-    message:
-      "Import another module through its service.ts or model.ts, never its controller or internals (ADR-0011).",
+    message: MODULE_INTERNALS_MESSAGE,
   },
   {
     regex: `^(\\.\\./)+(${MODULES.join("|")})/(?!service$|model$)`,
-    message:
-      "Import another module through its service.ts or model.ts, never its controller or internals (ADR-0011).",
+    message: MODULE_INTERNALS_MESSAGE,
   },
 ];
 
