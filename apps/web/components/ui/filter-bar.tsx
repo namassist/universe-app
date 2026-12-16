@@ -379,7 +379,7 @@ function FilterFieldMenu({
 }
 
 /* The parts of a pill's sentence: field, operator, value chips. */
-function PillBody({ item }: { item: FilterItem }) {
+function PillBody({ item, long }: { item: FilterItem; long?: boolean }) {
   return (
     <>
       <span className="flex-none font-semibold">{item.parts.field}</span>
@@ -398,7 +398,10 @@ function PillBody({ item }: { item: FilterItem }) {
       {item.parts.values.map((v) => (
         <span
           key={v}
-          className="max-w-[200px] min-w-0 truncate rounded-md bg-(--fill-subtle) px-1.5 text-xs"
+          className={cn(
+            "min-w-0 truncate rounded-md bg-(--fill-subtle) px-1.5 text-xs",
+            long ? "max-w-[420px]" : "max-w-[200px]"
+          )}
         >
           {v}
         </span>
@@ -460,7 +463,7 @@ function FilterPill({
         onClick={onEdit}
         className="flex min-w-0 cursor-pointer items-center gap-1.5 rounded-l-full py-1 pr-1 pl-3 hover:bg-(--fill-hover) focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <PillBody item={item} />
+        <PillBody item={item} long={field.longValues} />
       </button>
       <button
         type="button"

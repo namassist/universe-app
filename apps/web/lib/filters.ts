@@ -156,6 +156,11 @@ export type FilterFieldDef = {
    * Without it a value nobody named reads as itself.
    */
   unnamed?: (count: number) => string;
+  /**
+   * Values that may differ only at their end ("… (MINING OPERATION (UDU))"):
+   * the pill gives each the room to say it, where the screen has it.
+   */
+  longValues?: boolean;
   /** Kept out of the menu (a department-scoped caller's Departemen). */
   hidden?: boolean;
   /** A date field's calendar: the value-less presets offered, and its copy. */

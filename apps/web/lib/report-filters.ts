@@ -127,6 +127,7 @@ export function reportFilterFields(
               ),
             ].map((p) => ({ value: p.id, label: p.name })),
             unnamed: (n) => fmt(t.rptPosUnnamed, { n }),
+            longValues: true,
           },
         ]
       : [];

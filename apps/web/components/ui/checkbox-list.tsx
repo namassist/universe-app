@@ -188,7 +188,9 @@ function CheckboxList({
                       onChange={() => toggle(option.value)}
                     />
                   )}
-                  <span className="min-w-0 flex-1 truncate text-sm">
+                  {/* Wrapped, not cut: two labels may differ only at the
+                      end ("… (MINING OPERATION (UDU))"). */}
+                  <span className="min-w-0 flex-1 text-sm break-words">
                     {option.label}
                   </span>
                 </label>
