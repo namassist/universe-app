@@ -123,7 +123,7 @@ describe("a report's Posisi pill", () => {
     ).toEqual(["date", "shift", "department"]);
   });
 
-  /* Carried by a tab to a sheet that does not hold it (#219): the pill still
+  /* Carried to a sheet that does not hold it (#219): the pill still
      names it, and the editor can untick it. */
   test("names a chosen position the sheet does not hold", () => {
     const opts = {

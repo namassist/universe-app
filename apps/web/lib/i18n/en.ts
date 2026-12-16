@@ -1615,8 +1615,8 @@ export const en: Dict = {
   dspPairCopy: "Copy",
   dspPairCopied: "Copied",
   /* --- report menu --- */
-  rptSub: "Muster reports by date and shift",
   rptPick: "Choose a report",
+  rptSwitch: "Switch report",
   rptExport: "Export Excel",
   rptShift: "Shift",
   rptShiftNow: "{shift} · now",

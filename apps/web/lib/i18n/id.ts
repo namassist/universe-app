@@ -1612,8 +1612,8 @@ export const id = {
   dspPairCopy: "Salin",
   dspPairCopied: "Tersalin",
   /* --- report menu --- */
-  rptSub: "Laporan hasil muster per tanggal dan shift",
   rptPick: "Pilih laporan",
+  rptSwitch: "Ganti laporan",
   rptExport: "Export Excel",
   rptShift: "Shift",
   rptShiftNow: "{shift} · sekarang",

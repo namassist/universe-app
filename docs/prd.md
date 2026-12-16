@@ -2116,11 +2116,18 @@ standards (ADR-0012, ADR-0013). Search, Departemen and Posisi follow in their
 own tickets. **The phone is unchanged**: `GET /v1/reports/{kind}` answers
 exactly as the section above describes.
 
-- **A page per report.** `/report` stays the six cards, now links. Each report
-  is at `/report/<kind>`, with a row of icon tabs above its panel and its
-  description as the panel's subtitle. An unknown kind is the ordinary
+- **A page per report.** Each report is at `/report/<kind>`: its name is the
+  page's title, its description the line under it, and the topbar reads
+  _Laporan › <report>_. `/report` has no page of its own: the menu opens
+  Equipment No Operator, the first report. **Ganti laporan**, beside the title,
+  lists the six with their descriptions, the one on screen ticked, each a link
+  (owner, 2026-12-16, on review: the first build's grid of cards followed by a
+  row of tabs was two ways to do one thing). An unknown kind is the ordinary
   not-found page. The `report` grant guards every one, and the sidebar keeps
   _Laporan_ lit.
+- **The panel is Attendance's shape**: the search, _Tambah filter_ and Export,
+  the pills, the table. The note on how the readiness columns are read sits in
+  the footer under the row count, on the reports about people.
 - **Paged by the server** at 5/10/25 rows (default 10), from
   `GET /v1/reports/{kind}/list`. NO keeps counting across pages, a page past
   the last clamps to it, and the first page arrives with the HTML. The URL holds
@@ -2139,7 +2146,7 @@ exactly as the section above describes.
 - **Induction Operators** shows Tanggal locked to _Hari ini_ and no Shift. Its
   address carries neither; one that does (old or hand-edited) opens today's
   sheet and drops them, never a 422 on the web.
-- **A tab keeps the day.** It carries Tanggal and Shift (neither to Induction
+- **Picking another report keeps the day.** It carries Tanggal and Shift (neither to Induction
   Operators) and the page size, and opens on page 1. Back leaves the report
   rather than stepping through filter changes.
 - **States.** An empty sheet keeps its own message; _Papan belum dibuat_ and
@@ -2158,7 +2165,7 @@ exactly as the section above describes.
   Operator; name, NIK and unit on Final Validation. It is `q`, in the screen's
   address and on `GET /v1/reports/{kind}/list` and its export. A change returns
   to page 1. The phone's route does not take it.
-- **A tab carries the search** between the five reports about people, and drops
+- **Picking another report carries the search** between the five reports about people, and drops
   it moving to or from Equipment No Operator, so a name is never searched as a
   unit code or the reverse.
 - **No match is not an empty sheet.** A sheet emptied by the search or a filter
@@ -2182,8 +2189,8 @@ Departemen is back on the web's report pages, as the standard choice filter.
   export. The choices are `GET /v1/reports/departments`, named with their
   company. Reports about people narrow by the operator's department, Equipment
   No Operator by the unit's; a unit with no department appears only when no
-  Departemen filter is applied, so "none of" leaves it out too. A tab carries
-  Departemen to every report. Anything malformed (a bare id included) is no
+  Departemen filter is applied, so "none of" leaves it out too. Picking another
+  report carries Departemen to every report. Anything malformed (a bare id included) is no
   filter.
 - **A department-scoped role does not see the pill**; the server applies their
   own department. A `department` naming any other department, under `in` or
@@ -2222,7 +2229,7 @@ its name-based `?position=` and its list of position names.
 - **Its choices are what the sheet holds** for the date, shift and department,
   read before Posisi and the search narrow it (`positions` on
   `GET /v1/reports/{kind}/list`), so choosing one never hides the others.
-- **A tab carries it** to the reports about people and drops it to Equipment No
+- **Picking another report carries it** to the reports about people and drops it to Equipment No
   Operator. A carried position the target sheet does not hold stays as a pill,
   by its name, and can be unticked.
 - **`chosenPositions`** on the list's answer (`{ id, name }`) names the

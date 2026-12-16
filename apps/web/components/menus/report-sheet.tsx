@@ -8,6 +8,8 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import {
+  Check,
+  ChevronDown,
   Download,
   FileSpreadsheet,
   Search,
@@ -32,13 +34,7 @@ import {
 import { errorMessage, fetchFile } from "@/lib/api";
 import { localToday } from "@/lib/employees-filters";
 import { menuSections, pillItems } from "@/lib/filters";
-import {
-  fmt,
-  menuLabel,
-  reportDescription,
-  reportLabel,
-  useI18n,
-} from "@/lib/i18n";
+import { fmt, reportDescription, reportLabel, useI18n } from "@/lib/i18n";
 import {
   reportDepartmentsQueryOptions,
   reportQueryOptions,
@@ -54,17 +50,15 @@ import {
 import { cn } from "@/lib/utils";
 import { useRole } from "@/components/providers/role-context";
 import { Button } from "@/components/ui/button";
+import {
+  DropMenu,
+  DropMenuLink,
+  DropMenuWrap,
+} from "@/components/ui/drop-menu";
 import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
-import {
-  FootSum,
-  PageTitle,
-  Panel,
-  PanelFoot,
-  ToolbarTitle,
-} from "@/components/ui/panel";
+import { FootSum, PageTitle, Panel, PanelFoot } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
-import { Segmented, SegmentedLink } from "@/components/ui/segmented";
 import { StateBox } from "@/components/ui/state-box";
 import {
   Table,
@@ -77,12 +71,14 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 import { useToast } from "@/components/ui/toast";
 
-import { REPORT_ICONS } from "./report";
-
 const SEARCH_DEBOUNCE_MS = 250;
 
-/** The six reports as a row of pages, above the panel of the one on screen. */
-function ReportTabs({
+/**
+ * The six reports, each with what it is for, a pick away from the title of the
+ * one on screen. Each is a link: a report is a page of its own, and the link
+ * carries the day, shift and filters the carry rules allow.
+ */
+function ReportSwitch({
   kind,
   state,
 }: {
@@ -90,39 +86,56 @@ function ReportTabs({
   state: ReportListState;
 }) {
   const { t } = useI18n();
-  const ref = React.useRef<HTMLElement>(null);
-  /* A narrow screen scrolls the row sideways: the report on screen is brought
-     into it, not left off the edge. */
-  React.useEffect(() => {
-    ref.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [kind]);
+  const [open, setOpen] = React.useState(false);
+  const close = React.useCallback(() => setOpen(false), []);
   return (
-    <nav ref={ref} aria-label={t.rptPick}>
-      <Segmented variant="tabs">
-        {REPORT_KINDS.map((k) => {
-          const Icon = REPORT_ICONS[k];
-          return (
-            <SegmentedLink
-              key={k}
-              href={reportHref(k, state, kind)}
-              active={k === kind}
-              /* Six names in one row beside the open sidebar. */
-              className="gap-1.5 px-2.5 text-[13px]"
-            >
-              <Icon />
-              {reportLabel(t, k)}
-            </SegmentedLink>
-          );
-        })}
-      </Segmented>
-    </nav>
+    <DropMenuWrap open={open} onClose={close}>
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {t.rptSwitch}
+        <ChevronDown />
+      </Button>
+      <DropMenu
+        open={open}
+        aria-label={t.rptPick}
+        className="right-auto left-0 w-[min(26rem,calc(100vw-3rem))]"
+      >
+        {REPORT_KINDS.map((k) => (
+          <DropMenuLink
+            key={k}
+            href={reportHref(k, state, kind)}
+            aria-current={k === kind ? "page" : undefined}
+            onClick={close}
+            className="h-auto items-start py-2.5"
+          >
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-(--text-primary)">{reportLabel(t, k)}</span>
+              <span className="text-xs leading-relaxed font-normal text-(--text-secondary)">
+                {reportDescription(t, k)}
+              </span>
+            </span>
+            <Check
+              aria-hidden
+              strokeWidth={2.5}
+              className={cn(
+                "mt-0.5 ml-auto flex-none text-(--color-primary-bright)",
+                k === kind ? "opacity-100" : "opacity-0"
+              )}
+            />
+          </DropMenuLink>
+        ))}
+      </DropMenu>
+    </DropMenuWrap>
   );
 }
 
 /**
- * One report: its tabs, its filters, a page of its rows and its workbook
+ * One report: its title (and the pick of another), its filters, a page of its rows and its workbook
  * (spec #214). The URL is the one source of truth for what is shown, read
  * through the parser the route's prefetch uses so both build the same query
  * key (ADR-0012).
@@ -396,18 +409,13 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageTitle title={menuLabel(t, "report")} sub={t.rptSub} />
-
-      <ReportTabs kind={kind} state={state} />
+      <PageTitle
+        title={reportLabel(t, kind)}
+        titleAction={<ReportSwitch kind={kind} state={state} />}
+        sub={reportDescription(t, kind)}
+      />
 
       <Panel>
-        <div className="mb-5">
-          <ToolbarTitle>{reportLabel(t, kind)}</ToolbarTitle>
-          <p className="mt-0.5 text-sm text-(--text-secondary)">
-            {reportDescription(t, kind)}
-          </p>
-        </div>
-
         <FilterBar
           className="mb-3"
           fields={fields}
@@ -454,19 +462,22 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
           }
         />
 
-        {REPORT_LISTS_PEOPLE[kind] ? (
-          <p className="mb-4 text-xs text-(--text-tertiary)">
-            {REPORT_TODAY_ONLY[kind] ? t.rptTodayNote : t.rptNowNote}
-          </p>
-        ) : null}
-
         {body}
 
         {total && !listQ.isError ? (
           <PanelFoot>
-            <FootSum>
-              <b>{range}</b> / <b>{total}</b> {t.rptRows}
-            </FootSum>
+            <div className="flex min-w-0 flex-[1_1_22rem] flex-col gap-1">
+              <FootSum>
+                <b>{range}</b> / <b>{total}</b> {t.rptRows}
+              </FootSum>
+              {/* How the readiness columns are read: under the rows they
+                  describe, not between the filters and the table. */}
+              {REPORT_LISTS_PEOPLE[kind] ? (
+                <p className="text-xs leading-relaxed text-(--text-tertiary)">
+                  {REPORT_TODAY_ONLY[kind] ? t.rptTodayNote : t.rptNowNote}
+                </p>
+              ) : null}
+            </div>
             <Pagination
               page={page}
               pageCount={pageCount}

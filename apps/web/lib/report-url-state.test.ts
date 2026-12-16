@@ -160,7 +160,7 @@ describe("a report's Posisi", () => {
       expect(roundTrip("final-validation", query)).toBe("");
   });
 
-  test("goes with a tab to the reports about people, not to the units", () => {
+  test("is carried to the reports about people, not to the units", () => {
     const from = parse("operator-no-finger", "position=in.p1&page=2");
     for (const kind of people)
       expect(reportHref(kind, from, "operator-no-finger")).toBe(
@@ -197,7 +197,7 @@ describe("a report's search", () => {
 
   const people = REPORT_KINDS.filter((k) => k !== "equipment-no-operator");
 
-  test("is carried by a tab between the reports about people", () => {
+  test("is carried between the reports about people", () => {
     for (const from of people)
       for (const to of people)
         expect(reportHref(to, parse(from, "q=ali&page=3"), from)).toBe(
@@ -220,7 +220,7 @@ describe("a report's search", () => {
     }
   });
 
-  test("stays on Equipment No Operator's own tab", () => {
+  test("stays on Equipment No Operator itself", () => {
     expect(
       reportHref(
         "equipment-no-operator",
@@ -250,7 +250,7 @@ describe("a report's search", () => {
   });
 });
 
-describe("a report's tabs", () => {
+describe("a link to another report", () => {
   const from = parse(
     "operator-no-finger",
     "date=on.2026-12-01&shift=in.night&page=3&pageSize=25"

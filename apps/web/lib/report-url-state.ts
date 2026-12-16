@@ -84,7 +84,7 @@ export const isNarrowed = (
 };
 
 /**
- * A tab's address: what carries from the report on screen to another. The
+ * A link to another report: what carries from the report on screen to another. The
  * filters the target has go with it (serialising by its own fields drops the
  * rest, so Induction Operators gets no Tanggal and no Shift), the page size
  * stays and the page is the first. The search goes between reports that search

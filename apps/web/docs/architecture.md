@@ -702,19 +702,22 @@ The shared grammar and pill builder gain what the report's Tanggal and Shift nee
 
 ## #216 Report pages
 
-`/report` renders `ReportMenu` (`components/menus/report.tsx`): six cards, each
-a link. `app/(app)/report/[kind]/page.tsx` is an async server component: an
+`/report` redirects to the first report (there is no card grid: removed on
+review, see `docs/prd.md` #216). `app/(app)/report/[kind]/page.tsx` is an async server component: an
 unknown kind is `notFound()`; otherwise it parses the URL with
 `reportListState(kind)` (`lib/report-url-state.ts`), prefetches that page
 through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
 `ReportSheetMenu` (`components/menus/report-sheet.tsx`), which checks the
-`report` grant itself. `loading.tsx` beside it is what a tab click shows.
+`report` grant itself. `loading.tsx` beside it is what picking another report shows.
 
 - **One state per kind.** `reportListState(kind)` is the shared list state over
   `reportFilterSpec(kind)` (contracts, `report-filters.ts`). A field a kind does
   not have is neither parsed nor written, which is how Induction Operators
   never carries a date or shift.
-- **Tabs** are `SegmentedLink`s built by `reportHref(to, state)`: it serialises
+- **Ganti laporan** (`ReportSwitch` in `report-sheet.tsx`) is a `DropMenu` of
+  `DropMenuLink`s beside the title, through `PageTitle`'s `titleAction`; the
+  topbar names the report after _Laporan_. Each link is built by
+  `reportHref(to, state)`: it serialises
   the current filters by the target's fields, keeps the page size and drops the
   page, so a filter added to a kind's spec is carried to the kinds that have it.
 - **Pills.** `reportFilterFields` (`lib/report-filters.ts`) declares Tanggal and
@@ -731,7 +734,7 @@ through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
   key and the export take it with no work of their own. The box follows
   Attendance's: it keeps what is typed and only the debounced value reaches the
   URL.
-- **Tabs** need to know the report being left: `reportHref(to, state, from)`
+- **The report links** need to know the report being left: `reportHref(to, state, from)`
   carries `q` only when both reports search the same thing (people, or unit
   codes on Equipment No Operator).
 - **`isNarrowed(kind, state, scoped)`** (`lib/report-url-state.ts`) picks
@@ -744,7 +747,7 @@ through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
 ## #218 Report Departemen
 
 Departemen is a `choice` field of `reportFilterSpec` for every kind, so the URL
-state, the tabs, the list query and the export carry it with no code of their
+state, the report links, the list query and the export carry it with no code of their
 own.
 
 - `reportFilterFields` takes `scoped` and `departments`. It marks the field
@@ -760,7 +763,7 @@ own.
 ## #219 Report Posisi
 
 - `reportFilterSpec` gives `position` to every kind but
-  `equipment-no-operator`; tabs, URL state and the query key follow from that.
+  `equipment-no-operator`; report links, URL state and the query key follow from that.
 - `reportFilterFields` takes the pill's choices from the list answer:
   `positions` (what the sheet holds) and `chosenPositions` (the URL's ids, as
   names). A chosen one the sheet does not hold is added to the options, so its
