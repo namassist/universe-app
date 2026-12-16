@@ -6,7 +6,7 @@
  * decided (`board-audit`, the board's empty seats, the readings) and nothing
  * here writes. The grant is `report: view`.
  *
- * **Scope is decided here, not by the query string.** A `dept` role (admin,
+ * **Scope is decided by the caller's role, not by the query string.** A `dept` role (admin,
  * manajer) reads its own department whatever it asks for, and asking for
  * another is a 403 rather than a silent swap, so a screen that drifted out of
  * step with the server fails loudly instead of printing the wrong sheet under
@@ -26,11 +26,18 @@ import {
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
-import { departmentsFor, reportDepartment, type Department } from "./service";
+import {
+  departmentsFor,
+  departmentsLabel,
+  oneDepartment,
+  reportDepartment,
+  reportDepartments,
+  type DepartmentsScope,
+} from "./service";
 import { loadInductionReport, loadReport, type ReportData } from "./data";
 import { localDate } from "../muster/service";
 import { reportWorkbook } from "./export";
-import { listDayAndShift } from "./list-query";
+import { listDayAndShift, listDepartments } from "./list-query";
 import { pageFields } from "../../libs/page";
 import {
   ErrorSchema,
@@ -112,14 +119,14 @@ const ReportSchema = t.Object({
 });
 
 /*
- * The web's list and its export (#214): Tanggal and Shift in the filter
- * grammar, read by `list-query.ts`, so they are plain strings here and a
+ * The web's list and its export (#214): Tanggal, Shift and Departemen in the
+ * filter grammar, read by `list-query.ts`, so they are plain strings here and a
  * malformed one is its default rather than a 422.
  */
 const WebReportQuery = {
   date: t.Optional(t.String()),
   shift: t.Optional(t.String()),
-  department: t.Optional(t.String({ format: "uuid" })),
+  department: t.Optional(t.String()),
 };
 
 const ReportPageSchema = t.Object({
@@ -139,10 +146,10 @@ type WebReportQueryValue = {
   department?: string;
 };
 
+/** What a report is asked for, departments aside: those are the scope's. */
 type ReportQueryValue = {
   date?: string;
   shift?: ShiftKind;
-  department?: string;
   position?: string;
 };
 
@@ -155,7 +162,7 @@ type ResolvedReport =
       date: string;
       /** Null for a report about the whole day. */
       shift: ShiftKind | null;
-      department: Department | null;
+      departments: Extract<DepartmentsScope, { kind: "ok" }>;
       data: Extract<ReportData, { kind: "ok" }>;
     };
 
@@ -179,19 +186,16 @@ const refuse = (status: 403 | 422, error: Refusal): ResolvedReport => ({
 async function resolveReport(
   kind: ReportKind,
   query: ReportQueryValue,
-  principal: SessionPrincipal
+  departments: DepartmentsScope
 ): Promise<ResolvedReport> {
-  const scope = await reportDepartment(principal, query.department);
-  if (scope.kind === "forbidden") return refuse(403, forbidden);
-  if (scope.kind === "unknown") return refuse(422, unknownDepartment);
-  const department = scope.department;
-  const departmentId = department?.id ?? null;
+  if (departments.kind === "forbidden") return refuse(403, forbidden);
+  if (departments.kind === "unknown") return refuse(422, unknownDepartment);
 
   if (kind === "induction-operators") {
     const today = localDate(new Date());
     if (query.date && query.date !== today) return refuse(422, todayOnly);
-    const data = await loadInductionReport(today, departmentId);
-    return { kind: "ok", date: today, shift: null, department, data };
+    const data = await loadInductionReport(today, departments.ids);
+    return { kind: "ok", date: today, shift: null, departments, data };
   }
 
   const { date, shift } = query;
@@ -201,29 +205,26 @@ async function resolveReport(
     kind,
     date,
     shift,
-    departmentId,
+    departments.ids,
     query.position ?? null
   );
   if (data.kind === "no-deadline") return refuse(422, noDeadline(shift));
-  return { kind: "ok", date, shift, department, data };
+  return { kind: "ok", date, shift, departments, data };
 }
 
 /**
  * The report the web's list and export ask for: the same resolver as the
  * phone's, so the three cannot name a different outcome for one operator.
  */
-const resolveWebReport = (
+const resolveWebReport = async (
   kind: ReportKind,
   query: WebReportQueryValue,
   principal: SessionPrincipal
 ) =>
   resolveReport(
     kind,
-    {
-      ...listDayAndShift(kind, query, new Date()),
-      department: query.department,
-    },
-    principal
+    listDayAndShift(kind, query, new Date()),
+    await reportDepartments(principal, listDepartments(kind, query))
   );
 
 export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
@@ -250,7 +251,11 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
   .get(
     "/:kind",
     async ({ params, query, principal, status }) => {
-      const report = await resolveReport(params.kind, query, principal);
+      const report = await resolveReport(
+        params.kind,
+        query,
+        oneDepartment(await reportDepartment(principal, query.department))
+      );
       if (report.kind === "refused")
         return report.status === 403
           ? status(403, report.error)
@@ -260,7 +265,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
         kind: params.kind,
         date: report.date,
         shift: report.shift,
-        department: report.department,
+        department: report.departments.named[0] ?? null,
         boardGenerated: report.data.boardGenerated,
         rows: report.data.rows,
         positions: report.data.positions,
@@ -324,7 +329,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
       detail: {
         summary: "A page of one report",
         description:
-          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `date` and `shift` in the response are the resolved ones.",
+          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is `in.<id>,…` or `notin.<id>,…`, several ids; the reports about people narrow by the operator's department, Equipment No Operator by the unit's, and a unit with no department is listed only when the parameter is absent. A department-scoped caller is narrowed to their own without it, and naming any other department, under `in` or `notin`, is a 403. An id that names no department is a 422 (`department_not_found`). `date` and `shift` in the response are the resolved ones.",
       },
     }
   )
@@ -343,7 +348,7 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
         kind: params.kind,
         date: report.date,
         shift: report.shift,
-        department: report.department?.name ?? null,
+        department: departmentsLabel(report.departments),
         rows: report.data.rows,
       });
       const shiftPart = report.shift

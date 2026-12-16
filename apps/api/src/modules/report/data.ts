@@ -4,8 +4,8 @@
  * they print.
  *
  * The department filter is applied to ids here, after scope has already been
- * decided by the route — this module takes the department it is given and
- * never widens it.
+ * decided by the route — this module takes the departments it is given and
+ * never widens them.
  */
 
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -72,12 +72,12 @@ async function ftwTexts(
  *
  * A unit with no department is the whole site's, so it is listed only when no
  * department was asked for — naming it on one department's sheet would claim
- * that department owns it.
+ * that department owns it. That holds under "none of" too.
  */
 async function vacantSeats(
   date: string,
   shift: ShiftKind,
-  departmentId: string | null
+  departmentIds: string[] | null
 ): Promise<VacantSeat[] | null> {
   const [doc] = await db
     .select({ id: schema.fleetActualDocuments.id })
@@ -120,7 +120,9 @@ async function vacantSeats(
       and(
         eq(schema.fleetActualSlots.documentId, doc.id),
         isNull(schema.fleetActualSlots.employeeId),
-        departmentId ? eq(schema.units.departmentId, departmentId) : undefined
+        departmentIds
+          ? inArray(schema.units.departmentId, departmentIds)
+          : undefined
       )
     )
     .orderBy(asc(schema.units.code));
@@ -169,7 +171,7 @@ async function personRows(
 }
 
 /**
- * One report's rows for a date and shift, narrowed to a department when one is
+ * One report's rows for a date and shift, narrowed to departments when they are
  * given, and to a position when one is (owner, 2026-10-11 — the people
  * reports only; a unit has no position).
  */
@@ -177,11 +179,11 @@ export async function loadReport(
   kind: ShiftReportKind,
   date: string,
   shift: ShiftKind,
-  departmentId: string | null,
+  departmentIds: string[] | null,
   position: string | null = null
 ): Promise<ReportData> {
   if (kind === "equipment-no-operator") {
-    const seats = await vacantSeats(date, shift, departmentId);
+    const seats = await vacantSeats(date, shift, departmentIds);
     return {
       kind: "ok",
       boardGenerated: seats !== null,
@@ -190,7 +192,7 @@ export async function loadReport(
     };
   }
 
-  const audit = await boardAudit(date, shift, departmentId);
+  const audit = await boardAudit(date, shift, departmentIds);
   if (audit.kind === "no-deadline") return audit;
 
   const narrowed = narrowToPosition(
@@ -215,7 +217,7 @@ export async function loadReport(
  */
 async function inductionHolders(
   date: string,
-  departmentId: string | null
+  departmentIds: string[] | null
 ): Promise<InductionHolder[]> {
   const emp = schema.employees;
   return db
@@ -233,7 +235,7 @@ async function inductionHolders(
         eq(schema.inductionHolds.date, date),
         isNull(schema.inductionHolds.releasedAt),
         eq(emp.status, "standby"),
-        departmentId ? eq(emp.departmentId, departmentId) : undefined
+        departmentIds ? inArray(emp.departmentId, departmentIds) : undefined
       )
     );
 }
@@ -245,9 +247,9 @@ async function inductionHolders(
  */
 export async function loadInductionReport(
   date: string,
-  departmentId: string | null
+  departmentIds: string[] | null
 ): Promise<Extract<ReportData, { kind: "ok" }>> {
-  const holders = await inductionHolders(date, departmentId);
+  const holders = await inductionHolders(date, departmentIds);
   const [departments, readings] = await Promise.all([
     departmentNames(),
     ftwTexts(

@@ -52,6 +52,83 @@ export async function reportDepartment(
   return department ? { kind: "ok", department } : { kind: "forbidden" };
 }
 
+/** The departments a query names: these, or (`negate`) every one but these. */
+export type DepartmentFilter = { ids: string[]; negate: boolean };
+
+export type DepartmentsScope =
+  | {
+      kind: "ok";
+      /** The departments whose rows are kept; null for every row. */
+      ids: string[] | null;
+      /** The departments the sheet is named by, under `negate` the ones left out. */
+      named: Department[];
+      negate: boolean;
+    }
+  | { kind: "forbidden" }
+  | { kind: "unknown" };
+
+/** A one-department answer of the rule above, as the report's rows take it. */
+export function oneDepartment(scope: DepartmentScope): DepartmentsScope {
+  if (scope.kind !== "ok") return scope;
+  const { department } = scope;
+  return {
+    kind: "ok",
+    ids: department ? [department.id] : null,
+    named: department ? [department] : [],
+    negate: false,
+  };
+}
+
+/**
+ * The web report's departments (#218, ADR-0013 amendment): the rule of
+ * `reportDepartment` for several of them. A `dept` role reads its own, and
+ * naming any other department, under `in` or `notin`, is refused rather than
+ * intersected away: an empty sheet under their own heading would read as
+ * "nobody". So is "none of mine".
+ */
+export async function reportDepartments(
+  principal: SessionPrincipal,
+  filter: DepartmentFilter | undefined
+): Promise<DepartmentsScope> {
+  const own = oneDepartment(await reportDepartment(principal, undefined));
+  if (own.kind !== "ok" || !filter) return own;
+
+  if (own.ids) {
+    const [id] = own.ids;
+    return filter.negate || filter.ids.some((asked) => asked !== id)
+      ? { kind: "forbidden" }
+      : own;
+  }
+
+  /* The whole register, matched here: an id that is no uuid names no
+     department without ever reaching a uuid cast. */
+  const departments = await db
+    .select({ id: schema.departments.id, name: schema.departments.name })
+    .from(schema.departments)
+    .orderBy(asc(schema.departments.name));
+  const asked = new Set(filter.ids);
+  const named = departments.filter((d) => asked.has(d.id));
+  if (named.length !== asked.size) return { kind: "unknown" };
+  return {
+    kind: "ok",
+    ids: (filter.negate
+      ? departments.filter((d) => !asked.has(d.id))
+      : named
+    ).map((d) => d.id),
+    named,
+    negate: filter.negate,
+  };
+}
+
+/** How the sheet names what it was narrowed to; null for the whole site. */
+export function departmentsLabel(
+  scope: Extract<DepartmentsScope, { kind: "ok" }>
+): string | null {
+  if (!scope.named.length) return null;
+  const names = scope.named.map((d) => d.name).join(", ");
+  return scope.negate ? `Semua departemen kecuali ${names}` : names;
+}
+
 /**
  * The departments a caller may narrow a report to — every one for a site-wide
  * role, their own for a `dept` role, none otherwise. Peringkat Operator's
