@@ -21,3 +21,11 @@ Monitoring FTW (spec #166, ticket #167) needs filters the expiry lists never did
 
 - **Faceted buttons** (one checkbox popover per field, always visible): fewer clicks and every criterion in view, but a row holds five or six at most, and there is no negation. Rejected by the owner in favour of the builder, which grows with the table's columns.
 - **Native date inputs for ranges**: cheaper, but the owner chose a two-month calendar with presets on its left.
+
+## Amendment 2026-12-16: a required, single-value field
+
+Laporan (spec #214, ticket #215) shows one board: one day and one shift. Its Tanggal and Shift can be neither removed, widened nor multiplied, so the grammar learns two declarations. Each is opt-in per field; every existing field parses exactly as before.
+
+- **Required** (`required`). A field with a default that does not accept `all`: `all` is malformed and falls back to the default. The pill builder treats it as any field with a default (always shown, never in the menu, × resets it), and never reads it as "Semua".
+- **Single-valued choice** (`single`). Exactly one value, with `in`. `notin`, several values, `empty` and `notempty` are malformed and fall back to the default, or are dropped without one. The editor is a radio instead of a checklist, with no operator to pick, and the pill names the value without an operator.
+- **Single-valued date** (`single`). `on` and the field's declared presets. `between` is malformed, even over one day. The editor is a calendar that picks one day.
