@@ -53,6 +53,32 @@ describe("a report's URL state", () => {
     ).toEqual({ page: 2, pageSize: 5 });
   });
 
+  test("keeps Departemen on every report, any of or none of", () => {
+    for (const kind of REPORT_KINDS)
+      for (const query of ["department=in.d1%2Cd2", "department=notin.d1"])
+        expect(roundTrip(kind, query)).toBe(query);
+    expect(
+      reportQuery(
+        "induction-operators",
+        parse("induction-operators", "department=notin.d1")
+      )
+    ).toEqual({ department: "notin.d1", page: 1, pageSize: 10 });
+    for (const query of ["department=d1", "department=empty", "department=all"])
+      expect(roundTrip("final-validation", query)).toBe("");
+  });
+
+  test("a change of Departemen returns to page 1; the x removes it", () => {
+    const list = reportListState("final-validation");
+    const state = parse("final-validation", "department=in.d1&page=3");
+    const two = list.withFilter(state, "department", {
+      type: "choice",
+      operator: "in",
+      values: ["d1", "d2"],
+    });
+    expect(list.serialize(two)).toBe("department=in.d1%2Cd2");
+    expect(list.serialize(list.withoutFilter(state, "department"))).toBe("");
+  });
+
   test("reads anything malformed or unknown as its default", () => {
     for (const query of [
       "date=all&shift=all",
@@ -119,6 +145,19 @@ describe("a report's tabs", () => {
     expect(reportHref("induction-operators", from)).toBe(
       "/report/induction-operators?pageSize=25"
     );
+  });
+
+  test("carry Departemen to every report", () => {
+    for (const kind of REPORT_KINDS)
+      expect(
+        reportHref(kind, parse("final-validation", "department=notin.d1"))
+      ).toBe(`/report/${kind}?department=notin.d1`);
+    expect(
+      reportHref(
+        "final-validation",
+        parse("induction-operators", "department=in.d1")
+      )
+    ).toBe("/report/final-validation?department=in.d1");
   });
 
   test("of a default view are the bare paths", () => {

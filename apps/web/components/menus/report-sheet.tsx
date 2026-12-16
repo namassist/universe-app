@@ -37,7 +37,10 @@ import {
   reportLabel,
   useI18n,
 } from "@/lib/i18n";
-import { reportQueryOptions } from "@/lib/queries/reports";
+import {
+  reportDepartmentsQueryOptions,
+  reportQueryOptions,
+} from "@/lib/queries/reports";
 import { reportFilterFields } from "@/lib/report-filters";
 import {
   reportHref,
@@ -229,11 +232,16 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
   /* The browser's calendar only marks today; the API decides what "today" and
      "now" are for the report. */
   const today = localToday();
-  const fields = reportFilterFields(t, kind, { today });
+  /* A department-scoped caller is not offered Departemen; a link naming
+     another department is still sent, and the API refuses it. */
+  const scoped = useRole().scope !== "all";
+  const departments = useQuery(reportDepartmentsQueryOptions()).data;
+  const choices = { today, scoped, departments };
+  const fields = reportFilterFields(t, kind, choices);
   /* The pills name Shift's default as the desk shift, which the answer on
      screen says; one for another view would name the wrong shift. */
   const pillFields = reportFilterFields(t, kind, {
-    today,
+    ...choices,
     withNow: true,
     now: listQ.isPlaceholderData ? undefined : (listQ.data?.shift ?? undefined),
   });
@@ -338,7 +346,10 @@ function ReportSheet({ kind }: { kind: ReportKind }) {
           className="mb-3"
           fields={fields}
           menu={(q) => menuSections(fields, state.filters, q)}
-          items={pillItems(pillFields, state.filters)}
+          items={pillItems(
+            pillFields.filter((f) => !f.hidden),
+            state.filters
+          )}
           labels={filterLabels}
           onApply={(key, draft) => {
             const field = fields.find((f) => f.key === key);

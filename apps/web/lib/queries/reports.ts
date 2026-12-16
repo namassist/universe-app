@@ -5,10 +5,10 @@ import type { ReportKind } from "@universe/contracts";
 import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /** The departments this caller may narrow a report to — scoped by the API. */
-export const reportDepartmentsQueryOptions = () =>
+export const reportDepartmentsQueryOptions = (client: ApiClient = api) =>
   queryOptions({
     queryKey: ["reports", "departments"] as const,
-    queryFn: () => unwrap(api.v1.reports.departments.get()),
+    queryFn: () => unwrap(client.v1.reports.departments.get()),
   });
 
 /**
@@ -20,6 +20,7 @@ export const reportDepartmentsQueryOptions = () =>
 export type ReportQuery = {
   date?: string;
   shift?: string;
+  department?: string;
   page: number;
   pageSize: number;
 };
