@@ -723,3 +723,19 @@ through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
 - **A locked field** (`FilterFieldDef.locked`) draws a read-only pill with a
   lock: no editor, no ×. The pill builder also leaves out _Tambah filter_ when
   no field can be added, and _Hapus semua_ when every pill is locked.
+
+## #218 Report Departemen
+
+Departemen is a `choice` field of `reportFilterSpec` for every kind, so the URL
+state, the tabs, the list query and the export carry it with no code of their
+own.
+
+- `reportFilterFields` takes `scoped` and `departments`. It marks the field
+  `hidden` for a scoped caller, and files it under _Lainnya_ on a report with
+  no department column (ADR-0013).
+- A hidden field still gets no pill: `ReportSheet` leaves it out of the fields
+  `pillItems` reads. The URL's value is still sent, which is how a link naming
+  another department shows the API's "Akses ditolak" instead of being
+  quietly dropped.
+- The choices are `reportDepartmentsQueryOptions`, prefetched by
+  `prefetchReport` with the server's client.
