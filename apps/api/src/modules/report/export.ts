@@ -80,16 +80,26 @@ const THIN: Partial<ExcelJS.Borders> = {
 const FORMULA_LEAD = /^[=+\-@\t\r]/;
 
 /**
- * Text that cannot be taken for a formula (OWASP, CSV/formula injection).
+ * What XML 1.0 cannot hold. exceljs writes some of it as it is (U+FFFF among
+ * them), and the workbook then does not open.
+ */
+const NOT_XML = /[^\t\n\r\x20-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
+/**
+ * Text a workbook can hold, that cannot be taken for a formula (OWASP,
+ * CSV/formula injection).
  *
  * exceljs writes a string as a string, and Excel opens it as one — but the
  * sheet is filed and reopened in other clients, and a cell edited and saved
  * again is re-parsed. STATUS SAVERA carries savera's free text, which this
  * system does not control, so every cell is neutralised the same way rather
- * than trusting any column to stay tame.
+ * than trusting any column to stay tame. Row 5 goes the same way: it carries
+ * the search as typed.
  */
-const asText = (value: string): string =>
-  FORMULA_LEAD.test(value) ? `'${value}` : value;
+const asText = (value: string): string => {
+  const text = value.replace(NOT_XML, "");
+  return FORMULA_LEAD.test(text) ? `'${text}` : text;
+};
 
 export type ReportSheet = {
   kind: ReportKind;
@@ -125,13 +135,15 @@ function writeHeading(ws: ExcelJS.Worksheet, sheet: ReportSheet, span: number) {
     [
       DEPARTMENT_ROW,
       "Department",
-      [
-        sheet.department ?? ALL_DEPARTMENTS,
-        sheet.positionNote,
-        sheet.searchNote,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      asText(
+        [
+          sheet.department ?? ALL_DEPARTMENTS,
+          sheet.positionNote,
+          sheet.searchNote,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      ),
     ],
   ];
   for (const [row, label, value] of labels) {

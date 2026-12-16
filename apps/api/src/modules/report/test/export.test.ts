@@ -187,4 +187,35 @@ describe("reportWorkbook", () => {
     /* Nothing else is touched. */
     expect(ws.getCell("B7").value).toBe("501");
   });
+
+  /* A character XML cannot hold leaves a file no client opens: a search term
+     off the address may carry one, and so may savera's free text. */
+  test("drops what XML cannot hold, wherever the text came from", async () => {
+    const ws = await read(
+      await reportWorkbook({
+        kind: "operator-no-ftw",
+        date: "2026-09-11",
+        shift: "day",
+        department: null,
+        searchNote: 'Pencarian: "a\uFFFFl\uFFFEi\u0007\uD800"',
+        rows: [{ nik: "501", name: "Ali\uFFFF", saveraStatus: "OK 👍" }],
+      })
+    );
+    expect(ws.getCell("C5").value).toBe('Semua · Pencarian: "ali"');
+    expect(ws.getCell("C7").value).toBe("Ali");
+    expect(ws.getCell("G7").value).toBe("OK 👍");
+  });
+
+  test("row 5 is written as text, like the rows", async () => {
+    const ws = await read(
+      await reportWorkbook({
+        kind: "operator-no-finger",
+        date: "2026-09-11",
+        shift: "day",
+        department: "=1+1",
+        rows: [],
+      })
+    );
+    expect(ws.getCell("C5").value).toBe("'=1+1");
+  });
 });
