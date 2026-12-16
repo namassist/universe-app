@@ -719,7 +719,8 @@ through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
   page, so a filter added to a kind's spec is carried to the kinds that have it.
 - **Pills.** `reportFilterFields` (`lib/report-filters.ts`) declares Tanggal and
   Shift as `required` and `single`. As in Attendance, `withNow` adds the option
-  that names Shift's default for the pill only, from the shift the API echoed.
+  that names Shift's default for the pill only, from the shift the API echoed;
+  `date`, also pill only, makes Tanggal's presets name the day it echoed.
 - **A locked field** (`FilterFieldDef.locked`) draws a read-only pill with a
   lock: no editor, no ×. The pill builder also leaves out _Tambah filter_ when
   no field can be added, and _Hapus semua_ when every pill is locked.
@@ -733,9 +734,10 @@ through `prefetchReport` (`lib/report-prefetch.ts`) and hydrates
 - **Tabs** need to know the report being left: `reportHref(to, state, from)`
   carries `q` only when both reports search the same thing (people, or unit
   codes on Equipment No Operator).
-- **`isNarrowed(state)`** (`lib/report-url-state.ts`) picks between the "no
-  match" state and the report's own empty message: the search, or any filter
-  but Tanggal and Shift.
+- **`isNarrowed(kind, state, scoped)`** (`lib/report-url-state.ts`) picks
+  between the "no match" state and the report's own empty message: the search,
+  or any filter the spec does not mark `required` (so not Tanggal or Shift).
+  Which reports list people is `REPORT_LISTS_PEOPLE` (contracts).
 - While a new view loads over one that had no rows, the screen shows the
   skeleton: the old empty state would read as the new view's.
 
@@ -762,4 +764,5 @@ own.
 - `reportFilterFields` takes the pill's choices from the list answer:
   `positions` (what the sheet holds) and `chosenPositions` (the URL's ids, as
   names). A chosen one the sheet does not hold is added to the options, so its
-  pill does not read as an id and it can be unticked.
+  pill does not read as an id and it can be unticked. The field's `unnamed`
+  counts the ids no answer has named yet ("2 dipilih").

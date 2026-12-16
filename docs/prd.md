@@ -2050,11 +2050,12 @@ unit, area, bus and check-in time. Anything the records do not hold reads "-".
     **Whoever never tapped and holds no seat is left out** (owner,
     2026-10-11): they did not take part, and Operator No Finger lists them.
     A late tap stays, and so does somebody placed on a unit by hand without
-    a tap, so the sheet agrees with the board. It can be **narrowed to one
-    position** with a searchable filter (`?position=`, applied to the
-    workbook too); the choices are the positions the sheet holds, read
-    before narrowing, and the choice resets when date, shift or department
-    changes.
+    a tap, so the sheet agrees with the board. **On the phone** it can be
+    **narrowed to one position**, by name (`?position=` on
+    `GET /v1/reports/{kind}`); the choices are the positions the sheet holds,
+    read before narrowing. The web and the workbook narrow by the **Posisi**
+    pill instead, on all five reports about people, several positions at once
+    and by the register's id (see #219 below).
   - **Induction Operators** (owner, 2026-10-30): everyone on standby for
     today's induction, the first day back from leave (`modules/allocation/induction-hold.ts`).
     The rule is the employee register's _Standby · Induksi_ badge (an open
@@ -2131,7 +2132,10 @@ exactly as the section above describes.
   included. Shift is _Siang_ or _Malam_ and opens on the **desk shift** (day
   before noon, night from noon, by the site's clock), written as `now`, so a
   saved link opens on the current desk shift. Their × returns the default.
-  Both are resolved by the API, which echoes what it resolved.
+  Both are resolved by the API, which echoes what it resolved, and the pills
+  say it: _Hari ini_ and _Kemarin_ name the day the rows are for
+  (_Hari ini · 16 Des 2026_), _Sekarang_ names its shift. A date in year 0000
+  is malformed, like 30 February.
 - **Induction Operators** shows Tanggal locked to _Hari ini_ and no Shift. Its
   address carries neither; one that does (old or hand-edited) opens today's
   sheet and drops them, never a 422 on the web.
@@ -2195,8 +2199,10 @@ Departemen is back on the web's report pages, as the standard choice filter.
   about whether the id exists.
 - **Row 5 of the workbook** names one department, several joined by commas (by
   name), _Semua departemen kecuali …_ for "none of", or _Semua_ for the whole
-  site. A name two companies share carries its company code
-  (`MINING OPERATION (UDU)`).
+  site. Where a site-wide role **chose** the departments on the web, a name two
+  companies share carries its company code (`MINING OPERATION (UDU)`). A
+  department-scoped role's row 5 is its own department's **bare name**, with
+  no code, whether or not the address names it.
 
 ## #219 Laporan: the Posisi pill
 
@@ -2208,18 +2214,29 @@ its name-based `?position=` and its list of position names.
   position.
 - **By the register's position id** (`position=in.<id>,…` / `notin.<id>,…`), not
   by name: a name may hold a comma, and two departments may each have a
-  position of one name. Such a pair is two choices that read alike.
+  position of one name. **A name more than one position of the register carries
+  (case aside) is shown with its department**, _HELPER (PLANT)_, in the
+  choices, the pill and row 5 (with the company code where two companies share
+  the department: _HELPER (MINING OPERATION (UDU))_). The POSITION column
+  prints the bare name, beside the DEPARTMENT column.
 - **Its choices are what the sheet holds** for the date, shift and department,
   read before Posisi and the search narrow it (`positions` on
   `GET /v1/reports/{kind}/list`), so choosing one never hides the others.
 - **A tab carries it** to the reports about people and drops it to Equipment No
   Operator. A carried position the target sheet does not hold stays as a pill,
-  by its name (`chosenPositions`), and can be unticked.
+  by its name, and can be unticked.
+- **`chosenPositions`** on the list's answer (`{ id, name }`) names the
+  positions `position` asks for, so the pill never reads as an id. A
+  department-scoped role is told only the names of **its own department's
+  positions and of those the sheet holds**; any other id stays unnamed, and row
+  5 does not name it. Until a name is known (loading, a refusal, or such an id)
+  the pill counts the choice (_2 dipilih_).
 - **A sheet Posisi emptied** reads _Tidak ada hasil_ with _Hapus semua_, not the
   report's own empty message.
 - **The workbook follows it**, and row 5 names it beside the department
   (_Semua · Posisi: A, B_, or _Posisi: semua kecuali A, B_), so a short sheet
-  says why. The header stays on row 6.
+  says why. The header stays on row 6. Like every text cell of the rows, row 5
+  is neutralised against formulas and drops what XML cannot hold.
 
 ## Operator Leaderboard (Peringkat Operator) — shipped
 
