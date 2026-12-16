@@ -1,0 +1,129 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  REPORT_KINDS,
+  type Filter,
+  type ReportKind,
+} from "@universe/contracts";
+
+import { reportHref, reportListState, reportQuery } from "./report-url-state";
+
+const today: Filter = { type: "date", operator: "today", value: "" };
+const deskShift: Filter = { type: "choice", operator: "in", values: ["now"] };
+
+const parse = (kind: ReportKind, query: string) =>
+  reportListState(kind).parse(new URLSearchParams(query));
+
+const roundTrip = (kind: ReportKind, query: string) =>
+  reportListState(kind).serialize(parse(kind, query));
+
+describe("a report's URL state", () => {
+  test("the bare path is today, on the desk shift, page 1 of 10", () => {
+    expect(parse("final-validation", "")).toMatchObject({
+      filters: { date: today, shift: deskShift },
+      page: 1,
+      pageSize: 10,
+    });
+    expect(roundTrip("final-validation", "")).toBe("");
+    expect(
+      roundTrip(
+        "final-validation",
+        "date=today&shift=in.now&page=1&pageSize=10"
+      )
+    ).toBe("");
+    expect(
+      reportQuery("final-validation", parse("final-validation", ""))
+    ).toEqual({ page: 1, pageSize: 10 });
+  });
+
+  test("keeps Tanggal, Shift, page and page size", () => {
+    const query = "date=on.2026-12-01&shift=in.night&page=3&pageSize=25";
+    for (const kind of REPORT_KINDS.filter((k) => k !== "induction-operators"))
+      expect(roundTrip(kind, query)).toBe(query);
+    expect(roundTrip("operator-no-ftw", "date=yesterday")).toBe(
+      "date=yesterday"
+    );
+  });
+
+  test("Induction Operators never carries a date or a shift", () => {
+    const query = "date=on.2026-12-01&shift=in.night&page=2&pageSize=5";
+    expect(roundTrip("induction-operators", query)).toBe("page=2&pageSize=5");
+    expect(
+      reportQuery("induction-operators", parse("induction-operators", query))
+    ).toEqual({ page: 2, pageSize: 5 });
+  });
+
+  test("reads anything malformed or unknown as its default", () => {
+    for (const query of [
+      "date=all&shift=all",
+      "date=between.2026-12-01,2026-12-02&shift=in.day,night",
+      "date=last.7&shift=notin.day",
+      "date=on.2026-02-30&shift=in.evening",
+      "date=nonsense&shift=empty&page=0&pageSize=50",
+    ]) {
+      expect(parse("operator-no-finger", query)).toMatchObject({
+        filters: { date: today, shift: deskShift },
+        page: 1,
+        pageSize: 10,
+      });
+      expect(roundTrip("operator-no-finger", query)).toBe("");
+    }
+  });
+
+  test("a change of Tanggal or Shift returns to page 1; the x returns the default", () => {
+    const list = reportListState("final-validation");
+    const state = parse("final-validation", "date=yesterday&page=3");
+    const night = list.withFilter(state, "shift", {
+      type: "choice",
+      operator: "in",
+      values: ["night"],
+    });
+    expect(night.page).toBe(1);
+    expect(list.serialize(night)).toBe("date=yesterday&shift=in.night");
+    expect(list.serialize(list.withoutFilter(state, "date"))).toBe("");
+  });
+
+  test("a page past the last clamps", () => {
+    const list = reportListState("final-validation");
+    expect(list.clampPage(parse("final-validation", "page=9"), 12).page).toBe(
+      2
+    );
+    expect(list.clampPage(parse("final-validation", "page=9"), 0).page).toBe(1);
+  });
+
+  test("the export asks what the list asks, without the paging", () => {
+    expect(
+      reportListState("final-validation").toExportQuery(
+        parse("final-validation", "date=yesterday&page=2&pageSize=5")
+      )
+    ).toBe("date=yesterday");
+  });
+});
+
+describe("a report's tabs", () => {
+  const from = parse(
+    "operator-no-finger",
+    "date=on.2026-12-01&shift=in.night&page=3&pageSize=25"
+  );
+
+  test("carry Tanggal and Shift, keep the page size and open on page 1", () => {
+    expect(reportHref("final-validation", from)).toBe(
+      "/report/final-validation?date=on.2026-12-01&shift=in.night&pageSize=25"
+    );
+    expect(reportHref("equipment-no-operator", from)).toBe(
+      "/report/equipment-no-operator?date=on.2026-12-01&shift=in.night&pageSize=25"
+    );
+  });
+
+  test("drop Tanggal and Shift to Induction Operators", () => {
+    expect(reportHref("induction-operators", from)).toBe(
+      "/report/induction-operators?pageSize=25"
+    );
+  });
+
+  test("of a default view are the bare paths", () => {
+    const bare = parse("final-validation", "");
+    for (const kind of REPORT_KINDS)
+      expect(reportHref(kind, bare)).toBe(`/report/${kind}`);
+  });
+});
