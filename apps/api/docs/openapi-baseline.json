@@ -37733,6 +37733,14 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -37765,7 +37773,7 @@
     },
     "/v1/reports/{kind}/list": {
       "get": {
-        "description": "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `date` and `shift` in the response are the resolved ones.",
+        "description": "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `q` searches, contains and case aside: name and NIK on the reports about people, the unit code on Equipment No Operator, all three on Final Validation; `total` counts what matched. `date` and `shift` in the response are the resolved ones.",
         "operationId": "getV1ReportsByKindList",
         "parameters": [
           {
@@ -37807,6 +37815,14 @@
             "required": false,
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
               "type": "string"
             }
           },

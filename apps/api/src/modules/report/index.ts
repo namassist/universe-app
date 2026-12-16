@@ -31,6 +31,7 @@ import { loadInductionReport, loadReport, type ReportData } from "./data";
 import { localDate } from "../muster/service";
 import { reportWorkbook } from "./export";
 import { listDayAndShift } from "./list-query";
+import { searchRows } from "./rows";
 import { pageFields } from "../../libs/page";
 import {
   ErrorSchema,
@@ -120,6 +121,7 @@ const WebReportQuery = {
   date: t.Optional(t.String()),
   shift: t.Optional(t.String()),
   department: t.Optional(t.String({ format: "uuid" })),
+  q: t.Optional(t.String()),
 };
 
 const ReportPageSchema = t.Object({
@@ -137,6 +139,7 @@ type WebReportQueryValue = {
   date?: string;
   shift?: string;
   department?: string;
+  q?: string;
 };
 
 type ReportQueryValue = {
@@ -212,12 +215,12 @@ async function resolveReport(
  * The report the web's list and export ask for: the same resolver as the
  * phone's, so the three cannot name a different outcome for one operator.
  */
-const resolveWebReport = (
+async function resolveWebReport(
   kind: ReportKind,
   query: WebReportQueryValue,
   principal: SessionPrincipal
-) =>
-  resolveReport(
+): Promise<ResolvedReport> {
+  const report = await resolveReport(
     kind,
     {
       ...listDayAndShift(kind, query, new Date()),
@@ -225,6 +228,10 @@ const resolveWebReport = (
     },
     principal
   );
+  if (report.kind === "refused") return report;
+  const rows = searchRows(report.data.rows, query.q?.trim() ?? "");
+  return { ...report, data: { ...report.data, rows } };
+}
 
 export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
   .use(requireAuth)
@@ -324,12 +331,12 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
       detail: {
         summary: "A page of one report",
         description:
-          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `date` and `shift` in the response are the resolved ones.",
+          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. `date` is Tanggal (`today`, `yesterday` or `on.<day>`; default `today`, by the site's clock) and `shift` is `in.day`, `in.night` or `in.now`, the desk shift (day before noon, night from noon) and the default; anything else reads as the default. A report about the whole day ignores both and answers `shift: null`. `department` is one department's id, decided by the caller's scope as on `GET /v1/reports/{kind}`. `q` searches, contains and case aside: name and NIK on the reports about people, the unit code on Equipment No Operator, all three on Final Validation; `total` counts what matched. `date` and `shift` in the response are the resolved ones.",
       },
     }
   )
 
-  /** The same report as the site's template workbook, every row of it. */
+  /** The same report as the site's template workbook, every matching row. */
   .get(
     "/:kind/export",
     async ({ params, query, principal, status }) => {
@@ -339,11 +346,13 @@ export const reportRoutes = new Elysia({ prefix: "/reports", tags: ["report"] })
           ? status(403, report.error)
           : status(422, report.error);
 
+      const q = query.q?.trim();
       const buffer = await reportWorkbook({
         kind: params.kind,
         date: report.date,
         shift: report.shift,
         department: report.department?.name ?? null,
+        searchNote: q ? `Pencarian: "${q}"` : undefined,
         rows: report.data.rows,
       });
       const shiftPart = report.shift

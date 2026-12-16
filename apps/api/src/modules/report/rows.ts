@@ -292,6 +292,21 @@ export function narrowToPosition<R extends { position?: string }>(
   };
 }
 
+/**
+ * The rows a search matches (#217): contains, case aside, over the name, NIK
+ * and unit a row holds. That is name and NIK on the reports about people, the
+ * unit code on Equipment No Operator, and all three on Final Validation.
+ */
+export function searchRows<
+  R extends { name?: string; nik?: string; unit?: string },
+>(rows: R[], q: string): R[] {
+  const needle = q.toLowerCase();
+  if (!needle) return rows;
+  return rows.filter((r) =>
+    [r.name, r.nik, r.unit].some((v) => v?.toLowerCase().includes(needle))
+  );
+}
+
 /** Formations by leader code, then support, then no fleet. */
 function formationRank(seat: VacantSeat): string {
   if (seat.leaderCode) return `0${seat.leaderCode}`;
