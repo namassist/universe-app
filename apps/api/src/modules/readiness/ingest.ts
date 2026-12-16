@@ -17,6 +17,7 @@ import { sql } from "drizzle-orm";
 
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
+import { normalizeNik } from "../../libs/nik";
 import { localDate } from "../muster/service";
 import { registeredNiks } from "../roster/service";
 import {
@@ -26,7 +27,6 @@ import {
   fetchFingerRows,
   fetchFtwRows,
   fetchSleepRules,
-  normalizeNik,
 } from "../external-sources/service";
 import { categoryOf, ruleSetOf, type RuleSet } from "./ftw-rules";
 

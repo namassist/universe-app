@@ -13,6 +13,7 @@ import type { ReportKind, ReportRow, ShiftKind } from "@universe/contracts";
 
 import { boardAudit, type AuditLine } from "../allocation/service";
 import { db, schema } from "../../db/index";
+import { normalizeNik } from "../../libs/nik";
 import {
   equipmentNoOperatorRows,
   finalValidationRows,
@@ -25,7 +26,6 @@ import {
   type InductionHolder,
   type VacantSeat,
 } from "./rows";
-import { normalizeNik } from "../external-sources/service";
 import { departmentNamesApart, departmentsWithCompany } from "./service";
 
 export type ReportData =

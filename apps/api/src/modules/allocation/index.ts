@@ -42,13 +42,13 @@ import {
   isUniqueViolation,
   schema,
 } from "../../db/index";
+import { normalizeNik } from "../../libs/nik";
 import {
   type PlanChangeFact,
   announcePlanChanges,
   safely,
 } from "../notice/service";
 import { rosterDayInForce } from "../roster/service";
-import { normalizeNik } from "../external-sources/service";
 import {
   buildPlanTemplate,
   pairingConflicts,

@@ -28,12 +28,12 @@ import { requireAuth } from "../../plugins/auth";
 import { currentShift, shiftGates } from "../muster/service";
 import { db, schema } from "../../db/index";
 import { ticketTapOf } from "../fingerprint/service";
-import { normalizeNik } from "../external-sources/service";
 import {
   PHOTO_CACHE_CONTROL,
   photoMimeType,
   photoPath,
 } from "../../libs/storage";
+import { normalizeNik } from "../../libs/nik";
 import { AttendanceScansSchema, ErrorSchema } from "../../libs/schemas";
 
 const wrongDevice = {

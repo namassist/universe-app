@@ -26,11 +26,11 @@ import type { DeviceReportMoment } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
+import { normalizeNik } from "../../libs/nik";
 import {
   type DeviceTap,
   fetchAttLog,
   fetchLogCount,
-  normalizeNik,
 } from "../external-sources/service";
 import { notify } from "../notice/service";
 import { registeredNiks } from "../roster/service";

@@ -20,8 +20,8 @@ import type { ShiftKind } from "@universe/contracts";
 
 import { boardAudit, type AuditLine } from "../allocation/service";
 import { db, schema } from "../../db/index";
+import { normalizeNik } from "../../libs/nik";
 import { scoreShift } from "./rules";
-import { normalizeNik } from "../external-sources/service";
 
 export type ShiftKey = { date: string; shift: ShiftKind };
 

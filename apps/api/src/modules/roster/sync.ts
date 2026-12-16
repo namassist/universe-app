@@ -33,11 +33,11 @@ import { isRosterCode, type RosterCode } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
+import { normalizeNik } from "../../libs/nik";
 import { localDate } from "../muster/service";
 import {
   type RosterFetcher,
   fetchRosterRows,
-  normalizeNik,
 } from "../external-sources/service";
 
 export type RosterSyncResult = {

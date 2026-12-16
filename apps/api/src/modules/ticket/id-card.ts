@@ -26,8 +26,8 @@ import { scopeWhere } from "../auth/service";
 import { db, schema } from "../../db/index";
 import { acceptsGzip, stillFresh } from "../../libs/http-cache";
 import { idCardsWhere } from "./cards";
-import { normalizeNik } from "../external-sources/service";
 import { photoMimeType, photoPath } from "../../libs/storage";
+import { normalizeNik } from "../../libs/nik";
 import {
   ErrorSchema,
   IdCardListSchema,

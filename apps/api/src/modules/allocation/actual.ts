@@ -52,9 +52,9 @@ import {
   photoMimeType,
   photoPath,
 } from "../../libs/storage";
+import { normalizeNik } from "../../libs/nik";
 import { pairingRefusal } from "./lookups";
 import { announceBoardNow, announcePlacementNow } from "../notice/service";
-import { normalizeNik } from "../external-sources/service";
 import {
   ActualAuditSchema,
   ActualBoardSchema,

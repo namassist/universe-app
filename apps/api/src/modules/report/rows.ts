@@ -21,7 +21,7 @@ import {
 } from "@universe/contracts";
 
 import type { AuditLine } from "../allocation/service";
-import { normalizeNik } from "../external-sources/service";
+import { normalizeNik } from "../../libs/nik";
 
 /** How the board names a unit's formation when it belongs to none. */
 const SUPPORT_FLEET_LABEL = "Fleet support";

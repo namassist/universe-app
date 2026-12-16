@@ -18,6 +18,8 @@ src/
     redis.ts      # ioredis client
     storage.ts    # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
     http-cache.ts, netcheck.ts, ipv4.ts, client-ip.ts
+    nik.ts        # normalizeNik: the NIK join key with the external sources (digits, no
+                  # leading zeros); imports no module
     openapi-30.ts, openapi-examples.ts, openapi-responses.ts
     schemas.ts    # TypeBox schemas shared between route modules
   plugins/
@@ -52,8 +54,8 @@ src/
     fingerprint/  # index.ts (/v1/fingerprint-machines), monitoring-tap.ts; service.ts: model.ts
                   # (booth health), prober.ts, device-log.ts, device-taps.ts, live-listener.ts; test/
     external-sources/ # read-only adapters (ADR-0007): nakula.ts (taps), savera.ts (FTW
-                  # verdicts), unggul.ts (roster), fingerprint*.ts (machines), nik.ts (NIK
-                  # normalisation, the cross-system join key); service.ts is the public face
+                  # verdicts), unggul.ts (roster), fingerprint*.ts (machines); service.ts is
+                  # the public face
     roster/       # index.ts (/v1/roster: paged list, /periods, grid), corrections.ts, employees.ts (/v1/employees);
                   # service.ts: roster in force (in-force.ts), sync.ts, registered-niks.ts,
                   # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook; test/

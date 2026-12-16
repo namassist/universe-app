@@ -15,7 +15,7 @@
  */
 
 import { db, schema } from "../../db/index";
-import { normalizeNik } from "../external-sources/service";
+import { normalizeNik } from "../../libs/nik";
 
 export async function registeredNiks(): Promise<Set<string>> {
   const rows = await db

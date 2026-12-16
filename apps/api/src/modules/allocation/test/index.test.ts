@@ -22,8 +22,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { deskShift, localDate } from "../../muster/service";
 import { db, schema } from "../../../db/index";
-import { normalizeNik } from "../../external-sources/service";
 import { redis } from "../../../libs/redis";
+import { normalizeNik } from "../../../libs/nik";
 import { fleetAllocationRoutes } from "../index";
 
 const app = new Elysia().use(fleetAllocationRoutes);
