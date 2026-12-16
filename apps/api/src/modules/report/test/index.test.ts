@@ -1283,6 +1283,25 @@ describe("the report list's Departemen", () => {
     expect((await departmentCell("")).heading).toBe("Semua");
     expect((await departmentCell("", deptAdmin)).heading).toBe(`${tag} Dept A`);
   });
+
+  /* Two companies each have a "Mining Operation": the name alone would not say
+     which one the sheet leaves out. */
+  test("tells apart two departments of one name by their company", async () => {
+    const [company] = await db
+      .insert(schema.companies)
+      .values({ name: `${tag} Sub`, code: `ZS${uid()}` })
+      .returning({ id: schema.companies.id, code: schema.companies.code });
+    made.companies.push(company!.id);
+    const [twin] = await db
+      .insert(schema.departments)
+      .values({ name: `${tag} Dept B`, companyId: company!.id })
+      .returning({ id: schema.departments.id });
+    made.departments.push(twin!.id);
+
+    expect(
+      (await departmentCell(`&department=notin.${twin!.id}`)).heading
+    ).toBe(`Semua departemen kecuali ${tag} Dept B · ${company!.code}`);
+  });
 });
 
 describe("the export of the web's list", () => {

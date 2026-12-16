@@ -2175,7 +2175,8 @@ Departemen is back on the web's report pages, as the standard choice filter.
   about whether the id exists.
 - **Row 5 of the workbook** names one department, several joined by commas (by
   name), _Semua departemen kecuali …_ for "none of", or _Semua_ for the whole
-  site.
+  site. A name two companies share carries its company code
+  (`MINING OPERATION · UDU`).
 
 ## Operator Leaderboard (Peringkat Operator) — shipped
 

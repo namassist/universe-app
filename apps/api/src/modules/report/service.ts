@@ -103,17 +103,32 @@ export async function reportDepartments(
   /* The whole register, matched here: an id that is no uuid names no
      department without ever reaching a uuid cast. */
   const departments = await db
-    .select({ id: schema.departments.id, name: schema.departments.name })
+    .select({
+      id: schema.departments.id,
+      name: schema.departments.name,
+      company: schema.companies.code,
+    })
     .from(schema.departments)
-    .orderBy(asc(schema.departments.name));
+    .innerJoin(
+      schema.companies,
+      eq(schema.companies.id, schema.departments.companyId)
+    )
+    .orderBy(asc(schema.departments.name), asc(schema.companies.code));
   const asked = new Set(filter.ids);
-  const named = departments.filter((d) => asked.has(d.id));
-  if (named.length !== asked.size) return { kind: "unknown" };
+  const picked = departments.filter((d) => asked.has(d.id));
+  if (picked.length !== asked.size) return { kind: "unknown" };
+  /* Companies share department names: the sheet says which one it means. */
+  const named = picked.map(({ id, name, company }) => ({
+    id,
+    name: departments.some((d) => d.id !== id && d.name === name)
+      ? `${name} · ${company}`
+      : name,
+  }));
   return {
     kind: "ok",
     ids: (filter.negate
       ? departments.filter((d) => !asked.has(d.id))
-      : named
+      : picked
     ).map((d) => d.id),
     named,
     negate: filter.negate,
