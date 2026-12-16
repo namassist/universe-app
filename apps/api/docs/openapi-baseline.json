@@ -40527,6 +40527,7 @@
         ]
       },
       "patch": {
+        "description": "A locked role (the bootstrap superadmin) is refused with 409 `role_locked` and nothing is written.",
         "operationId": "patchV1RolesById",
         "parameters": [
           {
