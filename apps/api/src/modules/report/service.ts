@@ -79,6 +79,42 @@ export function oneDepartment(scope: DepartmentScope): DepartmentsScope {
   };
 }
 
+/** The whole register, with the code of the company each belongs to. */
+export function departmentsWithCompany(): Promise<
+  { id: string; name: string; company: string }[]
+> {
+  return db
+    .select({
+      id: schema.departments.id,
+      name: schema.departments.name,
+      company: schema.companies.code,
+    })
+    .from(schema.departments)
+    .innerJoin(
+      schema.companies,
+      eq(schema.companies.id, schema.departments.companyId)
+    )
+    .orderBy(asc(schema.departments.name), asc(schema.companies.code));
+}
+
+/**
+ * A department's name as a sheet spells it, by id. Companies share department
+ * names: one that two of them use carries its company code, in brackets, as
+ * " · " parts row 5's department from its other notes.
+ */
+export function departmentNamesApart(
+  departments: readonly { id: string; name: string; company: string }[]
+): Map<string, string> {
+  return new Map(
+    departments.map(({ id, name, company }) => [
+      id,
+      departments.some((d) => d.id !== id && d.name === name)
+        ? `${name} (${company})`
+        : name,
+    ])
+  );
+}
+
 /**
  * The web report's departments (#218, ADR-0013 amendment): the rule of
  * `reportDepartment` for several of them. A `dept` role reads its own, and
@@ -102,29 +138,12 @@ export async function reportDepartments(
 
   /* The whole register, matched here: an id that is no uuid names no
      department without ever reaching a uuid cast. */
-  const departments = await db
-    .select({
-      id: schema.departments.id,
-      name: schema.departments.name,
-      company: schema.companies.code,
-    })
-    .from(schema.departments)
-    .innerJoin(
-      schema.companies,
-      eq(schema.companies.id, schema.departments.companyId)
-    )
-    .orderBy(asc(schema.departments.name), asc(schema.companies.code));
+  const departments = await departmentsWithCompany();
   const asked = new Set(filter.ids);
   const picked = departments.filter((d) => asked.has(d.id));
   if (picked.length !== asked.size) return { kind: "unknown" };
-  /* Companies share department names: the sheet says which one it means, in
-     brackets, as " · " parts row 5's department from its other notes. */
-  const named = picked.map(({ id, name, company }) => ({
-    id,
-    name: departments.some((d) => d.id !== id && d.name === name)
-      ? `${name} (${company})`
-      : name,
-  }));
+  const names = departmentNamesApart(departments);
+  const named = picked.map(({ id }) => ({ id, name: names.get(id)! }));
   return {
     kind: "ok",
     ids: (filter.negate

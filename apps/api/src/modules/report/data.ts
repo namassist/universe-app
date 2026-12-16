@@ -26,6 +26,7 @@ import {
   type VacantSeat,
 } from "./rows";
 import { normalizeNik } from "../external-sources/service";
+import { departmentNamesApart, departmentsWithCompany } from "./service";
 
 export type ReportData =
   /** The timeline names no deadline for this shift, so nobody can be judged. */
@@ -36,8 +37,6 @@ export type ReportData =
       rows: ReportRow[];
       /** The positions the rows hold, read before any narrowing to one. */
       positions: string[];
-      /** NIK → position id, for the web's Posisi. Never printed. */
-      positionIds: Map<string, string>;
     };
 
 async function departmentNames(): Promise<Map<string, string>> {
@@ -47,26 +46,64 @@ async function departmentNames(): Promise<Map<string, string>> {
   return new Map(rows.map((r) => [r.id, r.name]));
 }
 
-/** The register's name of every position, by id. */
-export async function positionNames(): Promise<Map<string, string>> {
-  const rows = await db
-    .select({ id: schema.positions.id, name: schema.positions.name })
-    .from(schema.positions);
-  return new Map(rows.map((r) => [r.id, r.name]));
+/** A position as the web's Posisi names it, and whose it is. */
+export type RegisterPosition = { name: string; departmentId: string };
+
+/**
+ * Every position of the register by id. A name more than one department uses
+ * (case aside) carries its department, "HELPER (PLANT)": the two would read
+ * alike as choices, and "all but HELPER" would be untrue of a sheet still
+ * holding the other one.
+ */
+export async function positionRegister(): Promise<
+  Map<string, RegisterPosition>
+> {
+  const [positions, departments] = await Promise.all([
+    db
+      .select({
+        id: schema.positions.id,
+        name: schema.positions.name,
+        departmentId: schema.positions.departmentId,
+      })
+      .from(schema.positions),
+    departmentsWithCompany(),
+  ]);
+  const uses = new Map<string, number>();
+  for (const { name } of positions) {
+    const key = name.toLowerCase();
+    uses.set(key, (uses.get(key) ?? 0) + 1);
+  }
+  const departmentOf = departmentNamesApart(departments);
+  return new Map(
+    positions.map(({ id, name, departmentId }) => [
+      id,
+      {
+        name:
+          uses.get(name.toLowerCase())! > 1
+            ? `${name} (${departmentOf.get(departmentId)})`
+            : name,
+        departmentId,
+      },
+    ])
+  );
 }
 
-/** NIK → position id, for the people given. */
-async function positionIdsByNik(
-  employeeIds: string[]
+/**
+ * NIK → position id for the people a report lists, by the NIK its rows print.
+ * The web's Posisi alone asks: the phone narrows by the printed name.
+ */
+export async function positionIdsByNik(
+  rows: readonly ReportRow[]
 ): Promise<Map<string, string>> {
-  if (!employeeIds.length) return new Map();
+  const niks = rows.flatMap((r) => (r.nik ? [r.nik] : []));
+  if (!niks.length) return new Map();
   const emp = schema.employees;
-  const rows = await db
+  const found = await db
     .select({ nik: emp.nik, positionId: emp.positionId })
     .from(emp)
-    .where(inArray(emp.id, employeeIds));
+    .where(inArray(emp.nik, niks));
   return new Map(
-    rows.flatMap((r) => (r.positionId ? [[r.nik, r.positionId]] : []))
+    found.flatMap((r) => (r.positionId ? [[r.nik, r.positionId]] : []))
   );
 }
 
@@ -214,7 +251,6 @@ export async function loadReport(
       boardGenerated: seats !== null,
       rows: equipmentNoOperatorRows(seats ?? []),
       positions: [],
-      positionIds: new Map(),
     };
   }
 
@@ -230,7 +266,6 @@ export async function loadReport(
     boardGenerated: audit.boardGenerated,
     rows: narrowed.rows,
     positions: narrowed.positions,
-    positionIds: await positionIdsByNik(audit.lines.map((l) => l.employeeId)),
   };
 }
 
@@ -245,14 +280,13 @@ export async function loadReport(
 async function inductionHolders(
   date: string,
   departmentIds: string[] | null
-): Promise<(InductionHolder & { positionId: string | null })[]> {
+): Promise<InductionHolder[]> {
   const emp = schema.employees;
   return db
     .select({
       nik: emp.nik,
       name: emp.name,
       position: schema.positions.name,
-      positionId: emp.positionId,
       departmentId: emp.departmentId,
     })
     .from(schema.inductionHolds)
@@ -290,8 +324,5 @@ export async function loadInductionReport(
     boardGenerated: false,
     rows: inductionOperatorRows(holders, departments, readings),
     positions: [],
-    positionIds: new Map(
-      holders.flatMap((h) => (h.positionId ? [[h.nik, h.positionId]] : []))
-    ),
   };
 }

@@ -316,19 +316,22 @@ export type PositionChoice = { id: string; name: string };
  * none of. The choices are read from the rows before they are narrowed.
  *
  * `positionIds` is keyed by the NIK a row prints. The id stays beside the row
- * rather than in it, so a row keeps the phone's shape. A row with no position
- * is never a choice, and only `notin` keeps it.
+ * rather than in it, so a row keeps the phone's shape. A choice is named as
+ * `register` names it, which tells apart two departments' positions of one
+ * name. A row with no position is never a choice, and only `notin` keeps it.
  */
 export function narrowToPositionIds(
   rows: ReportRow[],
   positionIds: ReadonlyMap<string, string>,
-  filter: ChoiceFilter | undefined
+  filter: ChoiceFilter | undefined,
+  register: ReadonlyMap<string, { name: string }>
 ): { rows: ReportRow[]; choices: PositionChoice[] } {
   const idOf = (row: ReportRow) => positionIds.get(row.nik ?? "");
   const names = new Map<string, string>();
   for (const row of rows) {
     const id = idOf(row);
-    if (id && row.position) names.set(id, row.position);
+    if (id && row.position)
+      names.set(id, register.get(id)?.name ?? row.position);
   }
   const choices = [...names]
     .map(([id, name]) => ({ id, name }))
@@ -349,8 +352,7 @@ export function positionNote(
   names: string[]
 ): string | undefined {
   if (!names.length) return undefined;
-  /* Two departments may each have a position of one name. */
-  const listed = [...new Set(names)].sort((a, b) => a.localeCompare(b));
+  const listed = [...names].sort((a, b) => a.localeCompare(b));
   const except = operator === "notin" ? "semua kecuali " : "";
   return `Posisi: ${except}${listed.join(", ")}`;
 }

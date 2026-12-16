@@ -37,7 +37,8 @@ import {
 import {
   loadInductionReport,
   loadReport,
-  positionNames,
+  positionIdsByNik,
+  positionRegister,
   type ReportData,
 } from "./data";
 import { localDate } from "../muster/service";
@@ -245,15 +246,28 @@ async function resolveWebReport(
   if (report.kind === "refused") return report;
 
   const position = listPosition(kind, query);
+  const [register, positionIds] = await Promise.all([
+    positionRegister(),
+    positionIdsByNik(report.data.rows),
+  ]);
   const narrowed = narrowToPositionIds(
     report.data.rows,
-    report.data.positionIds,
-    position
+    positionIds,
+    position,
+    register
   );
-  const register = position ? await positionNames() : null;
+  /* An id is no way to read the register: a scoped caller is told the names of
+     their own department's positions, and of those the sheet holds. */
+  const siteWide = principal.kind === "user" && principal.scope === "all";
+  const held = new Set(narrowed.choices.map((c) => c.id));
   const chosen = (position?.values ?? []).flatMap((id) => {
-    const name = register?.get(id);
-    return name ? [{ id, name }] : [];
+    const known = register.get(id);
+    const told =
+      known &&
+      (siteWide ||
+        held.has(id) ||
+        report.departments.ids?.includes(known.departmentId));
+    return told ? [{ id, name: known.name }] : [];
   });
   const note =
     position &&

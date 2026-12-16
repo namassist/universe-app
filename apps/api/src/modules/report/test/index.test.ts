@@ -79,6 +79,36 @@ let unitPlaced: string,
   unitEmptyB: string,
   unitGlobal: string;
 
+/**
+ * A second company's department of the same name as Dept B, for one test: left
+ * behind it would rename Dept B on every later sheet.
+ */
+async function withTwinOfDeptB(
+  run: (twin: { id: string; code: string }) => Promise<void>
+) {
+  const [company] = await db
+    .insert(schema.companies)
+    .values({ name: `${tag} Twin`, code: `ZT${uid()}` })
+    .returning({ id: schema.companies.id, code: schema.companies.code });
+  const [twin] = await db
+    .insert(schema.departments)
+    .values({ name: `${tag} Dept B`, companyId: company!.id })
+    .returning({ id: schema.departments.id });
+  try {
+    await run({ id: twin!.id, code: company!.code });
+  } finally {
+    await db
+      .delete(schema.positions)
+      .where(eq(schema.positions.departmentId, twin!.id));
+    await db
+      .delete(schema.departments)
+      .where(eq(schema.departments.id, twin!.id));
+    await db
+      .delete(schema.companies)
+      .where(eq(schema.companies.id, company!.id));
+  }
+}
+
 const get = (path: string, cookie?: string) =>
   app.handle(
     new Request(`http://localhost${path}`, {
@@ -1375,20 +1405,11 @@ describe("the report list's Departemen", () => {
   /* Two companies each have a "Mining Operation": the name alone would not say
      which one the sheet leaves out. */
   test("tells apart two departments of one name by their company", async () => {
-    const [company] = await db
-      .insert(schema.companies)
-      .values({ name: `${tag} Sub`, code: `ZS${uid()}` })
-      .returning({ id: schema.companies.id, code: schema.companies.code });
-    made.companies.push(company!.id);
-    const [twin] = await db
-      .insert(schema.departments)
-      .values({ name: `${tag} Dept B`, companyId: company!.id })
-      .returning({ id: schema.departments.id });
-    made.departments.push(twin!.id);
-
-    expect(
-      (await departmentCell(`&department=notin.${twin!.id}`)).heading
-    ).toBe(`Semua departemen kecuali ${tag} Dept B (${company!.code})`);
+    await withTwinOfDeptB(async (twin) => {
+      expect(
+        (await departmentCell(`&department=notin.${twin.id}`)).heading
+      ).toBe(`Semua departemen kecuali ${tag} Dept B (${twin.code})`);
+    });
   });
 });
 
@@ -1453,10 +1474,10 @@ describe("the export of the web's list", () => {
       null,
     ]);
 
-    /* Two departments' positions of one name read once. */
+    /* Two departments' positions of one name are told apart. */
     const both = await sheet(`position=in.${posComma},${posA},${posB}`);
     expect(both.getCell("C5").value).toBe(
-      `Semua · Posisi: ${tag} Operator, ${tag} Operator, HD`
+      `Semua · Posisi: ${operatorA()}, ${operatorB()}, ${tag} Operator, HD`
     );
     expect((await sheet("")).getCell("C5").value).toBe("Semua");
   });
@@ -1488,6 +1509,11 @@ describe("the export of the web's list", () => {
     expect(ws.getCell("B7").value).toBe(nikHeldA);
   });
 });
+
+/* A and B each have a position of one name: the web names each with its
+   department, as two choices that read alike cannot be told apart. */
+const operatorA = () => `${tag} Operator (${tag} Dept A)`;
+const operatorB = () => `${tag} Operator (${tag} Dept B)`;
 
 /* Posisi (#219): by the register's id, since a name may hold a comma and two
    departments may each have a position of one name. */
@@ -1607,7 +1633,7 @@ describe("the report list's Posisi", () => {
 
   test("offers the positions the sheet holds, whatever Posisi or a search says", async () => {
     const held = [
-      { id: posA, name: `${tag} Operator` },
+      { id: posA, name: operatorA() },
       { id: posComma, name: `${tag} Operator, HD` },
     ];
     for (const narrowing of [
@@ -1627,14 +1653,14 @@ describe("the report list's Posisi", () => {
     expect(whole.positions.map((p) => p.id).sort()).toEqual(
       [posA, posB].sort()
     );
-    const ofB = [{ id: posB, name: `${tag} Operator` }];
+    const ofB = [{ id: posB, name: operatorB() }];
     expect(
       (await list("operator-no-finger", `${shiftOf()}&department=in.${deptB}`))
         .positions
     ).toEqual(ofB);
     expect(
       (await list("operator-no-finger", shiftOf(), deptAdmin)).positions
-    ).toEqual([{ id: posA, name: `${tag} Operator` }]);
+    ).toEqual([{ id: posA, name: operatorA() }]);
     expect(
       (
         await list(
@@ -1653,11 +1679,95 @@ describe("the report list's Posisi", () => {
     );
     expect(body).toMatchObject({
       total: 0,
-      chosenPositions: [{ id: posB, name: `${tag} Operator` }],
+      chosenPositions: [{ id: posB, name: operatorB() }],
     });
     expect((await list("final-validation", shiftOf())).chosenPositions).toEqual(
       []
     );
+  });
+
+  const exportRow5 = async (query: string, cookie = all) => {
+    const res = await get(
+      `/reports/final-validation/export?date=on.${DATE}&shift=in.day&${query}`,
+      cookie
+    );
+    expect(res.status).toBe(200);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await res.arrayBuffer());
+    return wb.worksheets[0]!.getCell("C5").value;
+  };
+
+  /* The other department's twin is still on the sheet, so "all but Operator"
+     would be false. */
+  test("says which department's position it left out", async () => {
+    expect(await exportRow5(`position=notin.${posB}`)).toBe(
+      `Semua · Posisi: semua kecuali ${operatorB()}`
+    );
+  });
+
+  test("carries the company code where two companies share the department", async () => {
+    await withTwinOfDeptB(async (twin) => {
+      const [position] = await db
+        .insert(schema.positions)
+        .values({ name: `${tag} Operator`, departmentId: twin.id })
+        .returning({ id: schema.positions.id });
+      const body = await list(
+        "final-validation",
+        `${shiftOf()}&position=in.${position!.id}`
+      );
+      expect(body.chosenPositions).toEqual([
+        {
+          id: position!.id,
+          name: `${tag} Operator (${tag} Dept B (${twin.code}))`,
+        },
+      ]);
+    });
+  });
+
+  /* An id is not a way to read the register: a scoped caller is told the names
+     of their own department's positions and of those on their sheet. */
+  test("names no other department's position to a scoped role", async () => {
+    for (const filter of [`in.${posB}`, `notin.${posB}`]) {
+      const body = await list(
+        "final-validation",
+        `${shiftOf()}&position=${filter}`,
+        deptAdmin
+      );
+      expect(body.chosenPositions).toEqual([]);
+      expect(await exportRow5(`position=${filter}`, deptAdmin)).toBe(
+        `${tag} Dept A`
+      );
+    }
+    /* Their own, held by the sheet or not, is still named. */
+    const night = await list(
+      "final-validation",
+      `date=on.${DATE}&shift=in.night&position=in.${posA}`,
+      deptAdmin
+    );
+    expect(night).toMatchObject({
+      positions: [],
+      chosenPositions: [{ id: posA, name: operatorA() }],
+    });
+  });
+
+  /* Somebody of the caller's department may hold another one's position. */
+  test("names another department's position when the sheet holds it", async () => {
+    const hold = (positionId: string) =>
+      db
+        .update(schema.employees)
+        .set({ positionId })
+        .where(eq(schema.employees.nik, nikPlaced));
+    await hold(posB);
+    try {
+      const body = await list(
+        "operator-no-finger",
+        `${shiftOf()}&position=in.${posB}`,
+        deptAdmin
+      );
+      expect(body.chosenPositions).toEqual([{ id: posB, name: operatorB() }]);
+    } finally {
+      await hold(posA);
+    }
   });
 
   test("leaves the phone's name-based position as it was", async () => {
