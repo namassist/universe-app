@@ -57,6 +57,43 @@ Also non-negotiable: every route declares `body`, `params`, and `response`
 schemas; all routes live under `/v1`; TypeBox schemas stay in `apps/api` and
 never leak into `@universe/contracts` (the browser bundle).
 
+## Running the API tests
+
+`bun test` in `apps/api` needs, and CI's `api-test` job provides:
+
+- **Its own Postgres and Redis.** Under `bun test` (`NODE_ENV=test`) the app
+  reads `TEST_DATABASE_URL` and `TEST_REDIS_URL`, never `DATABASE_URL` and
+  `REDIS_URL`, and refuses to start when a `TEST_` one is missing or names the
+  same store as the dev one (`src/libs/test-store.ts`). The dev database is a
+  copy of production; the tests write fixtures. The main checkout uses
+  `universe_app_test` and Redis index 3, a worktree the database and index
+  `worktree:setup` made for it, CI throwaway service containers.
+- **The branch's schema and the full seed.** The tests borrow the seed's
+  roles, timeline and sample workforce rather than inventing their own, so
+  `db:bootstrap` is not enough. To make a test database:
+
+  ```bash
+  createdb universe_app_test   # or any database that is not the dev one
+  NODE_ENV=test bun run db:migrate
+  NODE_ENV=test bun run db:seed
+  ```
+
+- **The rest of `src/env.ts`'s required vars**, which nothing connects to:
+  the outside sources (savera, Nakula, unggul_att, the fingerprint machines)
+  are faked, and the printers point at addresses that never answer. The one
+  suite that talks to real hardware skips itself unless `FINGERPRINT_TEST_IP`
+  is set.
+
+On a fresh database the suite is green. Red that moves from run to run is the
+database, not the code:
+
+- A run that dies part-way leaves its `ZZ…` fixtures behind, and the next run's
+  inserts collide with them on a unique key, usually in a `beforeAll` (an
+  `(unnamed)` failure). Recreate the test database and migrate and seed it
+  again.
+- Two runs at once on one test database (two agents in the main checkout)
+  delete and count each other's fixtures. Give each a worktree.
+
 ## Where code goes
 
 Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
