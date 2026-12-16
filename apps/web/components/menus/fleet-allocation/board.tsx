@@ -891,7 +891,7 @@ export function AllocBoard({
           on the left, the search that narrows them on the right. None of them
           changes the plan, so none of them sits beside the buttons that do. */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-(--divider) pt-5">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Segmented role="group" aria-label={t.faFilterAria}>
             {statusFilters.map(([f, label]) => (
               <SegmentedButton

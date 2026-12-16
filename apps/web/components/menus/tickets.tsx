@@ -493,134 +493,128 @@ function TicketsView({
         </p>
       ) : null}
 
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <SortHead
-                label={t.tkThAt}
-                column="at"
-                sort={state.sort}
-                onSort={onSort}
-              />
-              <TableHead>{t.cmNik}</TableHead>
-              <TableHead>{t.thNama}</TableHead>
-              <TableHead>{t.thDept}</TableHead>
-              <TableHead>{t.thType}</TableHead>
-              <TableHead>{t.thShift}</TableHead>
-              <TableHead>{t.cmUnit}</TableHead>
-              <TableHead>{t.thStatus}</TableHead>
-              <TableHead>{t.cmPrinter}</TableHead>
-              <TableHead style={{ width: 160 }}>{t.tkThAction}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r) => {
-              const c = chip(r.status);
-              return (
-                <React.Fragment key={r.id}>
-                  <TableRow>
-                    {/* The day under the time: a list can span days, and a
-                        column of its own would squeeze the rest. */}
-                    <TableCell className="font-mono tabular-nums">
-                      {r.at.slice(11, 19)}
-                      <span className="block text-xs whitespace-nowrap text-(--text-tertiary)">
-                        {dLabel(r.date)}
-                      </span>
-                    </TableCell>
-                    <TableCell className="font-mono tabular-nums">
-                      {r.nik}
-                    </TableCell>
-                    <TableCell>{r.name ?? "—"}</TableCell>
-                    <TableCell className="text-(--text-secondary)">
-                      {r.department ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      {/* The words the slip itself carries. A ticket printed
-                          before the line existed shows a dash rather than a
-                          guess at what it would have said. */}
-                      {r.role ? (
-                        <Badge
-                          variant={r.role === "spare" ? "warning" : "info"}
-                        >
-                          {r.role === "spare" ? "SPARE" : "TETAP"}
-                        </Badge>
-                      ) : (
-                        <span className="text-(--text-tertiary)">—</span>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <SortHead
+              label={t.tkThAt}
+              column="at"
+              sort={state.sort}
+              onSort={onSort}
+            />
+            <TableHead>{t.cmNik}</TableHead>
+            <TableHead>{t.thNama}</TableHead>
+            <TableHead>{t.thDept}</TableHead>
+            <TableHead>{t.thType}</TableHead>
+            <TableHead>{t.thShift}</TableHead>
+            <TableHead>{t.cmUnit}</TableHead>
+            <TableHead>{t.thStatus}</TableHead>
+            <TableHead>{t.cmPrinter}</TableHead>
+            <TableHead style={{ width: 160 }}>{t.tkThAction}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => {
+            const c = chip(r.status);
+            return (
+              <React.Fragment key={r.id}>
+                <TableRow>
+                  {/* The day under the time: a list can span days, and a
+                      column of its own would squeeze the rest. */}
+                  <TableCell className="font-mono tabular-nums">
+                    {r.at.slice(11, 19)}
+                    <span className="block text-xs whitespace-nowrap text-(--text-tertiary)">
+                      {dLabel(r.date)}
+                    </span>
+                  </TableCell>
+                  <TableCell className="font-mono tabular-nums">
+                    {r.nik}
+                  </TableCell>
+                  <TableCell>{r.name ?? "—"}</TableCell>
+                  <TableCell className="text-(--text-secondary)">
+                    {r.department ?? "—"}
+                  </TableCell>
+                  <TableCell>
+                    {/* The words the slip itself carries. A ticket printed
+                        before the line existed shows a dash rather than a
+                        guess at what it would have said. */}
+                    {r.role ? (
+                      <Badge variant={r.role === "spare" ? "warning" : "info"}>
+                        {r.role === "spare" ? "SPARE" : "TETAP"}
+                      </Badge>
+                    ) : (
+                      <span className="text-(--text-tertiary)">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-(--text-secondary)">
+                    {r.shift === "night" ? t.shiftNight : t.shiftDay}
+                  </TableCell>
+                  <TableCell className="font-mono">
+                    {/* Most spares hold none, most mornings. */}
+                    {r.unit ?? (
+                      <span className="text-(--text-tertiary)">—</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span
+                      className={cn(
+                        "rounded-chip px-2 py-0.5 text-[11px] font-semibold",
+                        c.tone
                       )}
-                    </TableCell>
-                    <TableCell className="text-(--text-secondary)">
-                      {r.shift === "night" ? t.shiftNight : t.shiftDay}
-                    </TableCell>
-                    <TableCell className="font-mono">
-                      {/* Most spares hold none, most mornings. */}
-                      {r.unit ?? (
-                        <span className="text-(--text-tertiary)">—</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={cn(
-                          "rounded-chip px-2 py-0.5 text-[11px] font-semibold",
-                          c.tone
-                        )}
-                      >
-                        {c.label}
-                      </span>
-                      {r.lastError ? (
-                        <div className="mt-1 font-mono text-[11px] text-(--text-tertiary)">
-                          {r.lastError} · {r.attempts}×
-                        </div>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="text-(--text-secondary)">
-                      {r.printer ?? "—"}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <Button
-                          variant="ghost"
-                          onClick={() => setOpen(open === r.id ? null : r.id)}
-                        >
-                          {open === r.id ? t.btnClose : t.tkView}
-                        </Button>
-                        {/* Every row, not only the failures (owner,
-                            2026-09-14). A slip the printer swallowed, one
-                            torn on the way out, one an operator lost between
-                            the booth and the bus — none of those look like a
-                            failure from here, and all of them end with
-                            somebody asking for the paper again. */}
-                        {canW ? (
-                          <Button
-                            variant={
-                              r.status === "failed" ? "primary" : "ghost"
-                            }
-                            disabled={busy}
-                            onClick={() => onReprint(r)}
-                          >
-                            {r.status === "dry" ? t.tkPrint : t.tkReprint}
-                          </Button>
-                        ) : null}
+                    >
+                      {c.label}
+                    </span>
+                    {r.lastError ? (
+                      <div className="mt-1 font-mono text-[11px] text-(--text-tertiary)">
+                        {r.lastError} · {r.attempts}×
                       </div>
+                    ) : null}
+                  </TableCell>
+                  <TableCell className="text-(--text-secondary)">
+                    {r.printer ?? "—"}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        onClick={() => setOpen(open === r.id ? null : r.id)}
+                      >
+                        {open === r.id ? t.btnClose : t.tkView}
+                      </Button>
+                      {/* Every row, not only the failures (owner,
+                          2026-09-14). A slip the printer swallowed, one
+                          torn on the way out, one an operator lost between
+                          the booth and the bus — none of those look like a
+                          failure from here, and all of them end with
+                          somebody asking for the paper again. */}
+                      {canW ? (
+                        <Button
+                          variant={r.status === "failed" ? "primary" : "ghost"}
+                          disabled={busy}
+                          onClick={() => onReprint(r)}
+                        >
+                          {r.status === "dry" ? t.tkPrint : t.tkReprint}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                </TableRow>
+                {open === r.id ? (
+                  <TableRow>
+                    <TableCell colSpan={10}>
+                      {/* The slip itself — readable without a printer, which
+                          is the only way to review one until there is one. */}
+                      <pre className="overflow-x-auto rounded-chip bg-(--fill-subtle) p-3 font-mono text-[12px] leading-relaxed">
+                        {r.preview}
+                      </pre>
                     </TableCell>
                   </TableRow>
-                  {open === r.id ? (
-                    <TableRow>
-                      <TableCell colSpan={10}>
-                        {/* The slip itself — readable without a printer, which
-                            is the only way to review one until there is one. */}
-                        <pre className="overflow-x-auto rounded-chip bg-(--fill-subtle) p-3 font-mono text-[12px] leading-relaxed">
-                          {r.preview}
-                        </pre>
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
-                </React.Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+                ) : null}
+              </React.Fragment>
+            );
+          })}
+        </TableBody>
+      </Table>
     </div>
   );
 }

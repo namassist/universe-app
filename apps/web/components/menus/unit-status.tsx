@@ -312,64 +312,62 @@ export function UnitStatusMenu({ mode }: { mode: AccessMode }) {
             body={errorMessage(listQ.error, t.loginErr)}
           />
         ) : rows.length ? (
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <tr>
-                  <TableHead>{t.thUnitCode}</TableHead>
-                  <TableHead>{t.thType}</TableHead>
-                  <TableHead>{t.thStatus}</TableHead>
-                  <TableHead className="max-xl:hidden">{t.thLoc}</TableHead>
-                  <SortHead
-                    label={t.thLastUpd}
-                    column="updated"
-                    sort={state.sort}
-                    onSort={(column) => update(list.withSort(state, column))}
-                  />
-                  <TableHead style={{ width: 220 }}>{t.thAct}</TableHead>
-                </tr>
-              </TableHeader>
-              <TableBody>
-                {rows.map((u) => (
-                  <TableRow key={u.id}>
-                    <TableCell>
-                      <NameCell name={u.code} />
-                    </TableCell>
-                    <TableCell>{typeOf(u)}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariant[u.status]} dot>
-                        {t[UNIT_STATUS_LABEL[u.status]]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="max-xl:hidden">{locOf(u)}</TableCell>
-                    <TableCell className="text-[13px] text-(--text-secondary)">
-                      {siteDate(u.updatedAt)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
+          <Table>
+            <TableHeader>
+              <tr>
+                <TableHead>{t.thUnitCode}</TableHead>
+                <TableHead>{t.thType}</TableHead>
+                <TableHead>{t.thStatus}</TableHead>
+                <TableHead className="max-xl:hidden">{t.thLoc}</TableHead>
+                <SortHead
+                  label={t.thLastUpd}
+                  column="updated"
+                  sort={state.sort}
+                  onSort={(column) => update(list.withSort(state, column))}
+                />
+                <TableHead style={{ width: 220 }}>{t.thAct}</TableHead>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {rows.map((u) => (
+                <TableRow key={u.id}>
+                  <TableCell>
+                    <NameCell name={u.code} />
+                  </TableCell>
+                  <TableCell>{typeOf(u)}</TableCell>
+                  <TableCell>
+                    <Badge variant={statusVariant[u.status]} dot>
+                      {t[UNIT_STATUS_LABEL[u.status]]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="max-xl:hidden">{locOf(u)}</TableCell>
+                  <TableCell className="text-[13px] text-(--text-secondary)">
+                    {siteDate(u.updatedAt)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => update(list.withUnit(state, u.code))}
+                      >
+                        {t.btnHist}
+                      </Button>
+                      {canW ? (
                         <Button
                           variant="secondary"
                           size="sm"
-                          onClick={() => update(list.withUnit(state, u.code))}
+                          onClick={() => setDlg(u)}
                         >
-                          {t.btnHist}
+                          {t.btnChangeSt}
                         </Button>
-                        {canW ? (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => setDlg(u)}
-                          >
-                            {t.btnChangeSt}
-                          </Button>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         ) : narrowed ? (
           <StateBox
             icon={<Search className="text-(--color-primary-bright)" />}

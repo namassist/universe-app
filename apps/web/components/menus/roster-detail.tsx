@@ -330,7 +330,7 @@ export function RosterDetail({ today }: { today: string }) {
         }
         sub={t.rdDetailSub}
       >
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="ghost"
             pending={nav.isPending(listHref)}
@@ -449,9 +449,10 @@ export function RosterDetail({ today }: { today: string }) {
         {id && (gridQ.isPending || pastEnd) ? (
           <TableSkeleton rows={8} />
         ) : grid && grid.rows.length ? (
-          <div className="overflow-x-auto pb-2">
-            {/* A month needs the scroller; one day does not, and a table
-                stretched to 1600px for a single column reads as broken. */}
+          <div className="pb-2">
+            {/* A month needs the width (the table scrolls sideways inside
+                the panel); one day does not, and a table stretched to 1600px
+                for a single column reads as broken. */}
             <Table
               className={grid.days.length > 3 ? "min-w-[1600px]" : undefined}
             >

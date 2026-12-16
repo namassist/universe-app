@@ -2,14 +2,21 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-/* Tabel data (dt) — thead gradient, baris ber-divider, hover halus */
+/* Data table (dt): gradient thead, rows with a divider, a soft hover.
+   A table wider than its panel scrolls sideways inside this container, so the
+   page itself is never wider than the screen (#210). Props go to <table>. */
 function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
-    <table
-      data-slot="table"
-      className={cn("w-full border-collapse text-sm", className)}
-      {...props}
-    />
+    <div
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto"
+    >
+      <table
+        data-slot="table"
+        className={cn("w-full border-collapse text-sm", className)}
+        {...props}
+      />
+    </div>
   );
 }
 

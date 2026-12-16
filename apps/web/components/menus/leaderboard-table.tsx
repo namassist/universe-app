@@ -80,108 +80,106 @@ export function LeaderboardTable({
 }) {
   const { t, lang } = useI18n();
   return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-20 text-center">{t.lbRank}</TableHead>
-            <TableHead>{t.lbOperator}</TableHead>
-            {perType ? (
-              <TableHead>{t.lbUnits}</TableHead>
-            ) : (
-              <TableHead>{t.lbDepartment}</TableHead>
-            )}
-            <TableHead className="text-right" title={t.lbRatioHint}>
-              {t.lbRatio}
-            </TableHead>
-            <TableHead className="text-right">{t.lbPenalty}</TableHead>
-            <TableHead className="text-right">{t.lbStreak}</TableHead>
-            {perType ? null : (
-              <>
-                <TableHead className="text-right">{t.lbAttendance}</TableHead>
-                <TableHead className="text-right">{t.lbSleepAvg}</TableHead>
-              </>
-            )}
-            <TableHead className="text-right text-(--text-primary)">
-              {t.lbPoints}
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((row) => {
-            const attendance = percentOf(row.attended, row.shifts);
-            const sleep = sleepHours(row.sleepAvgMinutes, lang);
-            return (
-              <TableRow key={row.employeeId}>
-                <TableCell className="text-center font-mono">
-                  {row.rank <= PODIUM ? (
-                    <Badge variant="info">{row.rank}</Badge>
-                  ) : (
-                    <span className="text-(--text-secondary)">{row.rank}</span>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <NameCell name={row.name} sub={row.nik} />
-                </TableCell>
-                <TableCell>
-                  {perType ? (
-                    <UnitsCell units={row.units} />
-                  ) : (
-                    (row.department ?? "—")
-                  )}
-                </TableCell>
-                <TableCell className={SUPPORT}>
-                  {operationRatio(row.operated, row.shifts)}
-                </TableCell>
-                <TableCell
-                  className={cn(
-                    NUM,
-                    row.penalty < 0
-                      ? "text-(--badge-danger-text)"
-                      : "text-(--text-tertiary)"
-                  )}
-                >
-                  {signedPoints(row.penalty)}
-                </TableCell>
-                <TableCell className={SUPPORT}>{row.streak}</TableCell>
-                {perType ? null : (
-                  <>
-                    <TableCell className={SUPPORT}>
-                      {attendance === null ? "—" : `${attendance}%`}
-                    </TableCell>
-                    <TableCell className={SUPPORT}>
-                      {sleep === null ? "—" : fmt(t.lbHours, { h: sleep })}
-                    </TableCell>
-                  </>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-20 text-center">{t.lbRank}</TableHead>
+          <TableHead>{t.lbOperator}</TableHead>
+          {perType ? (
+            <TableHead>{t.lbUnits}</TableHead>
+          ) : (
+            <TableHead>{t.lbDepartment}</TableHead>
+          )}
+          <TableHead className="text-right" title={t.lbRatioHint}>
+            {t.lbRatio}
+          </TableHead>
+          <TableHead className="text-right">{t.lbPenalty}</TableHead>
+          <TableHead className="text-right">{t.lbStreak}</TableHead>
+          {perType ? null : (
+            <>
+              <TableHead className="text-right">{t.lbAttendance}</TableHead>
+              <TableHead className="text-right">{t.lbSleepAvg}</TableHead>
+            </>
+          )}
+          <TableHead className="text-right text-(--text-primary)">
+            {t.lbPoints}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {rows.map((row) => {
+          const attendance = percentOf(row.attended, row.shifts);
+          const sleep = sleepHours(row.sleepAvgMinutes, lang);
+          return (
+            <TableRow key={row.employeeId}>
+              <TableCell className="text-center font-mono">
+                {row.rank <= PODIUM ? (
+                  <Badge variant="info">{row.rank}</Badge>
+                ) : (
+                  <span className="text-(--text-secondary)">{row.rank}</span>
                 )}
-                {/* Points last: the figures before it are what it is read
-                    against (owner, 2026-11-01). */}
-                <TableCell
-                  className={cn(
-                    NUM,
-                    "text-base font-bold",
-                    row.total < 0
-                      ? "text-(--badge-danger-text)"
-                      : "text-(--text-primary)"
-                  )}
+              </TableCell>
+              <TableCell>
+                <NameCell name={row.name} sub={row.nik} />
+              </TableCell>
+              <TableCell>
+                {perType ? (
+                  <UnitsCell units={row.units} />
+                ) : (
+                  (row.department ?? "—")
+                )}
+              </TableCell>
+              <TableCell className={SUPPORT}>
+                {operationRatio(row.operated, row.shifts)}
+              </TableCell>
+              <TableCell
+                className={cn(
+                  NUM,
+                  row.penalty < 0
+                    ? "text-(--badge-danger-text)"
+                    : "text-(--text-tertiary)"
+                )}
+              >
+                {signedPoints(row.penalty)}
+              </TableCell>
+              <TableCell className={SUPPORT}>{row.streak}</TableCell>
+              {perType ? null : (
+                <>
+                  <TableCell className={SUPPORT}>
+                    {attendance === null ? "—" : `${attendance}%`}
+                  </TableCell>
+                  <TableCell className={SUPPORT}>
+                    {sleep === null ? "—" : fmt(t.lbHours, { h: sleep })}
+                  </TableCell>
+                </>
+              )}
+              {/* Points last: the figures before it are what it is read
+                  against (owner, 2026-11-01). */}
+              <TableCell
+                className={cn(
+                  NUM,
+                  "text-base font-bold",
+                  row.total < 0
+                    ? "text-(--badge-danger-text)"
+                    : "text-(--text-primary)"
+                )}
+              >
+                {/* The total opens what it is made of, shift by shift,
+                    for this board's period, type and department. */}
+                <Link
+                  href={breakdownHref(row.employeeId, filter)}
+                  prefetch={false}
+                  aria-label={`${signedPoints(row.total)} — ${fmt(t.lbBdOpen, { name: row.name })}`}
+                  title={fmt(t.lbBdOpen, { name: row.name })}
+                  className="rounded-sm text-inherit underline decoration-(--divider) decoration-dotted underline-offset-4 hover:text-primary-bright hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
-                  {/* The total opens what it is made of, shift by shift,
-                      for this board's period, type and department. */}
-                  <Link
-                    href={breakdownHref(row.employeeId, filter)}
-                    prefetch={false}
-                    aria-label={`${signedPoints(row.total)} — ${fmt(t.lbBdOpen, { name: row.name })}`}
-                    title={fmt(t.lbBdOpen, { name: row.name })}
-                    className="rounded-sm text-inherit underline decoration-(--divider) decoration-dotted underline-offset-4 hover:text-primary-bright hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  >
-                    {signedPoints(row.total)}
-                  </Link>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+                  {signedPoints(row.total)}
+                </Link>
+              </TableCell>
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
   );
 }

@@ -438,141 +438,135 @@ export function DatabaseUnitMenu({ mode }: { mode: AccessMode }) {
         {unitsQ.isPending || pastEnd ? (
           <TableSkeleton rows={8} />
         ) : rows.length ? (
-          <div className="overflow-x-auto">
-            <Table className="min-w-[1500px]">
-              <TableHeader>
-                <tr>
-                  {canW ? (
-                    <TableHead style={{ width: 44 }}>
-                      <Checkbox
-                        ref={(el) => {
-                          // Indeterminate is a DOM property, not an attribute —
-                          // there is no way to express it in JSX.
-                          if (el) el.indeterminate = header.some && !header.all;
-                        }}
-                        checked={header.all}
-                        onChange={() => setSel(togglePage(sel, pageRows))}
-                        aria-label={t.mdSelAll}
-                      />
-                    </TableHead>
-                  ) : null}
-                  {heads.map((h) => (
-                    <TableHead key={h.label} style={h.style}>
-                      {h.label}
-                    </TableHead>
-                  ))}
-                </tr>
-              </TableHeader>
-              <TableBody>
-                {rows.map((u) => (
-                  <TableRow key={u.id} selected={sel.has(u.code)}>
-                    {canW ? (
-                      <TableCell>
-                        <Checkbox
-                          checked={sel.has(u.code)}
-                          onChange={() =>
-                            setSel(toggleEntry(sel, u.code, u.code))
-                          }
-                          aria-label={fmt(t.udbSelRow, { code: u.code })}
-                        />
-                      </TableCell>
-                    ) : null}
-                    <TableCell>
-                      <NameCell name={u.code} />
-                    </TableCell>
-                    {/* Names come resolved from the API, so renaming a class
-                        shows here immediately with no per-unit update. */}
-                    <TableCell>
-                      <Badge variant="info">{u.className}</Badge>
-                    </TableCell>
-                    <TableCell className="text-(--text-secondary)">
-                      {u.typeName}
-                    </TableCell>
-                    <TableCell>{u.modelName}</TableCell>
-                    <TableCell>{u.brandName}</TableCell>
-                    <TableCell className="text-(--text-secondary)">
-                      {u.simperCodeName ?? "—"}
-                    </TableCell>
-                    {/* Named rather than dashed: no department is a category
-                        here — a company-wide asset — not a blank to be filled. */}
-                    <TableCell className="text-(--text-secondary)">
-                      {u.departmentName ?? (
-                        <span className="text-(--text-tertiary) italic">
-                          {t.udbGlobal}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell className="font-mono text-(--text-secondary)">
-                      {u.serial}
-                    </TableCell>
-                    <TableCell className="text-(--text-secondary)">
-                      {u.engineBrand}
-                    </TableCell>
-                    <TableCell className="text-(--text-secondary)">
-                      {u.description}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-2">
-                        {u.active ? (
-                          <Badge variant="success" dot>
-                            {t.stAktif}
-                          </Badge>
-                        ) : (
-                          <Badge variant="danger" dot>
-                            {t.stNonaktif}
-                          </Badge>
-                        )}
-                        {u.standby ? (
-                          <Badge variant="warning" dot>
-                            {t.cmStandby}
-                          </Badge>
-                        ) : null}
-                        {u.breakdown ? (
-                          <Badge variant="danger" dot>
-                            {t.cmBreakdown}
-                          </Badge>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {/* Both states get a badge. A dash reads as "not
-                          recorded", and not being fit to work is a fact about
-                          the unit rather than a field nobody filled in. */}
-                      <Badge variant={u.ftw ? "success" : "danger"} dot>
-                        {u.ftw ? t.cmFtw : t.cmNonFtw}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        {canW ? (
-                          <>
-                            <IconButton
-                              aria-label={t.udbEditT}
-                              pending={nav.isPending(
-                                editUnitHref(u.code, here)
-                              )}
-                              onClick={() =>
-                                nav.push(editUnitHref(u.code, here))
-                              }
-                            >
-                              <Pencil />
-                            </IconButton>
-                            <IconButton
-                              danger
-                              aria-label={t.udbDelAria}
-                              onClick={() => setDelTarget(u)}
-                            >
-                              <Trash2 />
-                            </IconButton>
-                          </>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                  </TableRow>
+          <Table className="min-w-[1500px]">
+            <TableHeader>
+              <tr>
+                {canW ? (
+                  <TableHead style={{ width: 44 }}>
+                    <Checkbox
+                      ref={(el) => {
+                        // Indeterminate is a DOM property, not an attribute —
+                        // there is no way to express it in JSX.
+                        if (el) el.indeterminate = header.some && !header.all;
+                      }}
+                      checked={header.all}
+                      onChange={() => setSel(togglePage(sel, pageRows))}
+                      aria-label={t.mdSelAll}
+                    />
+                  </TableHead>
+                ) : null}
+                {heads.map((h) => (
+                  <TableHead key={h.label} style={h.style}>
+                    {h.label}
+                  </TableHead>
                 ))}
-              </TableBody>
-            </Table>
-          </div>
+              </tr>
+            </TableHeader>
+            <TableBody>
+              {rows.map((u) => (
+                <TableRow key={u.id} selected={sel.has(u.code)}>
+                  {canW ? (
+                    <TableCell>
+                      <Checkbox
+                        checked={sel.has(u.code)}
+                        onChange={() =>
+                          setSel(toggleEntry(sel, u.code, u.code))
+                        }
+                        aria-label={fmt(t.udbSelRow, { code: u.code })}
+                      />
+                    </TableCell>
+                  ) : null}
+                  <TableCell>
+                    <NameCell name={u.code} />
+                  </TableCell>
+                  {/* Names come resolved from the API, so renaming a class
+                      shows here immediately with no per-unit update. */}
+                  <TableCell>
+                    <Badge variant="info">{u.className}</Badge>
+                  </TableCell>
+                  <TableCell className="text-(--text-secondary)">
+                    {u.typeName}
+                  </TableCell>
+                  <TableCell>{u.modelName}</TableCell>
+                  <TableCell>{u.brandName}</TableCell>
+                  <TableCell className="text-(--text-secondary)">
+                    {u.simperCodeName ?? "—"}
+                  </TableCell>
+                  {/* Named rather than dashed: no department is a category
+                      here — a company-wide asset — not a blank to be filled. */}
+                  <TableCell className="text-(--text-secondary)">
+                    {u.departmentName ?? (
+                      <span className="text-(--text-tertiary) italic">
+                        {t.udbGlobal}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="font-mono text-(--text-secondary)">
+                    {u.serial}
+                  </TableCell>
+                  <TableCell className="text-(--text-secondary)">
+                    {u.engineBrand}
+                  </TableCell>
+                  <TableCell className="text-(--text-secondary)">
+                    {u.description}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-2">
+                      {u.active ? (
+                        <Badge variant="success" dot>
+                          {t.stAktif}
+                        </Badge>
+                      ) : (
+                        <Badge variant="danger" dot>
+                          {t.stNonaktif}
+                        </Badge>
+                      )}
+                      {u.standby ? (
+                        <Badge variant="warning" dot>
+                          {t.cmStandby}
+                        </Badge>
+                      ) : null}
+                      {u.breakdown ? (
+                        <Badge variant="danger" dot>
+                          {t.cmBreakdown}
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    {/* Both states get a badge. A dash reads as "not
+                        recorded", and not being fit to work is a fact about
+                        the unit rather than a field nobody filled in. */}
+                    <Badge variant={u.ftw ? "success" : "danger"} dot>
+                      {u.ftw ? t.cmFtw : t.cmNonFtw}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex gap-2">
+                      {canW ? (
+                        <>
+                          <IconButton
+                            aria-label={t.udbEditT}
+                            pending={nav.isPending(editUnitHref(u.code, here))}
+                            onClick={() => nav.push(editUnitHref(u.code, here))}
+                          >
+                            <Pencil />
+                          </IconButton>
+                          <IconButton
+                            danger
+                            aria-label={t.udbDelAria}
+                            onClick={() => setDelTarget(u)}
+                          >
+                            <Trash2 />
+                          </IconButton>
+                        </>
+                      ) : null}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         ) : (
           <StateBox
             icon={<Search className="text-(--color-primary-bright)" />}

@@ -258,7 +258,7 @@ export function FleetAllocationDetail() {
             </>
           ) : null}
         </span>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {/* Before the fleet, because a department is the wider question:
               somebody who owns PSD's machines narrows to those first and then
               looks at formations inside them, never the other way round. */}

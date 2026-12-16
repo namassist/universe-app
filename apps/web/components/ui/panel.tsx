@@ -43,11 +43,16 @@ function ToolbarTitle({ className, ...props }: React.ComponentProps<"h2">) {
   );
 }
 
+/* min-w-0: on a narrow screen the group wraps its controls instead of
+   holding the toolbar (and the page) at the width of its widest one (#210). */
 function ToolbarGroup({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="toolbar-group"
-      className={cn("flex flex-wrap items-center justify-end gap-2", className)}
+      className={cn(
+        "flex min-w-0 flex-wrap items-center justify-end gap-2",
+        className
+      )}
       {...props}
     />
   );

@@ -302,37 +302,35 @@ function LinesTable({
   const { t } = useI18n();
   const dateLabel = useDateLabel(true);
   return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t.lbBdDate}</TableHead>
-            <TableHead>{t.lbBdShift}</TableHead>
-            <TableHead>{t.lbBdStatus}</TableHead>
-            <TableHead>{t.lbBdUnit}</TableHead>
-            <TableHead className="text-right">{t.lbBdBase}</TableHead>
-            <TableHead className="text-right">{t.lbBdOnTime}</TableHead>
-            <TableHead className="text-right">{t.lbBdSleep}</TableHead>
-            <TableHead className="text-right">{t.lbBdBonus}</TableHead>
-            <TableHead className="text-right text-(--text-primary)">
-              {t.lbBdShiftPoints}
-            </TableHead>
-            <TableHead className="text-right">{t.lbStreak}</TableHead>
-            <TableHead className="text-right">{t.lbBdRunning}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {lines.map((line) => (
-            <LineRow
-              key={`${line.date}-${line.shift ?? line.rosterCode}`}
-              line={line}
-              typeName={typeName}
-              dateLabel={dateLabel}
-            />
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t.lbBdDate}</TableHead>
+          <TableHead>{t.lbBdShift}</TableHead>
+          <TableHead>{t.lbBdStatus}</TableHead>
+          <TableHead>{t.lbBdUnit}</TableHead>
+          <TableHead className="text-right">{t.lbBdBase}</TableHead>
+          <TableHead className="text-right">{t.lbBdOnTime}</TableHead>
+          <TableHead className="text-right">{t.lbBdSleep}</TableHead>
+          <TableHead className="text-right">{t.lbBdBonus}</TableHead>
+          <TableHead className="text-right text-(--text-primary)">
+            {t.lbBdShiftPoints}
+          </TableHead>
+          <TableHead className="text-right">{t.lbStreak}</TableHead>
+          <TableHead className="text-right">{t.lbBdRunning}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {lines.map((line) => (
+          <LineRow
+            key={`${line.date}-${line.shift ?? line.rosterCode}`}
+            line={line}
+            typeName={typeName}
+            dateLabel={dateLabel}
+          />
+        ))}
+      </TableBody>
+    </Table>
   );
 }
 

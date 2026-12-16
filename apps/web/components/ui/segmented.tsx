@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
  * "pill" (default): the filter segmented (seg) — a grouped pill, the active
  * option lit cyan. "tabs": the same choice drawn as an underlined tab row, for
  * a switch between views of one panel, so it cannot be mistaken for one more
- * filter beside a pill. The row scrolls sideways rather than wrapping.
+ * filter beside a pill. Both scroll sideways rather than wrapping, and never
+ * grow wider than their container (#210).
  */
 type SegmentedVariant = "pill" | "tabs";
 
@@ -27,7 +28,7 @@ function Segmented({
         className={cn(
           variant === "tabs"
             ? "flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_var(--divider)]"
-            : "inline-flex gap-1 rounded-control border border-(--divider) bg-(--fill-input) p-1",
+            : "inline-flex max-w-full gap-1 overflow-x-auto rounded-control border border-(--divider) bg-(--fill-input) p-1",
           className
         )}
         {...props}
@@ -55,7 +56,7 @@ function SegmentedButton({
                 : "border-transparent text-(--text-secondary) hover:text-(--text-primary)",
             ]
           : [
-              "rounded-lg border border-transparent px-3.5 py-[7px] text-[13px]",
+              "flex-none rounded-lg border border-transparent px-3.5 py-[7px] text-[13px] whitespace-nowrap",
               active
                 ? "border-[rgba(0,212,255,.4)] bg-[rgba(0,212,255,.12)] text-primary-bright"
                 : "text-(--text-secondary) hover:bg-(--fill-hover) hover:text-(--text-primary)",

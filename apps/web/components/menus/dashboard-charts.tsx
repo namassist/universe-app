@@ -367,7 +367,7 @@ function OperatorRatio({
       {/* The table the reference report carried under its chart, kept for the
           same reason the skill asks for one: a proportion is not a number, and
           somebody always wants the number. */}
-      <div className="mt-4 overflow-x-auto">
+      <div className="mt-4">
         <Table>
           <TableHeader>
             <tr>
