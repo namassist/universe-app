@@ -27,8 +27,8 @@ export type CalendarLabels = {
   days: readonly string[];
   prev: string;
   next: string;
-  /** What the next click does, by click state. */
-  hint: { start: string; end: string; apply: string };
+  /** What the next click does, by click state; `day` for a one-day calendar. */
+  hint: { start: string; end: string; apply: string; day?: string };
 };
 
 /** The calendar's copy from the dictionary, one place for every date filter. */
@@ -41,6 +41,7 @@ export const calendarLabels = (t: Dict): CalendarLabels => ({
     start: t.calHintStart,
     end: t.calHintEnd,
     apply: t.calHintApply,
+    day: t.calHintDay,
   },
 });
 
@@ -115,7 +116,7 @@ export function appliedFilters(
   filters: Filters
 ): AppliedFilter[] {
   return fields.flatMap((field) => {
-    const filter = filters[field.key] ?? (field.default ? ALL : undefined);
+    const filter = filters[field.key] ?? whenAbsent(field);
     return filter
       ? [{ field, filter, isDefault: isDefaultFilter(field, filter) }]
       : [];
@@ -123,6 +124,21 @@ export function appliedFilters(
 }
 
 const ALL: Filter = { type: "all" };
+
+/**
+ * What a field with no applied filter reads as: nothing without a default,
+ * `all` with one, and the default itself when the field is `required`.
+ */
+function whenAbsent(field: FilterFieldDef): Filter | undefined {
+  if (!field.default) return undefined;
+  if (!field.required) return ALL;
+  const { operator, value } = field.default;
+  return (
+    field.type === "choice" || field.type === "set"
+      ? { type: field.type, operator, values: value ? value.split(",") : [] }
+      : { type: field.type, operator, value }
+  ) as Filter;
+}
 
 export type FilterFieldDef = {
   /** The query parameter, the same in the URL and the API. */
@@ -154,6 +170,16 @@ export type FilterFieldDef = {
    * this instead of removing it.
    */
   default?: FilterDraft;
+  /**
+   * A field with a default that cannot be `all`: absent, it reads as the
+   * default. Mirrors the spec's `required`.
+   */
+  required?: boolean;
+  /**
+   * One value only, mirroring the spec's `single`: a choice edits as radios
+   * (and its pill names no operator), a date as a one-day calendar.
+   */
+  single?: boolean;
   /** How the pill reads when the reader chose `all` ("Semua"). */
   allLabel?: string;
   /** Short month names, January first, for a date pill. */
@@ -264,6 +290,10 @@ export type PillParts = {
   negative: boolean;
 };
 
+/** Whether the pill says the value alone, with no operator before it. */
+const isValueAlone = (field: FilterFieldDef, filter: Filter): boolean =>
+  filter.type === "choice" && !!field.single;
+
 /**
  * What a pill is made of. `pillText` is the same filter as one sentence, kept
  * for the tooltip and for screen readers; this is what the eye scans: a bold
@@ -297,7 +327,7 @@ export function pillParts(
   const all = valuesOf(field, filter).filter((v) => v !== "");
   return {
     field: field.label,
-    operator,
+    operator: isValueAlone(field, filter) ? "" : operator,
     values: all.slice(0, max),
     more: Math.max(0, all.length - max),
     negative,
@@ -321,6 +351,8 @@ export function pillText(
     filter.operator;
   if (filter.type === "date" && isPreset(filter.operator))
     return `${field.label}: ${operator}`;
+  if (isValueAlone(field, filter))
+    return `${field.label}: ${joinValues(valuesOf(field, filter), max)}`;
   return `${field.label} ${operator} ${joinValues(valuesOf(field, filter), max)}`.trimEnd();
 }
 

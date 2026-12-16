@@ -218,6 +218,7 @@ export const en: Dict = {
   calHintStart: "Pick a start date",
   calHintEnd: "Pick an end date, or Apply for one day",
   calHintApply: "Click another day to start over, or Apply",
+  calHintDay: "Pick one date, then Apply",
   fltOpIn: "is any of",
   fltOpNotIn: "is none of",
   fltPosition: "Position",

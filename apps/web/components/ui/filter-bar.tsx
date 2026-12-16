@@ -33,7 +33,9 @@ import { Select } from "./select";
  * their pill sentence already written) and its labels, and gets changes back.
  *
  * Value editors are chosen by `field.type`. Text, choice, set and date exist; a new
- * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`.
+ * type adds a case to `FilterValueEditor` and widens `FilterDraft.value`. A
+ * `single` field edits one value: radios for a choice, a one-day calendar for
+ * a date.
  */
 
 /** Whether a draft says enough to apply. A date preset needs no value. */
@@ -126,6 +128,7 @@ function DateValueEditor({
   if (!date) return null;
   return (
     <Calendar
+      single={field.single}
       selection={selection}
       onSelectionChange={(next) => {
         setSelection(next);
@@ -171,6 +174,7 @@ function FilterValueEditor({
       return (
         <CheckboxList
           inline
+          single={field.single}
           label={label}
           options={[...(field.options ?? [])]}
           value={value ? value.split(",") : []}
@@ -253,17 +257,20 @@ function FilterEditor({
         />
       ) : (
         <>
-          <Select
-            aria-label={labels.operator}
-            value={operator}
-            onChange={(e) => setOperator(e.target.value)}
-          >
-            {field.operators.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
+          {/* A single-value field has one operator: nothing to choose. */}
+          {field.single ? null : (
+            <Select
+              aria-label={labels.operator}
+              value={operator}
+              onChange={(e) => setOperator(e.target.value)}
+            >
+              {field.operators.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </Select>
+          )}
           {noValue ? null : (
             <FilterValueEditor
               field={field}

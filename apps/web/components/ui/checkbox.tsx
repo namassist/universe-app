@@ -26,6 +26,24 @@ function Checkbox({ className, ...props }: React.ComponentProps<"input">) {
   );
 }
 
+/* The one-of kit control: the checkbox's size and colours, round */
+function Radio({ className, ...props }: React.ComponentProps<"input">) {
+  return (
+    <input
+      type="radio"
+      data-slot="radio"
+      className={cn(
+        "size-4 flex-none cursor-pointer appearance-none rounded-full border-[1.5px] border-(--border-input) bg-(--fill-input) transition-colors",
+        "checked:border-[5px] checked:border-(--color-primary)",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-primary)",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 /* Baris toggle: checkbox + label satu baris */
 function ToggleRow({
   className,
@@ -46,4 +64,4 @@ function ToggleRow({
   );
 }
 
-export { Checkbox, ToggleRow };
+export { Checkbox, Radio, ToggleRow };

@@ -216,6 +216,7 @@ export const id = {
   calHintStart: "Pilih tanggal mulai",
   calHintEnd: "Pilih tanggal akhir, atau Terapkan untuk satu hari",
   calHintApply: "Klik tanggal lain untuk memulai ulang, atau Terapkan",
+  calHintDay: "Pilih satu tanggal, lalu Terapkan",
   fltOpIn: "salah satu dari",
   fltOpNotIn: "bukan salah satu dari",
   fltPosition: "Jabatan",

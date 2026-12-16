@@ -6,7 +6,7 @@ import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Checkbox, Radio } from "@/components/ui/checkbox";
 
 /**
  * A filter over a set of values, as a popover of checkboxes.
@@ -34,6 +34,7 @@ function CheckboxList({
   onChange,
   className,
   inline,
+  single,
   searchLabel,
   clearLabel,
   noMatchLabel,
@@ -44,6 +45,10 @@ function CheckboxList({
    * for a panel that already floats (a filter editor).
    */
   inline?: boolean;
+  /**
+   * One value only: radios instead of checkboxes, and nothing to clear.
+   */
+  single?: boolean;
   label: string;
   /** Only what the data actually holds — offering more would be lying. */
   options: { value: string; label: string }[];
@@ -59,6 +64,7 @@ function CheckboxList({
 }) {
   const [open, setOpen] = React.useState(false);
   const [q, setQ] = React.useState("");
+  const group = React.useId();
 
   if (!options.length) return null;
 
@@ -152,7 +158,7 @@ function CheckboxList({
                 className="mb-1 w-full rounded-lg border border-(--border-input) bg-(--fill-input) px-2 py-1.5 text-sm placeholder:text-(--text-tertiary) focus:border-(--color-primary-bright) focus:outline-none"
               />
             ) : null}
-            {value.length ? (
+            {value.length && !single ? (
               <button
                 type="button"
                 onClick={() => onChange([])}
@@ -161,16 +167,27 @@ function CheckboxList({
                 {clearLabel}
               </button>
             ) : null}
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div
+              className="min-h-0 flex-1 overflow-y-auto"
+              {...(single ? { role: "radiogroup", "aria-label": label } : {})}
+            >
               {shown.map((option) => (
                 <label
                   key={option.value}
                   className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-(--fill-hover)"
                 >
-                  <Checkbox
-                    checked={value.includes(option.value)}
-                    onChange={() => toggle(option.value)}
-                  />
+                  {single ? (
+                    <Radio
+                      name={group}
+                      checked={value.includes(option.value)}
+                      onChange={() => onChange([option.value])}
+                    />
+                  ) : (
+                    <Checkbox
+                      checked={value.includes(option.value)}
+                      onChange={() => toggle(option.value)}
+                    />
+                  )}
                   <span className="min-w-0 flex-1 truncate text-sm">
                     {option.label}
                   </span>

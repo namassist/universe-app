@@ -192,3 +192,29 @@ describe("dayMark and addDays", () => {
     expect(addDays("2027-01-01", -7)).toBe("2026-12-25");
   });
 });
+
+describe("clickDay, one day only", () => {
+  const one = (
+    sel: Parameters<typeof clickDay>[0],
+    iso: string,
+    max?: string
+  ) => clickDay(sel, iso, undefined, max, true);
+
+  test("a click picks that day, and the next click replaces it", () => {
+    const first = one(NO_SELECTION, "2027-01-02");
+    expect(selectionToDraft(first)).toEqual({
+      operator: "on",
+      value: "2027-01-02",
+    });
+    for (const iso of ["2027-01-05", "2027-01-01"])
+      expect(selectionToDraft(one(first, iso))).toEqual({
+        operator: "on",
+        value: iso,
+      });
+  });
+
+  test("a disabled day changes nothing", () => {
+    const sel = one(NO_SELECTION, "2027-01-02");
+    expect(one(sel, "2027-01-09", "2027-01-05")).toEqual(sel);
+  });
+});
