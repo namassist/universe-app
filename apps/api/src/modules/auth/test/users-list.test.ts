@@ -1,7 +1,7 @@
 /**
  * The account list's API (ADR-0012, ADR-0013): the paged read, its search and
  * Status filter, and the export that re-imports unchanged. The order and what
- * stamps an account are pinned in users-order.test.ts.
+ * stamps an account are pinned in users.order.test.ts.
  *
  * Needs the dev Postgres and Redis:
  *   bun --env-file=.env test src/modules/auth/test/users-list.test.ts

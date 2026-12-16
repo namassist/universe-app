@@ -5478,7 +5478,7 @@ printed, failed, dry, printing }`: 5, 10 or 25 rows to a page in the screen
   operator, a range newest first, the default order, Jam both ways, the stable
   tie-break, 401, 403, a department-scoped account on page, total and counts,
   a self-scoped account, and reprint refused without manage. The Departemen
-  choice read is in `apps/api/src/modules/master/test/options.test.ts`; the URL
+  choice read is in `apps/api/src/modules/master/test/index.options.test.ts`; the URL
   state, the filter fields, the declaration and the prefetch key are tested in
   `apps/web/lib/ticket-*.test.ts`.
 - **Checked in headless Brave** (light and dark): Tanggal's x, a range, Status

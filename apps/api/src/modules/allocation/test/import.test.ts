@@ -4,7 +4,7 @@
  * produce, like an operator moved between units by re-upload. The import saves
  * the default plan and never writes the live one; the default is one global
  * thing, so this file puts back whatever stood before it ran. Reset is covered
- * in fleet-allocation-default.test.ts.
+ * in index.plan-default.test.ts.
  *
  * Needs the dev Postgres and Redis:
  *   bun --env-file=.env test src/modules/allocation/test/import.test.ts

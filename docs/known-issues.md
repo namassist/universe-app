@@ -162,7 +162,7 @@ Nothing updated `users.nik`, so the account pointed at nobody and its holder
 went silently blind. Now covered by requirement — `employee-data`: _an
 employee's NIK rename carries the account in the same transaction_ (409
 `nik_taken` on collision, race included) — and pinned by
-`apps/api/src/modules/roster/test/employees-scope.test.ts` ("renaming a NIK carries the
+`apps/api/src/modules/roster/test/employees.scope.test.ts` ("renaming a NIK carries the
 account holding it").
 
 ### Employee write routes reached past the caller's scope _(closed)_
@@ -171,5 +171,5 @@ A `dept`-scoped holder of `employees: manage` could create into, edit, delete,
 and re-photograph other departments, and `PATCH` returned the record it
 touched — a write was a way to read. Now covered by requirement —
 `employee-data`: _a department-scoped caller writes, bounded; out-of-scope
-targets answer 404_ — and pinned by `employees-scope.test.ts` for the
+targets answer 404_ — and pinned by `employees.scope.test.ts` for the
 single-record routes and the import sheet both.

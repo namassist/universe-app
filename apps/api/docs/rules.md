@@ -58,7 +58,8 @@ root `README.md` ("Conventions worth keeping").
 
 ## Tests
 
-12. Tests are colocated (`src/**/*.test.ts`) and run against the **dev**
-    Postgres and Redis: `bun --env-file=.env test [path]`. They drive the real
-    route modules (no mocked db). Clean up what you create; never point
-    `.env` at a database you care about.
+12. Tests sit in the `test/` folder beside the code they cover, named after
+    its file (`apps/api/AGENTS.md`), and run against the **dev** Postgres and
+    Redis: `bun --env-file=.env test [path]`. They drive the real route modules
+    (no mocked db). Clean up what you create; never point `.env` at a database
+    you care about.

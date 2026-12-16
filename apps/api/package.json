@@ -27,7 +27,8 @@
     "openapi:integration": "bun scripts/integration-openapi.ts",
     "openapi:dump": "bun --env-file=.env scripts/openapi-dump.ts",
     "openapi:check": "bun --no-env-file scripts/openapi-dump.ts --check",
-    "check:load-order": "bun --no-env-file scripts/check-load-order.ts"
+    "check:load-order": "bun --no-env-file scripts/check-load-order.ts",
+    "check:test-names": "bun --no-env-file scripts/check-test-names.ts"
   },
   "dependencies": {
     "@elysiajs/cors": "^1.4.2",
