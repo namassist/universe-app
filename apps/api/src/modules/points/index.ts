@@ -25,6 +25,10 @@
  * person's, whatever they drove: the operation ratio (operated ÷ rostered
  * shifts) on a type's board is the share of their whole roster spent on that
  * type, and a streak is one run per person.
+ *
+ * The order is `rankLeaderboard`'s. Who owes an FTW is the register's answer
+ * today, not the ledger's: somebody who owes none has no sleep figure here,
+ * so the figure shown is the figure ranked.
  */
 
 import {
@@ -33,6 +37,7 @@ import {
   desc,
   eq,
   gte,
+  inArray,
   isNotNull,
   lt,
   sql,
@@ -46,6 +51,7 @@ import { requireAuth } from "../../plugins/auth";
 import { db, schema } from "../../db/index";
 import { monthOf, periodRange, rankLeaderboard } from "./leaderboard";
 import { localDate } from "../muster/service";
+import { ftwObligedWhere } from "../readiness/service";
 import {
   OperatorBreakdownSchema,
   operatorBreakdown,
@@ -97,7 +103,10 @@ const LeaderboardRowSchema = t.Object({
   streak: t.Number(),
   /** Shifts they tapped in for, on time or late. */
   attended: t.Number(),
-  /** Over the shifts with a reading; null with none. */
+  /** Owes a fit-to-work filing, as the register has it today. */
+  ftwObliged: t.Boolean(),
+  /** Over the shifts with a reading; null with none, and for somebody who
+      owes no FTW. */
   sleepAvgMinutes: t.Nullable(t.Number()),
   /** Units operated on this board, most shifts first. */
   units: t.Array(t.Object({ code: t.String(), shifts: t.Number() })),
@@ -229,13 +238,31 @@ function operatedUnits(inScope: SQL | undefined, unitType: string | null) {
     .orderBy(p.employeeId, desc(shifts), asc(p.unitCode));
 }
 
+/** Of the people with a shift in scope, the ones who owe an FTW. */
+function obligedPeople(inScope: SQL | undefined) {
+  return db
+    .select({ employeeId: schema.employees.id })
+    .from(schema.employees)
+    .where(
+      and(
+        inArray(
+          schema.employees.id,
+          db.select({ id: p.employeeId }).from(p).where(inScope)
+        ),
+        ftwObligedWhere
+      )
+    );
+}
+
 async function boardRows(inScope: SQL | undefined, unitType: string | null) {
-  const [board, people, last, units] = await Promise.all([
+  const [board, people, last, units, obliged] = await Promise.all([
     boardTallies(inScope, unitType),
     personTallies(inScope),
     lastShifts(inScope),
     operatedUnits(inScope, unitType),
+    obligedPeople(inScope),
   ]);
+  const owesFtw = new Set(obliged.map((r) => r.employeeId));
   const person = new Map(people.map((r) => [r.employeeId, r]));
   const latest = new Map(last.map((r) => [r.employeeId, r]));
   const unitsOf = new Map<string, { code: string; shifts: number }[]>();
@@ -244,13 +271,14 @@ async function boardRows(inScope: SQL | undefined, unitType: string | null) {
       ...(unitsOf.get(employeeId) ?? []),
       { code, shifts },
     ]);
-  /* The four reads are not one snapshot: a shift settled between them can
+  /* The reads are not one snapshot: a shift settled between them can
      put somebody on the board before their last shift is read. Such a row is
      left for the next read rather than half-filled. */
   return board.flatMap((b) => {
     const shift = latest.get(b.employeeId);
     const own = person.get(b.employeeId);
     if (!shift || !own) return [];
+    const ftwObliged = owesFtw.has(b.employeeId);
     return [
       {
         ...b,
@@ -261,7 +289,8 @@ async function boardRows(inScope: SQL | undefined, unitType: string | null) {
         streak: shift.streak,
         shifts: own.shifts,
         attended: own.attended,
-        sleepAvgMinutes: own.sleepAvgMinutes,
+        ftwObliged,
+        sleepAvgMinutes: ftwObliged ? own.sleepAvgMinutes : null,
         units: unitsOf.get(b.employeeId) ?? [],
       },
     ];

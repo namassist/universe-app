@@ -13,8 +13,12 @@ export type Rankable = {
   nik: string;
   name: string;
   total: number;
-  operated: number;
-  stoodDown: number;
+  /** The run their last shift in the period ended on. */
+  streak: number;
+  /** Owes a fit-to-work filing, as the register has it today. */
+  ftwObliged: boolean;
+  /** Whole minutes; null with no reading in the period. */
+  sleepAvgMinutes: number | null;
 };
 
 export type Ranked<T> = T & { rank: number };
@@ -61,30 +65,37 @@ export function monthOf(date: string): { from: string; to: string } {
   return { from: `${date.slice(0, 7)}-01`, to: iso(last) };
 }
 
-const counted = (t: Rankable) => t.operated + t.stoodDown;
+/** The sleep that may break a tie: only somebody asked to file is ranked on
+    what they filed. Everybody else stands below every reading, level. */
+const rankedSleep = (t: Rankable) =>
+  t.ftwObliged ? (t.sleepAvgMinutes ?? -1) : -1;
+
+/** Negative when `a` ranks above `b`; 0 is a shared rank. */
+const byStanding = (a: Rankable, b: Rankable) =>
+  b.total - a.total || b.streak - a.streak || rankedSleep(b) - rankedSleep(a);
 
 /**
- * Highest total first; on equal totals, more counted shifts — the steadier
- * operator — first. Equal on both is a tie: the same rank, and the next rank
- * skips (1, 1, 3), so nobody is placed above an equal by their name.
+ * Highest total first; on equal totals the longer streak; on equal streaks the
+ * longer average sleep of those who owe an FTW. Each is something the operator
+ * controls, which a count of shifts is not: whether somebody without a
+ * standing unit gets one is not theirs to decide (owner, 2026-12-17).
+ *
+ * Equal on all three is a tie: the same rank, and the next rank skips
+ * (1, 1, 3), so nobody is placed above an equal by their name.
  */
 export function rankLeaderboard<T extends Rankable>(
   tallies: readonly T[]
 ): Ranked<T>[] {
   const sorted = [...tallies].sort(
     (a, b) =>
-      b.total - a.total ||
-      counted(b) - counted(a) ||
+      byStanding(a, b) ||
       a.name.localeCompare(b.name) ||
       a.nik.localeCompare(b.nik)
   );
   const rows: Ranked<T>[] = [];
   for (const [i, tally] of sorted.entries()) {
     const prev = rows[i - 1];
-    const tied =
-      prev !== undefined &&
-      prev.total === tally.total &&
-      counted(prev) === counted(tally);
+    const tied = prev !== undefined && byStanding(prev, tally) === 0;
     rows.push({ ...tally, rank: tied ? prev.rank : i + 1 });
   }
   return rows;

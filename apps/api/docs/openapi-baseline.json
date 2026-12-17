@@ -26630,6 +26630,9 @@
                           "employeeId": {
                             "type": "string"
                           },
+                          "ftwObliged": {
+                            "type": "boolean"
+                          },
                           "name": {
                             "type": "string"
                           },
@@ -26716,6 +26719,7 @@
                           "penalty",
                           "streak",
                           "attended",
+                          "ftwObliged",
                           "sleepAvgMinutes",
                           "units"
                         ],

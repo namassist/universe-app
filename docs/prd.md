@@ -2307,9 +2307,9 @@ its name-based `?position=` and its list of position names.
   the type tab picked (owner, 2026-11-01); a type with no points in the new
   department keeps its tab, over an empty board. A new period still opens
   on _All units_.
-- **Ranking:** total points, then counted shifts (operated + stood down), then
-  name. Equal points and equal counted shifts share a rank (1, 1, 3). The
-  search narrows rows already ranked, so a name keeps its rank.
+- **Ranking:** total points, then streak, then average sleep (see _#229
+  Leaderboard ranking_ below). The search narrows rows already ranked, so a
+  name keeps its rank.
 - **Periods** (owner, 2026-10-31): _weekly_ (Monday to Sunday, picked by any
   day in the week), _monthly_, or a _custom_ range of at most 366 days
   (`LEADERBOARD_MAX_DAYS`). The menu opens on the current month. The API takes
@@ -2332,7 +2332,7 @@ its name-based `?position=` and its list of position names.
   operator, department, operation ratio, penalty, streak, attendance,
   average sleep, points. A type's board: rank, operator, units operated
   (three shown, the rest behind a _+x_ that names them), operation ratio,
-  penalty, streak, points.
+  penalty, streak, average sleep, points.
   - **Operation ratio** = shifts operating a unit ÷ rostered (D/N) shifts on
     the ledger, as _20/27_: a 31-day month with 20 shifts driven, 4 days off
     the roster and 7 stood down or not ready reads 20/27. On a type's board
@@ -2342,7 +2342,8 @@ its name-based `?position=` and its list of position names.
   - **Penalty** is the points lost (the not-ready −15s), shown negative.
   - **Streak** is the run their last shift in the period ended on.
   - **Attendance** = shifts with an IN tap, on time or late ÷ rostered shifts.
-  - **Average sleep** is over the shifts with a savera reading; none reads —.
+  - **Average sleep** is over the shifts with a savera reading, in hours and
+    minutes; none, or no FTW owed, reads —.
   - Department, attendance and sleep are the person's whatever they drove;
     points, counts, penalty and units are the board's.
 - **Point breakdown** (owner, 2026-11-01). An operator's points in the table
@@ -2386,6 +2387,39 @@ its name-based `?position=` and its list of position names.
     a custom range). Opened without them, it is this month, every type.
     `GET /v1/leaderboard/operators/:employeeId` takes the board's `from`,
     `to`, `unitType` and `department`; an unknown unit type is a 422.
+
+### #229 Leaderboard ranking
+
+- **The rule** (owner, 2026-12-17), on _All units_ and every unit type's
+  leaderboard:
+  1. total points, highest first;
+  2. then streak, longest first (the run the operator's last shift in the
+     period ended on);
+  3. then average sleep in whole minutes, longest first, for operators who are
+     **FTW-obliged** and have at least one reading in the period. Everybody
+     else in the group (not obliged, or obliged with no reading) comes after
+     them and is equal to each other at this step.
+
+  Rows equal on all three share a rank and the next rank skips (1, 1, 3).
+  Name, then NIK, only orders a shared rank.
+
+- **Counted shifts and the operation ratio are out of the ranking** (owner,
+  2026-12-17). An operator without a standing unit does not decide whether the
+  admin gives them one, so neither a share of seats nor a count of them may
+  rank them. The ratio stays on screen.
+- **FTW-obliged is read from the register today**, through the one rule the
+  fit-to-work wall and the dashboard use (active, a position that is allocated
+  units, a SIMPER code for a unit that asks for an FTW). The ledger does not
+  keep it, so a licence or status change can reorder a past tie at step 3;
+  points and streaks never move.
+- **Rows** of `GET /v1/leaderboard/` carry `ftwObliged`, and
+  `sleepAvgMinutes` is null for somebody not obliged, so the figure shown is
+  the figure ranked.
+- **Sleep reads as hours and minutes** (_7 j 24 m_, _7 h 24 m_ in English) on
+  the table, the podium figures and Rincian Poin's per-shift reading. A row
+  that owes no FTW reads — with the tooltip _Tidak wajib FTW_. A unit type's
+  table has the average sleep column too, before Poin. Rincian Poin's
+  per-shift reading is what was measured, obliged or not.
 
 ## Employee register (Karyawan) — shipped
 
