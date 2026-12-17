@@ -52,6 +52,11 @@ Missing a color? Add a token to **both** dark and light blocks in
 - Menu pages compose `Panel`/`Toolbar`/`Table` (list pages) or
   `Panel`+`Field` forms; skeletons (`skeleton`, `table-skeleton`) during
   query loading, `state-box` for empty/error states, `toast` for outcomes.
+- A `Dialog` is never wider than the screen less the overlay's `p-6`, whatever
+  its `className` width or its content: the overlay's grid column is
+  `minmax(0,1fr)`, so a wide `Table` scrolls inside the panel instead of
+  widening it (#213). Give wide content its own scroll area (`Table` already
+  has one); do not size a dialog from its content.
 - Icons: lucide-react only.
 - Display walls (`app/display/*`) are dark-only (`data-theme="dark"` on the
   shell), so tokens there always resolve to their dark values. A fleet wall's

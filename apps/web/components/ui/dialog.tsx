@@ -45,7 +45,10 @@ function Dialog({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-100 grid place-items-center bg-(--scrim) p-6 backdrop-blur-[6px]"
+      /* The column is minmax(0,1fr), not auto: an auto track takes the
+         content's min-content width, so a wide table grew the panel past the
+         screen (its 100% resolved against the grown track). */
+      className="fixed inset-0 z-100 grid grid-cols-[minmax(0,1fr)] place-items-center bg-(--scrim) p-6 backdrop-blur-[6px]"
     >
       <div
         role="dialog"
