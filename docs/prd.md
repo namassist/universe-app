@@ -2373,7 +2373,7 @@ its name-based `?position=` and its list of position names.
     streak runs over all of them. Shifts credited to another type are muted,
     named with that type's board, and left out of the total and the running
     total. Roster lines are muted too.
-  - **Scope is the board's.** The same grant and department rule; ledger
+  - **Scope is the leaderboard's.** The same grant and department rule; ledger
     rows and roster documents are those of the chosen departments. Somebody
     with no settled shift in scope for the period is a 404, which is also
     what another department's operator is to a `dept` role. Somebody whose

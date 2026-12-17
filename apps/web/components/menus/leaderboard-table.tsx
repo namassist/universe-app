@@ -65,8 +65,8 @@ function UnitsCell({ units }: { units: LeaderboardRow["units"] }) {
 }
 
 /**
- * The ranked rows. The All board reads the person — department, attendance; a
- * type's board reads the type — the units of it they ran. Both show sleep,
+ * The ranked rows. All units reads the person — department, attendance; a unit
+ * type's leaderboard reads the type — the units of it they ran. Both show sleep,
  * which can break a tie on either.
  */
 export function LeaderboardTable({
@@ -161,7 +161,7 @@ export function LeaderboardTable({
                 )}
               >
                 {/* The total opens what it is made of, shift by shift,
-                    for this board's period, type and department; Back
+                    for this leaderboard's period, type and departments; Back
                     returns to this page of it. */}
                 <Link
                   href={breakdownHref(row.employeeId, state)}

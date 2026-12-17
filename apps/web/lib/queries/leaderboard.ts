@@ -40,7 +40,7 @@ export const leaderboardQueryOptions = (
       unwrap(client.v1.leaderboard.get({ query, fetch: { signal } })),
   });
 
-/** One operator's period, shift by shift — the page a board's points open. */
+/** One operator's period, shift by shift — the page a leaderboard's points open. */
 export const leaderboardOperatorQueryOptions = (
   employeeId: string,
   query: LeaderboardChoice

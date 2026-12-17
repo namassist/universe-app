@@ -536,8 +536,8 @@ describe("a tie on points", () => {
   const standings = async (query: string) => {
     const res = await get(`/leaderboard?${SEPTEMBER}${query}`, all);
     expect(res.status).toBe(200);
-    const board = (await res.json()) as Board;
-    return board.rows
+    const leaderboard = (await res.json()) as Board;
+    return leaderboard.rows
       .filter((r) => tied.has(r.employeeId))
       .map((r) => [
         r.rank,
@@ -558,7 +558,7 @@ describe("a tie on points", () => {
     expect(await standings("")).toEqual(EXPECTED);
   });
 
-  test("the same rule on a unit type's board", async () => {
+  test("the same rule on a unit type's leaderboard", async () => {
     expect(await standings(`&unitType=${typeDump}`)).toEqual(EXPECTED);
   });
 });
@@ -581,9 +581,9 @@ describe("one page of the leaderboard", () => {
   ];
 
   test("ten rows from the first page unless asked otherwise", async () => {
-    const board = await read("");
-    expect(board).toMatchObject({ total: 4, page: 1, pageSize: 10 });
-    expect(lines(board.rows)).toEqual(ALL);
+    const leaderboard = await read("");
+    expect(leaderboard).toMatchObject({ total: 4, page: 1, pageSize: 10 });
+    expect(lines(leaderboard.rows)).toEqual(ALL);
   });
 
   test("each row keeps its rank on whatever page it lands", async () => {
@@ -593,8 +593,8 @@ describe("one page of the leaderboard", () => {
   });
 
   test("a page past the end has no rows and the true total", async () => {
-    const board = await read("&page=9&pageSize=5");
-    expect(board).toMatchObject({ total: 4, page: 9, rows: [] });
+    const leaderboard = await read("&page=9&pageSize=5");
+    expect(leaderboard).toMatchObject({ total: 4, page: 9, rows: [] });
   });
 
   test("the podium is the leaderboard's first three on every page", async () => {
@@ -603,10 +603,10 @@ describe("one page of the leaderboard", () => {
   });
 
   test("a name in any case narrows the rows and moves no rank", async () => {
-    const board = await read("&q=aNTo");
-    expect(lines(board.rows)).toEqual([[4, "Anto"]]);
-    expect(board.total).toBe(1);
-    expect(lines(board.podium)).toEqual(ALL.slice(0, 3));
+    const leaderboard = await read("&q=aNTo");
+    expect(lines(leaderboard.rows)).toEqual([[4, "Anto"]]);
+    expect(leaderboard.total).toBe(1);
+    expect(lines(leaderboard.podium)).toEqual(ALL.slice(0, 3));
   });
 
   test("a run of NIK digits narrows the rows", async () => {
@@ -620,22 +620,22 @@ describe("one page of the leaderboard", () => {
           eq(schema.operatorPoints.name, `${tag} Bayu`)
         )
       );
-    const board = await read("&q=0198");
-    expect(lines(board.rows)).toEqual([[3, "Bayu"]]);
-    expect(board.total).toBe(1);
+    const leaderboard = await read("&q=0198");
+    expect(lines(leaderboard.rows)).toEqual([[3, "Bayu"]]);
+    expect(leaderboard.total).toBe(1);
   });
 
   test("a search that finds nobody keeps the podium", async () => {
-    const board = await read("&q=nobody-at-all");
-    expect(board).toMatchObject({ total: 0, rows: [] });
-    expect(board.podium).toHaveLength(3);
+    const leaderboard = await read("&q=nobody-at-all");
+    expect(leaderboard).toMatchObject({ total: 0, rows: [] });
+    expect(leaderboard.podium).toHaveLength(3);
   });
 
   test("a unit type with no points here is still named", async () => {
-    const board = await read(`&unitType=${typeExca}`);
-    expect(board.unitType).toEqual({ id: typeExca, name: `${tag} Exca` });
-    expect(board.unitTypes.map((u) => u.id)).toEqual([typeDump]);
-    expect(board).toMatchObject({ total: 0, rows: [], podium: [] });
+    const leaderboard = await read(`&unitType=${typeExca}`);
+    expect(leaderboard.unitType).toEqual({ id: typeExca, name: `${tag} Exca` });
+    expect(leaderboard.unitTypes.map((u) => u.id)).toEqual([typeDump]);
+    expect(leaderboard).toMatchObject({ total: 0, rows: [], podium: [] });
   });
 
   test("an id that names no unit type is refused", async () => {
@@ -648,9 +648,9 @@ describe("one page of the leaderboard", () => {
   });
 
   test("a unit type that is no id is read as every type", async () => {
-    const board = await read("&unitType=dump");
-    expect(board.unitType).toBeNull();
-    expect(board.total).toBe(4);
+    const leaderboard = await read("&unitType=dump");
+    expect(leaderboard.unitType).toBeNull();
+    expect(leaderboard.total).toBe(4);
   });
 });
 
@@ -757,10 +757,10 @@ describe("departments define the leaderboard", () => {
   ];
 
   test("any of several departments, ranked among themselves", async () => {
-    const board = await read(`&department=in.${deptA},${deptB}`);
-    expect(lines(board.rows)).toEqual(A_AND_B);
-    expect(lines(board.podium)).toEqual(A_AND_B);
-    expect(board.total).toBe(3);
+    const leaderboard = await read(`&department=in.${deptA},${deptB}`);
+    expect(lines(leaderboard.rows)).toEqual(A_AND_B);
+    expect(lines(leaderboard.podium)).toEqual(A_AND_B);
+    expect(leaderboard.total).toBe(3);
   });
 
   test("none of several departments, ranked among the rest", async () => {
@@ -772,8 +772,8 @@ describe("departments define the leaderboard", () => {
 
   test("somebody who moved counts in each department for its shifts", async () => {
     const eko = async (department: string) => {
-      const board = await read(`&department=in.${department}`);
-      return board.rows.find((r) => r.name === `${tag} Eko`);
+      const leaderboard = await read(`&department=in.${department}`);
+      return leaderboard.rows.find((r) => r.name === `${tag} Eko`);
     };
     expect(await eko(deptA)).toMatchObject({
       rank: 2,
@@ -798,20 +798,22 @@ describe("departments define the leaderboard", () => {
   });
 
   test("the tabs are the types of the chosen departments", async () => {
-    const board = await read(`&department=in.${deptC}&unitType=${typeDump}`);
-    expect(board.unitTypes.map((u) => u.id)).toEqual([typeExca]);
-    expect(board.unitType).toEqual({ id: typeDump, name: `${tag} Dump` });
-    expect(board).toMatchObject({ total: 0, rows: [], podium: [] });
+    const leaderboard = await read(
+      `&department=in.${deptC}&unitType=${typeDump}`
+    );
+    expect(leaderboard.unitTypes.map((u) => u.id)).toEqual([typeExca]);
+    expect(leaderboard.unitType).toEqual({ id: typeDump, name: `${tag} Dump` });
+    expect(leaderboard).toMatchObject({ total: 0, rows: [], podium: [] });
   });
 
   test("a choice with nobody on it is an empty leaderboard", async () => {
-    const board = await read(`&department=in.${deptD}`);
-    expect(board).toMatchObject({ total: 0, rows: [], podium: [] });
+    const leaderboard = await read(`&department=in.${deptD}`);
+    expect(leaderboard).toMatchObject({ total: 0, rows: [], podium: [] });
   });
 
   test("a bare id, as an old link carries it, filters nothing", async () => {
-    const board = await read(`&department=${deptA}`);
-    expect(board.total).toBe(4);
+    const leaderboard = await read(`&department=${deptA}`);
+    expect(leaderboard.total).toBe(4);
   });
 
   test("an id that names no department is refused", async () => {

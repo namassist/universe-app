@@ -476,10 +476,10 @@ describe("departments define the breakdown", () => {
         `&department=notin.${deptC}`,
         `&department=in.${deptA}&unitType=${typeDump}`,
       ]) {
-        const board = (await (
+        const leaderboard = (await (
           await get(`/leaderboard?${month}${narrowing}&pageSize=100`, all)
         ).json()) as { rows: { employeeId: string; total: number }[] };
-        const row = board.rows.find((r) => r.employeeId === employeeId);
+        const row = leaderboard.rows.find((r) => r.employeeId === employeeId);
         const res = await get(
           `/leaderboard/operators/${employeeId}?${month}${narrowing}`,
           all

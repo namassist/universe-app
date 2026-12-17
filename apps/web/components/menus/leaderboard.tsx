@@ -69,7 +69,7 @@ const SEARCH_DEBOUNCE_MS = 250;
  * ranked table beneath, a page at a time.
  *
  * Read-only. Nothing here scores: the ledger is written by the API as each
- * shift closes, so a shift still running is not on the board yet. Departemen
+ * shift closes, so a shift still running is not on the leaderboard yet. Departemen
  * defines the leaderboard: operators are ranked among the chosen departments.
  * A role scoped to one department is not offered it; the API applies theirs,
  * and refuses an address naming another.

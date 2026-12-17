@@ -62,7 +62,7 @@ function parse(
 }
 
 /** The period and the unit type, the latter only when one is picked. */
-const board = ({ from, to, unitType }: LeaderboardListState) => ({
+const periodAndType = ({ from, to, unitType }: LeaderboardListState) => ({
   from,
   to,
   ...(unitType ? { unitType } : {}),
@@ -71,7 +71,7 @@ const board = ({ from, to, unitType }: LeaderboardListState) => ({
 /** State to a query string (no leading `?`). */
 function serialize(state: LeaderboardListState): string {
   const rest = list.serialize(state);
-  const chosen = new URLSearchParams(board(state)).toString();
+  const chosen = new URLSearchParams(periodAndType(state)).toString();
   return rest ? `${chosen}&${rest}` : chosen;
 }
 
@@ -122,7 +122,7 @@ export const leaderboardListState = {
 export const leaderboardChoice = (
   state: LeaderboardListState
 ): LeaderboardChoice => ({
-  ...board(state),
+  ...periodAndType(state),
   ...Object.fromEntries(
     serializeFilters(LEADERBOARD_FILTER_SPEC, state.filters)
   ),

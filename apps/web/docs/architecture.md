@@ -262,7 +262,7 @@ nowhere.
   shown as the page's freshness stamp.
 - The Peringkat Operator menu (`menus/leaderboard.tsx`, with
   `leaderboard-period.tsx`, `leaderboard-podium.tsx`, `leaderboard-table.tsx`)
-  reads `lib/queries/leaderboard.ts`: one page of a period's ranked board (see
+  reads `lib/queries/leaderboard.ts`: one page of a period's leaderboard (see
   _#230 Leaderboard paging_). Its table helpers
   (`leaderboard-rows.ts`) carry a `bun test`. The podium's metals are the
   `--podium-*` tokens in `globals.css`. A row's points link to

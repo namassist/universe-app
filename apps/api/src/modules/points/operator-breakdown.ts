@@ -6,7 +6,7 @@
  * Scope is the board's, row by row: the ledger rows are the ones whose
  * department (as it stood when the shift settled) is one of the chosen ones,
  * and the roster days are the ones on those departments' documents in force.
- * Somebody with no settled shift in scope is not found — the board would not
+ * Somebody with no settled shift in scope is not found — the leaderboard would not
  * have listed them, and a department-scoped role learns nothing of another
  * department's people from a 404 it would not also get for a stranger.
  */

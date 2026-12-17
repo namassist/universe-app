@@ -474,7 +474,7 @@ export const leaderboardRoutes = new Elysia({
   )
 
   /** One operator's period, shift by shift: what the board's points are
-      made of. The board's departments, period and unit type; somebody with no
+      made of. The leaderboard's departments, period and unit type; somebody with no
       settled shift in scope is not found, which is also what another
       department's operator is to a department-scoped role. */
   .get(
@@ -486,15 +486,15 @@ export const leaderboardRoutes = new Elysia({
       );
       if (scope.kind === "forbidden") return status(403, forbidden);
       if (scope.kind === "unknown") return status(422, unknownDepartment);
+
+      const period = readPeriod(query);
+      if (period.kind !== "ok") return status(422, period.error);
+
       /* The schema's uuid format also admits `urn:uuid:…`, which Postgres
          cannot cast: such an id names nobody, and no unit type. */
       if (!isUuid(params.employeeId)) return status(404, operatorNotFound);
       if (query.unitType !== undefined && !isUuid(query.unitType))
         return status(422, unknownUnitType);
-
-      const period = readPeriod(query);
-      if (period.kind !== "ok") return status(422, period.error);
-
       const result = await operatorBreakdown({
         employeeId: params.employeeId,
         period,

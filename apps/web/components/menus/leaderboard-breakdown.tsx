@@ -190,7 +190,7 @@ function StatusCell({
   line: BreakdownLine;
   typeName: TypeName;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const reason = lineReason(line);
   const sleep = sleepDuration(line.sleepMinutes, t);
   /* A shift left off this board says where it counted instead. */
@@ -454,8 +454,8 @@ function Breakdown({ data }: { data: OperatorBreakdown }) {
 
 /**
  * One operator's period on Peringkat Operator, shift by shift: what the
- * points the board shows are made of. Opened from the board's points with the
- * board's whole address, so the total here is the number that was clicked and
+ * points a leaderboard shows are made of. Opened from those points with the
+ * leaderboard's whole address, so the total here is the number clicked and
  * Back returns to the page it was clicked on.
  *
  * Read-only, and the API scopes it as it scopes the board: somebody outside
