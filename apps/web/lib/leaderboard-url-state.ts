@@ -11,6 +11,7 @@
 
 import {
   DEFAULT_PAGE_SIZE,
+  isUuid,
   LEADERBOARD_FILTER_SPEC,
   PAGE_SIZES,
   serializeFilters,
@@ -46,8 +47,6 @@ const list = createListState<PageSize>({
   pageSizes: PAGE_SIZES,
 });
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** This month, for an address whose period cannot be read. */
 function parse(
   input: SearchParamsInput,
@@ -58,7 +57,7 @@ function parse(
     ...list.parse(input),
     ...(readPeriod(firstParam(input, "from"), firstParam(input, "to")) ??
       monthPeriod(today.slice(0, 7))),
-    unitType: UUID.test(unitType) ? unitType : "",
+    unitType: isUuid(unitType) ? unitType : "",
   };
 }
 
