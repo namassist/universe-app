@@ -34,7 +34,7 @@
  * two arrivals, and only a shift says which of them is the one.
  */
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { Elysia } from "elysia";
 import {
   type EffectivePermissions,
@@ -237,6 +237,32 @@ async function personalDay(nik: string, today: string, shift: ShiftKind) {
   };
 }
 
+/**
+ * Whether the caller's scope holds an Operator at all.
+ *
+ * Both people cards are about Operators, so over a scope with none they would
+ * read "0 of 0", and zero reads as "all clear". A Rental manager was shown an
+ * FTW section over an empty population exactly so. The card is withheld
+ * instead: null means "no card here", zero means "counted, and none". Not
+ * about today's roster: a department whose Operators are all off tonight
+ * holds Operators and reads zero.
+ */
+async function hasOperators(
+  permissions: EffectivePermissions,
+  mine: SQL | undefined
+) {
+  return (
+    holds(permissions, "attendance", "fit-to-work") &&
+    (
+      await db
+        .select({ one: sql<number>`1` })
+        .from(schema.employees)
+        .where(and(mine, operatorWhere))
+        .limit(1)
+    ).length > 0
+  );
+}
+
 export const dashboardRoutes = new Elysia({
   prefix: "/dashboard",
   tags: ["dashboard"],
@@ -318,25 +344,7 @@ export const dashboardRoutes = new Elysia({
       );
       const arrival = arrivalColumn(now.shift);
 
-      /**
-       * Whether the caller's scope holds an Operator at all.
-       *
-       * Both people cards are about Operators, so over a scope with none they
-       * would read "0 of 0", and zero reads as "all clear". A Rental manager
-       * was shown an FTW section over an empty population exactly so. The
-       * card is withheld instead: null means "no card here", zero means
-       * "counted, and none". Not about today's roster: a department whose
-       * Operators are all off tonight holds Operators and reads zero.
-       */
-      const scopeHasOperators =
-        holds(permissions, "attendance", "fit-to-work") &&
-        (
-          await db
-            .select({ one: sql<number>`1` })
-            .from(schema.employees)
-            .where(and(mine, operatorWhere))
-            .limit(1)
-        ).length > 0;
+      const scopeHasOperators = await hasOperators(permissions, mine);
       /** A people section: its grant, and a scope with somebody to count. */
       const holdsPeople = (menu: MenuSlug) =>
         scopeHasOperators && holds(permissions, menu);
