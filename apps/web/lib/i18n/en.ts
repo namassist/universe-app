@@ -1667,6 +1667,7 @@ export const en: Dict = {
   lbAttendance: "Attendance",
   lbSleepAvg: "Avg. sleep",
   lbNotObliged: "FTW not required",
+  lbSleepDuration: "{h} h {m} m",
   lbUnits: "Units operated",
   lbMoreUnits: "{n} more units: {list}",
   lbSearch: "Search name or NIK…",

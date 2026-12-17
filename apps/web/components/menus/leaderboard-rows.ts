@@ -3,7 +3,8 @@
  * browser (`leaderboard-rows.test.ts`).
  */
 
-import type { Lang } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
+import type { Dict } from "@/lib/i18n/id";
 
 /** A point total as the board prints it: "+25", "−15" (a true minus), "0". */
 export function signedPoints(points: number): string {
@@ -25,23 +26,22 @@ export function percentOf(part: number, whole: number): number | null {
 
 /** Minutes as hours and minutes ("7 j 24 m"), so the minute that broke a tie
     is visible; null with no reading. */
-export function sleepDuration(
-  minutes: number | null,
-  lang: Lang
-): string | null {
+export function sleepDuration(minutes: number | null, t: Dict): string | null {
   if (minutes === null) return null;
-  const hour = lang === "id" ? "j" : "h";
-  return `${Math.floor(minutes / 60)} ${hour} ${minutes % 60} m`;
+  return fmt(t.lbSleepDuration, {
+    h: Math.floor(minutes / 60),
+    m: minutes % 60,
+  });
 }
 
 /** A row's average sleep as it is shown. `exempt` marks the dash of somebody
     who owes no FTW, which says so. */
 export function sleepFigure(
   row: { ftwObliged: boolean; sleepAvgMinutes: number | null },
-  lang: Lang
+  t: Dict
 ): { text: string; exempt: boolean } {
   return {
-    text: sleepDuration(row.sleepAvgMinutes, lang) ?? "—",
+    text: sleepDuration(row.sleepAvgMinutes, t) ?? "—",
     exempt: !row.ftwObliged,
   };
 }

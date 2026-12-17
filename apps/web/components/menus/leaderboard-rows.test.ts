@@ -6,6 +6,9 @@
 
 import { describe, expect, test } from "bun:test";
 
+import { en } from "@/lib/i18n/en";
+import { id } from "@/lib/i18n/id";
+
 import {
   boardTabs,
   operationRatio,
@@ -37,24 +40,24 @@ describe("columns", () => {
   });
 
   test("sleep is hours and minutes, in the reader's language", () => {
-    expect(sleepDuration(444, "id")).toBe("7 j 24 m");
-    expect(sleepDuration(444, "en")).toBe("7 h 24 m");
-    expect(sleepDuration(360, "id")).toBe("6 j 0 m");
-    expect(sleepDuration(45, "en")).toBe("0 h 45 m");
-    expect(sleepDuration(null, "id")).toBeNull();
+    expect(sleepDuration(444, id)).toBe("7 j 24 m");
+    expect(sleepDuration(444, en)).toBe("7 h 24 m");
+    expect(sleepDuration(360, id)).toBe("6 j 0 m");
+    expect(sleepDuration(45, en)).toBe("0 h 45 m");
+    expect(sleepDuration(null, id)).toBeNull();
   });
 
   test("a row's sleep, or a dash where there is none to show", () => {
-    expect(
-      sleepFigure({ ftwObliged: true, sleepAvgMinutes: 444 }, "id")
-    ).toEqual({ text: "7 j 24 m", exempt: false });
+    expect(sleepFigure({ ftwObliged: true, sleepAvgMinutes: 444 }, id)).toEqual(
+      { text: "7 j 24 m", exempt: false }
+    );
     /* Owes a filing and has none: a dash, with nothing to explain. */
     expect(
-      sleepFigure({ ftwObliged: true, sleepAvgMinutes: null }, "id")
+      sleepFigure({ ftwObliged: true, sleepAvgMinutes: null }, id)
     ).toEqual({ text: "—", exempt: false });
     /* Owes none: the dash says why. */
     expect(
-      sleepFigure({ ftwObliged: false, sleepAvgMinutes: null }, "id")
+      sleepFigure({ ftwObliged: false, sleepAvgMinutes: null }, id)
     ).toEqual({ text: "—", exempt: true });
   });
 

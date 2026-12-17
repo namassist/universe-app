@@ -1664,6 +1664,7 @@ export const id = {
   lbAttendance: "Kehadiran",
   lbSleepAvg: "Rata-rata tidur",
   lbNotObliged: "Tidak wajib FTW",
+  lbSleepDuration: "{h} j {m} m",
   lbUnits: "Unit dioperasikan",
   lbMoreUnits: "{n} unit lainnya: {list}",
   lbSearch: "Cari nama atau NIK…",

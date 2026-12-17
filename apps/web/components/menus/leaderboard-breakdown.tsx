@@ -195,7 +195,7 @@ function StatusCell({
 }) {
   const { t, lang } = useI18n();
   const reason = lineReason(line);
-  const sleep = sleepDuration(line.sleepMinutes, lang);
+  const sleep = sleepDuration(line.sleepMinutes, t);
   /* A shift left off this board says where it counted instead. */
   const shiftOffBoard = !line.onBoard && line.rosterCode === null;
   const elsewhere = shiftOffBoard ? typeName(line.unitTypeId) : null;
