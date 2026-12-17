@@ -87,6 +87,10 @@ _Avoid_: Revoked, deleted correction
 The sleep-based verdict on whether an operator is fit to start.
 _Avoid_: Fatigue check
 
+**FTW-obliged** (_Wajib FTW_):
+An active employee whose position is allocated units and who holds a SIMPER code for a unit that asks for an FTW. Only they owe an upload, and only their sleep counts toward a leaderboard rank.
+_Avoid_: FTW user, Savera user
+
 **Unfiled FTW** (_Belum upload_):
 A person who owes an FTW, is rostered `D` or `N` on a day, and has no upload for that date at any hour.
 _Avoid_: Belum lapor, missing FTW
@@ -159,6 +163,14 @@ The rank of a unit description. It orders vacancies and defines SIMPER class.
 **Report** (_Laporan_):
 A read-only sheet in the site's template layout about one board's outcome, for one date and shift, or about today as a whole (Induction Operators). The six reports keep their template names untranslated; _Equipment No Operator_ keeps the template's word "equipment" for a unit.
 _Avoid_: Export, recap
+
+**Leaderboard** (_Peringkat Operator_):
+One period's settled points, for one unit type or all units, within the departments it is read for, ranked. Choosing other departments makes another leaderboard; finding a name in one never changes anybody's rank.
+_Avoid_: Board (a shift's allocation), ranking table
+
+**Podium**:
+A leaderboard's first three, whoever the reader is looking for below it. A tie shares the medal, not the place.
+_Avoid_: Top three, winners
 
 ### Muster
 
