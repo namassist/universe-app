@@ -274,6 +274,7 @@ export default defineConfig([
     "**/dist/**",
     "**/.next/**",
     "**/.next-check/**",
+    "**/.next-verify/**",
     "**/.turbo/**",
     "**/next-env.d.ts",
     // Drizzle-generated SQL + snapshot metadata — never hand-edited.

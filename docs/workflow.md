@@ -42,13 +42,11 @@ These override the skills' generic defaults.
 4. **Test first on the API:** a failing `bun test` next to the code, then green,
    then refactor. In `apps/web`, pure logic gets a `bun test` file beside it;
    there are no component tests, so verify UI through typecheck, lint and
-   build, then in a real browser: `bun run verify:session <file>` (in
-   `apps/api`) signs in the account set in `apps/api/.env` and writes a
-   Playwright `storageState` for headless Brave, with `playwright-core`
-   installed outside the repo; prefix `VERIFY_THEME=light` or `dark` to
-   check a theme. In a worktree run both with `NODE_ENV=test`:
-   `bun run serve:app <port>` serves the API on its test database without the
-   schedulers, and `verify:session` then signs in as the seeded superadmin.
+   build, then in a real browser: `bun run verify:stack --web <port> --api <port> -- <command>`
+   on two ports you pick (a busy one is refused) runs the stack on the test
+   database, signs in and runs your headless-Brave script (`playwright-core`
+   installed outside the repo), then stops everything; flags in the script's
+   header. Route loading skeletons show only with `--prod`.
    Do not add a test framework without asking.
    There is no E2E suite and no enforced coverage percentage.
 5. **Review.** `/code-review` on the diff. Anything touching auth, RBAC,
