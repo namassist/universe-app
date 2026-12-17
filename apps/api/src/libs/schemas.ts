@@ -2504,8 +2504,11 @@ export const FitWorkDisplaySchema = t.Object({
 /* ----------------------------------------------------------- the dashboard */
 
 /**
- * The dashboard's payload. Every section is nullable, and null means the
- * caller holds no grant for it — not that the number is zero.
+ * The dashboard's payload. Every section is nullable, and null means "no card
+ * here" — not that the number is zero. A section is null when the caller holds
+ * no grant for it; the two people sections are also null when the caller's
+ * scope holds no Operator; and a `self` caller is sent `date`, `shift` and
+ * `me` only, every other section null whatever its grants.
  */
 export const DashboardSchema = t.Object({
   /** Site-local today, so the screen never re-derives it from a UTC instant. */

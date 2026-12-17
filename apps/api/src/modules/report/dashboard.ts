@@ -11,6 +11,12 @@
  * arrived over the wire. What the caller has no grant for is simply absent
  * from the payload.
  *
+ * **Two more reasons a section is absent** (#242). A `self` account is sent
+ * its own day (`me`) and nothing else, machine-shaped sections included: a
+ * total over one person is not a figure, and the site's picture is not theirs.
+ * And a scope that holds no Operator gets neither people card, because "0 of 0"
+ * reads as "all clear".
+ *
  * People-shaped sections are scoped through `scopeWhere`, which fails closed.
  * Machine-shaped ones — the unit register, the board, the kiosks, the ingest
  * clock — are not: they describe the site rather than a department, and the
@@ -239,8 +245,42 @@ export const dashboardRoutes = new Elysia({
       const today = now.date;
       const person = principal as Extract<SessionPrincipal, { kind: "user" }>;
 
+      /**
+       * The signed-in person's own day.
+       *
+       * The whole dashboard for a `self` account, and a useful corner of
+       * everyone else's: "you are on D today, you tapped at 04:48, you are on
+       * DT4023" is the only thing on this page an operator can act on.
+       */
+      const me = person.nik
+        ? await personalDay(person.nik, today, now.shift)
+        : null;
+
+      /**
+       * A `self` account is sent its own day and nothing else.
+       *
+       * An aggregate over a scope of one is not a figure: the cards counted
+       * the reader as 0 or 1 of themselves, which is their own day in a more
+       * confusing form. The machine-shaped sections go too, even where the
+       * role grants them: a page of unit, board and chart cards is the
+       * site's picture, and a `self` account is not given the site. Null
+       * keeps meaning "no card here".
+       */
+      if (person.scope === "self")
+        return {
+          date: today,
+          shift: now.shift,
+          operatorTaps: null,
+          ftw: null,
+          units: null,
+          ingest: null,
+          allocation: null,
+          analytics: null,
+          me,
+        };
+
       /* Scoped to whoever is asking: a department admin counts their own
-         department, a `self` account counts only themselves. */
+         department. */
       const mine = await scopeWhere(principal, {
         dept: schema.employees.departmentId,
         self: schema.employees.nik,
@@ -272,6 +312,29 @@ export const dashboardRoutes = new Elysia({
       const arrival = arrivalColumn(now.shift);
 
       /**
+       * Whether the caller's scope holds an Operator at all.
+       *
+       * Both people cards are about Operators, so over a scope with none they
+       * would read "0 of 0", and zero reads as "all clear". A Rental manager
+       * was shown an FTW section over an empty population exactly so. The
+       * card is withheld instead: null means "no card here", zero means
+       * "counted, and none". Not about today's roster: a department whose
+       * Operators are all off tonight holds Operators and reads zero.
+       */
+      const scopeHasOperators =
+        holds(permissions, "attendance", "fit-to-work") &&
+        (
+          await db
+            .select({ one: sql<number>`1` })
+            .from(schema.employees)
+            .where(and(mine, operatorWhere))
+            .limit(1)
+        ).length > 0;
+      /** A people section: its grant, and a scope with somebody to count. */
+      const holdsPeople = (menu: MenuSlug) =>
+        scopeHasOperators && holds(permissions, menu);
+
+      /**
        * Tidak tap: the Operators rostered for this shift, and how many tapped.
        *
        * **Operators only, and that is a reversal.** This used to count
@@ -286,7 +349,7 @@ export const dashboardRoutes = new Elysia({
        * chart reads, so for an all-scope caller `scheduled - tapped` is that
        * chart's "Belum finger" total.
        */
-      const operatorTaps = holds(permissions, "attendance")
+      const operatorTaps = holdsPeople("attendance")
         ? (
             await db
               .select({
@@ -326,7 +389,7 @@ export const dashboardRoutes = new Elysia({
        * would make "240 fit of 332" arithmetic nobody could reproduce.
        */
       const deadline = await ftwDeadline(now.shift);
-      const ftw = holds(permissions, "fit-to-work")
+      const ftw = holdsPeople("fit-to-work")
         ? (
             await db
               .select({
@@ -467,18 +530,6 @@ export const dashboardRoutes = new Elysia({
                 generatedAt: row.generatedAt.toISOString(),
               }))
             )
-        : null;
-
-      /**
-       * The signed-in person's own day.
-       *
-       * The whole dashboard for a `self` account, and a useful corner of
-       * everyone else's: an aggregate over a department means nothing to an
-       * operator, and "you are on D today, you tapped at 04:48, you are on
-       * DT4023" is the only thing on this page they can act on.
-       */
-      const me = person.nik
-        ? await personalDay(person.nik, today, now.shift)
         : null;
 
       /**

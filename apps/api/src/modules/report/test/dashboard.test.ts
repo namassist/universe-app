@@ -37,6 +37,9 @@ const made = {
   ftwNiks: [] as string[],
   tapNiks: [] as string[],
   boards: [] as string[],
+  employees: [] as string[],
+  positions: [] as string[],
+  departments: [] as string[],
 };
 
 /**
@@ -184,6 +187,66 @@ async function account(
   return `${SESSION_COOKIE}=${session.id}`;
 }
 
+/**
+ * A department of its own, with one manager who can hold an account and,
+ * when asked, one Operator.
+ *
+ * Built fresh because the seed's departments cannot be trusted to be either
+ * what a test needs: one that holds Operators today may not tomorrow, and the
+ * point of the no-Operator case is a department that provably has none.
+ */
+async function department(withOperator: boolean) {
+  const [company] = await db
+    .select({ id: schema.companies.id })
+    .from(schema.companies)
+    .limit(1);
+  const [dept] = await db
+    .insert(schema.departments)
+    .values({ name: `${tag} ${uid()}`, companyId: company!.id })
+    .returning({ id: schema.departments.id });
+  made.departments.push(dept!.id);
+  const position = async (fleetAllocation: boolean) => {
+    const [row] = await db
+      .insert(schema.positions)
+      .values({
+        name: `${tag} ${uid()}`,
+        departmentId: dept!.id,
+        fleetAllocation,
+      })
+      .returning({ id: schema.positions.id });
+    made.positions.push(row!.id);
+    return row!.id;
+  };
+  const employee = async (positionId: string) => {
+    const [row] = await db
+      .insert(schema.employees)
+      .values({
+        nik: `99${uid()}`,
+        name: tag,
+        companyId: company!.id,
+        positionId,
+        departmentId: dept!.id,
+      })
+      .returning({ id: schema.employees.id, nik: schema.employees.nik });
+    made.employees.push(row!.id);
+    return row!;
+  };
+  const manager = await employee(await position(false));
+  const operator = withOperator ? await employee(await position(true)) : null;
+  return { manager, operator };
+}
+
+/** Roster this person for the shift the dashboard is counting. */
+async function roster(employeeId: string) {
+  await ensureRosterDoc();
+  await db.insert(schema.rosterDays).values({
+    documentId: rosterDocId!,
+    employeeId,
+    date: NOW.date,
+    code: CODE,
+  });
+}
+
 const read = async (cookie: string) => {
   const response = await app.handle(
     new Request("http://localhost/dashboard", { headers: { cookie } })
@@ -231,6 +294,18 @@ afterAll(async () => {
     await db.delete(schema.users).where(inArray(schema.users.id, made.users));
   if (made.roles.length)
     await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
+  if (made.employees.length)
+    await db
+      .delete(schema.employees)
+      .where(inArray(schema.employees.id, made.employees));
+  if (made.positions.length)
+    await db
+      .delete(schema.positions)
+      .where(inArray(schema.positions.id, made.positions));
+  if (made.departments.length)
+    await db
+      .delete(schema.departments)
+      .where(inArray(schema.departments.id, made.departments));
 });
 
 describe("what a grant lets through", () => {
@@ -313,38 +388,96 @@ describe("what a grant lets through", () => {
   });
 });
 
+/** Every grant a section of the dashboard can be opened with. */
+const EVERY_SECTION = [
+  "dashboard",
+  "attendance",
+  "fit-to-work",
+  "unit-status",
+  "fleet-allocation",
+] as const;
+
+const PEOPLE = ["operatorTaps", "ftw"] as const;
+const MACHINE = ["units", "ingest", "allocation", "analytics"] as const;
+
 describe("how far scope reaches", () => {
-  test("a self account counts only itself", async () => {
+  test("a self account gets only its own day", async () => {
     /* The reason this endpoint applies scope at all: without it an operator's
-       dashboard would report the whole site's attendance — a number that is
-       both useless to them and none of their business. */
+       dashboard would report the whole site's attendance, or count the
+       operator as 0 or 1 of nothing. A `self` account is sent `me` and no
+       section at all, and that includes the machine-shaped ones its role
+       happens to grant: a page of unit and board cards is not its own day. */
     const [employee] = await rosteredWithoutAccount(1);
     const body = await read(
-      await account("self", ["dashboard", "attendance"], employee!.nik)
+      await account("self", [...EVERY_SECTION], employee!.nik)
     );
-    const taps = body.operatorTaps as { scheduled: number };
-    expect(taps.scheduled).toBe(1);
+    expect(body.date).toBe(NOW.date);
+    expect(body.shift).toBe(NOW.shift);
+    expect((body.me as { nik: string }).nik).toBe(employee!.nik);
+    for (const section of [...PEOPLE, ...MACHINE])
+      expect(body[section]).toBeNull();
   });
 
   test("an account with no NIK reports on nobody, rather than everybody", async () => {
-    // Fails closed: `scopeWhere` yields an empty set for a `self` caller it
-    // cannot identify, so the figures are 0 — never the unfiltered site.
-    const body = await read(await account("self", ["dashboard", "attendance"]));
-    expect((body.operatorTaps as { scheduled: number }).scheduled).toBe(0);
+    // Fails closed: a `self` caller it cannot identify gets no day and no
+    // section, never the unfiltered site.
+    const body = await read(await account("self", [...EVERY_SECTION]));
     expect(body.me).toBeNull();
+    for (const section of [...PEOPLE, ...MACHINE])
+      expect(body[section]).toBeNull();
   });
 
-  test("an all-scope account sees more than a self one", async () => {
-    // Two of its own, rostered today: one for the `self` account to be, and a
-    // second so the site-wide figure has something more to count.
-    const employees = await rosteredWithoutAccount(2);
-    const wide = await read(await account("all", ["dashboard", "attendance"]));
-    const narrow = await read(
-      await account("self", ["dashboard", "attendance"], employees[1]!.nik)
+  test("an all-scope account is sent the sections its grants open", async () => {
+    const body = await read(await account("all", [...EVERY_SECTION]));
+    for (const section of [...PEOPLE, ...MACHINE])
+      expect(body[section]).not.toBeNull();
+  });
+});
+
+describe("a department-scoped account", () => {
+  const taps = (b: Record<string, unknown>) =>
+    b.operatorTaps as { scheduled: number; tapped: number };
+
+  test("counts the Operators of its own department", async () => {
+    const { manager, operator } = await department(true);
+    await roster(operator!.id);
+    const cookie = await account("dept", [...EVERY_SECTION], manager.nik);
+
+    expect(taps(await read(cookie))).toEqual({ scheduled: 1, tapped: 0 });
+    await tap(operator!.nik);
+    expect(taps(await read(cookie))).toEqual({ scheduled: 1, tapped: 1 });
+  });
+
+  test("a department with Operators none of whom are rostered reads zero, not absent", async () => {
+    /* Null means "no card here" and zero means "counted, and none": an
+       Operator-holding department on a quiet shift is the second. */
+    const { manager } = await department(true);
+    const body = await read(
+      await account("dept", [...EVERY_SECTION], manager.nik)
     );
-    expect(
-      (wide.operatorTaps as { scheduled: number }).scheduled
-    ).toBeGreaterThan((narrow.operatorTaps as { scheduled: number }).scheduled);
+    expect(taps(body)).toEqual({ scheduled: 0, tapped: 0 });
+    expect((body.ftw as { scheduled: number }).scheduled).toBe(0);
+  });
+
+  test("a department with no Operator gets no people cards", async () => {
+    /* "Nothing to count" must not read as "all clear": a Rental manager used
+       to see an FTW section over an empty population. */
+    const { manager } = await department(false);
+    await roster(manager.id);
+    const body = await read(
+      await account("dept", [...EVERY_SECTION], manager.nik)
+    );
+    for (const section of PEOPLE) expect(body[section]).toBeNull();
+  });
+
+  test("…while the sections its grants open are still sent", async () => {
+    const { manager } = await department(false);
+    const body = await read(
+      await account("dept", [...EVERY_SECTION], manager.nik)
+    );
+    for (const section of MACHINE) expect(body[section]).not.toBeNull();
+    // …and its own day, which is not an aggregate.
+    expect((body.me as { nik: string }).nik).toBe(manager.nik);
   });
 });
 
