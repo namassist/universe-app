@@ -26,6 +26,11 @@
  * shifts) on a type's board is the share of their whole roster spent on that
  * type, and a streak is one run per person.
  *
+ * One page at a time (ADR-0012): every row is ranked, `podium` is the first
+ * three of them, then `q` narrows, `total` counts what is left and the page is
+ * cut. A rank and the podium belong to the whole leaderboard, never to the
+ * search or the page.
+ *
  * The order is `rankLeaderboard`'s. Who owes an FTW is the register's answer
  * today, not the ledger's: somebody who owes none has no sleep figure here,
  * so the figure shown is the figure ranked.
@@ -45,11 +50,20 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { Elysia, t } from "elysia";
-import { LEADERBOARD_MAX_DAYS } from "@universe/contracts";
+import {
+  DEFAULT_PAGE_SIZE,
+  LEADERBOARD_MAX_DAYS,
+  MAX_PAGE,
+} from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
 import { db, schema } from "../../db/index";
-import { monthOf, periodRange, rankLeaderboard } from "./leaderboard";
+import {
+  monthOf,
+  periodRange,
+  rankLeaderboard,
+  searchLeaderboard,
+} from "./leaderboard";
 import { localDate } from "../muster/service";
 import { ftwObligedWhere } from "../readiness/service";
 import {
@@ -57,7 +71,9 @@ import {
   operatorBreakdown,
 } from "./operator-breakdown";
 import { departmentsFor, reportDepartment } from "../report/service";
+import { pageFields } from "../../libs/page";
 import { ErrorSchema } from "../../libs/schemas";
+import { isUuid } from "../../libs/uuid";
 
 const forbidden = { code: "forbidden", message: "Akses ditolak" };
 const unknownDepartment = {
@@ -82,6 +98,19 @@ const LeaderboardQuery = t.Object({
   unitType: t.Optional(t.String({ format: "uuid" })),
   department: t.Optional(t.String({ format: "uuid" })),
 });
+
+/** The leaderboard's own query: Rincian Poin's, and one page of the rows. */
+const LeaderboardPageQuery = t.Object({
+  ...LeaderboardQuery.properties,
+  /** A value that is no id is ignored: every type. */
+  unitType: t.Optional(t.String()),
+  /** A name in any case, or a run of NIK digits. */
+  q: t.Optional(t.String()),
+  page: t.Optional(t.Integer({ minimum: 1 })),
+  pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
+});
+
+const Named = t.Object({ id: t.String(), name: t.String() });
 
 const LeaderboardRowSchema = t.Object({
   rank: t.Number(),
@@ -115,12 +144,15 @@ const LeaderboardRowSchema = t.Object({
 const LeaderboardSchema = t.Object({
   from: t.String(),
   to: t.String(),
-  department: t.Nullable(t.Object({ id: t.String(), name: t.String() })),
-  /** The type the rows were summed for; null for every type. */
-  unitTypeId: t.Nullable(t.String()),
+  /** The type the rows were summed for, whether or not anybody in scope has
+      points on it; null for every type. */
+  unitType: t.Nullable(Named),
   /** The types anybody in scope earned points on in the period — the tabs. */
-  unitTypes: t.Array(t.Object({ id: t.String(), name: t.String() })),
+  unitTypes: t.Array(Named),
+  /** The first three ranked rows, whatever the search and the page. */
+  podium: t.Array(LeaderboardRowSchema),
   rows: t.Array(LeaderboardRowSchema),
+  ...pageFields(),
 });
 
 const p = schema.operatorPoints;
@@ -297,6 +329,14 @@ async function boardRows(inScope: SQL | undefined, unitType: string | null) {
   });
 }
 
+async function unitTypeNamed(id: string) {
+  const [row] = await db
+    .select({ id: schema.unitTypes.id, name: schema.unitTypes.name })
+    .from(schema.unitTypes)
+    .where(eq(schema.unitTypes.id, id));
+  return row;
+}
+
 /**
  * The period a query asks for: both ends or neither, neither being the
  * current month by the server's clock. The board and the breakdown refuse the
@@ -362,7 +402,11 @@ export const leaderboardRoutes = new Elysia({
         lt(p.date, period.toExclusive),
         department ? eq(p.departmentId, department.id) : undefined
       );
-      const unitType = query.unitType ?? null;
+      const asked =
+        query.unitType && isUuid(query.unitType) ? query.unitType : null;
+      const unitType = asked ? await unitTypeNamed(asked) : null;
+      if (unitType === undefined) return status(422, unknownUnitType);
+
       const [unitTypes, rows] = await Promise.all([
         db
           .selectDistinct({
@@ -373,28 +417,39 @@ export const leaderboardRoutes = new Elysia({
           .innerJoin(schema.unitTypes, eq(schema.unitTypes.id, p.unitTypeId))
           .where(inScope)
           .orderBy(asc(schema.unitTypes.name)),
-        boardRows(inScope, unitType),
+        boardRows(inScope, unitType?.id ?? null),
       ]);
 
+      const ranked = rankLeaderboard(rows);
+      const found = searchLeaderboard(ranked, query.q ?? "");
+      const page = Math.min(query.page ?? 1, MAX_PAGE);
+      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
       return {
         from: period.from,
         to: period.to,
-        department,
-        unitTypeId: unitType,
+        unitType,
         unitTypes,
-        rows: rankLeaderboard(rows),
+        podium: ranked.slice(0, 3),
+        rows: found.slice((page - 1) * pageSize, page * pageSize),
+        total: found.length,
+        page,
+        pageSize,
       };
     },
     {
       auth: { menu: "leaderboard", mode: "view" },
-      query: LeaderboardQuery,
+      query: LeaderboardPageQuery,
       response: {
         200: LeaderboardSchema,
         401: ErrorSchema,
         403: ErrorSchema,
         422: ErrorSchema,
       },
-      detail: { summary: "A period of operator points, ranked" },
+      detail: {
+        summary: "A page of a period of operator points, ranked",
+        description:
+          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. Every row is ranked before `q` (a name in any case, or a run of NIK digits) narrows and the page is cut, so a rank never moves with either, and `podium` is the first three ranked rows whatever `q` and `page`. `total` counts what matched. `from` and `to` are both or neither, neither being the current month. `unitType` is a unit type's id: one that names none is a 422 (`unit_type_not_found`), a value that is not a uuid is ignored, and the response names it even when nobody in scope has points on it. `unitTypes` are the types that have points in scope in the period.",
+      },
     }
   )
 

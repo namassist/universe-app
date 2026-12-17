@@ -1674,6 +1674,7 @@ export const id = {
   lbEmptyB:
     "Belum ada shift yang ditetapkan untuk periode, jenis unit, dan departemen ini.",
   lbLoadErr: "Gagal memuat peringkat.",
+  lbNoMatchB: "Tidak ada operator yang cocok dengan pencarian ini.",
   /* --- rincian poin operator --- */
   lbBdOpen: "Lihat rincian poin {name}",
   lbBdTitle: "Rincian Poin",

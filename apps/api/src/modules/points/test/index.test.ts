@@ -11,7 +11,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
@@ -95,9 +95,12 @@ let all: string, deptAdmin: string, selfUser: string, noGrant: string;
 type Board = {
   from: string;
   to: string;
-  department: { id: string; name: string } | null;
-  unitTypeId: string | null;
+  unitType: { id: string; name: string } | null;
   unitTypes: { id: string; name: string }[];
+  total: number;
+  page: number;
+  pageSize: number;
+  podium: Board["rows"];
   rows: {
     rank: number;
     employeeId: string;
@@ -342,7 +345,6 @@ describe("the site's board", () => {
       stoodDown: 1,
       notReady: 1,
     });
-    expect(board.department).toBeNull();
     expect(board.unitTypes.map((t) => t.id)).toEqual(
       expect.arrayContaining([typeDump, typeExca])
     );
@@ -360,7 +362,7 @@ describe("the site's board", () => {
       ["Citra", 25],
       ["Adi", 15],
     ]);
-    expect(board.unitTypeId).toBe(typeDump);
+    expect(board.unitType).toEqual({ id: typeDump, name: `${tag} Dump` });
   });
 
   test("a shift with no unit counts on the type operated most that month", async () => {
@@ -561,12 +563,102 @@ describe("a tie on points", () => {
   });
 });
 
+describe("one page of the leaderboard", () => {
+  const SEPTEMBER = "from=1998-09-01&to=1998-09-30";
+  const read = async (query: string) => {
+    const res = await get(`/leaderboard?${SEPTEMBER}${query}`, all);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Board;
+  };
+  /* The four tied on points, in the order the rule ranks them. */
+  const lines = (rows: Board["rows"]) =>
+    rows.map((r) => [r.rank, r.name.replace(`${tag} `, "")]);
+  const ALL = [
+    [1, "Dodi"],
+    [2, "Chandra"],
+    [3, "Bayu"],
+    [4, "Anto"],
+  ];
+
+  test("ten rows from the first page unless asked otherwise", async () => {
+    const board = await read("");
+    expect(board).toMatchObject({ total: 4, page: 1, pageSize: 10 });
+    expect(lines(board.rows)).toEqual(ALL);
+  });
+
+  test("each row keeps its rank on whatever page it lands", async () => {
+    const second = await read("&page=2&pageSize=3");
+    expect(second).toMatchObject({ total: 4, page: 2, pageSize: 3 });
+    expect(lines(second.rows)).toEqual([[4, "Anto"]]);
+  });
+
+  test("a page past the end has no rows and the true total", async () => {
+    const board = await read("&page=9&pageSize=5");
+    expect(board).toMatchObject({ total: 4, page: 9, rows: [] });
+  });
+
+  test("the podium is the leaderboard's first three on every page", async () => {
+    for (const query of ["", "&page=2&pageSize=3", "&page=9&q=anto"])
+      expect(lines((await read(query)).podium)).toEqual(ALL.slice(0, 3));
+  });
+
+  test("a name in any case narrows the rows and moves no rank", async () => {
+    const board = await read("&q=aNTo");
+    expect(lines(board.rows)).toEqual([[4, "Anto"]]);
+    expect(board.total).toBe(1);
+    expect(lines(board.podium)).toEqual(ALL.slice(0, 3));
+  });
+
+  test("a run of NIK digits narrows the rows", async () => {
+    /* The ledger's NIK as it stood at settling: give one row its own. */
+    await db
+      .update(schema.operatorPoints)
+      .set({ nik: "55019876" })
+      .where(
+        and(
+          eq(schema.operatorPoints.date, "1998-09-01"),
+          eq(schema.operatorPoints.name, `${tag} Bayu`)
+        )
+      );
+    const board = await read("&q=0198");
+    expect(lines(board.rows)).toEqual([[3, "Bayu"]]);
+    expect(board.total).toBe(1);
+  });
+
+  test("a search that finds nobody keeps the podium", async () => {
+    const board = await read("&q=nobody-at-all");
+    expect(board).toMatchObject({ total: 0, rows: [] });
+    expect(board.podium).toHaveLength(3);
+  });
+
+  test("a unit type with no points here is still named", async () => {
+    const board = await read(`&unitType=${typeExca}`);
+    expect(board.unitType).toEqual({ id: typeExca, name: `${tag} Exca` });
+    expect(board.unitTypes.map((u) => u.id)).toEqual([typeDump]);
+    expect(board).toMatchObject({ total: 0, rows: [], podium: [] });
+  });
+
+  test("an id that names no unit type is refused", async () => {
+    const res = await get(
+      `/leaderboard?${SEPTEMBER}&unitType=${crypto.randomUUID()}`,
+      all
+    );
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({ code: "unit_type_not_found" });
+  });
+
+  test("a unit type that is no id is read as every type", async () => {
+    const board = await read("&unitType=dump");
+    expect(board.unitType).toBeNull();
+    expect(board.total).toBe(4);
+  });
+});
+
 describe("a department-scoped role", () => {
   test("reads its own department only", async () => {
     const res = await get(path(""), deptAdmin);
     expect(res.status).toBe(200);
     const board = (await res.json()) as Board;
-    expect(board.department?.id).toBe(deptA);
     expect(board.rows.map((r) => r.employeeId).sort()).toEqual(
       [adi, budi].sort()
     );

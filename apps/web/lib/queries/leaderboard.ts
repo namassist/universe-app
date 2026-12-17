@@ -1,70 +1,57 @@
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { queryOptions } from "@tanstack/react-query";
 
-import { api, unwrap } from "@/lib/api";
+import { api, unwrap, type ApiClient } from "@/lib/api";
 
 /** The departments this caller may narrow the board to — scoped by the API. */
-export const leaderboardDepartmentsQueryOptions = () =>
+export const leaderboardDepartmentsQueryOptions = (client: ApiClient = api) =>
   queryOptions({
     queryKey: ["leaderboard", "departments"] as const,
-    queryFn: () => unwrap(api.v1.leaderboard.departments.get()),
+    queryFn: () => unwrap(client.v1.leaderboard.departments.get()),
   });
 
-export type LeaderboardFilter = {
+/** What chooses a leaderboard, under the API's own names; absent for every
+    type and the whole site. */
+export type LeaderboardChoice = {
   /** "YYYY-MM-DD", both ends counted. */
   from: string;
   to: string;
-  /** A unit type id; empty for every type. */
-  unitType: string;
-  /** Empty for the whole site. */
-  department: string;
+  unitType?: string;
+  department?: string;
 };
 
-export const leaderboardQueryOptions = (filter: LeaderboardFilter) => {
-  const query = {
-    from: filter.from,
-    to: filter.to,
-    ...(filter.unitType ? { unitType: filter.unitType } : {}),
-    ...(filter.department ? { department: filter.department } : {}),
-  };
-  return queryOptions({
-    queryKey: [
-      "leaderboard",
-      filter.from,
-      filter.to,
-      filter.unitType,
-      filter.department,
-    ] as const,
-    queryFn: () => unwrap(api.v1.leaderboard.get({ query })),
-    /* The previous board stays up while the next loads: its type tabs, title
-       and podium would otherwise vanish under the click that asked for it. */
-    placeholderData: keepPreviousData,
+/** One page of the leaderboard (ADR-0012), built from the parsed URL state by
+    `leaderboardQuery`. */
+export type LeaderboardQuery = LeaderboardChoice & {
+  q?: string;
+  page: number;
+  pageSize: number;
+};
+
+/** The route passes the server's client, so the prefetch and the screen share
+    one key and one `queryFn`. */
+export const leaderboardQueryOptions = (
+  query: LeaderboardQuery,
+  client: ApiClient = api
+) =>
+  queryOptions({
+    queryKey: ["leaderboard", "list", query] as const,
+    queryFn: ({ signal }) =>
+      unwrap(client.v1.leaderboard.get({ query, fetch: { signal } })),
   });
-};
 
-/** One operator's period, shift by shift — the page a board's points open.
-    With no filter the API reads the current month for every type. */
+/** One operator's period, shift by shift — the page a board's points open. */
 export const leaderboardOperatorQueryOptions = (
   employeeId: string,
-  filter: LeaderboardFilter | null
+  choice: LeaderboardChoice
 ) => {
-  const query = filter
-    ? {
-        from: filter.from,
-        to: filter.to,
-        ...(filter.unitType ? { unitType: filter.unitType } : {}),
-        ...(filter.department ? { department: filter.department } : {}),
-      }
-    : {};
+  const query = {
+    from: choice.from,
+    to: choice.to,
+    ...(choice.unitType ? { unitType: choice.unitType } : {}),
+    ...(choice.department ? { department: choice.department } : {}),
+  };
   return queryOptions({
-    queryKey: [
-      "leaderboard",
-      "operator",
-      employeeId,
-      filter?.from ?? "",
-      filter?.to ?? "",
-      filter?.unitType ?? "",
-      filter?.department ?? "",
-    ] as const,
+    queryKey: ["leaderboard", "operator", employeeId, query] as const,
     queryFn: () =>
       unwrap(api.v1.leaderboard.operators({ employeeId }).get({ query })),
   });

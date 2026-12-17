@@ -2382,7 +2382,7 @@ its name-based `?position=` and its list of position names.
     has since left a `dept` role's department shows that department's
     roster days only up to their last shift settled there.
   - **Back** returns to the board the page was opened from: the board reads
-    period, type and department from its address (`/leaderboard?from=…`),
+    its whole address (`/leaderboard?from=…`, see _#230 Leaderboard paging_),
     the period kind inferred (a Monday–Sunday week, a calendar month, else
     a custom range). Opened without them, it is this month, every type.
     `GET /v1/leaderboard/operators/:employeeId` takes the board's `from`,
@@ -2420,6 +2420,43 @@ its name-based `?position=` and its list of position names.
   that owes no FTW reads — with the tooltip _Tidak wajib FTW_. A unit type's
   table has the average sleep column too, before Poin. Rincian Poin's
   per-shift reading is what was measured, obliged or not.
+
+### #230 Leaderboard paging
+
+- **The address is the leaderboard** (owner, 2026-12-17): period, unit type,
+  department, search, page and page size are in the URL, so a refresh, Back or
+  a shared link opens the same leaderboard on the same page.
+  - The period is always written, as `from`/`to`, so a link to this month
+    still shows that month when opened next month. Every unit type, every
+    department, no search, page 1 and 10 rows are not written.
+  - A bare `/leaderboard` (the menu), or a period that cannot be read, is
+    redirected by the server to the same address with this month by its clock.
+  - Malformed values are ignored. Changes replace the history entry, so Back
+    leaves the leaderboard.
+  - The period picker's kind (weekly, monthly, custom) is inferred from the
+    dates. A custom range it refuses stays a message and is not written.
+- **One page from the server** (5/10/25, default 10), the first with the HTML.
+  A page past the last clamps.
+- **A rank and the podium belong to the whole leaderboard.** Every row is
+  ranked, the podium is the first three ranked rows, then the search narrows,
+  then the page is cut. The podium shows on every page, whatever the search.
+  No column sort.
+- **Search**: a name in any case, or a run of NIK digits; it narrows the rows
+  only.
+- **What a change keeps.** A new period goes to _All units_; a new period,
+  tab, department or search goes to page 1. The search and page size are kept
+  across the period, the tab and the department.
+- **Empty states.** A leaderboard with no rows keeps its own message, without
+  a podium. A search that finds nobody shows the "no match" state with _Hapus
+  semua_ under the podium.
+- **`GET /v1/leaderboard/`** was changed in place, no phone or integration
+  reading it. It takes `q`, `page` and `pageSize` and answers
+  `{ rows, total, page, pageSize }` with `from`, `to`, `unitTypes`, `podium`
+  and `unitType` (`{ id, name }` or null, named even with no points here); the
+  `department` member is gone. An unknown unit type is a 422
+  (`unit_type_not_found`); a `unitType` that is no uuid is ignored.
+- **Rincian Poin** carries the whole address, and its Back returns to it. It
+  stays one unpaged page.
 
 ## Employee register (Karyawan) — shipped
 

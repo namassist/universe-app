@@ -1,6 +1,6 @@
 /**
  * Peringkat Operator: a period of settled points, ranked. Pure — the route
- * loads the tallies, this checks the period and orders them.
+ * loads the tallies, this checks the period, orders them and searches them.
  */
 
 import { LEADERBOARD_MAX_DAYS } from "@universe/contracts";
@@ -99,4 +99,19 @@ export function rankLeaderboard<T extends Rankable>(
     rows.push({ ...tally, rank: tied ? prev.rank : i + 1 });
   }
   return rows;
+}
+
+/**
+ * The search box: a name, in any case, or any run of NIK digits. It runs on
+ * rows already ranked, so it moves nobody's rank.
+ */
+export function searchLeaderboard<T extends { nik: string; name: string }>(
+  rows: readonly T[],
+  q: string
+): T[] {
+  const needle = q.trim().toLowerCase();
+  if (!needle) return [...rows];
+  return rows.filter(
+    (r) => r.name.toLowerCase().includes(needle) || r.nik.includes(needle)
+  );
 }

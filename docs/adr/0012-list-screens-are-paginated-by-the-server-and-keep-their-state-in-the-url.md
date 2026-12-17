@@ -39,3 +39,16 @@ Laporan (spec #214, ticket #216) migrates the web's screen, and the Pengawas Lap
 - The web's list is its own route, `GET /v1/reports/:kind/list`, paged like every other. It is not an unbounded mode behind a flag: the phone's read takes no paging parameter and the web's read has no way to ask for the whole report. The workbook (`/:kind/export`) is web-only and takes the list's query without its paging.
 - One resolver decides scope, day, shift and rows for all three, so the phone, the screen and the workbook cannot name a different outcome for one operator.
 - The rows are built in memory, as before, and the page is cut from them; `total` counts them all.
+
+## Amendment 2026-12-17: a leaderboard is a list whose order is its subject
+
+Peringkat Operator (spec #228, ticket #230) follows this ADR where it is a list: server paging, `{ rows, total, page, pageSize }`, no unbounded mode, URL state through the shared module, a server prefetch and `history.replaceState`. It departs where it is a ranking.
+
+- **Rank before search and page.** The rank is counted over the whole leaderboard before the search narrows it and before the page is cut. Neither changes a rank.
+- **The podium is the leaderboard's, not the page's.** It is its own member of the response, the first three ranked rows, unaffected by the search and the page.
+- **No column sort.** The order is the ranking.
+- **The period is always written** as `from`/`to`, an exception to "values at their defaults are not written": a leaderboard is a statement about one period, and a link must not drift to another month. The server redirects a bare or unreadable address to this month.
+- **The period and the unit type are not filter pills.** They choose which leaderboard is read, and neither can be removed.
+- **Rincian Poin is not a list screen.** It is one operator's period, one line per shift, read whole, because the running total and the streak after each line do not survive a page break. The period bounds its length, not the number of operators.
+- **The route is changed in place.** No phone or integration reads it, so there is no second read to keep, unlike Status Unit and Laporan.
+- The rows are built in memory and the page is cut from them, as Laporan's are.
