@@ -2609,6 +2609,12 @@ export const DashboardSchema = t.Object({
     t.Object({
       name: t.String(),
       nik: t.String(),
+      /**
+       * Whether the person is an Operator (GLOSSARY), by the one rule the
+       * Tidak tap card and the charts share. A non-operator's strip is roster
+       * and tap only: an FTW and a unit never apply to them.
+       */
+      operator: t.Boolean(),
       rosterCode: t.Nullable(RosterCodeSchema),
       ftwDecision: t.Nullable(t.String()),
       tappedAt: t.Nullable(t.String()),

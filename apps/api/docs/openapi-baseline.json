@@ -4630,6 +4630,9 @@
                             "nik": {
                               "type": "string"
                             },
+                            "operator": {
+                              "type": "boolean"
+                            },
                             "rosterCode": {
                               "anyOf": [
                                 {
@@ -4716,6 +4719,7 @@
                           "required": [
                             "name",
                             "nik",
+                            "operator",
                             "rosterCode",
                             "ftwDecision",
                             "tappedAt",
