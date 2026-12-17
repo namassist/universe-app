@@ -23,7 +23,7 @@ import type { ShiftKind } from "@universe/contracts";
 
 import { db, schema } from "../../db/index";
 import { takesPartInAllocation } from "../allocation/service";
-import { ftwObligedWhere } from "../readiness/service";
+import { ftwObligedWhere, operatorWhere } from "../readiness/service";
 import { FTW_PASS_CATEGORY, FTW_PASS_DECISION } from "../readiness/model";
 import { unitCategory } from "../fleet/service";
 
@@ -88,7 +88,6 @@ const shiftOperators = (date: string, shift: ShiftKind) => sql`
       coalesce(paired.category, licensed.category, 'TANPA KATEGORI') as category
     from ${schema.employees} e
     join ${schema.rosterDays} rd on rd.employee_id = e.id
-    join ${schema.positions} p on p.id = e.position_id and p.fleet_allocation
     /* Only a pairing the day can act on (owner, 2026-09-23, when the plan
        began admitting inactive units): an operator whose standing unit is out
        of service is a spare here, which is what the engine will make of them
@@ -118,9 +117,15 @@ const shiftOperators = (date: string, shift: ShiftKind) => sql`
       order by ap.rank nulls last
       limit 1
     ) licensed on true
-    where e.status = 'aktif'
-      and rd.date = ${date}
+    where rd.date = ${date}
       and rd.code = ${codeOf(shift)}
+      /* An Operator by the rule the Tidak tap card reads
+         (\`modules/readiness/operator.ts\`), so the card and this chart count
+         the same people. */
+      and exists (
+        select 1 from ${schema.employees}
+        where ${schema.employees.id} = e.id and ${operatorWhere}
+      )
       and exists (
         select 1 from ${schema.rosterDocuments} d
         where d.id = rd.document_id and d.status = 'aktif'

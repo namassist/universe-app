@@ -1,7 +1,8 @@
 /**
  * Who owes a fit-to-work filing, as one rule with one home.
  *
- * Two conditions, both the owner's (2026-09-14). The position must be one that
+ * Two conditions, both the owner's (2026-09-14). The first is being an
+ * Operator (`operatorWhere`): the position must be one that
  * is allocated a unit at all — a payroll officer on the roster is not somebody
  * the muster is waiting on. And the person must hold a licence for at least one
  * unit the master marks `ftw`.
@@ -29,6 +30,7 @@
 import { and, inArray, sql } from "drizzle-orm";
 
 import { db, schema } from "../../db/index";
+import { operatorWhere } from "./operator";
 
 /**
  * The rule as a predicate on `employees`, to drop into an existing `where`.
@@ -43,12 +45,7 @@ import { db, schema } from "../../db/index";
  * upload FTW" for a unit nobody will hand him.
  */
 export const ftwObligedWhere = sql`(
-  ${schema.employees.status} = 'aktif'
-  and exists (
-    select 1 from ${schema.positions}
-    where ${schema.positions.id} = ${schema.employees.positionId}
-      and ${schema.positions.fleetAllocation}
-  )
+  ${operatorWhere}
   and exists (
     select 1
     from ${schema.employeeSkills}

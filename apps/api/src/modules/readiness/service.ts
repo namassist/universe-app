@@ -13,4 +13,5 @@ export * from "./ftw-clock";
 export * from "./ftw-obliged";
 export * from "./ftw-rules";
 export * from "./ingest";
+export * from "./operator";
 export * from "./rows";
