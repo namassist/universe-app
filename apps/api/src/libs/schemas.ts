@@ -2516,14 +2516,20 @@ export const DashboardSchema = t.Object({
    * is — the reader's clock is not the site's.
    */
   shift: ShiftKindSchema,
-  attendance: t.Nullable(
+  /**
+   * Tidak tap: the Operators rostered for the shift, and how many have an IN
+   * tap in that shift's own column. Operators only — a non-operator's missing
+   * tap is not a shortfall anybody can act on, and UNIVERSE does not read every
+   * machine they clock in on. Gated on the `attendance` grant.
+   */
+  operatorTaps: t.Nullable(
     t.Object({ scheduled: t.Integer(), tapped: t.Integer() })
   ),
   /**
    * Only the people the FTW rule obliges — an excavator operator files, a
    * payroll clerk on the same roster never does. `scheduled` is therefore
-   * smaller than `attendance.scheduled`, deliberately: everybody rostered is
-   * expected at the gate, but only some of them owe a filing.
+   * smaller than the roster (and than `operatorTaps.scheduled` when an
+   * Operator's units ask for no filing): only some of the shift owes one.
    */
   ftw: t.Nullable(
     t.Object({
@@ -2598,8 +2604,6 @@ export const DashboardSchema = t.Object({
       ),
     })
   ),
-  /** Null until the employee register carries SIMPER expiry dates at all. */
-  simper: t.Nullable(t.Object({ expired: t.Integer(), soon: t.Integer() })),
   /** The signed-in person's own day; null when the account has no NIK. */
   me: t.Nullable(
     t.Object({

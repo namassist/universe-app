@@ -4513,47 +4513,6 @@
                       ],
                       "nullable": true
                     },
-                    "attendance": {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "scheduled": {
-                              "anyOf": [
-                                {
-                                  "default": 0,
-                                  "format": "integer",
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            "tapped": {
-                              "anyOf": [
-                                {
-                                  "default": 0,
-                                  "format": "integer",
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            }
-                          },
-                          "required": [
-                            "scheduled",
-                            "tapped"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "nullable": true
-                    },
                     "date": {
                       "type": "string"
                     },
@@ -4771,19 +4730,11 @@
                       ],
                       "nullable": true
                     },
-                    "shift": {
-                      "default": "day",
-                      "enum": [
-                        "day",
-                        "night"
-                      ],
-                      "type": "string"
-                    },
-                    "simper": {
+                    "operatorTaps": {
                       "anyOf": [
                         {
                           "properties": {
-                            "expired": {
+                            "scheduled": {
                               "anyOf": [
                                 {
                                   "default": 0,
@@ -4795,7 +4746,7 @@
                                 }
                               ]
                             },
-                            "soon": {
+                            "tapped": {
                               "anyOf": [
                                 {
                                   "default": 0,
@@ -4809,8 +4760,8 @@
                             }
                           },
                           "required": [
-                            "expired",
-                            "soon"
+                            "scheduled",
+                            "tapped"
                           ],
                           "type": "object"
                         },
@@ -4819,6 +4770,14 @@
                         }
                       ],
                       "nullable": true
+                    },
+                    "shift": {
+                      "default": "day",
+                      "enum": [
+                        "day",
+                        "night"
+                      ],
+                      "type": "string"
                     },
                     "units": {
                       "anyOf": [
@@ -4885,13 +4844,12 @@
                   "required": [
                     "date",
                     "shift",
-                    "attendance",
+                    "operatorTaps",
                     "ftw",
                     "units",
                     "ingest",
                     "allocation",
                     "analytics",
-                    "simper",
                     "me"
                   ],
                   "type": "object"

@@ -19,7 +19,11 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { deskShift } from "../../muster/service";
-import { ftwObliged, ftwObligedWhere } from "../../readiness/service";
+import {
+  ftwObliged,
+  ftwObligedWhere,
+  operatorWhere,
+} from "../../readiness/service";
 import { dashboardRoutes } from "../dashboard";
 
 const app = new Elysia().use(dashboardRoutes);
@@ -31,6 +35,7 @@ const made = {
   roles: [] as string[],
   rosterDocs: [] as string[],
   ftwNiks: [] as string[],
+  tapNiks: [] as string[],
   boards: [] as string[],
 };
 
@@ -61,12 +66,12 @@ const OTHER = NOW.shift === "night" ? ("D" as const) : ("N" as const);
 async function rosteredWithoutAccount(
   count: number,
   code: "D" | "N" = CODE,
-  /* `false` asks for somebody the FTW rule does not oblige — a payroll clerk
-     rather than an operator. The seeded master holds both; picking by the rule
-     rather than by a hardcoded NIK keeps the fixture honest if the seed moves
-     underneath it. The default is `true` because most of this file compares
-     FTW figures, and those now count only the obliged. */
-  obliged = true
+  /* Who to pick, by the domain rules rather than by a hardcoded NIK, so the
+     fixture stays honest if the seed moves underneath it. The default is
+     `obliged`, an Operator the FTW rule asks, because most of this file
+     compares FTW figures; `non-operator` is somebody who can never be seated
+     on a unit at all — a payroll clerk. */
+  who: "obliged" | "non-operator" = "obliged"
 ) {
   const rows = await db
     .select({ id: schema.employees.id, nik: schema.employees.nik })
@@ -74,7 +79,7 @@ async function rosteredWithoutAccount(
     .where(
       and(
         eq(schema.employees.status, "aktif"),
-        obliged ? ftwObligedWhere : not(ftwObligedWhere),
+        who === "obliged" ? ftwObligedWhere : not(operatorWhere),
         sql`not exists (select 1 from users u where u.nik = ${schema.employees.nik})`,
         /* Nobody this file has already rostered. Without it the helper hands
            out the same first employees every call, and the second call files
@@ -102,6 +107,21 @@ async function rosteredWithoutAccount(
     }))
   );
   return rows;
+}
+
+/**
+ * An IN tap for this person in the column this shift's arrival lives in — the
+ * same column the route reads, never written out as one or the other.
+ */
+async function tap(nik: string) {
+  made.tapNiks.push(nik);
+  await db.insert(schema.fingerReadings).values({
+    nik,
+    date: NOW.date,
+    ...(NOW.shift === "night"
+      ? { firstInPmAt: `${NOW.date} 17:00:00` }
+      : { firstInAt: `${NOW.date} 05:00:00` }),
+  });
 }
 
 /**
@@ -192,6 +212,15 @@ afterAll(async () => {
           eq(schema.ftwReadings.date, NOW.date)
         )
       );
+  if (made.tapNiks.length)
+    await db
+      .delete(schema.fingerReadings)
+      .where(
+        and(
+          inArray(schema.fingerReadings.nik, made.tapNiks),
+          eq(schema.fingerReadings.date, NOW.date)
+        )
+      );
   // Roster days cascade with their document; the document references the
   // uploader, so it goes before the accounts.
   if (made.rosterDocs.length)
@@ -210,7 +239,7 @@ describe("what a grant lets through", () => {
        number means the number. Sending zeros for withheld sections would be
        indistinguishable from a quiet day — and would have sent the data. */
     const body = await read(await account("all", ["dashboard"]));
-    for (const section of ["attendance", "ftw", "units", "allocation"])
+    for (const section of ["operatorTaps", "ftw", "units", "allocation"])
       expect(body[section]).toBeNull();
   });
 
@@ -218,7 +247,7 @@ describe("what a grant lets through", () => {
     const body = await read(await account("all", ["dashboard", "unit-status"]));
     expect(body.units).not.toBeNull();
     // …and nothing else came with it.
-    expect(body.attendance).toBeNull();
+    expect(body.operatorTaps).toBeNull();
     expect(body.ftw).toBeNull();
     expect(body.allocation).toBeNull();
   });
@@ -293,15 +322,15 @@ describe("how far scope reaches", () => {
     const body = await read(
       await account("self", ["dashboard", "attendance"], employee!.nik)
     );
-    const attendance = body.attendance as { scheduled: number };
-    expect(attendance.scheduled).toBe(1);
+    const taps = body.operatorTaps as { scheduled: number };
+    expect(taps.scheduled).toBe(1);
   });
 
   test("an account with no NIK reports on nobody, rather than everybody", async () => {
     // Fails closed: `scopeWhere` yields an empty set for a `self` caller it
     // cannot identify, so the figures are 0 — never the unfiltered site.
     const body = await read(await account("self", ["dashboard", "attendance"]));
-    expect((body.attendance as { scheduled: number }).scheduled).toBe(0);
+    expect((body.operatorTaps as { scheduled: number }).scheduled).toBe(0);
     expect(body.me).toBeNull();
   });
 
@@ -314,8 +343,8 @@ describe("how far scope reaches", () => {
       await account("self", ["dashboard", "attendance"], employees[1]!.nik)
     );
     expect(
-      (wide.attendance as { scheduled: number }).scheduled
-    ).toBeGreaterThan((narrow.attendance as { scheduled: number }).scheduled);
+      (wide.operatorTaps as { scheduled: number }).scheduled
+    ).toBeGreaterThan((narrow.operatorTaps as { scheduled: number }).scheduled);
   });
 });
 
@@ -340,14 +369,14 @@ describe("which shift the numbers are about", () => {
     );
     await rosteredWithoutAccount(1, OTHER);
     const after = await read(await account("all", ["dashboard", "attendance"]));
-    expect((after.attendance as { scheduled: number }).scheduled).toBe(
-      (before.attendance as { scheduled: number }).scheduled
+    expect((after.operatorTaps as { scheduled: number }).scheduled).toBe(
+      (before.operatorTaps as { scheduled: number }).scheduled
     );
 
     await rosteredWithoutAccount(1, CODE);
     const mine = await read(await account("all", ["dashboard", "attendance"]));
-    expect((mine.attendance as { scheduled: number }).scheduled).toBe(
-      (before.attendance as { scheduled: number }).scheduled + 1
+    expect((mine.operatorTaps as { scheduled: number }).scheduled).toBe(
+      (before.operatorTaps as { scheduled: number }).scheduled + 1
     );
   });
 
@@ -475,10 +504,8 @@ describe("who the FTW figures are about", () => {
        does. Counting the clerk put 84 on the "belum upload" card on 2026-09-18
        where 10 was the answer — 74 people who had failed at nothing. The wall
        has always narrowed this way; the dashboard now narrows with it. */
-    await rosteredWithoutAccount(1, CODE, false);
-    const body = await read(
-      await account("all", ["dashboard", "attendance", "fit-to-work"])
-    );
+    await rosteredWithoutAccount(1, CODE, "non-operator");
+    const body = await read(await account("all", ["dashboard", "fit-to-work"]));
     const onShift = await db
       .select({ nik: schema.employees.nik })
       .from(schema.employees)
@@ -503,10 +530,6 @@ describe("who the FTW figures are about", () => {
        against the old, unnarrowed query and prove nothing. */
     expect(obliged.size).toBeLessThan(onShift.length);
     expect((body.ftw as { scheduled: number }).scheduled).toBe(obliged.size);
-    // …and that really is a narrowing, not the same set under another name.
-    expect((body.attendance as { scheduled: number }).scheduled).toBe(
-      onShift.length
-    );
   });
 
   test("somebody the rule never asks is not counted as having filed nothing", async () => {
@@ -515,7 +538,7 @@ describe("who the FTW figures are about", () => {
     const before = await read(
       await account("all", ["dashboard", "fit-to-work"])
     );
-    await rosteredWithoutAccount(1, CODE, false);
+    await rosteredWithoutAccount(1, CODE, "non-operator");
     const after = await read(
       await account("all", ["dashboard", "fit-to-work"])
     );
@@ -523,19 +546,66 @@ describe("who the FTW figures are about", () => {
     expect(ftwOf(after).scheduled).toBe(ftwOf(before).scheduled);
     expect(ftwOf(after).missing).toBe(ftwOf(before).missing);
   });
+});
 
-  test("attendance still counts the whole shift", async () => {
-    /* The narrowing is the FTW section's alone. Everybody rostered is expected
-       at the gate, clerk or operator, so a tap card that borrowed the FTW
-       denominator would stop counting most of the site. */
-    const scheduled = (b: Record<string, unknown>) =>
-      (b.attendance as { scheduled: number }).scheduled;
-    const before = await read(
-      await account("all", ["dashboard", "attendance"])
+describe("who Tidak tap is about", () => {
+  const taps = (b: Record<string, unknown>) =>
+    b.operatorTaps as { scheduled: number; tapped: number };
+  const read2 = async () =>
+    taps(await read(await account("all", ["dashboard", "attendance"])));
+
+  test("Tidak tap counts Operators only", async () => {
+    /* 2026-12-01, day shift: 377 rostered people had not tapped and one of
+       them was an Operator. The rest sat in departments whose clock-ins
+       UNIVERSE mostly cannot see, so the card read a red number nobody could
+       act on. A rostered non-operator with no tap must not move it. */
+    const before = await read2();
+    await rosteredWithoutAccount(1, CODE, "non-operator");
+    expect(await read2()).toEqual(before);
+
+    const [operator] = await rosteredWithoutAccount(1);
+    const unfiled = await read2();
+    expect(unfiled.scheduled).toBe(before.scheduled + 1);
+    expect(unfiled.tapped).toBe(before.tapped);
+
+    await tap(operator!.nik);
+    const tapped = await read2();
+    expect(tapped.scheduled).toBe(unfiled.scheduled);
+    expect(tapped.tapped).toBe(unfiled.tapped + 1);
+  });
+
+  test("a tap by a non-operator is not counted either", async () => {
+    const before = await read2();
+    const [clerk] = await rosteredWithoutAccount(1, CODE, "non-operator");
+    await tap(clerk!.nik);
+    expect(await read2()).toEqual(before);
+  });
+
+  test("the card and the ratio chart count the same people", async () => {
+    /* One Operator rule behind both, so the not-tapped figure for an
+       all-scope caller is the chart's "Belum finger" total. */
+    const [operator] = await rosteredWithoutAccount(2);
+    await tap(operator!.nik);
+    const body = await read(
+      await account("all", [
+        "dashboard",
+        "fleet-allocation",
+        "attendance",
+        "fit-to-work",
+      ])
     );
-    await rosteredWithoutAccount(1, CODE, false);
-    const after = await read(await account("all", ["dashboard", "attendance"]));
-    expect(scheduled(after)).toBe(scheduled(before) + 1);
+    const card = taps(body);
+    const noFinger = (
+      body.analytics as { operators: { noFinger: number }[] }
+    ).operators.reduce((n, r) => n + r.noFinger, 0);
+    expect(card.scheduled - card.tapped).toBeGreaterThan(0);
+    expect(card.scheduled - card.tapped).toBe(noFinger);
+  });
+
+  test("the SIMPER card is gone from the payload", async () => {
+    const body = await read(await account("all", ["dashboard", "employees"]));
+    expect("simper" in body).toBe(false);
+    expect("attendance" in body).toBe(false);
   });
 });
 
@@ -579,10 +649,9 @@ describe("the ratio chart adds up", () => {
        fit-to-work, and counting them twice makes a bar sum past its own
        total.
 
-       Checked against the attendance denominator rather than a fixture, so
-       it holds on any master — the seed's is not production's. Attendance
-       counts everybody rostered; this counts the operators among them, so it
-       can be smaller, never larger, and never double. */
+       Checked against the Tidak tap denominator rather than a fixture, so it
+       holds on any master — the seed's is not production's. Both count this
+       shift's Operators by one rule, so they are equal, and never double. */
     const body = await read(
       await account("all", [
         "dashboard",
@@ -607,8 +676,8 @@ describe("the ratio chart adds up", () => {
       (n, r) => n + r.ready + r.noFinger + r.noFtw,
       0
     );
-    const rostered = (body.attendance as { scheduled: number }).scheduled;
+    const rostered = (body.operatorTaps as { scheduled: number }).scheduled;
     expect(counted).toBeGreaterThan(0);
-    expect(counted).toBeLessThanOrEqual(rostered);
+    expect(counted).toBe(rostered);
   });
 });

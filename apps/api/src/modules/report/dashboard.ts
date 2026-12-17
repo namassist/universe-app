@@ -28,7 +28,7 @@
  * two arrivals, and only a shift says which of them is the one.
  */
 
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { Elysia } from "elysia";
 import {
   type EffectivePermissions,
@@ -41,7 +41,7 @@ import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
 import { deskShift } from "../muster/service";
 import { db, schema } from "../../db/index";
-import { ftwObligedWhere } from "../readiness/service";
+import { ftwObligedWhere, operatorWhere } from "../readiness/service";
 import {
   FTW_PASS_CATEGORY,
   FTW_PASS_DECISION,
@@ -68,8 +68,6 @@ const holds = (permissions: EffectivePermissions, ...menus: MenuSlug[]) =>
 const holdsAll = (permissions: EffectivePermissions, ...menus: MenuSlug[]) =>
   menus.every((menu) => permissions[menu] !== undefined);
 
-/** How near an expiry has to be before the dashboard calls it "soon". */
-const SIMPER_SOON_DAYS = 30;
 /** The breakdown card names this many units and counts the rest. */
 const BREAKDOWN_NAMED = 3;
 
@@ -242,8 +240,7 @@ export const dashboardRoutes = new Elysia({
       const person = principal as Extract<SessionPrincipal, { kind: "user" }>;
 
       /* Scoped to whoever is asking: a department admin counts their own
-         department, a `self` account counts only themselves — which is why
-         `self` gets `me` below instead of aggregates that would all read 1. */
+         department, a `self` account counts only themselves. */
       const mine = await scopeWhere(principal, {
         dept: schema.employees.departmentId,
         self: schema.employees.nik,
@@ -274,7 +271,22 @@ export const dashboardRoutes = new Elysia({
       );
       const arrival = arrivalColumn(now.shift);
 
-      const attendance = holds(permissions, "attendance")
+      /**
+       * Tidak tap: the Operators rostered for this shift, and how many tapped.
+       *
+       * **Operators only, and that is a reversal.** This used to count
+       * everybody rostered, on the argument that everybody is expected at the
+       * gate. On 2026-12-01 (day shift) it read 377 not tapped and exactly one
+       * of them was an Operator: the rest were non-operators in departments
+       * whose tap rates are low every day (Rental 1 of 86, Cost Control 0 of
+       * 12, Maintenance 97 of 189), some of whom clock in on machines UNIVERSE
+       * does not read. A red number nobody can act on is a number nobody
+       * trusts, so the card is about the people whose absence leaves a unit
+       * empty. The rule is `operatorWhere`, the same one the Rasio Operator
+       * chart reads, so for an all-scope caller `scheduled - tapped` is that
+       * chart's "Belum finger" total.
+       */
+      const operatorTaps = holds(permissions, "attendance")
         ? (
             await db
               .select({
@@ -294,7 +306,7 @@ export const dashboardRoutes = new Elysia({
                   eq(schema.fingerReadings.date, today)
                 )
               )
-              .where(scheduledShift)
+              .where(and(scheduledShift, operatorWhere))
           )[0]
         : null;
 
@@ -458,41 +470,6 @@ export const dashboardRoutes = new Elysia({
         : null;
 
       /**
-       * Expiries worth chasing — sent only once the dates exist.
-       *
-       * Every active employee carries a SIMPER *type*, but exactly one carries
-       * an expiry date. A card counting zero out of nothing reads as "all
-       * clear", which is the opposite of the truth, so the section is omitted
-       * until the register has dates to count. It appears on its own the day
-       * they are imported.
-       */
-      const simperRows = holds(permissions, "employees")
-        ? (
-            await db
-              .select({
-                dated: sql<number>`count(*)::int`,
-                expired: sql<number>`count(*) filter (
-                  where ${schema.employees.simperExp} < current_date)::int`,
-                soon: sql<number>`count(*) filter (
-                  where ${schema.employees.simperExp} >= current_date
-                    and ${schema.employees.simperExp} < current_date + ${sql.raw(String(SIMPER_SOON_DAYS))})::int`,
-              })
-              .from(schema.employees)
-              .where(
-                and(
-                  eq(schema.employees.status, "aktif"),
-                  isNotNull(schema.employees.simperExp),
-                  mine
-                )
-              )
-          )[0]
-        : null;
-      const simper =
-        simperRows && simperRows.dated > 0
-          ? { expired: simperRows.expired, soon: simperRows.soon }
-          : null;
-
-      /**
        * The signed-in person's own day.
        *
        * The whole dashboard for a `self` account, and a useful corner of
@@ -528,13 +505,12 @@ export const dashboardRoutes = new Elysia({
            site's, and a laptop an hour out would label the numbers with the
            wrong shift while the numbers themselves stayed right. */
         shift: now.shift,
-        attendance: attendance ?? null,
+        operatorTaps: operatorTaps ?? null,
         ftw: ftw ?? null,
         units: units ? { ...units, breakdownCodes } : null,
         ingest,
         allocation,
         analytics,
-        simper,
         me,
       };
     },
