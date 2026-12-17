@@ -1,28 +1,17 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
+import {
+  monthPeriod,
+  openPeriod,
+  weekPeriod,
+  type Period,
+  type PeriodKind,
+} from "@/lib/leaderboard-period";
 import { Input } from "@/components/ui/input";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
 
-import {
-  isoDay,
-  monthPeriod,
-  weekPeriod,
-  type Period,
-} from "./leaderboard-rows";
-
-export type PeriodKind = "week" | "month" | "custom";
-
 const KINDS: PeriodKind[] = ["week", "month", "custom"];
-
-/** The period a kind opens on: this week, this month, or — for a custom
-    range — whatever was showing, to be widened or narrowed from there. */
-export function openPeriod(kind: PeriodKind, showing: Period): Period {
-  const today = isoDay(new Date());
-  if (kind === "week") return weekPeriod(today);
-  if (kind === "month") return monthPeriod(today.slice(0, 7));
-  return showing;
-}
 
 /**
  * Weekly, monthly or a custom range, and the input each one needs.

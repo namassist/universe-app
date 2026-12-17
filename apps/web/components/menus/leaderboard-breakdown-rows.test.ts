@@ -1,12 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  boardHref,
-  breakdownHref,
   kindCounts,
   lineReason,
-  periodKindOf,
-  readBreakdownFilter,
   unitRole,
   type ReasonLine,
 } from "./leaderboard-breakdown-rows";
@@ -20,48 +16,6 @@ const line = (
   unitCode: null,
   onBoard: true,
   ...extra,
-});
-
-describe("breakdownHref", () => {
-  test("the board's period, and its type and department when it has them", () => {
-    expect(
-      breakdownHref("e1", {
-        from: "2026-10-01",
-        to: "2026-10-31",
-        unitType: "",
-        department: "",
-      })
-    ).toBe("/leaderboard/e1?from=2026-10-01&to=2026-10-31");
-    expect(
-      breakdownHref("e1", {
-        from: "2026-10-01",
-        to: "2026-10-31",
-        unitType: "t1",
-        department: "d1",
-      })
-    ).toBe(
-      "/leaderboard/e1?from=2026-10-01&to=2026-10-31&unitType=t1&department=d1"
-    );
-  });
-
-  test("reads back to the same filter", () => {
-    const filter = {
-      from: "2026-10-01",
-      to: "2026-10-31",
-      unitType: "t1",
-      department: "",
-    };
-    const href = breakdownHref("e1", filter);
-    expect(
-      readBreakdownFilter(new URLSearchParams(href.split("?")[1]))
-    ).toEqual(filter);
-  });
-
-  test("an address without a whole period reads none", () => {
-    expect(
-      readBreakdownFilter(new URLSearchParams("from=2026-10-01"))
-    ).toBeNull();
-  });
 });
 
 describe("lineReason", () => {
@@ -116,32 +70,5 @@ describe("kindCounts", () => {
     expect(counts["not-ready"]).toBe(1);
     expect(counts["off-roster"]).toBe(1);
     expect(counts.unsettled).toBe(0);
-  });
-});
-
-describe("back to the board", () => {
-  test("the board's address carries the same filter", () => {
-    expect(
-      boardHref({
-        from: "2026-10-01",
-        to: "2026-10-31",
-        unitType: "t1",
-        department: "",
-      })
-    ).toBe("/leaderboard?from=2026-10-01&to=2026-10-31&unitType=t1");
-  });
-
-  test("a period reads back as the kind that made it", () => {
-    expect(periodKindOf({ from: "2026-10-01", to: "2026-10-31" })).toBe(
-      "month"
-    );
-    /* Monday 26 October to Sunday 1 November. */
-    expect(periodKindOf({ from: "2026-10-26", to: "2026-11-01" })).toBe("week");
-    expect(periodKindOf({ from: "2026-10-27", to: "2026-11-02" })).toBe(
-      "custom"
-    );
-    expect(periodKindOf({ from: "2026-10-01", to: "2026-10-30" })).toBe(
-      "custom"
-    );
   });
 });

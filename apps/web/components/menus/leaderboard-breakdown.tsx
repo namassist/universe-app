@@ -9,6 +9,11 @@ import { POINTS, type BreakdownKind } from "@universe/contracts";
 
 import { errorMessage, isStatus } from "@/lib/api";
 import { fmt, useI18n, type Dict } from "@/lib/i18n";
+import {
+  leaderboardHref,
+  leaderboardListState,
+  type SearchParamsInput,
+} from "@/lib/leaderboard-url-state";
 import { photoUrl } from "@/lib/queries/employees";
 import {
   leaderboardOperatorQueryOptions,
@@ -43,10 +48,8 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
 import {
-  boardHref,
   kindCounts,
   lineReason,
-  readBreakdownFilter,
   unitRole,
   type LineReason,
 } from "./leaderboard-breakdown-rows";
@@ -465,24 +468,11 @@ function Breakdown({ data }: { data: OperatorBreakdown }) {
   );
 }
 
-/** The route's search params as one `URLSearchParams`; a repeated key keeps
-    its first value. */
-function searchParamsOf(
-  search: Record<string, string | string[] | undefined>
-): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(search)) {
-    const first = Array.isArray(value) ? value[0] : value;
-    if (first !== undefined) params.set(key, first);
-  }
-  return params;
-}
-
 /**
  * One operator's period on Peringkat Operator, shift by shift: what the
- * points the board shows are made of. Opened from the board's points with its
- * period, unit type and department in the address, so the total here is the
- * number that was clicked.
+ * points the board shows are made of. Opened from the board's points with the
+ * board's whole address, so the total here is the number that was clicked and
+ * Back returns to the page it was clicked on.
  *
  * Read-only, and the API scopes it as it scopes the board: somebody outside
  * the caller's department, or with nothing settled in the period, answers
@@ -494,26 +484,24 @@ export function LeaderboardBreakdown({
 }: {
   employeeId: string;
   /** The page's search params, as the route received them. */
-  search: Record<string, string | string[] | undefined>;
+  search: SearchParamsInput;
 }) {
   const { t } = useI18n();
   const { access } = useRole();
   const nav = useNavigation();
-  const filter = readBreakdownFilter(searchParamsOf(search));
+  const state = leaderboardListState.parse(search);
   const dateLabel = useDateLabel(false);
   const allowed = access("leaderboard") !== undefined;
   const q = useQuery({
-    ...leaderboardOperatorQueryOptions(employeeId, filter),
+    ...leaderboardOperatorQueryOptions(employeeId, state),
     enabled: allowed,
   });
 
   if (!allowed) notFound();
 
-  /* The board keeps its filters in state, which a remount loses, so "back"
-     is an address: the board this page was opened from, which it reads on
-     opening. History would also leave the site for somebody who came in
-     from a link. */
-  const backHref = filter ? boardHref(filter) : "/leaderboard";
+  /* "Back" is an address, not history, which would leave the site for
+     somebody who came in from a link. */
+  const backHref = leaderboardHref(state);
   const backButton = (
     <Button
       variant="secondary"

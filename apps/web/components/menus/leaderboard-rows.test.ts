@@ -1,5 +1,5 @@
 /**
- * Peringkat Operator's period and table helpers, without a browser.
+ * Peringkat Operator's table helpers, without a browser.
  *
  *   cd apps/web && bun test components/menus/leaderboard-rows.test.ts
  */
@@ -8,10 +8,6 @@ import { describe, expect, test } from "bun:test";
 
 import {
   boardTabs,
-  customPeriodError,
-  isoDay,
-  matchesSearch,
-  monthPeriod,
   operationRatio,
   percentOf,
   podiumGap,
@@ -20,7 +16,6 @@ import {
   sleepDuration,
   sleepFigure,
   splitUnits,
-  weekPeriod,
 } from "./leaderboard-rows";
 
 describe("signedPoints", () => {
@@ -28,57 +23,6 @@ describe("signedPoints", () => {
     expect(signedPoints(25)).toBe("+25");
     expect(signedPoints(-15)).toBe("−15");
     expect(signedPoints(0)).toBe("0");
-  });
-});
-
-describe("matchesSearch", () => {
-  const row = { nik: "50721065", name: "Ali Usman" };
-
-  test("an empty search keeps everyone", () => {
-    expect(matchesSearch(row, "")).toBe(true);
-    expect(matchesSearch(row, "   ")).toBe(true);
-  });
-
-  test("by name, whatever the case", () => {
-    expect(matchesSearch(row, "usman")).toBe(true);
-    expect(matchesSearch(row, "budi")).toBe(false);
-  });
-
-  test("by NIK", () => {
-    expect(matchesSearch(row, "7210")).toBe(true);
-  });
-});
-
-describe("periods", () => {
-  test("isoDay is the browser's own calendar day", () => {
-    expect(isoDay(new Date(2026, 9, 31, 23, 50))).toBe("2026-10-31");
-  });
-
-  test("a week runs Monday to Sunday, whichever day was picked", () => {
-    const week = { from: "2026-10-26", to: "2026-11-01" };
-    expect(weekPeriod("2026-10-26")).toEqual(week);
-    expect(weekPeriod("2026-10-31")).toEqual(week);
-    /* Sunday is the week's last day, not the next week's first. */
-    expect(weekPeriod("2026-11-01")).toEqual(week);
-  });
-
-  test("a month runs first to last day, leap years included", () => {
-    expect(monthPeriod("2026-10")).toEqual({
-      from: "2026-10-01",
-      to: "2026-10-31",
-    });
-    expect(monthPeriod("2028-02")).toEqual({
-      from: "2028-02-01",
-      to: "2028-02-29",
-    });
-  });
-
-  test("a custom range must run forwards and fit the API's limit", () => {
-    expect(customPeriodError("2026-10-01", "2026-10-31")).toBeNull();
-    expect(customPeriodError("2026-10-31", "2026-10-31")).toBeNull();
-    expect(customPeriodError("2026-10-31", "2026-10-01")).toBe("reversed");
-    expect(customPeriodError("2026-01-01", "2027-01-01")).toBeNull();
-    expect(customPeriodError("2026-01-01", "2027-01-02")).toBe("too-long");
   });
 });
 

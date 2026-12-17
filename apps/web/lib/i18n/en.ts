@@ -1677,6 +1677,7 @@ export const en: Dict = {
   lbEmptyB:
     "No shift has been settled for this period, unit type and department.",
   lbLoadErr: "Couldn't load the leaderboard.",
+  lbNoMatchB: "No operator matches this search.",
   /* --- operator point breakdown --- */
   lbBdOpen: "See {name}'s point breakdown",
   lbBdTitle: "Point Breakdown",

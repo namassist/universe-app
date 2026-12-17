@@ -3,6 +3,10 @@
 import Link from "next/link";
 
 import { fmt, useI18n } from "@/lib/i18n";
+import {
+  breakdownHref,
+  type LeaderboardListState,
+} from "@/lib/leaderboard-url-state";
 import type { LeaderboardRow } from "@/lib/queries/leaderboard";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -16,10 +20,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-import {
-  breakdownHref,
-  type BreakdownFilter,
-} from "./leaderboard-breakdown-rows";
 import {
   operationRatio,
   percentOf,
@@ -72,12 +72,12 @@ function UnitsCell({ units }: { units: LeaderboardRow["units"] }) {
 export function LeaderboardTable({
   rows,
   perType,
-  filter,
+  state,
 }: {
   rows: LeaderboardRow[];
   perType: boolean;
-  /** The board's filter, carried into each operator's breakdown. */
-  filter: BreakdownFilter;
+  /** The leaderboard's address, carried into each operator's breakdown. */
+  state: LeaderboardListState;
 }) {
   const { t } = useI18n();
   return (
@@ -161,9 +161,10 @@ export function LeaderboardTable({
                 )}
               >
                 {/* The total opens what it is made of, shift by shift,
-                    for this board's period, type and department. */}
+                    for this board's period, type and department; Back
+                    returns to this page of it. */}
                 <Link
-                  href={breakdownHref(row.employeeId, filter)}
+                  href={breakdownHref(row.employeeId, state)}
                   prefetch={false}
                   aria-label={`${signedPoints(row.total)} — ${fmt(t.lbBdOpen, { name: row.name })}`}
                   title={fmt(t.lbBdOpen, { name: row.name })}
