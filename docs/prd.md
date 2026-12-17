@@ -853,7 +853,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   wire. A withheld section is `null`, never zero — zero and "not yours to see"
   must not look alike.
 - **People-shaped sections are scoped, machine-shaped ones are not.**
-  Attendance, FTW, SIMPER and the personal strip go through `scopeWhere`, which
+  Tidak tap, FTW and the personal strip go through `scopeWhere`, which
   fails closed: a `self` account with no NIK reports on nobody rather than on
   everybody. The unit register, the board, the kiosks and the ingest clock
   describe the site rather than a department — and the fleet board spans
@@ -865,7 +865,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   against 990 would make an ordinary day look like a crisis, every day.
 - **And it is _one_ shift, picked by the clock** (owner, 2026-09-18). Opened
   before noon the dashboard counts the day shift; from noon onwards, the night
-  one. Every people-shaped figure obeys it — attendance, FTW, the personal
+  one. Every people-shaped figure obeys it — Tidak tap, FTW, the personal
   strip, the "unit terisi shift ini" card and the attention panel — and the
   payload carries the shift it counted, so the screen labels the cards from
   the site's clock rather than the reader's laptop.
@@ -900,10 +900,10 @@ until someone pressed Sync at 07:07 — although they were on time.
   nothing to an operator; "you are on D, you tapped at 04:45, you are on
   DT4023" is the only line on the page they can act on. Everyone else gets the
   strip too, because everyone has a shift.
-- **The grid is eight cards in a fixed order** (owner, 2026-09-18): _Tidak
-  lolos FTW · Belum upload FTW · Belum absen · Hadir_, then _ACTUAL shift ini ·
-  Unit terisi · Unit tidak terisi · Unit breakdown_. Two rows of four — the
-  people, then the yard. A card the caller has no grant for leaves a gap
+- **The grid is seven cards in a fixed order** (owner, 2026-09-18; _Hadir_ and
+  _SIMPER_ left it in #241): _Tidak lolos FTW · Belum upload FTW · Tidak tap_,
+  then _ACTUAL shift ini · Unit terisi · Unit tidak terisi · Unit breakdown_.
+  The people, then the yard. A card the caller has no grant for leaves a gap
   rather than shifting the rest up: the reader is missing a card, not looking
   at a different one.
 - **Unit tidak terisi is its own card.** It used to be the small print under
@@ -952,9 +952,11 @@ until someone pressed Sync at 07:07 — although they were on time.
   the missing count alone, because a denominator holding people whose filings
   were never counted makes "240 fit of 332" arithmetic nobody can reproduce.
 
-  **Attendance is deliberately not narrowed.** Everybody rostered is expected
-  at the gate, clerk or operator; a tap card borrowing this denominator would
-  stop counting most of the site.
+  **Superseded 2026-12-17 (#241):** this paragraph used to say attendance is
+  deliberately not narrowed, because everybody rostered is expected at the
+  gate. The not-tapped card now counts Operators only (on 2026-12-01 it read 377
+  not tapped, 1 of them an Operator); the reason is under "#241 Dashboard
+  figures say whom they are about" at the end of this file.
 
 - **A filing passes on both verdicts or neither** (owner, 2026-09-18). savera
   sends two independent answers — `ftw_decision` ("FTW aman") and
@@ -1038,7 +1040,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   nothing. It now shows a skeleton of its eventual shape, predicted from the
   grants the shell already holds (the same grants the API gates each section
   on) and from whether the account carries a NIK, so an operator whose whole
-  dashboard is the personal strip does not watch eight cards and four charts
+  dashboard is the personal strip does not watch seven cards and four charts
   appear and vanish. The prediction only places grey blocks; the real cards
   still gate on the payload, never on it.
 
@@ -1071,10 +1073,11 @@ until someone pressed Sync at 07:07 — although they were on time.
   by nobody) and omitted `MANHAUL TRUCK`, which would have folded five real
   operators into `LAINNYA` with nothing saying so.
 
-- **The SIMPER card is withheld until the dates exist.** Every active employee
-  carries a SIMPER _type_ and exactly one carries an expiry date, so a card
-  counting zero out of nothing would read as "all clear" — the opposite of the
-  truth. The section appears on its own the day the dates are imported.
+- **The SIMPER card is gone** (#241). It was withheld until the register carried
+  expiry dates (every active employee had a SIMPER _type_, exactly one had a
+  date, so a count of zero would have read as "all clear"). Expiry is not a
+  shift matter, so the card, its `simper` section and its query were removed
+  rather than waited on; see "#241 Dashboard figures say whom they are about".
 
 ### Allocation is scoped to formations — shipped
 
@@ -5873,3 +5876,104 @@ Laporan, Data Roster, Koreksi Roster) behaves the same; this is the shared
   with the focus on the title; Escape anywhere else closes the calendar. After
   the arrows move the months, Tab still enters the grid on a shown day that
   can be picked.
+
+## #241 Dashboard figures say whom they are about
+
+Parent spec #240; this ticket is its first slice (the Tidak tap card, the two
+FTW cards' denominators, and Hadir and SIMPER leaving). "The dashboard —
+shipped" above is corrected where it stated the old rule and points here for
+the reasons.
+
+- **The primary reader** is the mining shift supervisor or the operations
+  admin, whose job is a qualified, fit operator on every unit. Other
+  departments now use UNIVERSE too, but for them it is a tap at a booth and a
+  slip; the Dashboard was never redrawn for them.
+- **Alarm versus information.** A figure raises an alarm only when somebody
+  can and should act on it that shift. Alarms: _Tidak lolos FTW_, _Belum
+  upload FTW_, _Tidak tap_, _Unit tidak terisi_. Information: _ACTUAL shift
+  ini_, _Unit terisi_, _Unit breakdown_ and the four charts.
+- **Every card names its population.** _Tidak tap_ reads "N dari M operator";
+  the two FTW cards read "dari M wajib FTW" (`en`: "FTW-obliged"). Populations
+  come from domain terms, not department names: an Operator (GLOSSARY: an
+  active employee whose position is allocated units) or an FTW-obliged person.
+  Department stays the _scope_, who may see what.
+- **Reversal: attendance is now narrowed to Operators.** The old rule held that
+  everybody rostered is expected at the gate. On 2026-12-01 (day shift) the card
+  read **377 not tapped, and 1 of them was an Operator** (Operators: 287
+  rostered, 286 tapped; everybody: 1025 rostered, 648 tapped). The rest were
+  non-operators in departments whose tap rates are low every day (Rental 1 of
+  86, Cost Control 0 of 12, Maintenance 97 of 189), and some of them clock in
+  on machines UNIVERSE does not read, so the figure did not even mean absent. A
+  red number nobody can act on every morning is how a dashboard stops being
+  trusted. Non-operator attendance leaves the Dashboard; the Attendance menu
+  remains the place to look people up. Do not widen the card again without a
+  new grill: UNIVERSE cannot claim a non-operator is absent.
+- **Tidak tap replaces "Belum absen"**, which used a term the glossary avoids
+  (a missing tap is not an absence; see **No-show**).
+- **One Operator rule.** `operatorWhere` (`modules/readiness/operator.ts`) is
+  held beside the FTW-obliged rule, which is built on it, and is read by both
+  the Tidak tap aggregate and the dashboard analytics. For an all-scope caller
+  `operatorTaps.scheduled - operatorTaps.tapped` equals the sum of the Rasio
+  Operator chart's `noFinger` for the same shift; a test holds that.
+- **Hadir and the SIMPER card are removed**, with their payload sections and
+  strings. Hadir only restated Tidak tap with the sign reversed, and SIMPER
+  expiry is not a shift matter; the `simper` section and its query left the
+  API as well, since a figure no screen reads has still crossed the wire.
+- **Payload (contract change, OpenAPI baseline refreshed):** `attendance` is
+  replaced by `operatorTaps: { scheduled, tapped } | null` — Operators rostered
+  for the desk shift in the caller's scope, and how many have an IN tap in that
+  shift's own column — gated on the `attendance` grant. `ftw` keeps its shape.
+  `simper` is gone. The Dashboard is web-only: no phone contract impact.
+
+## #242 Dashboard: self sees its own day; a scope without Operators gets no people cards
+
+Parent spec #240; second slice. Each reader is sent only the sections that can
+be about them.
+
+- **A `self` account is sent `date`, `shift` and `me`, and nothing else.** The
+  people cards counted the reader as 0 or 1 of themselves, which is their own
+  day in a more confusing form. The machine-shaped sections (units, board,
+  ingest, charts) go too, even when the role grants their menus: they are the
+  site's picture, and a `self` account is not given the site. The personal
+  strip ("you are on D, you tapped at 04:45, you are on DT4023") is the whole
+  page. The check is on the caller's effective scope, not on the grants.
+- **A scope that holds no Operator gets no people cards.** `operatorTaps` and
+  `ftw` are null when no active Operator is inside the caller's scope (a Rental
+  manager, say), because "0 of 0" reads as "all clear" and a Rental manager used
+  to see an FTW section over an empty population. This asks whether the scope
+  _holds_ Operators, not whether any is rostered today: a department whose
+  Operators are all off tonight still reads zero. Null keeps meaning "no card
+  here"; zero still means "counted, and none".
+- **Sections the grants open stay.** The same caller keeps `units`, `ingest`,
+  `allocation` and `analytics` by grant alone, and keeps `me`: these describe
+  the site, not a department, and are scoped by grant (see the module header).
+- **Skeleton.** The first-load skeleton predicts the strip only for a `self`
+  principal. It cannot tell a no-Operator department from grants alone, so
+  such an account may briefly see people placeholders before the payload
+  removes them; this was accepted rather than adding a request to predict it.
+- **Contract:** no schema shape changed in this ticket, so the OpenAPI baseline
+  is untouched; the schema comment on `DashboardSchema` states the three
+  reasons a section is null. The Dashboard is web-only: no phone contract
+  impact.
+
+## #243 The personal strip for a non-operator
+
+Parent spec #240. The strip is the signed-in person's own day, above the cards.
+It used to read the same for everybody, which showed an FTW and a unit to
+people who can never have either, and flagged their missing filing in red.
+
+- **An Operator's strip is unchanged:** roster, FTW, tap and unit, a missing
+  tap or filing still a warning.
+- **A non-operator sees roster code and tap only.** An FTW is owed only by
+  somebody FTW-obliged, and a unit is only ever seated on an Operator, so for
+  anybody else those two facts are not "missing", they never apply.
+- **A missing tap is neutral:** the strip says "belum ada tap yang diterima"
+  (`en`: "No tap received yet") in the neutral tone, never a warning. Some
+  people clock in on machines UNIVERSE does not read, so
+  the strip must not tell them they are absent (GLOSSARY: **No-show**). An
+  Operator's missing tap keeps its warning: for them it is something to do
+  before the shift.
+- **Contract (OpenAPI baseline refreshed):** `me` carries `operator: boolean`,
+  by `operatorWhere`, the same rule the Tidak tap card and the charts read. It
+  follows the person, not the account's scope. The Dashboard is web-only: no
+  phone contract impact.

@@ -11,6 +11,12 @@
  * arrived over the wire. What the caller has no grant for is simply absent
  * from the payload.
  *
+ * **Two more reasons a section is absent** (#242). A `self` account is sent
+ * its own day (`me`) and nothing else, machine-shaped sections included: a
+ * total over one person is not a figure, and the site's picture is not theirs.
+ * And a scope that holds no Operator gets neither people card, because "0 of 0"
+ * reads as "all clear".
+ *
  * People-shaped sections are scoped through `scopeWhere`, which fails closed.
  * Machine-shaped ones — the unit register, the board, the kiosks, the ingest
  * clock — are not: they describe the site rather than a department, and the
@@ -28,7 +34,7 @@
  * two arrivals, and only a shift says which of them is the one.
  */
 
-import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { Elysia } from "elysia";
 import {
   type EffectivePermissions,
@@ -41,7 +47,7 @@ import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
 import { deskShift } from "../muster/service";
 import { db, schema } from "../../db/index";
-import { ftwObligedWhere } from "../readiness/service";
+import { ftwObligedWhere, operatorWhere } from "../readiness/service";
 import {
   FTW_PASS_CATEGORY,
   FTW_PASS_DECISION,
@@ -68,8 +74,6 @@ const holds = (permissions: EffectivePermissions, ...menus: MenuSlug[]) =>
 const holdsAll = (permissions: EffectivePermissions, ...menus: MenuSlug[]) =>
   menus.every((menu) => permissions[menu] !== undefined);
 
-/** How near an expiry has to be before the dashboard calls it "soon". */
-const SIMPER_SOON_DAYS = 30;
 /** The breakdown card names this many units and counts the rest. */
 const BREAKDOWN_NAMED = 3;
 
@@ -147,7 +151,13 @@ const arrivalColumn = (shift: ShiftKind) =>
  */
 async function personalDay(nik: string, today: string, shift: ShiftKind) {
   const [employee] = await db
-    .select({ id: schema.employees.id, name: schema.employees.name })
+    .select({
+      id: schema.employees.id,
+      name: schema.employees.name,
+      /* The shared rule, so the strip and the Tidak tap card agree on who is
+         an Operator. The screen drops the FTW and the unit for everyone else. */
+      operator: sql<boolean>`${operatorWhere}`,
+    })
     .from(schema.employees)
     .where(eq(schema.employees.nik, nik))
     .limit(1);
@@ -217,6 +227,7 @@ async function personalDay(nik: string, today: string, shift: ShiftKind) {
   return {
     name: employee.name,
     nik,
+    operator: employee.operator,
     rosterCode: roster?.code ?? null,
     ftwDecision: ftw?.decision ?? null,
     tappedAt:
@@ -224,6 +235,32 @@ async function personalDay(nik: string, today: string, shift: ShiftKind) {
     unitCode: seat?.unitCode ?? null,
     unitSource: seat?.source ?? null,
   };
+}
+
+/**
+ * Whether the caller's scope holds an Operator at all.
+ *
+ * Both people cards are about Operators, so over a scope with none they would
+ * read "0 of 0", and zero reads as "all clear". A Rental manager was shown an
+ * FTW section over an empty population exactly so. The card is withheld
+ * instead: null means "no card here", zero means "counted, and none". Not
+ * about today's roster: a department whose Operators are all off tonight
+ * holds Operators and reads zero.
+ */
+async function hasOperators(
+  permissions: EffectivePermissions,
+  mine: SQL | undefined
+) {
+  return (
+    holds(permissions, "attendance", "fit-to-work") &&
+    (
+      await db
+        .select({ one: sql<number>`1` })
+        .from(schema.employees)
+        .where(and(mine, operatorWhere))
+        .limit(1)
+    ).length > 0
+  );
 }
 
 export const dashboardRoutes = new Elysia({
@@ -241,9 +278,42 @@ export const dashboardRoutes = new Elysia({
       const today = now.date;
       const person = principal as Extract<SessionPrincipal, { kind: "user" }>;
 
+      /**
+       * The signed-in person's own day.
+       *
+       * The whole dashboard for a `self` account, and a useful corner of
+       * everyone else's: "you are on D today, you tapped at 04:48, you are on
+       * DT4023" is the only thing on this page an operator can act on.
+       */
+      const me = person.nik
+        ? await personalDay(person.nik, today, now.shift)
+        : null;
+
+      /**
+       * A `self` account is sent its own day and nothing else.
+       *
+       * An aggregate over a scope of one is not a figure: the cards counted
+       * the reader as 0 or 1 of themselves, which is their own day in a more
+       * confusing form. The machine-shaped sections go too, even where the
+       * role grants them: a page of unit, board and chart cards is the
+       * site's picture, and a `self` account is not given the site. Null
+       * keeps meaning "no card here".
+       */
+      if (person.scope === "self")
+        return {
+          date: today,
+          shift: now.shift,
+          operatorTaps: null,
+          ftw: null,
+          units: null,
+          ingest: null,
+          allocation: null,
+          analytics: null,
+          me,
+        };
+
       /* Scoped to whoever is asking: a department admin counts their own
-         department, a `self` account counts only themselves — which is why
-         `self` gets `me` below instead of aggregates that would all read 1. */
+         department. */
       const mine = await scopeWhere(principal, {
         dept: schema.employees.departmentId,
         self: schema.employees.nik,
@@ -274,7 +344,27 @@ export const dashboardRoutes = new Elysia({
       );
       const arrival = arrivalColumn(now.shift);
 
-      const attendance = holds(permissions, "attendance")
+      const scopeHasOperators = await hasOperators(permissions, mine);
+      /** A people section: its grant, and a scope with somebody to count. */
+      const holdsPeople = (menu: MenuSlug) =>
+        scopeHasOperators && holds(permissions, menu);
+
+      /**
+       * Tidak tap: the Operators rostered for this shift, and how many tapped.
+       *
+       * **Operators only, and that is a reversal.** This used to count
+       * everybody rostered, on the argument that everybody is expected at the
+       * gate. On 2026-12-01 (day shift) it read 377 not tapped and exactly one
+       * of them was an Operator: the rest were non-operators in departments
+       * whose tap rates are low every day (Rental 1 of 86, Cost Control 0 of
+       * 12, Maintenance 97 of 189), some of whom clock in on machines UNIVERSE
+       * does not read. A red number nobody can act on is a number nobody
+       * trusts, so the card is about the people whose absence leaves a unit
+       * empty. The rule is `operatorWhere`, the same one the Rasio Operator
+       * chart reads, so for an all-scope caller `scheduled - tapped` is that
+       * chart's "Belum finger" total.
+       */
+      const operatorTaps = holdsPeople("attendance")
         ? (
             await db
               .select({
@@ -294,7 +384,7 @@ export const dashboardRoutes = new Elysia({
                   eq(schema.fingerReadings.date, today)
                 )
               )
-              .where(scheduledShift)
+              .where(and(scheduledShift, operatorWhere))
           )[0]
         : null;
 
@@ -314,7 +404,7 @@ export const dashboardRoutes = new Elysia({
        * would make "240 fit of 332" arithmetic nobody could reproduce.
        */
       const deadline = await ftwDeadline(now.shift);
-      const ftw = holds(permissions, "fit-to-work")
+      const ftw = holdsPeople("fit-to-work")
         ? (
             await db
               .select({
@@ -458,53 +548,6 @@ export const dashboardRoutes = new Elysia({
         : null;
 
       /**
-       * Expiries worth chasing — sent only once the dates exist.
-       *
-       * Every active employee carries a SIMPER *type*, but exactly one carries
-       * an expiry date. A card counting zero out of nothing reads as "all
-       * clear", which is the opposite of the truth, so the section is omitted
-       * until the register has dates to count. It appears on its own the day
-       * they are imported.
-       */
-      const simperRows = holds(permissions, "employees")
-        ? (
-            await db
-              .select({
-                dated: sql<number>`count(*)::int`,
-                expired: sql<number>`count(*) filter (
-                  where ${schema.employees.simperExp} < current_date)::int`,
-                soon: sql<number>`count(*) filter (
-                  where ${schema.employees.simperExp} >= current_date
-                    and ${schema.employees.simperExp} < current_date + ${sql.raw(String(SIMPER_SOON_DAYS))})::int`,
-              })
-              .from(schema.employees)
-              .where(
-                and(
-                  eq(schema.employees.status, "aktif"),
-                  isNotNull(schema.employees.simperExp),
-                  mine
-                )
-              )
-          )[0]
-        : null;
-      const simper =
-        simperRows && simperRows.dated > 0
-          ? { expired: simperRows.expired, soon: simperRows.soon }
-          : null;
-
-      /**
-       * The signed-in person's own day.
-       *
-       * The whole dashboard for a `self` account, and a useful corner of
-       * everyone else's: an aggregate over a department means nothing to an
-       * operator, and "you are on D today, you tapped at 04:48, you are on
-       * DT4023" is the only thing on this page they can act on.
-       */
-      const me = person.nik
-        ? await personalDay(person.nik, today, now.shift)
-        : null;
-
-      /**
        * The four charts, which replaced the attention table on the screen
        * (owner, 2026-09-18) — "jelek dan tidak informatif" was the verdict,
        * and a list of ten names never did say how the shift was going.
@@ -528,13 +571,12 @@ export const dashboardRoutes = new Elysia({
            site's, and a laptop an hour out would label the numbers with the
            wrong shift while the numbers themselves stayed right. */
         shift: now.shift,
-        attendance: attendance ?? null,
+        operatorTaps: operatorTaps ?? null,
         ftw: ftw ?? null,
         units: units ? { ...units, breakdownCodes } : null,
         ingest,
         allocation,
         analytics,
-        simper,
         me,
       };
     },

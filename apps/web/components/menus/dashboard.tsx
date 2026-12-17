@@ -2,19 +2,12 @@
 
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  CalendarDays,
-  Clock,
-  CloudOff,
-  IdCard,
-  Truck,
-  UserCheck,
-  XCircle,
-} from "lucide-react";
+import { CalendarDays, Clock, CloudOff, Truck, XCircle } from "lucide-react";
 
 import type { MenuSlug } from "@/lib/access";
 import { errorMessage } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
 import { dashboardQueryOptions } from "@/lib/queries/dashboard";
 import { siteClock } from "@/lib/site-clock";
 import { useRole } from "@/components/providers/role-context";
@@ -89,12 +82,12 @@ export function DashboardMenu() {
     const boards = data?.allocation ?? [];
     const board = boards.find((b) => b.shift === data?.shift);
     return {
-      att: {
-        total: data?.attendance?.scheduled ?? 0,
-        present: data?.attendance?.tapped ?? 0,
-        belum: Math.max(
+      taps: {
+        total: data?.operatorTaps?.scheduled ?? 0,
+        noTap: Math.max(
           0,
-          (data?.attendance?.scheduled ?? 0) - (data?.attendance?.tapped ?? 0)
+          (data?.operatorTaps?.scheduled ?? 0) -
+            (data?.operatorTaps?.tapped ?? 0)
         ),
       },
       ftw: {
@@ -105,10 +98,6 @@ export function DashboardMenu() {
       units: {
         breakdown: data?.units?.breakdown ?? 0,
         codes: data?.units?.breakdownCodes ?? [],
-      },
-      simper: {
-        expired: data?.simper?.expired ?? 0,
-        soon: data?.simper?.soon ?? 0,
       },
       alloc: {
         /* This shift's board, for the card that says "shift ini" — it used to
@@ -171,39 +160,24 @@ export function DashboardMenu() {
       label={t.statUnfit}
       detail={
         <>
-          {t.dUnfit1} <b>{t.dUnfit2}</b>
+          <div>{fmt(t.dOfFtwObliged, { n: facts.ftw.total })}</div>
+          <div>{t.dUnfit}</div>
         </>
       }
     />
   );
-  const cardAbsen = () => (
+  /* Operators only: the people whose missing tap leaves a unit empty. "Tidak
+     tap", not "absent" — UNIVERSE knows no tap arrived, not where the person
+     is. */
+  const cardTidakTap = () => (
     <StatCard
-      key="absen"
+      key="tidak-tap"
       href={link("attendance")}
       icon={<Clock />}
       iconStyle={CARD_WARNING}
-      value={String(facts.att.belum)}
-      label={t.statAbsent}
-      detail={
-        <>
-          {t.dAbsent1} <b>{facts.att.total}</b> {t.dAbsent2}
-        </>
-      }
-    />
-  );
-  const cardPresent = () => (
-    <StatCard
-      key="present"
-      href={link("attendance")}
-      icon={<UserCheck />}
-      iconStyle={CARD_SUCCESS}
-      value={String(facts.att.present)}
-      label={t.statPresent}
-      detail={
-        <>
-          {t.dAbsent1} <b>{facts.att.total}</b> {t.dAbsent2}
-        </>
-      }
+      value={String(facts.taps.noTap)}
+      label={t.statNoTap}
+      detail={fmt(t.dOfOperators, { n: facts.taps.total })}
     />
   );
   const cardBreakdown = () => (
@@ -225,21 +199,6 @@ export function DashboardMenu() {
       }
     />
   );
-  const cardSimper = () => (
-    <StatCard
-      key="simper"
-      href={link("employees")}
-      icon={<IdCard />}
-      iconStyle={facts.simper.expired ? CARD_DANGER : CARD_SUCCESS}
-      value={String(facts.simper.expired)}
-      label={t.statSimperExp}
-      detail={
-        <>
-          <b>{facts.simper.soon}</b> {t.dSimperSoon}
-        </>
-      }
-    />
-  );
   const cardBelumFtw = () => (
     <StatCard
       key="belum-ftw"
@@ -248,11 +207,7 @@ export function DashboardMenu() {
       iconStyle={CARD_WARNING}
       value={String(facts.ftw.belum)}
       label={t.statFtwBelum}
-      detail={
-        <>
-          {t.dAbsent1} <b>{facts.ftw.total}</b> {t.dOps}
-        </>
-      }
+      detail={fmt(t.dOfFtwObliged, { n: facts.ftw.total })}
     />
   );
   const cardAlloc = () => (
@@ -322,31 +277,26 @@ export function DashboardMenu() {
    * The order the owner reads them in (2026-09-18), written as a list rather
    * than as a run of `push` calls so that the order is the thing you see.
    *
-   * Two rows of four on a wide screen: the people first — who cannot work,
-   * who has not filed, who has not tapped, who is here — then the yard: is
-   * the board out, how much of it is crewed, how much is not, what is broken.
-   * Left to right is roughly most urgent to least within each row.
+   * Seven cards. The first three call for action this shift and are about
+   * people, each naming its population on the card: who cannot work and who
+   * has not filed (of the FTW-obliged), who has not tapped (of the Operators).
+   * Then the yard, which is information: is the board out, how much of it is
+   * crewed, how much is not (the one alarm among them), what is broken.
    *
    * Gated on the section, not on the grant. The API already applied the
    * permission — a null section is its answer, and re-deriving it here would
    * be a second rule to keep in step with the first. A withheld section
    * leaves a gap rather than shifting everything up, which is the honest
    * reading: the reader is missing a card, not looking at a different one.
-   *
-   * The SIMPER card below the eight is conditional on its own data rather
-   * than on a grant — it is withheld until the register carries expiry dates
-   * at all — so it cannot hold a fixed place and appears underneath.
    */
   const cards = [
     data?.ftw && cardUnfit(),
     data?.ftw && cardBelumFtw(),
-    data?.attendance && cardAbsen(),
-    data?.attendance && cardPresent(),
+    data?.operatorTaps && cardTidakTap(),
     data?.allocation && cardActualShift(),
     data?.allocation && cardAlloc(),
     data?.allocation && cardAllocGap(),
     data?.units && cardBreakdown(),
-    data?.simper && cardSimper(),
   ].filter(Boolean);
 
   return (
@@ -384,10 +334,11 @@ export function DashboardMenu() {
       ) : null}
 
       {/* The signed-in person's own day, above the aggregates.
-          For a `self` account it is the entire dashboard — a department total
-          means nothing to an operator, and "you are on D, you tapped at 04:45,
-          you are on DT4023" is the only line here they can act on. Everyone
-          else gets it too, because everyone has a shift. */}
+          For a `self` account it is the entire dashboard: the API sends it no
+          other section, because a total over one person means nothing to them
+          and "you are on D, you tapped at 04:45, you are on DT4023" is the
+          only line here they can act on. Everyone else gets it too, because
+          everyone has a shift. */}
       {facts.me ? (
         <Panel className="px-6 py-5">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
@@ -402,27 +353,44 @@ export function DashboardMenu() {
               value={facts.me.rosterCode ?? "—"}
               tone={facts.me.rosterCode ? "info" : "neutral"}
             />
-            <MeFact
-              label={t.meFtw}
-              value={facts.me.ftwDecision ?? t.meNoReading}
-              tone={
-                !facts.me.ftwDecision
-                  ? "danger"
-                  : /aman/i.test(facts.me.ftwDecision)
-                    ? "success"
-                    : "warning"
-              }
-            />
+            {/* An Operator owes a filing and is seated on a unit, so a gap
+                in either is something to act on. Anybody else is shown their
+                roster code and tap only, and a missing tap is not a warning:
+                some people clock in on machines UNIVERSE does not read. */}
+            {facts.me.operator ? (
+              <MeFact
+                label={t.meFtw}
+                value={facts.me.ftwDecision ?? t.meNoReading}
+                tone={
+                  !facts.me.ftwDecision
+                    ? "danger"
+                    : /aman/i.test(facts.me.ftwDecision)
+                      ? "success"
+                      : "warning"
+                }
+              />
+            ) : null}
             <MeFact
               label={t.meTap}
-              value={facts.me.tappedAt?.slice(11, 16) ?? t.meNoTap}
-              tone={facts.me.tappedAt ? "success" : "danger"}
+              value={
+                facts.me.tappedAt?.slice(11, 16) ??
+                (facts.me.operator ? t.meNoTap : t.meNoTapReceived)
+              }
+              tone={
+                facts.me.tappedAt
+                  ? "success"
+                  : facts.me.operator
+                    ? "danger"
+                    : "neutral"
+              }
             />
-            <MeFact
-              label={t.meUnit}
-              value={facts.me.unitCode ?? t.meNoUnit}
-              tone={facts.me.unitCode ? "success" : "neutral"}
-            />
+            {facts.me.operator ? (
+              <MeFact
+                label={t.meUnit}
+                value={facts.me.unitCode ?? t.meNoUnit}
+                tone={facts.me.unitCode ? "success" : "neutral"}
+              />
+            ) : null}
           </div>
         </Panel>
       ) : null}

@@ -35,7 +35,7 @@ function MeSkeleton() {
  * title over nothing: every card, the strip and the charts are rendered
  * only once their section has arrived. A placeholder fixes that, but only
  * if it has the page's eventual *shape* — an operator whose whole dashboard
- * is the personal strip must not watch eight cards and four charts appear
+ * is the personal strip must not watch seven cards and four charts appear
  * and then vanish.
  *
  * So the shape is predicted from the grants the shell already holds, which
@@ -46,13 +46,19 @@ function MeSkeleton() {
  * reshape, not a wrong number.
  */
 export function DashboardBodySkeleton() {
-  const { principal, access } = useRole();
-  const holds = (...slugs: MenuSlug[]) => slugs.every((slug) => access(slug));
+  const { principal, access, scope } = useRole();
+  /* A `self` account is sent its own day and nothing else, whatever its role
+     grants, so the strip is the whole prediction. A department without any
+     Operator cannot be told apart from here (the people cards are withheld
+     for it); it may briefly show their placeholders, which is accepted. */
+  const own = scope === "self";
+  const holds = (...slugs: MenuSlug[]) =>
+    !own && slugs.every((slug) => access(slug));
   const expected = {
     me: principal.kind === "user" && Boolean(principal.nik),
     cards:
       (holds("fit-to-work") ? 2 : 0) +
-      (holds("attendance") ? 2 : 0) +
+      (holds("attendance") ? 1 : 0) +
       (holds("fleet-allocation") ? 3 : 0) +
       (holds("unit-status") ? 1 : 0),
     charts: holds("fleet-allocation", "attendance", "fit-to-work"),

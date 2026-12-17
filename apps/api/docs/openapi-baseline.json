@@ -4513,47 +4513,6 @@
                       ],
                       "nullable": true
                     },
-                    "attendance": {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "scheduled": {
-                              "anyOf": [
-                                {
-                                  "default": 0,
-                                  "format": "integer",
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            "tapped": {
-                              "anyOf": [
-                                {
-                                  "default": 0,
-                                  "format": "integer",
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            }
-                          },
-                          "required": [
-                            "scheduled",
-                            "tapped"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "nullable": true
-                    },
                     "date": {
                       "type": "string"
                     },
@@ -4671,6 +4630,9 @@
                             "nik": {
                               "type": "string"
                             },
+                            "operator": {
+                              "type": "boolean"
+                            },
                             "rosterCode": {
                               "anyOf": [
                                 {
@@ -4757,11 +4719,53 @@
                           "required": [
                             "name",
                             "nik",
+                            "operator",
                             "rosterCode",
                             "ftwDecision",
                             "tappedAt",
                             "unitCode",
                             "unitSource"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "nullable": true
+                    },
+                    "operatorTaps": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "scheduled": {
+                              "anyOf": [
+                                {
+                                  "default": 0,
+                                  "format": "integer",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            },
+                            "tapped": {
+                              "anyOf": [
+                                {
+                                  "default": 0,
+                                  "format": "integer",
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "scheduled",
+                            "tapped"
                           ],
                           "type": "object"
                         },
@@ -4778,47 +4782,6 @@
                         "night"
                       ],
                       "type": "string"
-                    },
-                    "simper": {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "expired": {
-                              "anyOf": [
-                                {
-                                  "default": 0,
-                                  "format": "integer",
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            },
-                            "soon": {
-                              "anyOf": [
-                                {
-                                  "default": 0,
-                                  "format": "integer",
-                                  "type": "string"
-                                },
-                                {
-                                  "type": "integer"
-                                }
-                              ]
-                            }
-                          },
-                          "required": [
-                            "expired",
-                            "soon"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "nullable": true
                     },
                     "units": {
                       "anyOf": [
@@ -4885,13 +4848,12 @@
                   "required": [
                     "date",
                     "shift",
-                    "attendance",
+                    "operatorTaps",
                     "ftw",
                     "units",
                     "ingest",
                     "allocation",
                     "analytics",
-                    "simper",
                     "me"
                   ],
                   "type": "object"

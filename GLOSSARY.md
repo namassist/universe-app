@@ -108,8 +108,8 @@ A fingerprint attendance event at a booth.
 _Avoid_: Scan, absen
 
 **No-show** (_Tidak tap_):
-A person rostered `D` or `N` for a day with no IN tap for that shift.
-_Avoid_: Absent, mangkir
+A person rostered `D` or `N` for a day with no IN tap for that shift. It means no tap reached UNIVERSE, not that the person is absent: some people clock in on machines UNIVERSE does not read.
+_Avoid_: Absent, mangkir, belum absen
 
 **Off-roster tap** (_Roster tidak cocok_):
 An IN tap on a day whose roster code is neither `D` nor `N`. A tap with no roster at all is not one.
