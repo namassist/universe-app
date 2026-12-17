@@ -35,7 +35,7 @@ function MeSkeleton() {
  * title over nothing: every card, the strip and the charts are rendered
  * only once their section has arrived. A placeholder fixes that, but only
  * if it has the page's eventual *shape* — an operator whose whole dashboard
- * is the personal strip must not watch eight cards and four charts appear
+ * is the personal strip must not watch seven cards and four charts appear
  * and then vanish.
  *
  * So the shape is predicted from the grants the shell already holds, which
@@ -52,7 +52,7 @@ export function DashboardBodySkeleton() {
     me: principal.kind === "user" && Boolean(principal.nik),
     cards:
       (holds("fit-to-work") ? 2 : 0) +
-      (holds("attendance") ? 2 : 0) +
+      (holds("attendance") ? 1 : 0) +
       (holds("fleet-allocation") ? 3 : 0) +
       (holds("unit-status") ? 1 : 0),
     charts: holds("fleet-allocation", "attendance", "fit-to-work"),

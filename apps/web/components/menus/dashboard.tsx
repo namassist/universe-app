@@ -2,15 +2,7 @@
 
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  CalendarDays,
-  Clock,
-  CloudOff,
-  IdCard,
-  Truck,
-  UserCheck,
-  XCircle,
-} from "lucide-react";
+import { CalendarDays, Clock, CloudOff, Truck, XCircle } from "lucide-react";
 
 import type { MenuSlug } from "@/lib/access";
 import { errorMessage } from "@/lib/api";
@@ -89,12 +81,12 @@ export function DashboardMenu() {
     const boards = data?.allocation ?? [];
     const board = boards.find((b) => b.shift === data?.shift);
     return {
-      att: {
-        total: data?.attendance?.scheduled ?? 0,
-        present: data?.attendance?.tapped ?? 0,
+      taps: {
+        total: data?.operatorTaps?.scheduled ?? 0,
         belum: Math.max(
           0,
-          (data?.attendance?.scheduled ?? 0) - (data?.attendance?.tapped ?? 0)
+          (data?.operatorTaps?.scheduled ?? 0) -
+            (data?.operatorTaps?.tapped ?? 0)
         ),
       },
       ftw: {
@@ -105,10 +97,6 @@ export function DashboardMenu() {
       units: {
         breakdown: data?.units?.breakdown ?? 0,
         codes: data?.units?.breakdownCodes ?? [],
-      },
-      simper: {
-        expired: data?.simper?.expired ?? 0,
-        soon: data?.simper?.soon ?? 0,
       },
       alloc: {
         /* This shift's board, for the card that says "shift ini" — it used to
@@ -171,37 +159,25 @@ export function DashboardMenu() {
       label={t.statUnfit}
       detail={
         <>
-          {t.dUnfit1} <b>{t.dUnfit2}</b>
+          {t.dAbsent1} <b>{facts.ftw.total}</b> {t.dFtwObliged}
         </>
       }
     />
   );
-  const cardAbsen = () => (
+  /* Operators only: the people whose missing tap leaves a unit empty. "Tidak
+     tap", not "absent" — UNIVERSE knows no tap arrived, not where the person
+     is. */
+  const cardTidakTap = () => (
     <StatCard
-      key="absen"
+      key="tidak-tap"
       href={link("attendance")}
       icon={<Clock />}
       iconStyle={CARD_WARNING}
-      value={String(facts.att.belum)}
+      value={String(facts.taps.belum)}
       label={t.statAbsent}
       detail={
         <>
-          {t.dAbsent1} <b>{facts.att.total}</b> {t.dAbsent2}
-        </>
-      }
-    />
-  );
-  const cardPresent = () => (
-    <StatCard
-      key="present"
-      href={link("attendance")}
-      icon={<UserCheck />}
-      iconStyle={CARD_SUCCESS}
-      value={String(facts.att.present)}
-      label={t.statPresent}
-      detail={
-        <>
-          {t.dAbsent1} <b>{facts.att.total}</b> {t.dAbsent2}
+          {t.dAbsent1} <b>{facts.taps.total}</b> {t.dOps}
         </>
       }
     />
@@ -225,21 +201,6 @@ export function DashboardMenu() {
       }
     />
   );
-  const cardSimper = () => (
-    <StatCard
-      key="simper"
-      href={link("employees")}
-      icon={<IdCard />}
-      iconStyle={facts.simper.expired ? CARD_DANGER : CARD_SUCCESS}
-      value={String(facts.simper.expired)}
-      label={t.statSimperExp}
-      detail={
-        <>
-          <b>{facts.simper.soon}</b> {t.dSimperSoon}
-        </>
-      }
-    />
-  );
   const cardBelumFtw = () => (
     <StatCard
       key="belum-ftw"
@@ -250,7 +211,7 @@ export function DashboardMenu() {
       label={t.statFtwBelum}
       detail={
         <>
-          {t.dAbsent1} <b>{facts.ftw.total}</b> {t.dOps}
+          {t.dAbsent1} <b>{facts.ftw.total}</b> {t.dFtwObliged}
         </>
       }
     />
@@ -322,31 +283,26 @@ export function DashboardMenu() {
    * The order the owner reads them in (2026-09-18), written as a list rather
    * than as a run of `push` calls so that the order is the thing you see.
    *
-   * Two rows of four on a wide screen: the people first — who cannot work,
-   * who has not filed, who has not tapped, who is here — then the yard: is
-   * the board out, how much of it is crewed, how much is not, what is broken.
-   * Left to right is roughly most urgent to least within each row.
+   * Seven cards. The first three call for action this shift and are about
+   * people, each naming its population on the card: who cannot work and who
+   * has not filed (of the FTW-obliged), who has not tapped (of the Operators).
+   * Then the yard, which is information: is the board out, how much of it is
+   * crewed, how much is not (the one alarm among them), what is broken.
    *
    * Gated on the section, not on the grant. The API already applied the
    * permission — a null section is its answer, and re-deriving it here would
    * be a second rule to keep in step with the first. A withheld section
    * leaves a gap rather than shifting everything up, which is the honest
    * reading: the reader is missing a card, not looking at a different one.
-   *
-   * The SIMPER card below the eight is conditional on its own data rather
-   * than on a grant — it is withheld until the register carries expiry dates
-   * at all — so it cannot hold a fixed place and appears underneath.
    */
   const cards = [
     data?.ftw && cardUnfit(),
     data?.ftw && cardBelumFtw(),
-    data?.attendance && cardAbsen(),
-    data?.attendance && cardPresent(),
+    data?.operatorTaps && cardTidakTap(),
     data?.allocation && cardActualShift(),
     data?.allocation && cardAlloc(),
     data?.allocation && cardAllocGap(),
     data?.units && cardBreakdown(),
-    data?.simper && cardSimper(),
   ].filter(Boolean);
 
   return (
