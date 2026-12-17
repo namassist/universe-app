@@ -2863,9 +2863,17 @@ Fixed 2026-12-16 (#210).
   buttons onto a second line), a row of filter options scrolls sideways inside
   its own outline, and a page's or toolbar's buttons wrap onto the next line.
 - From 1280 px up, every page that already fitted looks exactly as before.
-- Not yet covered: Prioritas Alokasi, a ranked list rather than a table,
-  whose rows of code badges and move buttons do not wrap; on a phone that
-  page is still wider than the screen.
+- **Prioritas Alokasi fits a phone too** (fixed 2026-12-17, #212). It is a
+  ranked list rather than a table. Below 1280 px each row has two tiers.
+  - The top tier holds the position, the grip, the name (cut short with an
+    ellipsis rather than squeezed out), and the up/down buttons when the role
+    may reorder. The buttons sit in the same place on every row.
+  - The bottom tier, under the name and the buttons, holds the SIMPER code
+    badges, the unit count and the unranked badge. It wraps onto more lines
+    when it has to.
+  - On a touchscreen the position field and the buttons are the only way to
+    move a row, since dragging does not work there, so both stay on screen.
+  - From 1280 px up the row is one line.
 
 ### Buttons inside pages answer too
 
