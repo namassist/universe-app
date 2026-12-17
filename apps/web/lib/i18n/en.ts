@@ -1704,7 +1704,6 @@ export const en: Dict = {
   lbBdPlanUnit: "PLAN {code}",
   lbBdSpare: "Spare",
   lbBdSleepRead: "Slept {h}",
-  lbBdLines: "lines",
   lbBdLegend: "How points are scored",
   lbBdRuleCounted:
     "+{base} base, +{onTime} on time, +{sleep} for sleep ≥ 6 h, and a consistency bonus up to +{bonus}. At most {max} points. Streak grows.",

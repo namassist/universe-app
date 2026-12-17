@@ -1701,7 +1701,6 @@ export const id = {
   lbBdPlanUnit: "PLAN {code}",
   lbBdSpare: "Spare",
   lbBdSleepRead: "Tidur {h}",
-  lbBdLines: "baris",
   lbBdLegend: "Cara poin dihitung",
   lbBdRuleCounted:
     "+{base} dasar, +{onTime} tepat waktu, +{sleep} tidur ≥ 6 jam, dan bonus konsistensi sampai +{bonus}. Maks {max} poin. Streak bertambah.",

@@ -27,12 +27,9 @@ import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Pagination, usePagination } from "@/components/ui/pagination";
 import {
-  FootSum,
   PageTitle,
   Panel,
-  PanelFoot,
   SectionTitle,
   Toolbar,
   ToolbarTitle,
@@ -437,32 +434,18 @@ function Legend({ lines }: { lines: BreakdownLine[] }) {
 
 function Breakdown({ data }: { data: OperatorBreakdown }) {
   const { t } = useI18n();
-  const pg = usePagination(data.lines, "50");
   const typeName: TypeName = (id) =>
     data.unitTypes.find((u) => u.id === id)?.name ?? null;
   return (
     <>
       <Header data={data} />
+      {/* One page, oldest shift first: the running total and the streak
+          after each shift do not survive a page break. */}
       <Panel>
         <Toolbar>
           <ToolbarTitle>{t.lbBdShifts}</ToolbarTitle>
         </Toolbar>
-        <LinesTable lines={pg.rows} typeName={typeName} />
-        {data.lines.length ? (
-          <PanelFoot>
-            <FootSum>
-              <b>{pg.range}</b> / <b>{pg.total}</b> {t.lbBdLines}
-            </FootSum>
-            <Pagination
-              page={pg.page}
-              pageCount={pg.pageCount}
-              onPage={pg.setPage}
-              per={pg.per}
-              perOptions={["50", "100", "200"]}
-              onPer={pg.setPer}
-            />
-          </PanelFoot>
-        ) : null}
+        <LinesTable lines={data.lines} typeName={typeName} />
       </Panel>
       <Legend lines={data.lines} />
     </>
