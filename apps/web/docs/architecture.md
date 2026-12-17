@@ -784,7 +784,8 @@ own.
 
 - Sleep on the leaderboard reads as hours and minutes: `sleepDuration` for one
   reading, `sleepFigure` for a row's average, which marks somebody who owes no
-  FTW (`leaderboard-rows.ts`, both tested).
+  FTW (`leaderboard-rows.ts`, both tested). The hour and minute letters are
+  the dictionary's (`lbSleepDuration`).
 - `leaderboard-sleep.tsx` (`SleepAverage`) draws that figure for the table and
   the podium, with the _Tidak wajib FTW_ tooltip on an exempt row.
 
@@ -803,6 +804,9 @@ own.
 - `menus/leaderboard.tsx` holds no leaderboard state of its own beyond the
   picker's and the search box's text. The podium and the tab of a type with no
   points come from the answer (`podium`, `unitType`).
+- `app/(app)/leaderboard/loading.tsx` is the leaderboard's skeleton. Rincian
+  Poin has its own under `[employeeId]/`, which would otherwise take the
+  leaderboard's. Rincian Poin draws every line, with no pager.
 
 ## #231 Leaderboard departments
 

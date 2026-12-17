@@ -2319,9 +2319,10 @@ its name-based `?position=` and its list of position names.
   first three above the table, second–first–third on plinths of their places'
   heights (stacked in rank order on a narrow screen). Each place has the photo
   as a medal — framed in gold, silver or bronze, hung from a ribbon — then the
-  name, the points, a rank disc and three figures: operation ratio,
-  attendance and average sleep on _All units_, operation ratio, penalty and
-  streak on a type's board. First place states its lead over second ("Unggul
+  name, the points, a rank disc and the figures: operation ratio, attendance
+  and average sleep on _All units_; operation ratio, penalty, streak and
+  average sleep on a unit type, so a tie broken by sleep shows on either
+  (spec #228). First place states its lead over second ("Unggul
   17 poin"); second and third their distance to first ("−17 dari peringkat
   1"); a shared first place states neither. The medal follows the rank, so a
   tie shares it. The podium is the board's own top three whatever the search
