@@ -4369,23 +4369,33 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
   pages and re-fetches photos only when `version` moves. Consumer guide:
   `docs/integration-api.md`.
 
-## Mobile app — operator screens built, staff screens planned
+## Mobile app — operator and Pengawas screens built
 
 **Goal:** the people a muster is about can see where they stand without
 walking to a wall, and the people who run it can watch it from the pit
-(owner, 2026-10-17). Three audiences: the operator (role **User**), the
-**Pengawas Lapangan**, and **Superadmin**.
+(owner, 2026-10-17). Two audiences: the operator (role **User**) and the
+**Pengawas Lapangan**. **The phone has no Superadmin screens, and no
+Dashboard.** Both were built (S6 and S7, below) and later removed in the
+mobile repository (found 2026-12-12, #137). Running the muster, placing by
+hand, managing accounts and the Dashboard stay on the web.
 
-- **One client, driven by permissions, not by role names.** The app signs in
-  with `Authorization: Bearer` against the same session store as the web, and
-  shows a screen when the session holds its menu slug, the same rows the
-  Roles screen edits. "User / Pengawas Lapangan / Superadmin" are three sets of
-  grants, not three apps, so another role given a slug gets its screen without
-  a release.
-- **A person with several roles** (see _Accounts and roles_) signs in on the
-  phone as their **default** role, because the app does not send `roleId`
-  yet. Offering the same choice as the web takes `roles` from the login
-  response and `POST /v1/auth/switch-role`. The API already serves both.
+- **One client, two homes, chosen by role name** (the mobile repository's
+  decision, found 2026-12-12, #137). The app signs in with
+  `Authorization: Bearer` against the same session store as the web. It
+  offers only the roles named **User** and **Pengawas Lapangan** (case and
+  spaces ignored), and a session acting as a role whose first word is
+  "Pengawas" ("Pengawas Lapangan", not "Pengawasan") gets the Pengawas home;
+  any other gets the operator's. Grants still decide what the API answers: a
+  Pengawas whose role lacks `scan-id` sees the Scan tab, but the API refuses
+  the card and the phone keeps no cards for scanning without signal. The cost
+  of choosing by name: renaming either role on the Roles screen moves its
+  accounts to another home, or out of the app's choice.
+- **A person with several roles** (see _Accounts and roles_) chooses as on the
+  web: with two app roles the login asks **Masuk sebagai…** and Profil
+  switches through `POST /v1/auth/switch-role`. An account with one app role
+  that is not its default (a Superadmin who is also Pengawas Lapangan) is
+  switched to it; an account with none (a Superadmin only) stays on its
+  default and gets the operator home, which reads its own NIK.
 - **The app judges nothing.** Readiness, eligibility, the board and the slip
   come from the API exactly as the walls and the booth printer get them.
   A phone that worked a seat out for itself would one day disagree with the
@@ -4446,28 +4456,14 @@ sees every formation (owner, 2026-10-17) and changes nothing.
   as configured in Fleet Setting and as the board decided. Read only.
 - **Lihat status unit**: active, breakdown, standby, with history. Not
   editable (owner, 2026-10-17).
-- **Dashboard charts**, **Laporan**, **Scan ID card** (camera, QR).
-- **Notifikasi**: "papan sudah dibuat, X unit kosong". The success
-  notification `spare-validate` already writes carries that count.
+- **Laporan** and **Scan ID card** (camera, QR), which also works without
+  signal from the cards kept on the phone (_The list for scanning offline_,
+  under Scan ID Card).
+- **Notifikasi**: "papan sudah dibuat, X unit kosong", as the person's own
+  `board-built` notice (and `board-failed` when the board could not be built;
+  _Notifications on the phone_).
 - Grants: `view` on `fleet-allocation`, `unit-status`, `dashboard`, `report`,
-  `scan-id`, `notifications`.
-
-### Superadmin
-
-- **Papan ACTUAL**: read, plus **manual placement only**, through the same
-  endpoint and the same confirmation over a failed or missing FTW as the
-  Actual tab. **No regenerate button**: regenerating replaces the board and
-  loses every manual placement.
-- **Papan PLAN**: read and write, through the PLAN routes and
-  `pairingRefusal`.
-- **Laporan**, **dashboard charts**, **Scan ID card**.
-- **Akun**: reset password, deactivate an account. Never one's own: the
-  API refuses to reset, deactivate or delete the caller's own account
-  (409 `own_account`), on the web too, so nobody locks themselves out.
-- **Timeline: monitor only** (owner, 2026-10-17). It shows that the muster is
-  running: each stage, whether it ran, `ok` or refused, and the scheduler's
-  heartbeat, read from the Operations Center's stage log. Editing stays on the
-  web.
+  `scan-id`, `notifications`. `dashboard` opens the web's Dashboard only.
 
 ### Profile photo from the phone (owner, 2026-12-07)
 
@@ -4538,8 +4534,10 @@ that person. Decision: D17 in `apps/api/docs/design.md`.
 
 ### Notifications on the phone
 
-- **Pengawas Lapangan and Superadmin keep the shared notification** that
-  `spare-validate` writes today ("papan X butuh alokasi X"). Nothing new.
+- **The shared notification stays on the web bell.** `spare-validate` still
+  writes it ("papan X butuh alokasi X") for every role that reads it there,
+  Superadmin included. The phone reads only the person's own notices, so the
+  Pengawas Lapangan is told there by `board-built` and `board-failed` (below).
 - **The operator gets a personal one: which unit they take** (owner,
   2026-10-17), e.g. "Shift D: unit X, area Y, bus Z". It is per person, so
   it is a new table beside the shared one, with delivery state and device
@@ -4702,8 +4700,9 @@ additions, the foundation and the operator; the rest follows.
     could not be checked offers a retry, not a login.
   - **Version gate** on every launch, before any session is read; a check
     that gets no answer blocks nobody.
-  - **Screens from grants**: the bottom bar and the home are chosen from
-    the menus the session holds (`domain/Access.kt`).
+  - **Screens from grants**: the bottom bar and the home were chosen from
+    the menus the session holds. Since replaced by the choice by role name
+    (top of this section): each home has a fixed bar.
   - **Operator**: Beranda (the unit, SPARE or the roster code at display
     size, with its status line), Unit saya (badge, reason, the two
     requirements, the timeline's gates as a rail), Jadwal (the month from
@@ -4713,9 +4712,10 @@ additions, the foundation and the operator; the rest follows.
     version, Keluar). Every time named on screen is the timeline's, sent by
     `/v1/me/shift` as `gates`.
 - **API additions for it** (`apps/api/docs/design.md` D14):
-  `GET /v1/timeline/runs` for the Superadmin's monitor; the fleet wall's
-  `GET /v1/fleet-allocation/actual/display` now also opens to the
-  `fleet-allocation` menu, so Papan ACTUAL on the phone is the wall itself.
+  `GET /v1/timeline/runs` for the Superadmin's monitor (no client since,
+  #236); the fleet wall's `GET /v1/fleet-allocation/actual/display` now also
+  opens to the `fleet-allocation` menu, so Papan ACTUAL on the phone is the
+  wall itself.
   That payload is the whole running shift with names and readiness, not
   scoped to a department, as the allocation screens are not: allocation is
   scoped to formations, and a person viewing a wall never is. It carries
@@ -4730,10 +4730,12 @@ additions, the foundation and the operator; the rest follows.
   each unit's trail, and Scan ID: the camera reads the QR on the phone itself
   (ML Kit's bundled model, so a gate with no signal still reads a card), with
   the NIK typed by hand as the way that always works. A scan is read with the
-  web scanner's own rules and looks, records nothing. The Superadmin gets
-  Papan (read only) and Scan ID with it. The board and the units are re-read
-  when the app comes back and every minute while it is in front.
-- **Superadmin, built (S6, 2026-10-19):** Beranda (the next stage's time at
+  web scanner's own rules and looks, records nothing. The Superadmin got
+  Papan (read only) and Scan ID with it (since removed, top of this section).
+  The board and the units are re-read when the app comes back and every
+  minute while it is in front.
+- **Superadmin, built (S6, 2026-10-19), since removed** (top of this
+  section); the record of what was built: Beranda (the next stage's time at
   display size, the heartbeat, "Perlu tindakan" for empty units; its top
   button is the profile, since the Superadmin's bar has none), **Isi** on an
   empty unit of Papan ACTUAL (the Actual tab's candidates and endpoint; an
@@ -4744,7 +4746,10 @@ additions, the foundation and the operator; the rest follows.
   without a heartbeat). The stages' notes are the scheduler's own sentences.
 - **Dashboard and Laporan, built (S7, 2026-10-21):** for the Pengawas
   Lapangan and the Superadmin, each on Beranda only when the account holds
-  its menu (`dashboard`, `report`). The **Dashboard** reads `/v1/dashboard`:
+  its menu (`dashboard`, `report`). **The Dashboard has since been removed**
+  (top of this section), and Laporan is now a tab of the Pengawas home; the
+  rest is the record of what was built. The **Dashboard** read
+  `/v1/dashboard`:
   fact cards (Sudah finger, FTW lolos, Unit terisi, Unit aktif), "Perlu
   perhatian" (empty units, FTW not filed, SIMPER expired or due) and the
   per-category operator counts, **no charts** (they stay on the web
