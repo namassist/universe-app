@@ -46,7 +46,10 @@ These override the skills' generic defaults.
    `apps/api`) signs in the account set in `apps/api/.env` and writes a
    Playwright `storageState` for headless Brave, with `playwright-core`
    installed outside the repo; prefix `VERIFY_THEME=light` or `dark` to
-   check a theme. Do not add a test framework without asking.
+   check a theme. In a worktree run both with `NODE_ENV=test`:
+   `bun run serve:app <port>` serves the API on its test database without the
+   schedulers, and `verify:session` then signs in as the seeded superadmin.
+   Do not add a test framework without asking.
    There is no E2E suite and no enforced coverage percentage.
 5. **Review.** `/code-review` on the diff. Anything touching auth, RBAC,
    sessions, uploads or request validation also gets a dedicated security
@@ -87,6 +90,11 @@ These override the skills' generic defaults.
   merges add sections side by side instead of editing the same lines.
 - **Migrations:** two tickets that each add one clash on the number; the fix
   is in `apps/api/AGENTS.md`.
+- **A brief points here, it does not repeat this page.** An implementer is told
+  its ticket, its branch and "follow `docs/workflow.md`"; the rules above and
+  the check list in `CLAUDE.md` bind it already. Rules a brief still states:
+  free ports (stop only the processes you started), the shared dev database is
+  never written to, and no commit trailers.
 
 ## Worktrees and the database
 

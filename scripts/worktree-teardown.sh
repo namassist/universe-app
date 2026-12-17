@@ -10,7 +10,8 @@
 # standing inside it, and a `.env` whose database or Redis index is not the
 # one `worktree:setup` gave this worktree. The database is dropped only after
 # the worktree is gone, so a worktree that could not be removed keeps its
-# database; the branch is kept.
+# database; the branch is kept, except a `worktree-agent-*` branch the harness
+# made for the worktree, which goes once it is merged (`git branch -d`).
 # Everything the script needs (`apps/api`, `worktree-db.ts`) is taken from the
 # main checkout, never from the worktree being removed, so it can be run from
 # anywhere outside that worktree. Finding processes by their working directory
@@ -106,8 +107,15 @@ if [ ${#pids[@]} -gt 0 ]; then
   fi
 fi
 
+branch=$(git -C "$target" symbolic-ref --quiet --short HEAD || true)
 git worktree remove "$target"
 echo "removed $target"
+case "$branch" in
+  worktree-agent-*)
+    git branch -d "$branch" >/dev/null 2>&1 \
+      && echo "deleted merged branch $branch" \
+      || echo "kept $branch: not merged" ;;
+esac
 
 # Only the database `worktree:setup` made for this worktree is dropped (checked
 # above), so a worktree still on the main checkout's `.env` loses nothing.

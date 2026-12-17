@@ -14,6 +14,9 @@
  * `VERIFY_WEB_URL`, default http://localhost:3000), so the page renders in
  * that theme from the first paint. Unset, the browser's colour scheme decides.
  *
+ * With `NODE_ENV=test` (a worktree's own database) the account in `.env` is not
+ * there, so the seeded superadmin (`SUPERADMIN_IDENTIFIER` / `SUPERADMIN_PASSWORD`) signs in.
+ *
  * The local database is a copy of production, so the account is a real one:
  * nothing here prints the password or the session id, and the state file is
  * refused inside the repository, where it could be committed.
@@ -35,8 +38,13 @@ if (outPath.startsWith(`${repoRoot}/`)) {
   process.exit(1);
 }
 
-const identifier = process.env.VERIFY_LOGIN?.trim();
-const password = process.env.VERIFY_PASSWORD;
+const testDatabase = process.env.NODE_ENV === "test";
+const identifier = (
+  testDatabase ? process.env.SUPERADMIN_IDENTIFIER : process.env.VERIFY_LOGIN
+)?.trim();
+const password = testDatabase
+  ? process.env.SUPERADMIN_PASSWORD
+  : process.env.VERIFY_PASSWORD;
 const wantedRole = (process.env.VERIFY_ROLE ?? "Superadmin").trim();
 const api = process.env.VERIFY_API_URL ?? "http://localhost:3001";
 const web = new URL(process.env.VERIFY_WEB_URL ?? "http://localhost:3000")
