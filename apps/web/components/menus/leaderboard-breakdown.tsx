@@ -9,6 +9,12 @@ import { POINTS, type BreakdownKind } from "@universe/contracts";
 
 import { errorMessage, isStatus } from "@/lib/api";
 import { fmt, useI18n, type Dict } from "@/lib/i18n";
+import {
+  leaderboardChoice,
+  leaderboardHref,
+  leaderboardListState,
+  type SearchParamsInput,
+} from "@/lib/leaderboard-url-state";
 import { photoUrl } from "@/lib/queries/employees";
 import {
   leaderboardOperatorQueryOptions,
@@ -21,12 +27,9 @@ import { useRole } from "@/components/providers/role-context";
 import { Avatar, initialsOf } from "@/components/ui/avatar";
 import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Pagination, usePagination } from "@/components/ui/pagination";
 import {
-  FootSum,
   PageTitle,
   Panel,
-  PanelFoot,
   SectionTitle,
   Toolbar,
   ToolbarTitle,
@@ -43,14 +46,12 @@ import {
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
 import {
-  boardHref,
   kindCounts,
   lineReason,
-  readBreakdownFilter,
   unitRole,
   type LineReason,
 } from "./leaderboard-breakdown-rows";
-import { signedPoints, sleepHours } from "./leaderboard-rows";
+import { signedPoints, sleepDuration } from "./leaderboard-rows";
 
 const NUM = "text-right font-mono tabular-nums";
 /** The best a shift can score: everything, and the full consistency bonus. */
@@ -189,9 +190,9 @@ function StatusCell({
   line: BreakdownLine;
   typeName: TypeName;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const reason = lineReason(line);
-  const sleep = sleepHours(line.sleepMinutes, lang);
+  const sleep = sleepDuration(line.sleepMinutes, t);
   /* A shift left off this board says where it counted instead. */
   const shiftOffBoard = !line.onBoard && line.rosterCode === null;
   const elsewhere = shiftOffBoard ? typeName(line.unitTypeId) : null;
@@ -433,56 +434,29 @@ function Legend({ lines }: { lines: BreakdownLine[] }) {
 
 function Breakdown({ data }: { data: OperatorBreakdown }) {
   const { t } = useI18n();
-  const pg = usePagination(data.lines, "50");
   const typeName: TypeName = (id) =>
     data.unitTypes.find((u) => u.id === id)?.name ?? null;
   return (
     <>
       <Header data={data} />
+      {/* One page, oldest shift first: the running total and the streak
+          after each shift do not survive a page break. */}
       <Panel>
         <Toolbar>
           <ToolbarTitle>{t.lbBdShifts}</ToolbarTitle>
         </Toolbar>
-        <LinesTable lines={pg.rows} typeName={typeName} />
-        {data.lines.length ? (
-          <PanelFoot>
-            <FootSum>
-              <b>{pg.range}</b> / <b>{pg.total}</b> {t.lbBdLines}
-            </FootSum>
-            <Pagination
-              page={pg.page}
-              pageCount={pg.pageCount}
-              onPage={pg.setPage}
-              per={pg.per}
-              perOptions={["50", "100", "200"]}
-              onPer={pg.setPer}
-            />
-          </PanelFoot>
-        ) : null}
+        <LinesTable lines={data.lines} typeName={typeName} />
       </Panel>
       <Legend lines={data.lines} />
     </>
   );
 }
 
-/** The route's search params as one `URLSearchParams`; a repeated key keeps
-    its first value. */
-function searchParamsOf(
-  search: Record<string, string | string[] | undefined>
-): URLSearchParams {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(search)) {
-    const first = Array.isArray(value) ? value[0] : value;
-    if (first !== undefined) params.set(key, first);
-  }
-  return params;
-}
-
 /**
  * One operator's period on Peringkat Operator, shift by shift: what the
- * points the board shows are made of. Opened from the board's points with its
- * period, unit type and department in the address, so the total here is the
- * number that was clicked.
+ * points a leaderboard shows are made of. Opened from those points with the
+ * leaderboard's whole address, so the total here is the number clicked and
+ * Back returns to the page it was clicked on.
  *
  * Read-only, and the API scopes it as it scopes the board: somebody outside
  * the caller's department, or with nothing settled in the period, answers
@@ -494,26 +468,24 @@ export function LeaderboardBreakdown({
 }: {
   employeeId: string;
   /** The page's search params, as the route received them. */
-  search: Record<string, string | string[] | undefined>;
+  search: SearchParamsInput;
 }) {
   const { t } = useI18n();
   const { access } = useRole();
   const nav = useNavigation();
-  const filter = readBreakdownFilter(searchParamsOf(search));
+  const state = leaderboardListState.parse(search);
   const dateLabel = useDateLabel(false);
   const allowed = access("leaderboard") !== undefined;
   const q = useQuery({
-    ...leaderboardOperatorQueryOptions(employeeId, filter),
+    ...leaderboardOperatorQueryOptions(employeeId, leaderboardChoice(state)),
     enabled: allowed,
   });
 
   if (!allowed) notFound();
 
-  /* The board keeps its filters in state, which a remount loses, so "back"
-     is an address: the board this page was opened from, which it reads on
-     opening. History would also leave the site for somebody who came in
-     from a link. */
-  const backHref = filter ? boardHref(filter) : "/leaderboard";
+  /* "Back" is an address, not history, which would leave the site for
+     somebody who came in from a link. */
+  const backHref = leaderboardHref(state);
   const backButton = (
     <Button
       variant="secondary"

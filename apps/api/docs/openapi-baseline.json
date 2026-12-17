@@ -26539,6 +26539,7 @@
     },
     "/v1/leaderboard/": {
       "get": {
+        "description": "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. Every row is ranked before `q` (a name in any case, or a run of NIK digits) narrows and the page is cut, so a rank never moves with either, and `podium` is the first three ranked rows whatever `q` and `page`. `total` counts what matched. `from` and `to` are both or neither, neither being the current month. `unitType` is a unit type's id: one that names none is a 422 (`unit_type_not_found`), a value that is not a uuid is ignored, and the response names it even when nobody in scope has points on it. `unitTypes` are the types that have points in scope in the period. `department` is `in.<id>,…` or `notin.<id>,…`, several ids, and defines the leaderboard: every figure is summed over the ledger rows of those departments (as copied when each shift settled) and ranked among them; anything else reads as no filter. A department-scoped caller is narrowed to their own without it, and naming any other department, under `in` or `notin`, is a 403; a `self` role is refused. An id that names no department is a 422 (`department_not_found`), and a 403 for a scoped role.",
         "operationId": "getV1Leaderboard",
         "parameters": [
           {
@@ -26564,7 +26565,6 @@
             "name": "unitType",
             "required": false,
             "schema": {
-              "format": "uuid",
               "type": "string"
             }
           },
@@ -26573,8 +26573,55 @@
             "name": "department",
             "required": false,
             "schema": {
-              "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "default": 0,
+                  "format": "integer",
+                  "type": "string"
+                },
+                {
+                  "maximum": 100,
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              ],
+              "maximum": 100,
+              "minimum": 1
             }
           }
         ],
@@ -26584,33 +26631,34 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "department": {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "name"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "nullable": true
-                    },
                     "from": {
                       "type": "string"
                     },
-                    "rows": {
+                    "page": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "pageSize": {
+                      "anyOf": [
+                        {
+                          "default": 0,
+                          "format": "integer",
+                          "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "podium": {
                       "items": {
                         "properties": {
                           "attended": {
@@ -26629,6 +26677,9 @@
                           },
                           "employeeId": {
                             "type": "string"
+                          },
+                          "ftwObliged": {
+                            "type": "boolean"
                           },
                           "name": {
                             "type": "string"
@@ -26716,6 +26767,124 @@
                           "penalty",
                           "streak",
                           "attended",
+                          "ftwObliged",
+                          "sleepAvgMinutes",
+                          "units"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "attended": {
+                            "type": "number"
+                          },
+                          "department": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "employeeId": {
+                            "type": "string"
+                          },
+                          "ftwObliged": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "nik": {
+                            "type": "string"
+                          },
+                          "notReady": {
+                            "type": "number"
+                          },
+                          "operated": {
+                            "type": "number"
+                          },
+                          "penalty": {
+                            "type": "number"
+                          },
+                          "photoFileName": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "rank": {
+                            "type": "number"
+                          },
+                          "shifts": {
+                            "type": "number"
+                          },
+                          "sleepAvgMinutes": {
+                            "anyOf": [
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          "stoodDown": {
+                            "type": "number"
+                          },
+                          "streak": {
+                            "type": "number"
+                          },
+                          "total": {
+                            "type": "number"
+                          },
+                          "units": {
+                            "items": {
+                              "properties": {
+                                "code": {
+                                  "type": "string"
+                                },
+                                "shifts": {
+                                  "type": "number"
+                                }
+                              },
+                              "required": [
+                                "code",
+                                "shifts"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          }
+                        },
+                        "required": [
+                          "rank",
+                          "employeeId",
+                          "nik",
+                          "name",
+                          "department",
+                          "photoFileName",
+                          "total",
+                          "shifts",
+                          "operated",
+                          "stoodDown",
+                          "notReady",
+                          "penalty",
+                          "streak",
+                          "attended",
+                          "ftwObliged",
                           "sleepAvgMinutes",
                           "units"
                         ],
@@ -26726,10 +26895,34 @@
                     "to": {
                       "type": "string"
                     },
-                    "unitTypeId": {
+                    "total": {
                       "anyOf": [
                         {
+                          "default": 0,
+                          "format": "integer",
                           "type": "string"
+                        },
+                        {
+                          "type": "integer"
+                        }
+                      ]
+                    },
+                    "unitType": {
+                      "anyOf": [
+                        {
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "type": "object"
                         },
                         {
                           "type": "null"
@@ -26759,10 +26952,13 @@
                   "required": [
                     "from",
                     "to",
-                    "department",
-                    "unitTypeId",
+                    "unitType",
                     "unitTypes",
-                    "rows"
+                    "podium",
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
                   ],
                   "type": "object"
                 }
@@ -26837,7 +27033,7 @@
             "description": "Response for status 422"
           }
         },
-        "summary": "A period of operator points, ranked",
+        "summary": "A page of a period of operator points, ranked",
         "tags": [
           "leaderboard"
         ]
@@ -26929,6 +27125,7 @@
     },
     "/v1/leaderboard/operators/{employeeId}": {
       "get": {
+        "description": "`from`, `to`, `unitType` and `department` as the leaderboard takes them, under the same scope, 403 and 422s, so `total` is that leaderboard's row for the operator. Ledger lines and roster days are those of the chosen departments; when the operator's department today is not one of them, roster days stop at their last shift settled in them. Not paged. Somebody with no settled shift in scope is a 404.",
         "operationId": "getV1LeaderboardOperatorsByEmployeeId",
         "parameters": [
           {
@@ -26972,7 +27169,6 @@
             "name": "department",
             "required": false,
             "schema": {
-              "format": "uuid",
               "type": "string"
             }
           }
@@ -26985,29 +27181,6 @@
                   "properties": {
                     "counted": {
                       "type": "number"
-                    },
-                    "department": {
-                      "anyOf": [
-                        {
-                          "properties": {
-                            "id": {
-                              "type": "string"
-                            },
-                            "name": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "name"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "nullable": true
                     },
                     "employee": {
                       "properties": {
@@ -27289,7 +27462,6 @@
                   "required": [
                     "from",
                     "to",
-                    "department",
                     "unitType",
                     "employee",
                     "total",

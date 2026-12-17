@@ -262,8 +262,8 @@ nowhere.
   shown as the page's freshness stamp.
 - The Peringkat Operator menu (`menus/leaderboard.tsx`, with
   `leaderboard-period.tsx`, `leaderboard-podium.tsx`, `leaderboard-table.tsx`)
-  reads `lib/queries/leaderboard.ts`: one period's ranked board, keyed by
-  from, to, unit type and department. Its period and table helpers
+  reads `lib/queries/leaderboard.ts`: one page of a period's leaderboard (see
+  _#230 Leaderboard paging_). Its table helpers
   (`leaderboard-rows.ts`) carry a `bun test`. The podium's metals are the
   `--podium-*` tokens in `globals.css`. A row's points link to
   `/leaderboard/[employeeId]` (`menus/leaderboard-breakdown.tsx`), the
@@ -779,3 +779,44 @@ own.
   names). A chosen one the sheet does not hold is added to the options, so its
   pill does not read as an id and it can be unticked. The field's `unnamed`
   counts the ids no answer has named yet ("2 dipilih").
+
+## #229 Leaderboard ranking
+
+- Sleep on the leaderboard reads as hours and minutes: `sleepDuration` for one
+  reading, `sleepFigure` for a row's average, which marks somebody who owes no
+  FTW (`leaderboard-rows.ts`, both tested). The hour and minute letters are
+  the dictionary's (`lbSleepDuration`).
+- `leaderboard-sleep.tsx` (`SleepAverage`) draws that figure for the table and
+  the podium, with the _Tidak wajib FTW_ tooltip on an exempt row.
+
+## #230 Leaderboard paging
+
+- `lib/leaderboard-url-state.ts`: the shared list state (search, filters,
+  page, page size) plus `from`, `to` and `unitType`. It holds the
+  transitions, the list query, the server's redirect
+  (`leaderboardRedirect`) and the addresses to Rincian Poin and back. The
+  period is always written.
+- `lib/leaderboard-period.ts`: the period arithmetic, what reads as a period
+  (`readPeriod`), and `pickerView`, which keeps the picker's choice of kind and
+  a refused range over the address they were made on.
+- `app/(app)/leaderboard/page.tsx` redirects, then prefetches through
+  `lib/leaderboard-prefetch.ts`. All of the above carry a `bun test`.
+- `menus/leaderboard.tsx` holds no leaderboard state of its own beyond the
+  picker's and the search box's text. The podium and the tab of a type with no
+  points come from the answer (`podium`, `unitType`).
+- `app/(app)/leaderboard/loading.tsx` is the leaderboard's skeleton. Rincian
+  Poin has its own under `[employeeId]/`, which would otherwise take the
+  leaderboard's. Rincian Poin draws every line, with no pager.
+
+## #231 Leaderboard departments
+
+- `department` is the leaderboard state's one filter, declared as
+  `LEADERBOARD_FILTER_SPEC` in contracts and read by the browser, the
+  prefetch and the API. `leaderboardChoice` is what chooses a leaderboard
+  under the API's names, which Rincian Poin asks with.
+- `lib/leaderboard-filters.ts` gives the pill builder its field, hidden for a
+  scoped caller (tested).
+- `menus/leaderboard.tsx` lays `FilterBar` on the page header's row, beside
+  the period, through its `className`. Its `addAlign` opens the menu and a new
+  filter's editor leftwards while the button closes the row.
+  `clearNarrowing` is the _Hapus semua_ of both empty states.

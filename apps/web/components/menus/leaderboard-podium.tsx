@@ -12,8 +12,8 @@ import {
   podiumGap,
   podiumOrder,
   signedPoints,
-  sleepHours,
 } from "./leaderboard-rows";
+import { SleepAverage } from "./leaderboard-sleep";
 
 type Place = 1 | 2 | 3;
 
@@ -62,34 +62,33 @@ const PLACE: Record<
   },
 };
 
-type Stat = { label: string; value: string };
+type Stat = { label: string; value: React.ReactNode };
 
 /** What a plinth states beside the score: on the All board the person's
     habits, on a type's board how they did on that type. */
 function useStats(row: LeaderboardRow, perType: boolean): Stat[] {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const ratio = {
     label: t.lbRatio,
     value: operationRatio(row.operated, row.shifts),
   };
+  /* On every leaderboard: sleep can break a tie on any of them. */
+  const sleep = { label: t.lbSleepAvg, value: <SleepAverage row={row} /> };
   if (perType)
     return [
       ratio,
       { label: t.lbPenalty, value: signedPoints(row.penalty) },
       { label: t.lbStreak, value: String(row.streak) },
+      sleep,
     ];
   const attendance = percentOf(row.attended, row.shifts);
-  const sleep = sleepHours(row.sleepAvgMinutes, lang);
   return [
     ratio,
     {
       label: t.lbAttendance,
       value: attendance === null ? "—" : `${attendance}%`,
     },
-    {
-      label: t.lbSleepAvg,
-      value: sleep === null ? "—" : fmt(t.lbHours, { h: sleep }),
-    },
+    sleep,
   ];
 }
 

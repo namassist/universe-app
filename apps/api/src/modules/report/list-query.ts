@@ -15,7 +15,7 @@ import {
 } from "@universe/contracts";
 
 import { deskShift, localDate } from "../muster/service";
-import type { DepartmentFilter } from "./service";
+import { departmentFilterOf, type DepartmentFilter } from "./service";
 
 /** The filters a report has, read out of its query. */
 const filtersOf = (kind: ReportKind, query: Record<string, unknown>) =>
@@ -29,10 +29,7 @@ export function listDepartments(
   kind: ReportKind,
   query: Record<string, unknown>
 ): DepartmentFilter | undefined {
-  const { department } = filtersOf(kind, query);
-  return department?.type === "choice"
-    ? { ids: department.values, negate: department.operator === "notin" }
-    : undefined;
+  return departmentFilterOf(filtersOf(kind, query).department);
 }
 
 /** `today` and `yesterday` by the site's clock; `on.<day>` is that day. */

@@ -1442,7 +1442,6 @@ export const en: Dict = {
     "Attendance realization from the uploaded roster schedule, grouped by roster data; corrections go through",
   attSubB: ", not direct edits.",
   attLog: "Attendance log",
-  allDepts: "All departments",
   /* Scan ID Card — a card held up to a phone at the gate. */
   scanTitle: "Scan ID Card",
   scanLead: "Point the camera at the QR code on the card.",
@@ -1667,7 +1666,8 @@ export const en: Dict = {
   lbStreak: "Streak",
   lbAttendance: "Attendance",
   lbSleepAvg: "Avg. sleep",
-  lbHours: "{h} h",
+  lbNotObliged: "FTW not required",
+  lbSleepDuration: "{h} h {m} m",
   lbUnits: "Units operated",
   lbMoreUnits: "{n} more units: {list}",
   lbSearch: "Search name or NIK…",
@@ -1677,6 +1677,7 @@ export const en: Dict = {
   lbEmptyB:
     "No shift has been settled for this period, unit type and department.",
   lbLoadErr: "Couldn't load the leaderboard.",
+  lbNoMatchB: "No operator matches this search.",
   /* --- operator point breakdown --- */
   lbBdOpen: "See {name}'s point breakdown",
   lbBdTitle: "Point Breakdown",
@@ -1702,8 +1703,7 @@ export const en: Dict = {
   lbBdNoBoard: "Not counted on this board",
   lbBdPlanUnit: "PLAN {code}",
   lbBdSpare: "Spare",
-  lbBdSleepRead: "Slept {h} h",
-  lbBdLines: "lines",
+  lbBdSleepRead: "Slept {h}",
   lbBdLegend: "How points are scored",
   lbBdRuleCounted:
     "+{base} base, +{onTime} on time, +{sleep} for sleep ≥ 6 h, and a consistency bonus up to +{bonus}. At most {max} points. Streak grows.",

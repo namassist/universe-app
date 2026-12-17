@@ -3,6 +3,10 @@
 import Link from "next/link";
 
 import { fmt, useI18n } from "@/lib/i18n";
+import {
+  breakdownHref,
+  type LeaderboardListState,
+} from "@/lib/leaderboard-url-state";
 import type { LeaderboardRow } from "@/lib/queries/leaderboard";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -17,16 +21,12 @@ import {
 } from "@/components/ui/table";
 
 import {
-  breakdownHref,
-  type BreakdownFilter,
-} from "./leaderboard-breakdown-rows";
-import {
   operationRatio,
   percentOf,
   signedPoints,
-  sleepHours,
   splitUnits,
 } from "./leaderboard-rows";
+import { SleepAverage } from "./leaderboard-sleep";
 
 /** Ranks that get a badge rather than a plain number. */
 const PODIUM = 3;
@@ -65,20 +65,21 @@ function UnitsCell({ units }: { units: LeaderboardRow["units"] }) {
 }
 
 /**
- * The ranked rows. The All board reads the person — department, attendance,
- * sleep; a type's board reads the type — the units of it they ran.
+ * The ranked rows. All units reads the person — department, attendance; a unit
+ * type's leaderboard reads the type — the units of it they ran. Both show sleep,
+ * which can break a tie on either.
  */
 export function LeaderboardTable({
   rows,
   perType,
-  filter,
+  state,
 }: {
   rows: LeaderboardRow[];
   perType: boolean;
-  /** The board's filter, carried into each operator's breakdown. */
-  filter: BreakdownFilter;
+  /** The leaderboard's address, carried into each operator's breakdown. */
+  state: LeaderboardListState;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   return (
     <Table>
       <TableHeader>
@@ -96,11 +97,9 @@ export function LeaderboardTable({
           <TableHead className="text-right">{t.lbPenalty}</TableHead>
           <TableHead className="text-right">{t.lbStreak}</TableHead>
           {perType ? null : (
-            <>
-              <TableHead className="text-right">{t.lbAttendance}</TableHead>
-              <TableHead className="text-right">{t.lbSleepAvg}</TableHead>
-            </>
+            <TableHead className="text-right">{t.lbAttendance}</TableHead>
           )}
+          <TableHead className="text-right">{t.lbSleepAvg}</TableHead>
           <TableHead className="text-right text-(--text-primary)">
             {t.lbPoints}
           </TableHead>
@@ -109,7 +108,6 @@ export function LeaderboardTable({
       <TableBody>
         {rows.map((row) => {
           const attendance = percentOf(row.attended, row.shifts);
-          const sleep = sleepHours(row.sleepAvgMinutes, lang);
           return (
             <TableRow key={row.employeeId}>
               <TableCell className="text-center font-mono">
@@ -144,15 +142,13 @@ export function LeaderboardTable({
               </TableCell>
               <TableCell className={SUPPORT}>{row.streak}</TableCell>
               {perType ? null : (
-                <>
-                  <TableCell className={SUPPORT}>
-                    {attendance === null ? "—" : `${attendance}%`}
-                  </TableCell>
-                  <TableCell className={SUPPORT}>
-                    {sleep === null ? "—" : fmt(t.lbHours, { h: sleep })}
-                  </TableCell>
-                </>
+                <TableCell className={SUPPORT}>
+                  {attendance === null ? "—" : `${attendance}%`}
+                </TableCell>
               )}
+              <TableCell className={cn(SUPPORT, "whitespace-nowrap")}>
+                <SleepAverage row={row} />
+              </TableCell>
               {/* Points last: the figures before it are what it is read
                   against (owner, 2026-11-01). */}
               <TableCell
@@ -165,9 +161,10 @@ export function LeaderboardTable({
                 )}
               >
                 {/* The total opens what it is made of, shift by shift,
-                    for this board's period, type and department. */}
+                    for this leaderboard's period, type and departments; Back
+                    returns to this page of it. */}
                 <Link
-                  href={breakdownHref(row.employeeId, filter)}
+                  href={breakdownHref(row.employeeId, state)}
                   prefetch={false}
                   aria-label={`${signedPoints(row.total)} — ${fmt(t.lbBdOpen, { name: row.name })}`}
                   title={fmt(t.lbBdOpen, { name: row.name })}

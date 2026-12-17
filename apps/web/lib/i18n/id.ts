@@ -1440,7 +1440,6 @@ export const id = {
     "Realisasi kehadiran dari jadwal roster yang diunggah, dikelompokkan per data roster; koreksi lewat",
   attSubB: ", bukan edit langsung.",
   attLog: "Log absensi",
-  allDepts: "Semua departemen",
   /* Scan ID Card — a card held up to a phone at the gate. */
   scanTitle: "Scan ID Card",
   scanLead: "Arahkan kamera ke kode QR pada kartu.",
@@ -1664,7 +1663,8 @@ export const id = {
   lbStreak: "Streak",
   lbAttendance: "Kehadiran",
   lbSleepAvg: "Rata-rata tidur",
-  lbHours: "{h} jam",
+  lbNotObliged: "Tidak wajib FTW",
+  lbSleepDuration: "{h} j {m} m",
   lbUnits: "Unit dioperasikan",
   lbMoreUnits: "{n} unit lainnya: {list}",
   lbSearch: "Cari nama atau NIK…",
@@ -1674,6 +1674,7 @@ export const id = {
   lbEmptyB:
     "Belum ada shift yang ditetapkan untuk periode, jenis unit, dan departemen ini.",
   lbLoadErr: "Gagal memuat peringkat.",
+  lbNoMatchB: "Tidak ada operator yang cocok dengan pencarian ini.",
   /* --- rincian poin operator --- */
   lbBdOpen: "Lihat rincian poin {name}",
   lbBdTitle: "Rincian Poin",
@@ -1699,8 +1700,7 @@ export const id = {
   lbBdNoBoard: "Tidak dihitung di papan ini",
   lbBdPlanUnit: "PLAN {code}",
   lbBdSpare: "Spare",
-  lbBdSleepRead: "Tidur {h} jam",
-  lbBdLines: "baris",
+  lbBdSleepRead: "Tidur {h}",
   lbBdLegend: "Cara poin dihitung",
   lbBdRuleCounted:
     "+{base} dasar, +{onTime} tepat waktu, +{sleep} tidur ≥ 6 jam, dan bonus konsistensi sampai +{bonus}. Maks {max} poin. Streak bertambah.",

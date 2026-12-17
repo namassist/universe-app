@@ -9,69 +9,6 @@
 
 import { BREAKDOWN_KINDS, type BreakdownKind } from "@universe/contracts";
 
-import type { PeriodKind } from "./leaderboard-period";
-import { monthPeriod, weekPeriod, type Period } from "./leaderboard-rows";
-
-/** What the board was filtered by — the page opens on the same. */
-export type BreakdownFilter = {
-  from: string;
-  to: string;
-  /** Empty for every type. */
-  unitType: string;
-  /** Empty for the whole site. */
-  department: string;
-};
-
-/** The page that breaks a board's points down, for one operator. */
-export function breakdownHref(
-  employeeId: string,
-  filter: BreakdownFilter
-): string {
-  return `/leaderboard/${encodeURIComponent(employeeId)}?${filterQuery(filter)}`;
-}
-
-/** A filter as a query string: the period, then type and department when set. */
-function filterQuery(filter: BreakdownFilter): URLSearchParams {
-  const query = new URLSearchParams({ from: filter.from, to: filter.to });
-  if (filter.unitType) query.set("unitType", filter.unitType);
-  if (filter.department) query.set("department", filter.department);
-  return query;
-}
-
-/**
- * The board a breakdown was opened from, as an address. The board holds its
- * filters in state, which a remount loses; it reads these on opening, so
- * "back" lands on the board the click came from.
- */
-export function boardHref(filter: BreakdownFilter): string {
-  return `/leaderboard?${filterQuery(filter)}`;
-}
-
-/** Which of the board's period kinds a range is: a Monday-to-Sunday week, a
-    whole calendar month, or a custom range. */
-export function periodKindOf(period: Period): PeriodKind {
-  const week = weekPeriod(period.from);
-  if (week.from === period.from && week.to === period.to) return "week";
-  const month = monthPeriod(period.from.slice(0, 7));
-  if (month.from === period.from && month.to === period.to) return "month";
-  return "custom";
-}
-
-/** The filter an address carries; null without both ends of a period. */
-export function readBreakdownFilter(
-  params: URLSearchParams
-): BreakdownFilter | null {
-  const from = params.get("from");
-  const to = params.get("to");
-  if (!from || !to) return null;
-  return {
-    from,
-    to,
-    unitType: params.get("unitType") ?? "",
-    department: params.get("department") ?? "",
-  };
-}
-
 /** What a line's reason and unit are read from. */
 export type ReasonLine = {
   kind: BreakdownKind;

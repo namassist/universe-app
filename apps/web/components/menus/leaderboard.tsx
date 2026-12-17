@@ -2,19 +2,46 @@
 
 import * as React from "react";
 import { useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { CalendarX, SearchX, TriangleAlert } from "lucide-react";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { CalendarX, Search, SearchX, TriangleAlert } from "lucide-react";
 
-import { LEADERBOARD_MAX_DAYS } from "@universe/contracts";
+import {
+  draftRaw,
+  LEADERBOARD_FILTER_SPEC,
+  LEADERBOARD_MAX_DAYS,
+  PAGE_SIZES,
+  parseFilter,
+  type PageSize,
+} from "@universe/contracts";
 
 import { errorMessage } from "@/lib/api";
+import { menuSections, pillItems } from "@/lib/filters";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
+import { leaderboardFilterFields } from "@/lib/leaderboard-filters";
+import {
+  pickerView,
+  readPeriod,
+  type Period,
+  type PeriodKind,
+  type PickedPeriod,
+} from "@/lib/leaderboard-period";
+import {
+  leaderboardQuery,
+  leaderboardListState as list,
+  type LeaderboardListState,
+} from "@/lib/leaderboard-url-state";
 import {
   leaderboardDepartmentsQueryOptions,
   leaderboardQueryOptions,
 } from "@/lib/queries/leaderboard";
 import { useRole } from "@/components/providers/role-context";
-import { Pagination, usePagination } from "@/components/ui/pagination";
+import { Button } from "@/components/ui/button";
+import { FilterBar } from "@/components/ui/filter-bar";
+import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
   PageTitle,
@@ -26,114 +53,193 @@ import {
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
-import {
-  periodKindOf,
-  readBreakdownFilter,
-} from "./leaderboard-breakdown-rows";
-import {
-  openPeriod,
-  PeriodControls,
-  type PeriodKind,
-} from "./leaderboard-period";
+import { PeriodControls } from "./leaderboard-period";
 import { Podium } from "./leaderboard-podium";
-import {
-  boardTabs,
-  customPeriodError,
-  matchesSearch,
-  type Period,
-} from "./leaderboard-rows";
+import { boardTabs } from "./leaderboard-rows";
 import { LeaderboardTable } from "./leaderboard-table";
+
+const SEARCH_DEBOUNCE_MS = 250;
 
 /**
  * Peringkat Operator: a week, a month or a custom range of settled points,
  * for one unit type or all of them — the top three on a podium, everyone in a
- * ranked table beneath.
+ * ranked table beneath, a page at a time.
  *
  * Read-only. Nothing here scores: the ledger is written by the API as each
- * shift closes, so a shift still running is not on the board yet. Department opens on the whole site for a role
- * that sees it and on its own for one scoped to a department; the API
- * enforces the second either way, and the select only says so.
+ * shift closes, so a shift still running is not on the leaderboard yet. Departemen
+ * defines the leaderboard: operators are ranked among the chosen departments.
+ * A role scoped to one department is not offered it; the API applies theirs,
+ * and refuses an address naming another.
  *
- * The search filters the rows already ranked, so a name keeps the rank it
- * holds on the whole board, and the podium stays the board's.
+ * The URL is the one source of truth for what is shown, read through the
+ * parser the route's prefetch uses so both build the same query key
+ * (ADR-0012). The API ranks the whole leaderboard before it searches and
+ * pages it, so the search and the pager move no rank and not the podium.
  */
 export function LeaderboardMenu() {
   const { t } = useI18n();
   const { scope } = useRole();
-  /* Opened from a breakdown's "back", the address names the board it came
-     from; otherwise the board opens on this month, every type. */
-  const params = useSearchParams();
-  const [opened] = React.useState(() =>
-    readBreakdownFilter(new URLSearchParams(params.toString()))
-  );
-  const [kind, setKind] = React.useState<PeriodKind>(() =>
-    opened ? periodKindOf(opened) : "month"
-  );
-  const [period, setPeriod] = React.useState<Period>(() =>
-    opened
-      ? { from: opened.from, to: opened.to }
-      : openPeriod("month", { from: "", to: "" })
-  );
-  const [unitType, setUnitType] = React.useState(opened?.unitType ?? "");
-  /* The tab picked, kept by name for a board that has no points on it. */
-  const [heldType, setHeldType] = React.useState<{
-    id: string;
-    name: string;
-  } | null>(null);
-  const [department, setDepartment] = React.useState(opened?.department ?? "");
-  const [search, setSearch] = React.useState("");
+  const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
+  const { from, to, unitType, page, pageSize } = state;
 
-  const rangeError =
-    kind === "custom" ? customPeriodError(period.from, period.to) : null;
+  /* The native `history.replaceState`, which Next syncs into `useSearchParams`
+     without a server round trip; `null` state, as Next skips the sync for one
+     carrying its own marker. */
+  const update = React.useCallback((next: LeaderboardListState) => {
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}?${list.serialize(next)}`
+    );
+  }, []);
+
+  /* The search box keeps what is typed; only the debounced value reaches the
+     URL. `lastQ` tells our own write apart from a link changing `q`. */
+  const [qInput, setQInput] = React.useState(state.q);
+  const lastQ = React.useRef(state.q);
+  React.useEffect(() => {
+    if (state.q !== lastQ.current) {
+      lastQ.current = state.q;
+      setQInput(state.q);
+    }
+  }, [state.q]);
+  React.useEffect(() => {
+    const next = qInput.trim();
+    if (next === lastQ.current) return;
+    const timer = setTimeout(() => {
+      lastQ.current = next;
+      update(list.withSearch(state, next));
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [qInput, state, update]);
+
+  /* The box follows at once, not after the debounce. */
+  function clearSearch() {
+    lastQ.current = "";
+    setQInput("");
+    update(list.withSearch(state, ""));
+  }
+
+  /* Hapus semua under an empty table: the departments go with the search. */
+  function clearNarrowing() {
+    lastQ.current = "";
+    setQInput("");
+    update(list.clearNarrowing(state));
+  }
+
+  const [picked, setPicked] = React.useState<PickedPeriod | null>(null);
+  const written = { from, to };
+  const picker = pickerView(written, picked);
+  /* A range the API would refuse stays in the picker and is not written. */
+  function changePeriod(kind: PeriodKind, next: Period) {
+    const readable = readPeriod(next.from, next.to);
+    setPicked({ kind, period: next, at: readable ?? written });
+    if (readable) update(list.withPeriod(state, readable));
+  }
+
   const deptQ = useQuery(leaderboardDepartmentsQueryOptions());
+  /* The previous page stays up while the next loads: the tabs, title and
+     podium would otherwise vanish under the click that asked for it. */
   const boardQ = useQuery({
-    ...leaderboardQueryOptions({ ...period, unitType, department }),
-    enabled: rangeError === null,
+    ...leaderboardQueryOptions(leaderboardQuery(state)),
+    placeholderData: keepPreviousData,
   });
+  const data = boardQ.data;
+  const rows = data?.rows ?? [];
+  const total = data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  /* The rows on screen number from the page they were read as, which during a
+     page change is still the last one. */
+  const shown = data ?? { page, pageSize };
+  const first = (shown.page - 1) * shown.pageSize;
+  const range = rows.length ? `${first + 1}–${first + rows.length}` : "0";
 
-  const ranked = boardQ.data?.rows ?? [];
-  const rows = ranked.filter((r) => matchesSearch(r, search));
-  const pg = usePagination(rows, "25");
-  const siteWide = scope === "all";
+  /* A page past the end lands on the new last page; until it does, the
+     skeleton stands in for the empty state. */
+  const pastEnd =
+    !!data && !boardQ.isPlaceholderData && list.isPastEnd(state, total);
+  React.useEffect(() => {
+    if (pastEnd) update(list.clampPage(state, total));
+  }, [pastEnd, state, total, update]);
+
+  /* The next page is fetched ahead of the click that asks for it. */
+  React.useEffect(() => {
+    if (boardQ.isPlaceholderData || page >= pageCount) return;
+    void queryClient.prefetchQuery(
+      leaderboardQueryOptions(leaderboardQuery(list.withPage(state, page + 1)))
+    );
+  }, [queryClient, state, page, pageCount, boardQ.isPlaceholderData]);
+
+  const scoped = scope !== "all";
+  const fields = leaderboardFilterFields(t, {
+    scoped,
+    departments: deptQ.data,
+  });
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    resetOne: (field: string) => fmt(t.fltResetOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    locked: t.fltLocked,
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
   const perType = unitType !== "";
+  /* A picked type with no points here keeps its tab, named by the answer. */
   const unitTypes = boardTabs(
-    boardQ.data?.unitTypes ?? [],
-    unitType ? heldType : null
+    data?.unitTypes ?? [],
+    data?.unitType?.id === unitType ? data.unitType : null
   );
-  const title = unitTypes.find((u) => u.id === unitType)?.name ?? t.lbAllTypes;
+  const title =
+    unitTypes.find((u) => u.id === unitType)?.name ??
+    /* An address naming a type nobody knows is not All units. */
+    (perType ? t.lbTypes : t.lbAllTypes);
 
-  /* Any change of board starts at its first page. A new period also drops
-     the type tab, being a new set of tabs; a new department keeps it (owner,
-     2026-11-01), its tab held by `boardTabs` where it has no points. */
-  const rebase = () => {
-    setUnitType("");
-    setHeldType(null);
-    pg.setPage(1);
-  };
-  const changePeriod = (nextKind: PeriodKind, next: Period) => {
-    setKind(nextKind);
-    setPeriod(next);
-    rebase();
-  };
+  const clearButton = (
+    <Button variant="secondary" className="mx-auto" onClick={clearNarrowing}>
+      {t.fltClearAll}
+    </Button>
+  );
 
   const body = (() => {
-    if (rangeError)
+    if (picker.error)
       return (
         <StateBox
           icon={<CalendarX />}
           title={t.lbPeriod}
           body={
-            rangeError === "reversed"
+            picker.error === "reversed"
               ? t.lbReversed
               : fmt(t.lbTooLong, { days: LEADERBOARD_MAX_DAYS })
           }
         />
       );
-    if (boardQ.isPending) return <TableSkeleton />;
+    /* Rows of the view being left say nothing when there are none: its empty
+       state would read as this one's. */
+    if (
+      boardQ.isPending ||
+      pastEnd ||
+      (boardQ.isPlaceholderData && !rows.length)
+    )
+      return <TableSkeleton />;
     if (boardQ.isError)
       return (
         <StateBox
@@ -142,17 +248,25 @@ export function LeaderboardMenu() {
           body={errorMessage(boardQ.error, t.lbLoadErr)}
         />
       );
+    /* Nobody on the leaderboard at all, which no search explains; a
+       department choice may, and is offered to be cleared. */
+    if (!boardQ.data.podium.length)
+      return (
+        <StateBox icon={<SearchX />} title={t.lbEmptyT} body={t.lbEmptyB}>
+          {!scoped && state.filters.department ? clearButton : null}
+        </StateBox>
+      );
     if (!rows.length)
       return (
-        <StateBox icon={<SearchX />} title={t.lbEmptyT} body={t.lbEmptyB} />
+        <StateBox
+          icon={<Search className="text-(--color-primary-bright)" />}
+          title={t.noResTitle}
+          body={t.lbNoMatchB}
+        >
+          {clearButton}
+        </StateBox>
       );
-    return (
-      <LeaderboardTable
-        rows={pg.rows}
-        perType={perType}
-        filter={{ ...period, unitType, department }}
-      />
-    );
+    return <LeaderboardTable rows={rows} perType={perType} state={state} />;
   })();
 
   /* Three tiers, each beside what it acts on: the page header picks the
@@ -163,24 +277,33 @@ export function LeaderboardMenu() {
     <div className="flex flex-col gap-6">
       <PageTitle title={menuLabel(t, "leaderboard")} sub={t.lbSub}>
         <ToolbarGroup className="w-full justify-start sm:w-auto sm:justify-end">
-          <PeriodControls kind={kind} period={period} onChange={changePeriod} />
-          <Select
-            wrapperClassName="w-full sm:w-[220px]"
-            value={department}
-            onChange={(e) => {
-              setDepartment(e.target.value);
-              pg.setPage(1);
-            }}
-            disabled={!siteWide}
-            aria-label={t.allDepts}
-          >
-            {siteWide ? <option value="">{t.allDepts}</option> : null}
-            {(deptQ.data ?? []).map((d) => (
-              <option key={d.id} value={siteWide ? d.id : ""}>
-                {d.name} · {d.company}
-              </option>
-            ))}
-          </Select>
+          <PeriodControls
+            kind={picker.kind}
+            period={picker.period}
+            onChange={changePeriod}
+          />
+          {fields.some((f) => !f.hidden) ? (
+            /* The shared pill builder, laid on the header's own row. */
+            <FilterBar
+              className="mb-0 w-full flex-row flex-wrap items-center gap-2 sm:w-auto"
+              fields={fields}
+              menu={(q) => menuSections(fields, state.filters, q)}
+              items={pillItems(fields, state.filters)}
+              labels={filterLabels}
+              /* With no pill after it, the button is at the right edge. */
+              addAlign={state.filters.department ? "start" : "end"}
+              onApply={(key, draft) => {
+                const next = parseFilter(
+                  "choice",
+                  draftRaw(draft.operator, draft.value),
+                  LEADERBOARD_FILTER_SPEC.department
+                );
+                if (next) update(list.withFilter(state, key, next));
+              }}
+              onRemove={(key) => update(list.withoutFilter(state, key))}
+              onClear={() => update(list.withoutFilters(state))}
+            />
+          ) : null}
         </ToolbarGroup>
       </PageTitle>
 
@@ -197,34 +320,24 @@ export function LeaderboardMenu() {
               type="button"
               active={unitType === u.id}
               aria-pressed={unitType === u.id}
-              onClick={() => {
-                setUnitType(u.id);
-                setHeldType(u.id ? u : null);
-                pg.setPage(1);
-              }}
+              onClick={() => update(list.withUnitType(state, u.id))}
             >
               {u.name}
             </SegmentedButton>
           ))}
         </Segmented>
 
-        {rangeError || !boardQ.isSuccess ? null : (
-          <Podium rows={ranked} perType={perType} />
+        {picker.error || !data ? null : (
+          <Podium rows={data.podium} perType={perType} />
         )}
 
         <Toolbar>
           <ToolbarTitle>{title}</ToolbarTitle>
           <SearchInput
             className="w-full sm:w-65"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              pg.setPage(1);
-            }}
-            onClear={() => {
-              setSearch("");
-              pg.setPage(1);
-            }}
+            value={qInput}
+            onChange={(e) => setQInput(e.target.value)}
+            onClear={clearSearch}
             clearLabel={t.lbClear}
             placeholder={t.lbSearch}
             aria-label={t.lbSearch}
@@ -233,18 +346,20 @@ export function LeaderboardMenu() {
 
         {body}
 
-        {rows.length && !rangeError ? (
+        {total && !picker.error && !boardQ.isError ? (
           <PanelFoot>
             <FootSum>
-              <b>{pg.range}</b> / <b>{pg.total}</b> {t.lbRows}
+              <b>{range}</b> / <b>{total}</b> {t.lbRows}
             </FootSum>
             <Pagination
-              page={pg.page}
-              pageCount={pg.pageCount}
-              onPage={pg.setPage}
-              per={pg.per}
-              perOptions={["25", "50", "100"]}
-              onPer={pg.setPer}
+              page={page}
+              pageCount={pageCount}
+              onPage={(next) => update(list.withPage(state, next))}
+              per={String(pageSize)}
+              perOptions={PAGE_SIZES.map(String)}
+              onPer={(next) =>
+                update(list.withPageSize(state, Number(next) as PageSize))
+              }
             />
           </PanelFoot>
         ) : null}

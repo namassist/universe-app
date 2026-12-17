@@ -183,7 +183,10 @@ it did not) to the server log only, not the stage log: the Operations Center
 shows a stage's latest run, and the settle must not cover `collect`'s answer
 for `shift-start`. A shift with no board writes nothing.
 `GET /v1/leaderboard` only sums and ranks the ledger for a period
-(`from`..`to`, a week, a month or up to 366 days).
+(`from`..`to`, a week, a month or up to 366 days). The order lives in one pure
+function, `rankLeaderboard` (`modules/points/leaderboard.ts`): points, streak,
+then the sleep of those who owe an FTW. Who owes one is read from the register
+at request time (`ftwObligedWhere`), not from the ledger.
 `GET /v1/leaderboard/operators/:employeeId` breaks one person's points down
 shift by shift for the same period, type and department: their ledger rows,
 plus the in-force roster days the ledger has none for (`off-roster`,

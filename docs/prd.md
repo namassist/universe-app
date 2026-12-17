@@ -2299,17 +2299,15 @@ its name-based `?position=` and its list of position names.
   again replaces that shift's rows only. A shift with no board settles nothing,
   and the board is never generated for it. There is no backfill: the ledger
   starts with the first shift settled after deploy.
-- **Department scope is the Report menu's** (`reportDepartment`): `all` picks
-  any department or the whole site, `dept` reads its own (another is a 403),
-  `self` reads nothing. The department list is
-  `GET /v1/leaderboard/departments`, under this menu's grant. The department
-  filters _All units_ and every type's board alike, and changing it keeps
-  the type tab picked (owner, 2026-11-01); a type with no points in the new
-  department keeps its tab, over an empty board. A new period still opens
-  on _All units_.
-- **Ranking:** total points, then counted shifts (operated + stood down), then
-  name. Equal points and equal counted shifts share a rank (1, 1, 3). The
-  search narrows rows already ranked, so a name keeps its rank.
+- **Departments define the leaderboard** and their scope is the Report
+  menu's; `self` reads nothing (see _#231 Leaderboard departments_ below).
+  The department list is `GET /v1/leaderboard/departments`, under this menu's
+  grant. A new choice keeps the type tab picked (owner, 2026-11-01); a type
+  with no points in the chosen departments keeps its tab, over an empty
+  leaderboard. A new period still opens on _All units_.
+- **Ranking:** total points, then streak, then average sleep (see _#229
+  Leaderboard ranking_ below). The search narrows rows already ranked, so a
+  name keeps its rank.
 - **Periods** (owner, 2026-10-31): _weekly_ (Monday to Sunday, picked by any
   day in the week), _monthly_, or a _custom_ range of at most 366 days
   (`LEADERBOARD_MAX_DAYS`). The menu opens on the current month. The API takes
@@ -2321,9 +2319,10 @@ its name-based `?position=` and its list of position names.
   first three above the table, second–first–third on plinths of their places'
   heights (stacked in rank order on a narrow screen). Each place has the photo
   as a medal — framed in gold, silver or bronze, hung from a ribbon — then the
-  name, the points, a rank disc and three figures: operation ratio,
-  attendance and average sleep on _All units_, operation ratio, penalty and
-  streak on a type's board. First place states its lead over second ("Unggul
+  name, the points, a rank disc and the figures: operation ratio, attendance
+  and average sleep on _All units_; operation ratio, penalty, streak and
+  average sleep on a unit type, so a tie broken by sleep shows on either
+  (spec #228). First place states its lead over second ("Unggul
   17 poin"); second and third their distance to first ("−17 dari peringkat
   1"); a shared first place states neither. The medal follows the rank, so a
   tie shares it. The podium is the board's own top three whatever the search
@@ -2332,7 +2331,7 @@ its name-based `?position=` and its list of position names.
   operator, department, operation ratio, penalty, streak, attendance,
   average sleep, points. A type's board: rank, operator, units operated
   (three shown, the rest behind a _+x_ that names them), operation ratio,
-  penalty, streak, points.
+  penalty, streak, average sleep, points.
   - **Operation ratio** = shifts operating a unit ÷ rostered (D/N) shifts on
     the ledger, as _20/27_: a 31-day month with 20 shifts driven, 4 days off
     the roster and 7 stood down or not ready reads 20/27. On a type's board
@@ -2342,7 +2341,8 @@ its name-based `?position=` and its list of position names.
   - **Penalty** is the points lost (the not-ready −15s), shown negative.
   - **Streak** is the run their last shift in the period ended on.
   - **Attendance** = shifts with an IN tap, on time or late ÷ rostered shifts.
-  - **Average sleep** is over the shifts with a savera reading; none reads —.
+  - **Average sleep** is over the shifts with a savera reading, in hours and
+    minutes; none, or no FTW owed, reads —.
   - Department, attendance and sleep are the person's whatever they drove;
     points, counts, penalty and units are the board's.
 - **Point breakdown** (owner, 2026-11-01). An operator's points in the table
@@ -2374,18 +2374,124 @@ its name-based `?position=` and its list of position names.
     streak runs over all of them. Shifts credited to another type are muted,
     named with that type's board, and left out of the total and the running
     total. Roster lines are muted too.
-  - **Scope is the board's.** The same grant and `reportDepartment` rule;
-    ledger rows and roster documents are the scoped department's. Somebody
+  - **Scope is the leaderboard's.** The same grant and department rule; ledger
+    rows and roster documents are those of the chosen departments. Somebody
     with no settled shift in scope for the period is a 404, which is also
-    what another department's operator is to a `dept` role. Somebody who
-    has since left a `dept` role's department shows that department's
-    roster days only up to their last shift settled there.
+    what another department's operator is to a `dept` role. Somebody whose
+    department today is not one of the chosen shows their roster days only up
+    to their last shift settled in them.
   - **Back** returns to the board the page was opened from: the board reads
-    period, type and department from its address (`/leaderboard?from=…`),
+    its whole address (`/leaderboard?from=…`, see _#230 Leaderboard paging_),
     the period kind inferred (a Monday–Sunday week, a calendar month, else
     a custom range). Opened without them, it is this month, every type.
     `GET /v1/leaderboard/operators/:employeeId` takes the board's `from`,
     `to`, `unitType` and `department`; an unknown unit type is a 422.
+
+### #229 Leaderboard ranking
+
+- **The rule** (owner, 2026-12-17), on _All units_ and every unit type's
+  leaderboard:
+  1. total points, highest first;
+  2. then streak, longest first (the run the operator's last shift in the
+     period ended on);
+  3. then average sleep in whole minutes, longest first, for operators who are
+     **FTW-obliged** and have at least one reading in the period. Everybody
+     else in the group (not obliged, or obliged with no reading) comes after
+     them and is equal to each other at this step.
+
+  Rows equal on all three share a rank and the next rank skips (1, 1, 3).
+  Name, then NIK, only orders a shared rank.
+
+- **Counted shifts and the operation ratio are out of the ranking** (owner,
+  2026-12-17). An operator without a standing unit does not decide whether the
+  admin gives them one, so neither a share of seats nor a count of them may
+  rank them. The ratio stays on screen.
+- **FTW-obliged is read from the register today**, through the one rule the
+  fit-to-work wall and the dashboard use (active, a position that is allocated
+  units, a SIMPER code for a unit that asks for an FTW). The ledger does not
+  keep it, so a licence or status change can reorder a past tie at step 3;
+  points and streaks never move.
+- **Rows** of `GET /v1/leaderboard/` carry `ftwObliged`, and
+  `sleepAvgMinutes` is null for somebody not obliged, so the figure shown is
+  the figure ranked.
+- **Sleep reads as hours and minutes** (_7 j 24 m_, _7 h 24 m_ in English) on
+  the table, the podium figures and Rincian Poin's per-shift reading. A row
+  that owes no FTW reads — with the tooltip _Tidak wajib FTW_. A unit type's
+  table has the average sleep column too, before Poin. Rincian Poin's
+  per-shift reading is what was measured, obliged or not.
+
+### #230 Leaderboard paging
+
+- **The address is the leaderboard** (owner, 2026-12-17): period, unit type,
+  department, search, page and page size are in the URL, so a refresh, Back or
+  a shared link opens the same leaderboard on the same page.
+  - The period is always written, as `from`/`to`, so a link to this month
+    still shows that month when opened next month. Every unit type, every
+    department, no search, page 1 and 10 rows are not written.
+  - A bare `/leaderboard` (the menu), or a period that cannot be read, is
+    redirected by the server to the same address with this month by its clock.
+  - Malformed values are ignored. Changes replace the history entry, so Back
+    leaves the leaderboard.
+  - The period picker's kind (weekly, monthly, custom) is inferred from the
+    dates. A custom range it refuses stays a message and is not written.
+- **One page from the server** (5/10/25, default 10), the first with the HTML.
+  A page past the last clamps.
+- **A rank and the podium belong to the whole leaderboard.** Every row is
+  ranked, the podium is the first three ranked rows, then the search narrows,
+  then the page is cut. The podium shows on every page, whatever the search.
+  No column sort.
+- **Search**: a name in any case, or a run of NIK digits; it narrows the rows
+  only.
+- **What a change keeps.** A new period goes to _All units_; a new period,
+  tab, department or search goes to page 1. The search and page size are kept
+  across the period, the tab and the department.
+- **Empty states.** A leaderboard with no rows keeps its own message, without
+  a podium. A search that finds nobody shows the "no match" state with _Hapus
+  semua_ under the podium.
+- **`GET /v1/leaderboard/`** was changed in place, no phone or integration
+  reading it. It takes `q`, `page` and `pageSize` and answers
+  `{ rows, total, page, pageSize }` with `from`, `to`, `unitTypes`, `podium`
+  and `unitType` (`{ id, name }` or null, named even with no points here); the
+  `department` member is gone. An unknown unit type is a 422
+  (`unit_type_not_found`); a `unitType` that is no uuid is ignored.
+- **Rincian Poin** carries the whole address, and its Back returns to it. It
+  stays one unpaged page.
+
+### #231 Leaderboard departments
+
+- **Departemen** is the standard choice filter (ADR-0013), any of or none of,
+  several departments: `department=in.<id>,…` or `notin.<id>,…`. **+ Tambah
+  filter** and its pill sit in the page header beside the period, replacing
+  the select. A single id from an old link is malformed in the grammar and
+  ignored: the leaderboard opens with no department filter.
+- **It defines the leaderboard** (owner, 2026-12-17). Operators are ranked
+  among the chosen departments: points, counts, penalty, units, streak,
+  attendance and sleep are summed over the ledger rows whose department, as
+  copied when the shift settled, is one of them. The tabs are those
+  departments' unit types. An operator who moved mid-period is on each
+  department's leaderboard with that department's shifts. A ledger row with
+  no department counts only when no department is asked for.
+- **Why not a narrowing filter:** it would give one operator two ranks for
+  one question, one from a site-wide manager who picks department X and
+  another from X's own scoped manager.
+- **Scope** is the report menu's, for several departments
+  (`reportDepartments`): an `all` role may name any; a `dept` role reads its
+  own, is not shown the filter, and a `department` naming any other, under
+  `in` or `notin` (`notin` its own included), is a 403, shown as _Akses
+  ditolak_ rather than an empty leaderboard; a `self` role reads nothing. An
+  id that names no department is a 422 (`department_not_found`), and a 403
+  for a scoped role.
+- **A new choice** keeps the tab, the search and the page size, and goes to
+  page 1.
+- **Empty states.** A choice that leaves nobody on the leaderboard shows the
+  leaderboard's own empty message with _Hapus semua_. _Hapus semua_ under an
+  empty table clears the search and the departments, keeping the period and
+  the tab.
+- **Rincian Poin** takes the same `department` under the same scope, 403 and
+  422s, so its total is the number clicked. Ledger rows and roster documents
+  are those of the chosen departments. When the person's department today is
+  not among them, roster days stop at their last shift settled in them. Its
+  response no longer carries `department`; nothing read it.
 
 ## Employee register (Karyawan) — shipped
 
