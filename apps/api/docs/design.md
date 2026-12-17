@@ -333,7 +333,9 @@ with the TV or the ops console:
   `GET /v1/timeline/runs` (menu `timeline`, view) returns the running shift,
   each stage with its claim and last logged run, and the heartbeat, from
   `modules/operations-center/muster-stages.ts`, which `/v1/ops/overview` now
-  uses too. Nothing else of the Operations Center leaves through it.
+  uses too. Nothing else of the Operations Center leaves through it. Its only
+  caller was the phone's Superadmin monitor, gone from the app (found
+  2026-12-12, #137); whether the route stays is #236.
 - **The Pengawas Lapangan reads what the web reads** (S5): unit status and
   its trail (`/unit-status`, unpaged; the web's screen reads the paged
   `/unit-status/list` beside it, ADR-0012 amendment of 2026-12-15, and one
@@ -345,16 +347,12 @@ with the TV or the ops console:
   with the batched `seatsOf`, `firstTapsOf` and `personShifts` that the
   one-person readers now call; tagged with a weak ETag (304 on a match, named
   in the description rather than as a bodiless response, which Elysia would
-  publish as invalid `content`) and gzipped on request (`libs/http-cache.ts`). The spec publishes those GETs only; a status change and the
-  wall's photo feed stay out (test-asserted).
-- **The Superadmin acts through the web's own routes** (S6): the Actual
-  tab's candidates and hand placement (with its FTW acknowledgement), account
-  reset and deactivation, and `/timeline/runs`. The spec leaves out deleting
-  an account, the account import, timeline edits and regenerating a board.
-- **Dashboard and Laporan are the web's** (S7): `GET /v1/dashboard/`, whose
-  sections arrive only for the grants the caller holds, and
-  `GET /v1/reports/{kind}`, one report for a date and shift, scoped as on the
-  web. The workbook export and the departments list stay out (test-asserted).
+  publish as invalid `content`) and gzipped on request (`libs/http-cache.ts`).
+- **Laporan is the web's** (S7): `GET /v1/reports/{kind}`, one report for a
+  date and shift, scoped as on the web. The phone's Superadmin screens (S6)
+  and its Dashboard (S7) used the web's routes too, and are gone from the app
+  (found 2026-12-12, #137); the web still calls those routes, all but
+  `/timeline/runs` (above).
 - **`/me/shift` carries its gates** (`rosterIngest`, `shiftStart`,
   `ftwDeadline`, `fingerIn`, `board`, `secondFinger`, `busDepart`, "HH:MM" or
   null; the first two since 2026-11-13, shared with the fleet wall), so the
