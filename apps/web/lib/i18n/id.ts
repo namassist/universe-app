@@ -1664,7 +1664,7 @@ export const id = {
   lbStreak: "Streak",
   lbAttendance: "Kehadiran",
   lbSleepAvg: "Rata-rata tidur",
-  lbHours: "{h} jam",
+  lbNotObliged: "Tidak wajib FTW",
   lbUnits: "Unit dioperasikan",
   lbMoreUnits: "{n} unit lainnya: {list}",
   lbSearch: "Cari nama atau NIK…",
@@ -1699,7 +1699,7 @@ export const id = {
   lbBdNoBoard: "Tidak dihitung di papan ini",
   lbBdPlanUnit: "PLAN {code}",
   lbBdSpare: "Spare",
-  lbBdSleepRead: "Tidur {h} jam",
+  lbBdSleepRead: "Tidur {h}",
   lbBdLines: "baris",
   lbBdLegend: "Cara poin dihitung",
   lbBdRuleCounted:

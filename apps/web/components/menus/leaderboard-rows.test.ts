@@ -17,7 +17,8 @@ import {
   podiumGap,
   podiumOrder,
   signedPoints,
-  sleepHours,
+  sleepDuration,
+  sleepFigure,
   splitUnits,
   weekPeriod,
 } from "./leaderboard-rows";
@@ -91,11 +92,26 @@ describe("columns", () => {
     expect(percentOf(0, 0)).toBeNull();
   });
 
-  test("sleep is hours to one decimal, in the reader's language", () => {
-    expect(sleepHours(390, "id")).toBe("6,5");
-    expect(sleepHours(390, "en")).toBe("6.5");
-    expect(sleepHours(360, "en")).toBe("6");
-    expect(sleepHours(null, "id")).toBeNull();
+  test("sleep is hours and minutes, in the reader's language", () => {
+    expect(sleepDuration(444, "id")).toBe("7 j 24 m");
+    expect(sleepDuration(444, "en")).toBe("7 h 24 m");
+    expect(sleepDuration(360, "id")).toBe("6 j 0 m");
+    expect(sleepDuration(45, "en")).toBe("0 h 45 m");
+    expect(sleepDuration(null, "id")).toBeNull();
+  });
+
+  test("a row's sleep, or a dash where there is none to show", () => {
+    expect(
+      sleepFigure({ ftwObliged: true, sleepAvgMinutes: 444 }, "id")
+    ).toEqual({ text: "7 j 24 m", exempt: false });
+    /* Owes a filing and has none: a dash, with nothing to explain. */
+    expect(
+      sleepFigure({ ftwObliged: true, sleepAvgMinutes: null }, "id")
+    ).toEqual({ text: "—", exempt: false });
+    /* Owes none: the dash says why. */
+    expect(
+      sleepFigure({ ftwObliged: false, sleepAvgMinutes: null }, "id")
+    ).toEqual({ text: "—", exempt: true });
   });
 
   test("three units are shown, the rest counted", () => {
