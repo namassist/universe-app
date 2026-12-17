@@ -5953,7 +5953,6 @@ be about them.
   is untouched; the schema comment on `DashboardSchema` states the three
   reasons a section is null. The Dashboard is web-only: no phone contract
   impact.
-  ||||||| 4f9f04fe
 
 ## #243 The personal strip for a non-operator
 
