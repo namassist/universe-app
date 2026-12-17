@@ -4712,10 +4712,10 @@ additions, the foundation and the operator; the rest follows.
     version, Keluar). Every time named on screen is the timeline's, sent by
     `/v1/me/shift` as `gates`.
 - **API additions for it** (`apps/api/docs/design.md` D14):
-  `GET /v1/timeline/runs` for the Superadmin's monitor (no client since,
-  #236); the fleet wall's `GET /v1/fleet-allocation/actual/display` now also
-  opens to the `fleet-allocation` menu, so Papan ACTUAL on the phone is the
-  wall itself.
+  `GET /v1/timeline/runs` for the Superadmin's monitor (removed
+  2026-12-17 with no client left, #236); the fleet wall's
+  `GET /v1/fleet-allocation/actual/display` now also opens to the
+  `fleet-allocation` menu, so Papan ACTUAL on the phone is the wall itself.
   That payload is the whole running shift with names and readiness, not
   scoped to a department, as the allocation screens are not: allocation is
   scoped to formations, and a person viewing a wall never is. It carries

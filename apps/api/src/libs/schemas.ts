@@ -1442,7 +1442,7 @@ export const TimelineStageSchema = t.Object({
   createdAt: t.String(),
 });
 
-/** A stage as the running muster saw it: the Operations Center and the phone's monitor. */
+/** A stage as the running muster saw it, for the Operations Center. */
 export const MusterStageSchema = t.Object({
   id: t.String(),
   name: t.String(),
