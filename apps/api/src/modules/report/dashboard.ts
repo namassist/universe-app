@@ -151,7 +151,13 @@ const arrivalColumn = (shift: ShiftKind) =>
  */
 async function personalDay(nik: string, today: string, shift: ShiftKind) {
   const [employee] = await db
-    .select({ id: schema.employees.id, name: schema.employees.name })
+    .select({
+      id: schema.employees.id,
+      name: schema.employees.name,
+      /* The shared rule, so the strip and the Tidak tap card agree on who is
+         an Operator. The screen drops the FTW and the unit for everyone else. */
+      operator: sql<boolean>`${operatorWhere}`,
+    })
     .from(schema.employees)
     .where(eq(schema.employees.nik, nik))
     .limit(1);
@@ -221,6 +227,7 @@ async function personalDay(nik: string, today: string, shift: ShiftKind) {
   return {
     name: employee.name,
     nik,
+    operator: employee.operator,
     rosterCode: roster?.code ?? null,
     ftwDecision: ftw?.decision ?? null,
     tappedAt:

@@ -5953,3 +5953,26 @@ be about them.
   is untouched; the schema comment on `DashboardSchema` states the three
   reasons a section is null. The Dashboard is web-only: no phone contract
   impact.
+  ||||||| 4f9f04fe
+
+## #243 The personal strip for a non-operator
+
+Parent spec #240. The strip is the signed-in person's own day, above the cards.
+It used to read the same for everybody, which showed an FTW and a unit to
+people who can never have either, and flagged their missing filing in red.
+
+- **An Operator's strip is unchanged:** roster, FTW, tap and unit, a missing
+  tap or filing still a warning.
+- **A non-operator sees roster code and tap only.** An FTW is owed only by
+  somebody FTW-obliged, and a unit is only ever seated on an Operator, so for
+  anybody else those two facts are not "missing", they never apply.
+- **A missing tap is neutral:** the strip says "belum ada tap yang diterima"
+  (`en`: "No tap received yet") in the neutral tone, never a warning. Some
+  people clock in on machines UNIVERSE does not read, so
+  the strip must not tell them they are absent (GLOSSARY: **No-show**). An
+  Operator's missing tap keeps its warning: for them it is something to do
+  before the shift.
+- **Contract (OpenAPI baseline refreshed):** `me` carries `operator: boolean`,
+  by `operatorWhere`, the same rule the Tidak tap card and the charts read. It
+  follows the person, not the account's scope. The Dashboard is web-only: no
+  phone contract impact.

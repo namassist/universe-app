@@ -742,6 +742,36 @@ describe("who Tidak tap is about", () => {
   });
 });
 
+describe("the personal strip knows whether its owner is an Operator", () => {
+  const meOf = (b: Record<string, unknown>) =>
+    b.me as { nik: string; operator: boolean };
+
+  test("me.operator is true for an Operator", async () => {
+    const [employee] = await rosteredWithoutAccount(1);
+    const body = await read(
+      await account("self", ["dashboard"], employee!.nik)
+    );
+    expect(meOf(body).nik).toBe(employee!.nik);
+    expect(meOf(body).operator).toBe(true);
+  });
+
+  test("me.operator is false for a non-operator", async () => {
+    /* The strip leaves out the FTW and the unit for somebody who can never be
+       seated on one; the screen decides that from this flag, so it has to
+       follow the shared Operator rule and not the account's grants. */
+    const [clerk] = await rosteredWithoutAccount(1, CODE, "non-operator");
+    const body = await read(await account("self", ["dashboard"], clerk!.nik));
+    expect(meOf(body).nik).toBe(clerk!.nik);
+    expect(meOf(body).operator).toBe(false);
+  });
+
+  test("the flag follows the person, not the scope of the account", async () => {
+    const [clerk] = await rosteredWithoutAccount(1, CODE, "non-operator");
+    const body = await read(await account("all", ["dashboard"], clerk!.nik));
+    expect(meOf(body).operator).toBe(false);
+  });
+});
+
 describe("the board line the ACTUAL card reads", () => {
   test("generatedAt is an instant the screen can turn into a clock", async () => {
     /* The card prints this as a clock on the wall at site, so the string has

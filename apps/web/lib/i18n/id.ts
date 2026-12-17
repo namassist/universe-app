@@ -117,6 +117,7 @@ export const id = {
   meRevision: "Revisi menunggu",
   meNoReading: "Belum ada data",
   meNoTap: "Belum tap",
+  meNoTapReceived: "Belum ada tap yang diterima",
   meNoUnit: "Belum dapat unit",
   /* ---- Grafik analitik dashboard ---- */
   chartRatioTitle: "Rasio Operator",
