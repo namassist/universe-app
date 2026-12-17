@@ -14,8 +14,9 @@ const nextConfig: NextConfig = {
   /**
    * `bun run build:check` builds into `.next-check` so a check build leaves
    * `.next` alone, where a running `next dev` keeps its own output
-   * (`.next/dev`); it only repoints the gitignored `next-env.d.ts`. Every
-   * other build, Docker's included, uses `.next`.
+   * (`.next/dev`); it only repoints the gitignored `next-env.d.ts`.
+   * `bun run verify:stack` runs dev and builds in `.next-verify` for the same
+   * reason. Every other build, Docker's included, uses `.next`.
    */
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
 
