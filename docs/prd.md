@@ -954,8 +954,9 @@ until someone pressed Sync at 07:07 — although they were on time.
 
   **Superseded 2026-12-17 (#241):** this paragraph used to say attendance is
   deliberately not narrowed, because everybody rostered is expected at the
-  gate. The not-tapped card now counts Operators only; the reason is under
-  "#241 Dashboard figures say whom they are about" at the end of this file.
+  gate. The not-tapped card now counts Operators only (on 2026-12-01 it read 377
+  not tapped, 1 of them an Operator); the reason is under "#241 Dashboard
+  figures say whom they are about" at the end of this file.
 
 - **A filing passes on both verdicts or neither** (owner, 2026-09-18). savera
   sends two independent answers — `ftw_decision` ("FTW aman") and
@@ -1072,10 +1073,11 @@ until someone pressed Sync at 07:07 — although they were on time.
   by nobody) and omitted `MANHAUL TRUCK`, which would have folded five real
   operators into `LAINNYA` with nothing saying so.
 
-- **The SIMPER card is withheld until the dates exist.** Every active employee
-  carries a SIMPER _type_ and exactly one carries an expiry date, so a card
-  counting zero out of nothing would read as "all clear" — the opposite of the
-  truth. The section appears on its own the day the dates are imported.
+- **The SIMPER card is gone** (#241). It was withheld until the register carried
+  expiry dates (every active employee had a SIMPER _type_, exactly one had a
+  date, so a count of zero would have read as "all clear"). Expiry is not a
+  shift matter, so the card, its `simper` section and its query were removed
+  rather than waited on; see "#241 Dashboard figures say whom they are about".
 
 ### Allocation is scoped to formations — shipped
 
