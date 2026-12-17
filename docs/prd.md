@@ -5922,3 +5922,34 @@ the reasons.
   for the desk shift in the caller's scope, and how many have an IN tap in that
   shift's own column — gated on the `attendance` grant. `ftw` keeps its shape.
   `simper` is gone. The Dashboard is web-only: no phone contract impact.
+
+## #242 Dashboard: self sees its own day; a scope without Operators gets no people cards
+
+Parent spec #240; second slice. Each reader is sent only the sections that can
+be about them.
+
+- **A `self` account is sent `date`, `shift` and `me`, and nothing else.** The
+  people cards counted the reader as 0 or 1 of themselves, which is their own
+  day in a more confusing form. The machine-shaped sections (units, board,
+  ingest, charts) go too, even when the role grants their menus: they are the
+  site's picture, and a `self` account is not given the site. The personal
+  strip ("you are on D, you tapped at 04:45, you are on DT4023") is the whole
+  page. The check is on the caller's effective scope, not on the grants.
+- **A scope that holds no Operator gets no people cards.** `operatorTaps` and
+  `ftw` are null when no active Operator is inside the caller's scope (a Rental
+  manager, say), because "0 of 0" reads as "all clear" and a Rental manager used
+  to see an FTW section over an empty population. This asks whether the scope
+  _holds_ Operators, not whether any is rostered today: a department whose
+  Operators are all off tonight still reads zero. Null keeps meaning "no card
+  here"; zero still means "counted, and none".
+- **Sections the grants open stay.** The same caller keeps `units`, `ingest`,
+  `allocation` and `analytics` by grant alone, and keeps `me`: these describe
+  the site, not a department, and are scoped by grant (see the module header).
+- **Skeleton.** The first-load skeleton predicts the strip only for a `self`
+  principal. It cannot tell a no-Operator department from grants alone, so
+  such an account may briefly see people placeholders before the payload
+  removes them; this was accepted rather than adding a request to predict it.
+- **Contract:** no schema shape changed in this ticket, so the OpenAPI baseline
+  is untouched; the schema comment on `DashboardSchema` states the three
+  reasons a section is null. The Dashboard is web-only: no phone contract
+  impact.
