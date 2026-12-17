@@ -1667,7 +1667,7 @@ export const en: Dict = {
   lbStreak: "Streak",
   lbAttendance: "Attendance",
   lbSleepAvg: "Avg. sleep",
-  lbHours: "{h} h",
+  lbNotObliged: "FTW not required",
   lbUnits: "Units operated",
   lbMoreUnits: "{n} more units: {list}",
   lbSearch: "Search name or NIK…",
@@ -1702,7 +1702,7 @@ export const en: Dict = {
   lbBdNoBoard: "Not counted on this board",
   lbBdPlanUnit: "PLAN {code}",
   lbBdSpare: "Spare",
-  lbBdSleepRead: "Slept {h} h",
+  lbBdSleepRead: "Slept {h}",
   lbBdLines: "lines",
   lbBdLegend: "How points are scored",
   lbBdRuleCounted:

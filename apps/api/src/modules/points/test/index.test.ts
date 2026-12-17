@@ -31,10 +31,14 @@ const made = {
   companies: [] as string[],
   departments: [] as string[],
   positions: [] as string[],
+  simperCodes: [] as string[],
+  units: [] as string[],
 };
 
 let deptA: string, deptB: string, typeDump: string, typeExca: string;
 let adi: string, budi: string, citra: string;
+/* The licence that obliges its holder to file an FTW. */
+let simper: string;
 /* `users.nik` is unique: each signed-in person gets their own employee. */
 let adiNik: string, budiNik: string;
 
@@ -44,6 +48,16 @@ const get = (path: string, cookie?: string) =>
       headers: cookie ? { cookie } : {},
     })
   );
+
+const master = async (
+  table:
+    | typeof schema.unitClasses
+    | typeof schema.unitModels
+    | typeof schema.unitBrands
+) => {
+  const [row] = await db.select({ id: table.id }).from(table).limit(1);
+  return row!.id;
+};
 
 async function makeUser(opts: {
   scope: "all" | "dept" | "self";
@@ -98,6 +112,7 @@ type Board = {
     streak: number;
     attended: number;
     sleepAvgMinutes: number | null;
+    ftwObliged: boolean;
     units: { code: string; shifts: number }[];
   }[];
 };
@@ -153,6 +168,32 @@ beforeAll(async () => {
   adiNik = people[0]!.nik;
   budiNik = people[1]!.nik;
   made.employees.push(adi, budi, citra);
+
+  const [code] = await db
+    .insert(schema.simperCodes)
+    .values({ name: `${tag} SIMPER` })
+    .returning({ id: schema.simperCodes.id });
+  simper = code!.id;
+  made.simperCodes.push(simper);
+  const [unit] = await db
+    .insert(schema.units)
+    .values({
+      code: `ZZP-${uid()}`,
+      classId: await master(schema.unitClasses),
+      typeId: typeDump,
+      modelId: await master(schema.unitModels),
+      brandId: await master(schema.unitBrands),
+      simperCodeId: simper,
+      ftw: true,
+    })
+    .returning({ id: schema.units.id });
+  made.units.push(unit!.id);
+  /* Budi and Citra file; Adi holds no such licence. */
+  await db
+    .insert(schema.employeeSkills)
+    .values(
+      [budi, citra].map((employeeId) => ({ employeeId, simperCodeId: simper }))
+    );
 
   const row = (
     employeeId: string,
@@ -237,6 +278,10 @@ afterAll(async () => {
   await db
     .delete(schema.employees)
     .where(inArray(schema.employees.id, made.employees));
+  await db.delete(schema.units).where(inArray(schema.units.id, made.units));
+  await db
+    .delete(schema.simperCodes)
+    .where(inArray(schema.simperCodes.id, made.simperCodes));
   await db
     .delete(schema.unitTypes)
     .where(inArray(schema.unitTypes.id, made.unitTypes));
@@ -285,7 +330,7 @@ describe("the site's board", () => {
     const ours = board.rows.filter((r) =>
       made.employees.includes(r.employeeId)
     );
-    /* Budi and Citra tie on 25; Budi has two counted shifts to her one. */
+    /* Budi and Citra tie on 25; his streak is 2 to her 1. */
     expect(ours.map((r) => [r.name.replace(`${tag} `, ""), r.total])).toEqual([
       ["Adi", 32],
       ["Budi", 25],
@@ -399,7 +444,10 @@ describe("the columns", () => {
       units: [{ code: "DT2", shifts: 1 }],
     });
     /* No reading at all: no average, rather than zero hours. */
-    expect((await find("", citra))?.sleepAvgMinutes).toBeNull();
+    expect(await find("", citra)).toMatchObject({
+      ftwObliged: true,
+      sleepAvgMinutes: null,
+    });
   });
 
   test("the units are the ones operated, on this board's type only", async () => {
@@ -426,6 +474,90 @@ describe("the columns", () => {
       stoodDown: 0,
       streak: 1,
     });
+  });
+});
+
+describe("a tie on points", () => {
+  const SEPTEMBER = "from=1998-09-01&to=1998-09-30";
+  const tied = new Map<string, string>();
+
+  /* Four people on 25 points, each with one dump shift. Anto sleeps longest
+     and is named first, but holds no licence that asks for an FTW. */
+  const PEOPLE = [
+    { name: "Anto", streak: 2, sleepMinutes: 600, licensed: false },
+    { name: "Bayu", streak: 2, sleepMinutes: 420, licensed: true },
+    { name: "Chandra", streak: 2, sleepMinutes: 500, licensed: true },
+    { name: "Dodi", streak: 3, sleepMinutes: 300, licensed: true },
+  ];
+
+  beforeAll(async () => {
+    const [company] = made.companies;
+    for (const [i, person] of PEOPLE.entries()) {
+      const [row] = await db
+        .insert(schema.employees)
+        .values({
+          nik: `98lt${uid()}${i}`,
+          name: `${tag} ${person.name}`,
+          companyId: company!,
+          departmentId: deptA,
+          positionId: made.positions[0]!,
+          status: "aktif",
+        })
+        .returning({ id: schema.employees.id });
+      made.employees.push(row!.id);
+      tied.set(row!.id, person.name);
+      if (person.licensed)
+        await db
+          .insert(schema.employeeSkills)
+          .values({ employeeId: row!.id, simperCodeId: simper });
+      await db.insert(schema.operatorPoints).values({
+        date: "1998-09-01",
+        shift: "day",
+        employeeId: row!.id,
+        nik: "1",
+        name: `${tag} ${person.name}`,
+        departmentId: deptA,
+        unitTypeId: typeDump,
+        outcome: "operated",
+        base: 25,
+        onTime: 0,
+        sleep: 0,
+        streakBonus: 0,
+        total: 25,
+        streak: person.streak,
+        attended: true,
+        sleepMinutes: person.sleepMinutes,
+      });
+    }
+  });
+
+  const standings = async (query: string) => {
+    const res = await get(`/leaderboard?${SEPTEMBER}${query}`, all);
+    expect(res.status).toBe(200);
+    const board = (await res.json()) as Board;
+    return board.rows
+      .filter((r) => tied.has(r.employeeId))
+      .map((r) => [
+        r.rank,
+        tied.get(r.employeeId),
+        r.ftwObliged,
+        r.sleepAvgMinutes,
+      ]);
+  };
+
+  const EXPECTED = [
+    [1, "Dodi", true, 300],
+    [2, "Chandra", true, 500],
+    [3, "Bayu", true, 420],
+    [4, "Anto", false, null],
+  ];
+
+  test("split by streak, then by the sleep of those who owe an FTW", async () => {
+    expect(await standings("")).toEqual(EXPECTED);
+  });
+
+  test("the same rule on a unit type's board", async () => {
+    expect(await standings(`&unitType=${typeDump}`)).toEqual(EXPECTED);
   });
 });
 

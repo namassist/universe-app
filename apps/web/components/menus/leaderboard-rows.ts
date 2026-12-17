@@ -79,13 +79,27 @@ export function percentOf(part: number, whole: number): number | null {
   return Math.round((part / whole) * 100);
 }
 
-/** Minutes as hours to one decimal, in the reader's notation; null with no
-    reading. */
-export function sleepHours(minutes: number | null, lang: Lang): string | null {
+/** Minutes as hours and minutes ("7 j 24 m"), so the minute that broke a tie
+    is visible; null with no reading. */
+export function sleepDuration(
+  minutes: number | null,
+  lang: Lang
+): string | null {
   if (minutes === null) return null;
-  return (minutes / 60).toLocaleString(lang === "id" ? "id-ID" : "en-US", {
-    maximumFractionDigits: 1,
-  });
+  const hour = lang === "id" ? "j" : "h";
+  return `${Math.floor(minutes / 60)} ${hour} ${minutes % 60} m`;
+}
+
+/** A row's average sleep as it is shown. `exempt` marks the dash of somebody
+    who owes no FTW, which says so. */
+export function sleepFigure(
+  row: { ftwObliged: boolean; sleepAvgMinutes: number | null },
+  lang: Lang
+): { text: string; exempt: boolean } {
+  return {
+    text: sleepDuration(row.sleepAvgMinutes, lang) ?? "—",
+    exempt: !row.ftwObliged,
+  };
 }
 
 /** The units a row shows, and the ones behind its "+x". */

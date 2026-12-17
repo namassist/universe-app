@@ -779,3 +779,11 @@ own.
   names). A chosen one the sheet does not hold is added to the options, so its
   pill does not read as an id and it can be unticked. The field's `unnamed`
   counts the ids no answer has named yet ("2 dipilih").
+
+## #229 Leaderboard ranking
+
+- Sleep on the leaderboard reads as hours and minutes: `sleepDuration` for one
+  reading, `sleepFigure` for a row's average, which marks somebody who owes no
+  FTW (`leaderboard-rows.ts`, both tested).
+- `leaderboard-sleep.tsx` (`SleepAverage`) draws that figure for the table and
+  the podium, with the _Tidak wajib FTW_ tooltip on an exempt row.

@@ -50,7 +50,7 @@ import {
   unitRole,
   type LineReason,
 } from "./leaderboard-breakdown-rows";
-import { signedPoints, sleepHours } from "./leaderboard-rows";
+import { signedPoints, sleepDuration } from "./leaderboard-rows";
 
 const NUM = "text-right font-mono tabular-nums";
 /** The best a shift can score: everything, and the full consistency bonus. */
@@ -191,7 +191,7 @@ function StatusCell({
 }) {
   const { t, lang } = useI18n();
   const reason = lineReason(line);
-  const sleep = sleepHours(line.sleepMinutes, lang);
+  const sleep = sleepDuration(line.sleepMinutes, lang);
   /* A shift left off this board says where it counted instead. */
   const shiftOffBoard = !line.onBoard && line.rosterCode === null;
   const elsewhere = shiftOffBoard ? typeName(line.unitTypeId) : null;
