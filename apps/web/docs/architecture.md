@@ -262,8 +262,8 @@ nowhere.
   shown as the page's freshness stamp.
 - The Peringkat Operator menu (`menus/leaderboard.tsx`, with
   `leaderboard-period.tsx`, `leaderboard-podium.tsx`, `leaderboard-table.tsx`)
-  reads `lib/queries/leaderboard.ts`: one period's ranked board, keyed by
-  from, to, unit type and department. Its period and table helpers
+  reads `lib/queries/leaderboard.ts`: one page of a period's ranked board (see
+  _#230 Leaderboard paging_). Its table helpers
   (`leaderboard-rows.ts`) carry a `bun test`. The podium's metals are the
   `--podium-*` tokens in `globals.css`. A row's points link to
   `/leaderboard/[employeeId]` (`menus/leaderboard-breakdown.tsx`), the
@@ -787,3 +787,19 @@ own.
   FTW (`leaderboard-rows.ts`, both tested).
 - `leaderboard-sleep.tsx` (`SleepAverage`) draws that figure for the table and
   the podium, with the _Tidak wajib FTW_ tooltip on an exempt row.
+
+## #230 Leaderboard paging
+
+- `lib/leaderboard-url-state.ts`: the shared list state (search, page, page
+  size) plus `from`, `to`, `unitType` and `department`. It holds the
+  transitions, the list query, the server's redirect
+  (`leaderboardRedirect`) and the addresses to Rincian Poin and back. The
+  period is always written.
+- `lib/leaderboard-period.ts`: the period arithmetic, what reads as a period
+  (`readPeriod`), and `pickerView`, which keeps the picker's choice of kind and
+  a refused range over the address they were made on.
+- `app/(app)/leaderboard/page.tsx` redirects, then prefetches through
+  `lib/leaderboard-prefetch.ts`. All of the above carry a `bun test`.
+- `menus/leaderboard.tsx` holds no leaderboard state of its own beyond the
+  picker's and the search box's text. The podium and the tab of a type with no
+  points come from the answer (`podium`, `unitType`).
