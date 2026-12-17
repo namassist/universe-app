@@ -268,6 +268,18 @@ describe("who may read it", () => {
     expect(await status("from=1998-05-01")).toBe(422);
   });
 
+  /* The uuid format of a schema lets the `urn:uuid:` spelling through, which
+     Postgres cannot cast. */
+  test("an id spelled as a urn names nobody and no unit type", async () => {
+    const person = await get(path(`urn:uuid:${adi}`), all);
+    expect(person.status).toBe(404);
+    expect(await person.json()).toMatchObject({ code: "operator_not_found" });
+
+    const type = await get(path(adi, `&unitType=urn:uuid:${typeDump}`), all);
+    expect(type.status).toBe(422);
+    expect(await type.json()).toMatchObject({ code: "unit_type_not_found" });
+  });
+
   test("somebody with no settled shift in the period is not found", async () => {
     expect(
       (
