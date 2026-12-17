@@ -265,29 +265,43 @@ export function AllocationPriorityMenu({ mode }: { mode: AccessMode }) {
                     setDragging(index);
                   }}
                   title={row.unitCodes.join(", ")}
+                  /* One line from `xl`; below it two tiers, because the badges
+                     cannot shrink and on a phone they squeezed the name to
+                     nothing and pushed the arrows off the screen — and on a
+                     touchscreen the arrows and the position are the only way
+                     to move a row, since native drag does not fire there.
+                     The top tier is position, name and arrows, so the arrows
+                     sit in the same place on every row; the badges wrap on a
+                     tier of their own under the name and arrows. The two
+                     wrappers that make the tiers dissolve (`contents`) from
+                     `xl`, leaving one flex row. */
                   className={cn(
-                    "flex items-center gap-3 rounded-control border border-(--divider) bg-(--fill-subtle) px-3 py-2",
-                    canManage && "cursor-grab",
+                    "grid items-center gap-x-3 gap-y-1.5 rounded-control border border-(--divider) bg-(--fill-subtle) px-3 py-2 xl:flex xl:gap-3",
+                    canManage
+                      ? "cursor-grab grid-cols-[auto_minmax(0,1fr)_auto]"
+                      : "grid-cols-[auto_minmax(0,1fr)]",
                     dragging === index && "opacity-50",
                     landed === keyOf(row) &&
                       "border-(--color-primary-bright) bg-(--fill-hover)"
                   )}
                 >
-                  {canManage ? (
-                    <PositionInput
-                      key={index}
-                      position={index + 1}
-                      total={rows.length}
-                      onCommit={(to) => move(index, to - 1)}
-                    />
-                  ) : (
-                    <span className="w-10 flex-none text-right font-mono text-sm font-semibold text-(--text-secondary)">
-                      {index + 1}
-                    </span>
-                  )}
-                  {canManage ? (
-                    <GripVertical className="size-4 flex-none text-(--text-tertiary)" />
-                  ) : null}
+                  <span className="flex items-center gap-3 xl:contents">
+                    {canManage ? (
+                      <PositionInput
+                        key={index}
+                        position={index + 1}
+                        total={rows.length}
+                        onCommit={(to) => move(index, to - 1)}
+                      />
+                    ) : (
+                      <span className="w-10 flex-none text-right font-mono text-sm font-semibold text-(--text-secondary)">
+                        {index + 1}
+                      </span>
+                    )}
+                    {canManage ? (
+                      <GripVertical className="size-4 flex-none text-(--text-tertiary)" />
+                    ) : null}
+                  </span>
 
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">
@@ -325,32 +339,34 @@ export function AllocationPriorityMenu({ mode }: { mode: AccessMode }) {
                     </span>
                   </span>
 
-                  {/* The codes are what actually gate who may drive these, so
-                      they read as badges rather than as more grey text. A
-                      description may cover several — four sit under
-                      EXCAVATOR200T — and they are listed, not ranked apart. */}
-                  {row.simperCodeNames.length ? (
-                    row.simperCodeNames.map((code) => (
-                      <Badge key={code} variant="info" className="font-mono">
-                        {code}
-                      </Badge>
-                    ))
-                  ) : (
-                    <Badge variant="neutral">{t.apNoCode}</Badge>
-                  )}
+                  <span className="col-[2/-1] flex flex-wrap items-center gap-x-2 gap-y-1 xl:contents">
+                    {/* The codes are what actually gate who may drive these, so
+                        they read as badges rather than as more grey text. A
+                        description may cover several — four sit under
+                        EXCAVATOR200T — and they are listed, not ranked apart. */}
+                    {row.simperCodeNames.length ? (
+                      row.simperCodeNames.map((code) => (
+                        <Badge key={code} variant="info" className="font-mono">
+                          {code}
+                        </Badge>
+                      ))
+                    ) : (
+                      <Badge variant="neutral">{t.apNoCode}</Badge>
+                    )}
 
-                  {/* How much of the yard this line is worth, so a rank can be
-                      weighed rather than guessed. */}
-                  <span className="w-20 flex-none text-right text-xs text-(--text-tertiary)">
-                    {row.units} {t.apUnits}
+                    {/* How much of the yard this line is worth, so a rank can
+                        be weighed rather than guessed. */}
+                    <span className="flex-none text-xs text-(--text-tertiary) xl:w-20 xl:text-right">
+                      {row.units} {t.apUnits}
+                    </span>
+
+                    {row.rank === null ? (
+                      <Badge variant="warning">{t.apUnranked}</Badge>
+                    ) : null}
                   </span>
 
-                  {row.rank === null ? (
-                    <Badge variant="warning">{t.apUnranked}</Badge>
-                  ) : null}
-
                   {canManage ? (
-                    <span className="flex flex-none gap-1">
+                    <span className="col-start-3 row-start-1 flex flex-none gap-1">
                       <IconButton
                         aria-label={t.apUp}
                         title={t.apUp}
