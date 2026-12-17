@@ -47,5 +47,6 @@ On every other list a Departemen filter narrows a set whose order does not depen
 - A narrowing filter would give one operator two ranks for one question: one from a site-wide manager who picks department X, another from X's own scoped manager.
 - The **403** on an out-of-scope department, recorded above for Laporan, applies to the leaderboard and to Rincian Poin too, under `in` or `notin`. An empty leaderboard under the caller's own heading reads as "nobody earned points".
 - One server rule answers for both (`reportDepartments`): a 422 (`department_not_found`) for an unknown id from a site-wide role, a 403 from a scoped one.
+- **Placement** (note, 2026-12-17). This ADR puts **+ Tambah filter** and its pills beside the search box. On Peringkat Operator they sit in the page header beside the period, away from the search: Departemen chooses the leaderboard, so it sits above the podium with the other choice of what is read, while the search only narrows rows and stays on the table below. The pill builder and the grammar are the shared ones; no other list moves its pills.
 
 The grammar is unchanged.
