@@ -119,6 +119,7 @@ export const en: Dict = {
   meRevision: "Revisions waiting",
   meNoReading: "No reading yet",
   meNoTap: "No tap yet",
+  meNoTapReceived: "No tap received yet",
   meNoUnit: "No unit yet",
   /* ---- Dashboard analytics charts ---- */
   chartRatioTitle: "Operator ratio",

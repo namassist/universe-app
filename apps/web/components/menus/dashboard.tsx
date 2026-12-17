@@ -358,27 +358,44 @@ export function DashboardMenu() {
               value={facts.me.rosterCode ?? "—"}
               tone={facts.me.rosterCode ? "info" : "neutral"}
             />
-            <MeFact
-              label={t.meFtw}
-              value={facts.me.ftwDecision ?? t.meNoReading}
-              tone={
-                !facts.me.ftwDecision
-                  ? "danger"
-                  : /aman/i.test(facts.me.ftwDecision)
-                    ? "success"
-                    : "warning"
-              }
-            />
+            {/* An Operator owes a filing and is seated on a unit, so a gap
+                in either is something to act on. Anybody else is shown their
+                roster code and tap only, and a missing tap is not a warning:
+                some people clock in on machines UNIVERSE does not read. */}
+            {facts.me.operator ? (
+              <MeFact
+                label={t.meFtw}
+                value={facts.me.ftwDecision ?? t.meNoReading}
+                tone={
+                  !facts.me.ftwDecision
+                    ? "danger"
+                    : /aman/i.test(facts.me.ftwDecision)
+                      ? "success"
+                      : "warning"
+                }
+              />
+            ) : null}
             <MeFact
               label={t.meTap}
-              value={facts.me.tappedAt?.slice(11, 16) ?? t.meNoTap}
-              tone={facts.me.tappedAt ? "success" : "danger"}
+              value={
+                facts.me.tappedAt?.slice(11, 16) ??
+                (facts.me.operator ? t.meNoTap : t.meNoTapReceived)
+              }
+              tone={
+                facts.me.tappedAt
+                  ? "success"
+                  : facts.me.operator
+                    ? "danger"
+                    : "neutral"
+              }
             />
-            <MeFact
-              label={t.meUnit}
-              value={facts.me.unitCode ?? t.meNoUnit}
-              tone={facts.me.unitCode ? "success" : "neutral"}
-            />
+            {facts.me.operator ? (
+              <MeFact
+                label={t.meUnit}
+                value={facts.me.unitCode ?? t.meNoUnit}
+                tone={facts.me.unitCode ? "success" : "neutral"}
+              />
+            ) : null}
           </div>
         </Panel>
       ) : null}
