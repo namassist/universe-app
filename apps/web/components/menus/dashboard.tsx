@@ -340,10 +340,11 @@ export function DashboardMenu() {
       ) : null}
 
       {/* The signed-in person's own day, above the aggregates.
-          For a `self` account it is the entire dashboard — a department total
-          means nothing to an operator, and "you are on D, you tapped at 04:45,
-          you are on DT4023" is the only line here they can act on. Everyone
-          else gets it too, because everyone has a shift. */}
+          For a `self` account it is the entire dashboard: the API sends it no
+          other section, because a total over one person means nothing to them
+          and "you are on D, you tapped at 04:45, you are on DT4023" is the
+          only line here they can act on. Everyone else gets it too, because
+          everyone has a shift. */}
       {facts.me ? (
         <Panel className="px-6 py-5">
           <div className="flex flex-wrap items-center gap-x-8 gap-y-4">

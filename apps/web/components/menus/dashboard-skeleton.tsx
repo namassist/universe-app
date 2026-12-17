@@ -46,8 +46,14 @@ function MeSkeleton() {
  * reshape, not a wrong number.
  */
 export function DashboardBodySkeleton() {
-  const { principal, access } = useRole();
-  const holds = (...slugs: MenuSlug[]) => slugs.every((slug) => access(slug));
+  const { principal, access, scope } = useRole();
+  /* A `self` account is sent its own day and nothing else, whatever its role
+     grants, so the strip is the whole prediction. A department without any
+     Operator cannot be told apart from here (the people cards are withheld
+     for it); it may briefly show their placeholders, which is accepted. */
+  const own = scope === "self";
+  const holds = (...slugs: MenuSlug[]) =>
+    !own && slugs.every((slug) => access(slug));
   const expected = {
     me: principal.kind === "user" && Boolean(principal.nik),
     cards:
