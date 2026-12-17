@@ -39,3 +39,13 @@ On every other list a department-scoped caller's Departemen filter narrows insid
 - An id that names no department stays a 422 (`department_not_found`) for a site-wide role. A scoped role gets the 403 for it too.
 
 The grammar is unchanged: a malformed value is still no filter, so it cannot widen a scoped caller's rows.
+
+## Amendment 2026-12-17: on the leaderboard, Departemen defines the set
+
+On every other list a Departemen filter narrows a set whose order does not depend on it. On Peringkat Operator (spec #228, ticket #231) it defines the set being ranked: operators are ranked among the chosen departments, over the ledger rows copied to those departments.
+
+- A narrowing filter would give one operator two ranks for one question: one from a site-wide manager who picks department X, another from X's own scoped manager.
+- The **403** on an out-of-scope department, recorded above for Laporan, applies to the leaderboard and to Rincian Poin too, under `in` or `notin`. An empty leaderboard under the caller's own heading reads as "nobody earned points".
+- One server rule answers for both (`reportDepartments`): a 422 (`department_not_found`) for an unknown id from a site-wide role, a 403 from a scoped one.
+
+The grammar is unchanged.

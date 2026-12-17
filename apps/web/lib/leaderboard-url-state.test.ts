@@ -8,6 +8,7 @@ import { describe, expect, test } from "bun:test";
 
 import {
   breakdownHref,
+  leaderboardChoice,
   leaderboardHref,
   leaderboardQuery,
   leaderboardRedirect,
@@ -17,15 +18,24 @@ import {
 const TODAY = "2026-12-17";
 const TYPE = "11111111-2222-4333-8444-555555555555";
 const DEPT = "99999999-2222-4333-8444-555555555555";
+const OTHER = "88888888-2222-4333-8444-555555555555";
+/* As an address writes it: the comma between ids is encoded. */
+const IN_BOTH = `department=in.${DEPT}%2C${OTHER}`;
+const NOT_DEPT = `department=notin.${DEPT}`;
 const NOVEMBER = "from=2026-11-01&to=2026-11-30";
 
 const parse = (query: string) => list.parse(new URLSearchParams(query), TODAY);
 const written = (query: string) => list.serialize(parse(query));
+const departments = (...values: string[]) =>
+  ({ type: "choice", operator: "in", values }) as const;
 
 describe("parse and serialize", () => {
   test("a whole address reads back as it was written", () => {
-    const query = `${NOVEMBER}&unitType=${TYPE}&department=${DEPT}&q=ali&page=3&pageSize=25`;
+    const query = `${NOVEMBER}&unitType=${TYPE}&q=ali&${IN_BOTH}&page=3&pageSize=25`;
     expect(written(query)).toBe(query);
+    expect(parse(query).filters).toEqual({
+      department: departments(DEPT, OTHER),
+    });
   });
 
   test("the period is always written, defaults never", () => {
@@ -38,9 +48,13 @@ describe("parse and serialize", () => {
   test("malformed values are ignored", () => {
     expect(
       written(
-        `${NOVEMBER}&unitType=dump&department=in.${DEPT}&page=0&pageSize=50`
+        `${NOVEMBER}&unitType=dump&department=any.${DEPT}&page=0&pageSize=50`
       )
     ).toBe(NOVEMBER);
+  });
+
+  test("an old link's bare department id opens with no filter", () => {
+    expect(written(`${NOVEMBER}&department=${DEPT}`)).toBe(NOVEMBER);
   });
 
   test("the server's search params read the same as the browser's", () => {
@@ -60,11 +74,14 @@ describe("parse and serialize", () => {
       pageSize: 10,
     });
     expect(
-      leaderboardQuery(parse(`${NOVEMBER}&unitType=${TYPE}&q=ali&page=2`))
+      leaderboardQuery(
+        parse(`${NOVEMBER}&unitType=${TYPE}&${NOT_DEPT}&q=ali&page=2`)
+      )
     ).toEqual({
       from: "2026-11-01",
       to: "2026-11-30",
       unitType: TYPE,
+      department: `notin.${DEPT}`,
       q: "ali",
       page: 2,
       pageSize: 10,
@@ -97,9 +114,9 @@ describe("the server's redirect", () => {
 
 describe("transitions", () => {
   const at = parse(
-    `${NOVEMBER}&unitType=${TYPE}&department=${DEPT}&q=ali&page=3&pageSize=25`
+    `${NOVEMBER}&unitType=${TYPE}&${NOT_DEPT}&q=ali&page=3&pageSize=25`
   );
-  const kept = `department=${DEPT}&q=ali`;
+  const kept = `q=ali&${NOT_DEPT}`;
 
   test("a new period drops the unit type and returns to page 1", () => {
     expect(
@@ -121,15 +138,29 @@ describe("transitions", () => {
     );
   });
 
-  test("a new department keeps the tab and returns to page 1", () => {
-    expect(list.serialize(list.withDepartment(at, ""))).toBe(
-      `${NOVEMBER}&unitType=${TYPE}&q=ali&pageSize=25`
+  test("a new department choice keeps the tab and the search, at page 1", () => {
+    expect(
+      list.serialize(
+        list.withFilter(at, "department", departments(DEPT, OTHER))
+      )
+    ).toBe(`${NOVEMBER}&unitType=${TYPE}&q=ali&${IN_BOTH}&pageSize=25`);
+  });
+
+  test("removing the pills keeps the search, at page 1", () => {
+    const without = `${NOVEMBER}&unitType=${TYPE}&q=ali&pageSize=25`;
+    expect(list.serialize(list.withoutFilter(at, "department"))).toBe(without);
+    expect(list.serialize(list.withoutFilters(at))).toBe(without);
+  });
+
+  test("Hapus semua clears the search and the departments only", () => {
+    expect(list.serialize(list.clearNarrowing(at))).toBe(
+      `${NOVEMBER}&unitType=${TYPE}&pageSize=25`
     );
   });
 
   test("a new search returns to page 1, keeping the leaderboard", () => {
     expect(list.serialize(list.withSearch(at, " budi "))).toBe(
-      `${NOVEMBER}&unitType=${TYPE}&department=${DEPT}&q=budi&pageSize=25`
+      `${NOVEMBER}&unitType=${TYPE}&q=budi&${NOT_DEPT}&pageSize=25`
     );
   });
 
@@ -147,7 +178,7 @@ describe("transitions", () => {
 
 describe("Rincian Poin", () => {
   const state = parse(
-    `${NOVEMBER}&unitType=${TYPE}&department=${DEPT}&q=ali&page=3&pageSize=5`
+    `${NOVEMBER}&unitType=${TYPE}&${IN_BOTH}&q=ali&page=3&pageSize=5`
   );
 
   test("carries the whole address out, and back to it", () => {
@@ -155,5 +186,18 @@ describe("Rincian Poin", () => {
     expect(out).toBe(`/leaderboard/e1?${list.serialize(state)}`);
     const read = list.parse(new URLSearchParams(out.split("?")[1]), TODAY);
     expect(leaderboardHref(read)).toBe(`/leaderboard?${list.serialize(state)}`);
+  });
+
+  test("asks for the departments the leaderboard is of, and no page", () => {
+    expect(leaderboardChoice(state)).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-30",
+      unitType: TYPE,
+      department: `in.${DEPT},${OTHER}`,
+    });
+    expect(leaderboardChoice(parse(NOVEMBER))).toEqual({
+      from: "2026-11-01",
+      to: "2026-11-30",
+    });
   });
 });

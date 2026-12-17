@@ -654,6 +654,218 @@ describe("one page of the leaderboard", () => {
   });
 });
 
+describe("departments define the leaderboard", () => {
+  const OCTOBER = "from=1998-10-01&to=1998-10-31";
+  let deptC: string, deptD: string;
+  /* Eko moved from A to B mid-month; the others stayed put. */
+  const moved = new Map<string, string>();
+
+  beforeAll(async () => {
+    const [company] = made.companies;
+    const more = await db
+      .insert(schema.departments)
+      .values([
+        { name: `${tag} Dept C`, companyId: company! },
+        { name: `${tag} Dept D`, companyId: company! },
+      ])
+      .returning({ id: schema.departments.id });
+    [deptC, deptD] = more.map((d) => d.id) as [string, string];
+    made.departments.push(deptC, deptD);
+
+    const person = async (name: string, departmentId: string) => {
+      const [row] = await db
+        .insert(schema.employees)
+        .values({
+          nik: `98ld${uid()}`,
+          name: `${tag} ${name}`,
+          companyId: company!,
+          departmentId,
+          positionId: made.positions[0]!,
+          status: "aktif",
+        })
+        .returning({ id: schema.employees.id });
+      made.employees.push(row!.id);
+      moved.set(row!.id, name);
+      await db
+        .insert(schema.employeeSkills)
+        .values({ employeeId: row!.id, simperCodeId: simper });
+      return row!.id;
+    };
+    const eko = await person("Eko", deptB);
+    const fani = await person("Fani", deptA);
+    const gita = await person("Gita", deptB);
+    const hadi = await person("Hadi", deptC);
+
+    const shift = (
+      employeeId: string,
+      departmentId: string,
+      date: string,
+      total: number,
+      extra: {
+        unitTypeId?: string;
+        unitCode?: string;
+        streak?: number;
+        sleepMinutes?: number;
+      } = {}
+    ) => ({
+      date,
+      shift: "day" as const,
+      employeeId,
+      nik: "1",
+      name: `${tag} ${moved.get(employeeId)}`,
+      departmentId,
+      unitTypeId: extra.unitTypeId ?? typeDump,
+      unitCode: extra.unitCode ?? "DT1",
+      outcome: "operated" as const,
+      base: 10,
+      onTime: 0,
+      sleep: 0,
+      streakBonus: 0,
+      total,
+      streak: extra.streak ?? 1,
+      attended: true,
+      sleepMinutes: extra.sleepMinutes ?? null,
+    });
+    await db.insert(schema.operatorPoints).values([
+      shift(eko, deptA, "1998-10-01", 10, { sleepMinutes: 400 }),
+      shift(eko, deptA, "1998-10-02", 10, { streak: 2, sleepMinutes: 420 }),
+      shift(eko, deptB, "1998-10-03", 30, {
+        unitCode: "DT2",
+        streak: 3,
+        sleepMinutes: 300,
+      }),
+      shift(fani, deptA, "1998-10-01", 25),
+      shift(gita, deptB, "1998-10-01", 40),
+      shift(hadi, deptC, "1998-10-01", 100, {
+        unitTypeId: typeExca,
+        unitCode: "EX1",
+      }),
+    ]);
+  });
+
+  const read = async (query: string, cookie = all) => {
+    const res = await get(`/leaderboard?${OCTOBER}${query}`, cookie);
+    expect(res.status).toBe(200);
+    return (await res.json()) as Board;
+  };
+  const lines = (rows: Board["rows"]) =>
+    rows.map((r) => [r.rank, r.name.replace(`${tag} `, ""), r.total]);
+  const A_AND_B = [
+    [1, "Eko", 50],
+    [2, "Gita", 40],
+    [3, "Fani", 25],
+  ];
+
+  test("any of several departments, ranked among themselves", async () => {
+    const board = await read(`&department=in.${deptA},${deptB}`);
+    expect(lines(board.rows)).toEqual(A_AND_B);
+    expect(lines(board.podium)).toEqual(A_AND_B);
+    expect(board.total).toBe(3);
+  });
+
+  test("none of several departments, ranked among the rest", async () => {
+    const none = await read(`&department=notin.${deptC},${deptD}`);
+    expect(lines(none.rows)).toEqual(A_AND_B);
+    const rest = await read(`&department=notin.${deptA},${deptB}`);
+    expect(lines(rest.rows)).toEqual([[1, "Hadi", 100]]);
+  });
+
+  test("somebody who moved counts in each department for its shifts", async () => {
+    const eko = async (department: string) => {
+      const board = await read(`&department=in.${department}`);
+      return board.rows.find((r) => r.name === `${tag} Eko`);
+    };
+    expect(await eko(deptA)).toMatchObject({
+      rank: 2,
+      total: 20,
+      shifts: 2,
+      operated: 2,
+      attended: 2,
+      streak: 2,
+      sleepAvgMinutes: 410,
+      department: `${tag} Dept A`,
+      units: [{ code: "DT1", shifts: 2 }],
+    });
+    expect(await eko(deptB)).toMatchObject({
+      rank: 2,
+      total: 30,
+      shifts: 1,
+      streak: 3,
+      sleepAvgMinutes: 300,
+      department: `${tag} Dept B`,
+      units: [{ code: "DT2", shifts: 1 }],
+    });
+  });
+
+  test("the tabs are the types of the chosen departments", async () => {
+    const board = await read(`&department=in.${deptC}&unitType=${typeDump}`);
+    expect(board.unitTypes.map((u) => u.id)).toEqual([typeExca]);
+    expect(board.unitType).toEqual({ id: typeDump, name: `${tag} Dump` });
+    expect(board).toMatchObject({ total: 0, rows: [], podium: [] });
+  });
+
+  test("a choice with nobody on it is an empty leaderboard", async () => {
+    const board = await read(`&department=in.${deptD}`);
+    expect(board).toMatchObject({ total: 0, rows: [], podium: [] });
+  });
+
+  test("a bare id, as an old link carries it, filters nothing", async () => {
+    const board = await read(`&department=${deptA}`);
+    expect(board.total).toBe(4);
+  });
+
+  test("an id that names no department is refused", async () => {
+    for (const value of [
+      `in.${crypto.randomUUID()}`,
+      `notin.${crypto.randomUUID()}`,
+      `in.${deptA},${crypto.randomUUID()}`,
+      "in.dispatch",
+    ]) {
+      const res = await get(`/leaderboard?${OCTOBER}&department=${value}`, all);
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({
+        code: "department_not_found",
+      });
+    }
+  });
+
+  test("a department-scoped role may name its own", async () => {
+    const own = [
+      [1, "Fani", 25],
+      [2, "Eko", 20],
+    ];
+    expect(lines((await read("", deptAdmin)).rows)).toEqual(own);
+    expect(
+      lines((await read(`&department=in.${deptA}`, deptAdmin)).rows)
+    ).toEqual(own);
+  });
+
+  test("and is refused every other naming, under in and notin", async () => {
+    for (const value of [
+      `in.${deptB}`,
+      `in.${deptA},${deptB}`,
+      `notin.${deptB}`,
+      `notin.${deptA}`,
+      `in.${crypto.randomUUID()}`,
+      "notin.dispatch",
+    ]) {
+      const res = await get(
+        `/leaderboard?${OCTOBER}&department=${value}`,
+        deptAdmin
+      );
+      expect([value, res.status]).toEqual([value, 403]);
+    }
+  });
+
+  test("a self-scoped role reads nothing, whatever it names", async () => {
+    const res = await get(
+      `/leaderboard?${OCTOBER}&department=in.${deptA}`,
+      selfUser
+    );
+    expect(res.status).toBe(403);
+  });
+});
+
 describe("a department-scoped role", () => {
   test("reads its own department only", async () => {
     const res = await get(path(""), deptAdmin);
@@ -665,7 +877,7 @@ describe("a department-scoped role", () => {
   });
 
   test("asking for another department is refused, not swapped", async () => {
-    expect((await get(path(`&department=${deptB}`), deptAdmin)).status).toBe(
+    expect((await get(path(`&department=in.${deptB}`), deptAdmin)).status).toBe(
       403
     );
   });

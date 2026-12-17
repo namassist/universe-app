@@ -1442,7 +1442,6 @@ export const en: Dict = {
     "Attendance realization from the uploaded roster schedule, grouped by roster data; corrections go through",
   attSubB: ", not direct edits.",
   attLog: "Attendance log",
-  allDepts: "All departments",
   /* Scan ID Card — a card held up to a phone at the gate. */
   scanTitle: "Scan ID Card",
   scanLead: "Point the camera at the QR code on the card.",

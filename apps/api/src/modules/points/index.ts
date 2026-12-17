@@ -6,11 +6,16 @@
  * (`modules/points/service.ts`) and nothing here scores anything. The grant is
  * `leaderboard: view`.
  *
- * Scope is the Report menu's rule (`reportDepartment`): a `dept` role reads its
- * own department whatever it asks for, asking for another is a 403, and a
- * `self` role reads nothing. The department is the one copied onto each
- * ledger row when the shift settled, so a past period does not move when
- * somebody changes department.
+ * Departments define the leaderboard: the ledger rows are those of the chosen
+ * departments, and operators are ranked among them (ADR-0013, amendment of
+ * 2026-12-17). The department is the one copied onto each ledger row when the
+ * shift settled, so a past period does not move when somebody changes
+ * department, and somebody who moved mid-period is on each department's
+ * leaderboard with that department's shifts.
+ *
+ * Scope is the Report menu's rule (`reportDepartments`): a `dept` role reads
+ * its own department, naming any other under `in` or `notin` is a 403, and a
+ * `self` role reads nothing.
  *
  * A shift with no unit to its name — a spare stood down or not ready, with no
  * standing unit — is stored untyped, and a type's board counts it for the type
@@ -52,8 +57,10 @@ import {
 import { Elysia, t } from "elysia";
 import {
   DEFAULT_PAGE_SIZE,
+  LEADERBOARD_FILTER_SPEC,
   LEADERBOARD_MAX_DAYS,
   MAX_PAGE,
+  parseFilters,
 } from "@universe/contracts";
 
 import { requireAuth } from "../../plugins/auth";
@@ -70,7 +77,11 @@ import {
   OperatorBreakdownSchema,
   operatorBreakdown,
 } from "./operator-breakdown";
-import { departmentsFor, reportDepartment } from "../report/service";
+import {
+  departmentsFor,
+  reportDepartments,
+  type DepartmentFilter,
+} from "../report/service";
 import { pageFields } from "../../libs/page";
 import { ErrorSchema } from "../../libs/schemas";
 import { isUuid } from "../../libs/uuid";
@@ -96,8 +107,19 @@ const LeaderboardQuery = t.Object({
   to: t.Optional(DATE),
   /** One unit type's board; every type summed when absent. */
   unitType: t.Optional(t.String({ format: "uuid" })),
-  department: t.Optional(t.String({ format: "uuid" })),
+  /** `in.<id>,…` or `notin.<id>,…` (ADR-0013); anything else is ignored. */
+  department: t.Optional(t.String()),
 });
+
+/** The departments a query names; none where it names none it can be read by. */
+function askedDepartments(
+  raw: string | undefined
+): DepartmentFilter | undefined {
+  const { department } = parseFilters(LEADERBOARD_FILTER_SPEC, () => raw);
+  return department?.type === "choice"
+    ? { ids: department.values, negate: department.operator === "notin" }
+    : undefined;
+}
 
 /** The leaderboard's own query: Rincian Poin's, and one page of the rows. */
 const LeaderboardPageQuery = t.Object({
@@ -215,7 +237,7 @@ function boardTallies(inScope: SQL | undefined, unitType: string | null) {
     .groupBy(p.employeeId);
 }
 
-/** The person's own figures over every shift in the period, on any type. */
+/** The person's own figures over every shift in scope, on any type. */
 function personTallies(inScope: SQL | undefined) {
   return db
     .select({
@@ -389,10 +411,12 @@ export const leaderboardRoutes = new Elysia({
   .get(
     "/",
     async ({ query, principal, status }) => {
-      const scope = await reportDepartment(principal, query.department);
+      const scope = await reportDepartments(
+        principal,
+        askedDepartments(query.department)
+      );
       if (scope.kind === "forbidden") return status(403, forbidden);
       if (scope.kind === "unknown") return status(422, unknownDepartment);
-      const department = scope.department;
 
       const period = readPeriod(query);
       if (period.kind !== "ok") return status(422, period.error);
@@ -400,7 +424,7 @@ export const leaderboardRoutes = new Elysia({
       const inScope = and(
         gte(p.date, period.from),
         lt(p.date, period.toExclusive),
-        department ? eq(p.departmentId, department.id) : undefined
+        scope.ids ? inArray(p.departmentId, scope.ids) : undefined
       );
       const asked =
         query.unitType && isUuid(query.unitType) ? query.unitType : null;
@@ -448,19 +472,22 @@ export const leaderboardRoutes = new Elysia({
       detail: {
         summary: "A page of a period of operator points, ranked",
         description:
-          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. Every row is ranked before `q` (a name in any case, or a run of NIK digits) narrows and the page is cut, so a rank never moves with either, and `podium` is the first three ranked rows whatever `q` and `page`. `total` counts what matched. `from` and `to` are both or neither, neither being the current month. `unitType` is a unit type's id: one that names none is a 422 (`unit_type_not_found`), a value that is not a uuid is ignored, and the response names it even when nobody in scope has points on it. `unitTypes` are the types that have points in scope in the period.",
+          "Paged (ADR-0012): no unbounded mode; a page past the end has no rows and the true total. Every row is ranked before `q` (a name in any case, or a run of NIK digits) narrows and the page is cut, so a rank never moves with either, and `podium` is the first three ranked rows whatever `q` and `page`. `total` counts what matched. `from` and `to` are both or neither, neither being the current month. `unitType` is a unit type's id: one that names none is a 422 (`unit_type_not_found`), a value that is not a uuid is ignored, and the response names it even when nobody in scope has points on it. `unitTypes` are the types that have points in scope in the period. `department` is `in.<id>,…` or `notin.<id>,…`, several ids, and defines the leaderboard: every figure is summed over the ledger rows of those departments (as copied when each shift settled) and ranked among them; anything else reads as no filter. A department-scoped caller is narrowed to their own without it, and naming any other department, under `in` or `notin`, is a 403; a `self` role is refused. An id that names no department is a 422 (`department_not_found`), and a 403 for a scoped role.",
       },
     }
   )
 
   /** One operator's period, shift by shift: what the board's points are
-      made of. The board's scope, period and unit type; somebody with no
+      made of. The board's departments, period and unit type; somebody with no
       settled shift in scope is not found, which is also what another
       department's operator is to a department-scoped role. */
   .get(
     "/operators/:employeeId",
     async ({ params, query, principal, status }) => {
-      const scope = await reportDepartment(principal, query.department);
+      const scope = await reportDepartments(
+        principal,
+        askedDepartments(query.department)
+      );
       if (scope.kind === "forbidden") return status(403, forbidden);
       if (scope.kind === "unknown") return status(422, unknownDepartment);
 
@@ -470,7 +497,7 @@ export const leaderboardRoutes = new Elysia({
       const result = await operatorBreakdown({
         employeeId: params.employeeId,
         period,
-        department: scope.department,
+        departments: scope.ids,
         unitType: query.unitType ?? null,
         today: localDate(new Date()),
       });
@@ -490,6 +517,10 @@ export const leaderboardRoutes = new Elysia({
         404: ErrorSchema,
         422: ErrorSchema,
       },
-      detail: { summary: "One operator's points for a period, shift by shift" },
+      detail: {
+        summary: "One operator's points for a period, shift by shift",
+        description:
+          "`from`, `to`, `unitType` and `department` as the leaderboard takes them, under the same scope, 403 and 422s, so `total` is that leaderboard's row for the operator. Ledger lines and roster days are those of the chosen departments; when the operator's department today is not one of them, roster days stop at their last shift settled in them. Not paged. Somebody with no settled shift in scope is a 404.",
+      },
     }
   );

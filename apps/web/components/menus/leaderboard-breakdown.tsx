@@ -10,6 +10,7 @@ import { POINTS, type BreakdownKind } from "@universe/contracts";
 import { errorMessage, isStatus } from "@/lib/api";
 import { fmt, useI18n, type Dict } from "@/lib/i18n";
 import {
+  leaderboardChoice,
   leaderboardHref,
   leaderboardListState,
   type SearchParamsInput,
@@ -493,7 +494,7 @@ export function LeaderboardBreakdown({
   const dateLabel = useDateLabel(false);
   const allowed = access("leaderboard") !== undefined;
   const q = useQuery({
-    ...leaderboardOperatorQueryOptions(employeeId, state),
+    ...leaderboardOperatorQueryOptions(employeeId, leaderboardChoice(state)),
     enabled: allowed,
   });
 

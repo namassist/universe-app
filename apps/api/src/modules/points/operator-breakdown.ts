@@ -4,11 +4,11 @@
  * `index.ts`). The layout and the sums are `breakdown.ts`.
  *
  * Scope is the board's, row by row: the ledger rows are the ones whose
- * department (as it stood when the shift settled) is in scope, and the roster
- * days are the ones on that department's documents in force. Somebody with no
- * settled shift in scope is not found — the board would not have listed them,
- * and a department-scoped role learns nothing of another department's people
- * from a 404 it would not also get for a stranger.
+ * department (as it stood when the shift settled) is one of the chosen ones,
+ * and the roster days are the ones on those departments' documents in force.
+ * Somebody with no settled shift in scope is not found — the board would not
+ * have listed them, and a department-scoped role learns nothing of another
+ * department's people from a 404 it would not also get for a stranger.
  */
 
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
@@ -45,7 +45,6 @@ const Named = t.Object({ id: t.String(), name: t.String() });
 export const OperatorBreakdownSchema = t.Object({
   from: t.String(),
   to: t.String(),
-  department: t.Nullable(Named),
   /** The board the points were summed for; null for every type. */
   unitType: t.Nullable(Named),
   employee: t.Object({
@@ -69,7 +68,11 @@ type Period = { from: string; to: string; toExclusive: string };
 
 const p = schema.operatorPoints;
 
-function ledgerRows(employeeId: string, period: Period, dept: string | null) {
+function ledgerRows(
+  employeeId: string,
+  period: Period,
+  departments: string[] | null
+) {
   return db
     .select({
       date: p.date,
@@ -96,15 +99,19 @@ function ledgerRows(employeeId: string, period: Period, dept: string | null) {
         eq(p.employeeId, employeeId),
         gte(p.date, period.from),
         lt(p.date, period.toExclusive),
-        dept ? eq(p.departmentId, dept) : undefined
+        departments ? inArray(p.departmentId, departments) : undefined
       )
     )
     .orderBy(asc(p.date), asc(p.shift));
 }
 
 /** The in-force roster days, through a join rather than the `exists` in
-    `modules/roster/in-force.ts`, so the department narrows the same document. */
-function rosterRows(employeeId: string, period: Period, dept: string | null) {
+    `modules/roster/in-force.ts`, so the departments narrow the same document. */
+function rosterRows(
+  employeeId: string,
+  period: Period,
+  departments: string[] | null
+) {
   const days = schema.rosterDays;
   const docs = schema.rosterDocuments;
   return db
@@ -115,7 +122,7 @@ function rosterRows(employeeId: string, period: Period, dept: string | null) {
       and(
         eq(docs.id, days.documentId),
         eq(docs.status, "aktif"),
-        dept ? eq(docs.departmentId, dept) : undefined
+        departments ? inArray(docs.departmentId, departments) : undefined
       )
     )
     .where(
@@ -136,14 +143,14 @@ export type BreakdownResult =
 export async function operatorBreakdown(input: {
   employeeId: string;
   period: Period;
-  department: { id: string; name: string } | null;
+  /** The departments the leaderboard is of; null for every one. */
+  departments: string[] | null;
   unitType: string | null;
   today: string;
 }): Promise<BreakdownResult> {
-  const { employeeId, period, department, unitType } = input;
-  const dept = department?.id ?? null;
+  const { employeeId, period, departments, unitType } = input;
   /* The ledger alone decides "not found", before anything else is read. */
-  const ledger = await ledgerRows(employeeId, period, dept);
+  const ledger = await ledgerRows(employeeId, period, departments);
   const last = ledger.at(-1);
   if (!last) return { kind: "not-found" };
 
@@ -155,7 +162,7 @@ export async function operatorBreakdown(input: {
     ),
   ];
   const [allRoster, unitTypes, [person]] = await Promise.all([
-    rosterRows(employeeId, period, dept),
+    rosterRows(employeeId, period, departments),
     typeIds.length
       ? db
           .select({ id: schema.unitTypes.id, name: schema.unitTypes.name })
@@ -171,10 +178,12 @@ export async function operatorBreakdown(input: {
       .from(schema.employees)
       .where(eq(schema.employees.id, employeeId)),
   ]);
-  /* Somebody who has since left the scoped department: its document may
-     still carry their days after they went, which are no longer its to
-     read. Its roster stops at the last shift settled there. */
-  const leftScope = dept !== null && person?.departmentId !== dept;
+  /* Somebody whose department today is not among the chosen ones: their
+     documents may still carry days after they went, which are not those
+     departments' to read. The roster stops at the last shift settled there. */
+  const leftScope =
+    departments !== null &&
+    !departments.some((id) => id === person?.departmentId);
   const roster = leftScope
     ? allRoster.filter((r) => r.date <= last.date)
     : allRoster;
@@ -189,7 +198,6 @@ export async function operatorBreakdown(input: {
     body: {
       from: period.from,
       to: period.to,
-      department,
       unitType: board,
       employee: {
         id: employeeId,

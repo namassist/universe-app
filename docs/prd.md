@@ -2299,14 +2299,12 @@ its name-based `?position=` and its list of position names.
   again replaces that shift's rows only. A shift with no board settles nothing,
   and the board is never generated for it. There is no backfill: the ledger
   starts with the first shift settled after deploy.
-- **Department scope is the Report menu's** (`reportDepartment`): `all` picks
-  any department or the whole site, `dept` reads its own (another is a 403),
-  `self` reads nothing. The department list is
-  `GET /v1/leaderboard/departments`, under this menu's grant. The department
-  filters _All units_ and every type's board alike, and changing it keeps
-  the type tab picked (owner, 2026-11-01); a type with no points in the new
-  department keeps its tab, over an empty board. A new period still opens
-  on _All units_.
+- **Departments define the leaderboard** and their scope is the Report
+  menu's; `self` reads nothing (see _#231 Leaderboard departments_ below).
+  The department list is `GET /v1/leaderboard/departments`, under this menu's
+  grant. A new choice keeps the type tab picked (owner, 2026-11-01); a type
+  with no points in the chosen departments keeps its tab, over an empty
+  leaderboard. A new period still opens on _All units_.
 - **Ranking:** total points, then streak, then average sleep (see _#229
   Leaderboard ranking_ below). The search narrows rows already ranked, so a
   name keeps its rank.
@@ -2375,12 +2373,12 @@ its name-based `?position=` and its list of position names.
     streak runs over all of them. Shifts credited to another type are muted,
     named with that type's board, and left out of the total and the running
     total. Roster lines are muted too.
-  - **Scope is the board's.** The same grant and `reportDepartment` rule;
-    ledger rows and roster documents are the scoped department's. Somebody
+  - **Scope is the board's.** The same grant and department rule; ledger
+    rows and roster documents are those of the chosen departments. Somebody
     with no settled shift in scope for the period is a 404, which is also
-    what another department's operator is to a `dept` role. Somebody who
-    has since left a `dept` role's department shows that department's
-    roster days only up to their last shift settled there.
+    what another department's operator is to a `dept` role. Somebody whose
+    department today is not one of the chosen shows their roster days only up
+    to their last shift settled in them.
   - **Back** returns to the board the page was opened from: the board reads
     its whole address (`/leaderboard?from=…`, see _#230 Leaderboard paging_),
     the period kind inferred (a Monday–Sunday week, a calendar month, else
@@ -2457,6 +2455,42 @@ its name-based `?position=` and its list of position names.
   (`unit_type_not_found`); a `unitType` that is no uuid is ignored.
 - **Rincian Poin** carries the whole address, and its Back returns to it. It
   stays one unpaged page.
+
+### #231 Leaderboard departments
+
+- **Departemen** is the standard choice filter (ADR-0013), any of or none of,
+  several departments: `department=in.<id>,…` or `notin.<id>,…`. **+ Tambah
+  filter** and its pill sit in the page header beside the period, replacing
+  the select. A single id from an old link is malformed in the grammar and
+  ignored: the leaderboard opens with no department filter.
+- **It defines the leaderboard** (owner, 2026-12-17). Operators are ranked
+  among the chosen departments: points, counts, penalty, units, streak,
+  attendance and sleep are summed over the ledger rows whose department, as
+  copied when the shift settled, is one of them. The tabs are those
+  departments' unit types. An operator who moved mid-period is on each
+  department's leaderboard with that department's shifts. A ledger row with
+  no department counts only when no department is asked for.
+- **Why not a narrowing filter:** it would give one operator two ranks for
+  one question, one from a site-wide manager who picks department X and
+  another from X's own scoped manager.
+- **Scope** is the report menu's, for several departments
+  (`reportDepartments`): an `all` role may name any; a `dept` role reads its
+  own, is not shown the filter, and a `department` naming any other, under
+  `in` or `notin` (`notin` its own included), is a 403, shown as _Akses
+  ditolak_ rather than an empty leaderboard; a `self` role reads nothing. An
+  id that names no department is a 422 (`department_not_found`), and a 403
+  for a scoped role.
+- **A new choice** keeps the tab, the search and the page size, and goes to
+  page 1.
+- **Empty states.** A choice that leaves nobody on the leaderboard shows the
+  leaderboard's own empty message with _Hapus semua_. _Hapus semua_ under an
+  empty table clears the search and the departments, keeping the period and
+  the tab.
+- **Rincian Poin** takes the same `department` under the same scope, 403 and
+  422s, so its total is the number clicked. Ledger rows and roster documents
+  are those of the chosen departments. When the person's department today is
+  not among them, roster days stop at their last shift settled in them. Its
+  response no longer carries `department`; nothing read it.
 
 ## Employee register (Karyawan) — shipped
 

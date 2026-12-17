@@ -16,6 +16,7 @@ export type LeaderboardChoice = {
   from: string;
   to: string;
   unitType?: string;
+  /** Departemen as the address writes it: `in.<id>,…` or `notin.<id>,…`. */
   department?: string;
 };
 
@@ -42,20 +43,13 @@ export const leaderboardQueryOptions = (
 /** One operator's period, shift by shift — the page a board's points open. */
 export const leaderboardOperatorQueryOptions = (
   employeeId: string,
-  choice: LeaderboardChoice
-) => {
-  const query = {
-    from: choice.from,
-    to: choice.to,
-    ...(choice.unitType ? { unitType: choice.unitType } : {}),
-    ...(choice.department ? { department: choice.department } : {}),
-  };
-  return queryOptions({
+  query: LeaderboardChoice
+) =>
+  queryOptions({
     queryKey: ["leaderboard", "operator", employeeId, query] as const,
     queryFn: () =>
       unwrap(api.v1.leaderboard.operators({ employeeId }).get({ query })),
   });
-};
 
 export type OperatorBreakdown = Awaited<
   ReturnType<

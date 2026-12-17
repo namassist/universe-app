@@ -1,6 +1,7 @@
 /**
  * Peringkat Operator's URL state: the shared list state (ADR-0012) plus what
- * chooses the leaderboard — the period, the unit type and the department. The
+ * chooses the leaderboard — the period and the unit type. Departemen is the
+ * list's one filter (ADR-0013), and defines the leaderboard with them. The
  * screen, the route's prefetch and Rincian Poin all read the address through
  * this.
  *
@@ -10,7 +11,10 @@
 
 import {
   DEFAULT_PAGE_SIZE,
+  LEADERBOARD_FILTER_SPEC,
   PAGE_SIZES,
+  serializeFilters,
+  type Filter,
   type PageSize,
 } from "@universe/contracts";
 
@@ -26,6 +30,7 @@ import {
   type ListState,
   type SearchParamsInput,
 } from "@/lib/list-state";
+import type { LeaderboardChoice } from "@/lib/queries/leaderboard";
 
 export type { SearchParamsInput } from "@/lib/list-state";
 
@@ -33,13 +38,10 @@ export type LeaderboardListState = ListState<PageSize> &
   Period & {
     /** A unit type id; empty for every type. */
     unitType: string;
-    /** A department id; empty where the address names none. */
-    department: string;
   };
 
-/* The search and the paging; no filter fields. */
 const list = createListState<PageSize>({
-  spec: {},
+  spec: LEADERBOARD_FILTER_SPEC,
   defaultPageSize: DEFAULT_PAGE_SIZE,
   pageSizes: PAGE_SIZES,
 });
@@ -51,32 +53,27 @@ function parse(
   input: SearchParamsInput,
   today: string = isoDay(new Date())
 ): LeaderboardListState {
-  const id = (name: string) => {
-    const value = firstParam(input, name);
-    return value && UUID.test(value) ? value : "";
-  };
+  const unitType = firstParam(input, "unitType") ?? "";
   return {
     ...list.parse(input),
     ...(readPeriod(firstParam(input, "from"), firstParam(input, "to")) ??
       monthPeriod(today.slice(0, 7))),
-    unitType: id("unitType"),
-    department: id("department"),
+    unitType: UUID.test(unitType) ? unitType : "",
   };
 }
 
-/** What chooses the leaderboard, and only what is not at its default. */
-const chosen = ({ from, to, unitType, department }: LeaderboardListState) => ({
+/** The period and the unit type, the latter only when one is picked. */
+const board = ({ from, to, unitType }: LeaderboardListState) => ({
   from,
   to,
   ...(unitType ? { unitType } : {}),
-  ...(department ? { department } : {}),
 });
 
 /** State to a query string (no leading `?`). */
 function serialize(state: LeaderboardListState): string {
   const rest = list.serialize(state);
-  const board = new URLSearchParams(chosen(state)).toString();
-  return rest ? `${board}&${rest}` : board;
+  const chosen = new URLSearchParams(board(state)).toString();
+  return rest ? `${chosen}&${rest}` : chosen;
 }
 
 /* The shared transitions keep the fields this list adds, which their types
@@ -95,11 +92,21 @@ export const leaderboardListState = {
     s: LeaderboardListState,
     unitType: string
   ): LeaderboardListState => ({ ...s, unitType, page: 1 }),
-  /** The tab stays, over an empty leaderboard if need be (owner, 2026-11-01). */
-  withDepartment: (
-    s: LeaderboardListState,
-    department: string
-  ): LeaderboardListState => ({ ...s, department, page: 1 }),
+  /* A new Departemen choice keeps the tab, over an empty leaderboard if need
+     be (owner, 2026-11-01). */
+  withFilter: (s: LeaderboardListState, field: string, filter: Filter) =>
+    kept(list.withFilter(s, field, filter)),
+  withoutFilter: (s: LeaderboardListState, field: string) =>
+    kept(list.withoutFilter(s, field)),
+  withoutFilters: (s: LeaderboardListState) => kept(list.withoutFilters(s)),
+  /** Hapus semua on a leaderboard with nothing to show: the search and the
+      filters go; the period and the tab choose the leaderboard and stay. */
+  clearNarrowing: (s: LeaderboardListState): LeaderboardListState => ({
+    ...s,
+    q: "",
+    filters: {},
+    page: 1,
+  }),
   withSearch: (s: LeaderboardListState, q: string) =>
     kept(list.withSearch(s, q)),
   withPageSize: (s: LeaderboardListState, pageSize: PageSize) =>
@@ -111,9 +118,20 @@ export const leaderboardListState = {
     kept(list.clampPage(s, total)),
 };
 
+/** What chooses the leaderboard, under the API's names: all that one
+    operator's breakdown asks with. */
+export const leaderboardChoice = (
+  state: LeaderboardListState
+): LeaderboardChoice => ({
+  ...board(state),
+  ...Object.fromEntries(
+    serializeFilters(LEADERBOARD_FILTER_SPEC, state.filters)
+  ),
+});
+
 /** The list query of a state. Both sides build their key from this. */
 export const leaderboardQuery = (state: LeaderboardListState) => ({
-  ...chosen(state),
+  ...leaderboardChoice(state),
   ...list.toFilters(state),
 });
 

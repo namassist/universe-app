@@ -790,8 +790,8 @@ own.
 
 ## #230 Leaderboard paging
 
-- `lib/leaderboard-url-state.ts`: the shared list state (search, page, page
-  size) plus `from`, `to`, `unitType` and `department`. It holds the
+- `lib/leaderboard-url-state.ts`: the shared list state (search, filters,
+  page, page size) plus `from`, `to` and `unitType`. It holds the
   transitions, the list query, the server's redirect
   (`leaderboardRedirect`) and the addresses to Rincian Poin and back. The
   period is always written.
@@ -803,3 +803,16 @@ own.
 - `menus/leaderboard.tsx` holds no leaderboard state of its own beyond the
   picker's and the search box's text. The podium and the tab of a type with no
   points come from the answer (`podium`, `unitType`).
+
+## #231 Leaderboard departments
+
+- `department` is the leaderboard state's one filter, declared as
+  `LEADERBOARD_FILTER_SPEC` in contracts and read by the browser, the
+  prefetch and the API. `leaderboardChoice` is what chooses a leaderboard
+  under the API's names, which Rincian Poin asks with.
+- `lib/leaderboard-filters.ts` gives the pill builder its field, hidden for a
+  scoped caller (tested).
+- `menus/leaderboard.tsx` lays `FilterBar` on the page header's row, beside
+  the period, through its `className`. Its `addAlign` opens the menu and a new
+  filter's editor leftwards while the button closes the row.
+  `clearNarrowing` is the _Hapus semua_ of both empty states.
