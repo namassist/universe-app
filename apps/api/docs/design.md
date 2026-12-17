@@ -329,13 +329,15 @@ with the TV or the ops console:
   `ftwSentAt` (Universe's category and the filed "HH:MM", from the reading the
   wall already loads). The unit's identity for `/me/shift`, the id card and
   `/unit-status/` is read by `modules/fleet/unit-identity.ts`.
-- **The timeline monitor is the Operations Center's reading.**
-  `GET /v1/timeline/runs` (menu `timeline`, view) returns the running shift,
-  each stage with its claim and last logged run, and the heartbeat, from
-  `modules/operations-center/muster-stages.ts`, which `/v1/ops/overview` now
-  uses too. Nothing else of the Operations Center leaves through it. Its only
-  caller was the phone's Superadmin monitor, gone from the app (found
-  2026-12-12, #137); whether the route stays is #236.
+- **The timeline monitor is gone** (removed 2026-12-17, #236).
+  `GET /v1/timeline/runs` (menu `timeline`, view) read the running muster's
+  stages and the scheduler's heartbeat for the phone's Superadmin monitor.
+  The app dropped the Superadmin (found 2026-12-12, #137) and nothing else
+  called the route, so it went. No phone build depends on it either: the
+  `universe-mobile` history (from 2026-11-12; first beta, 0.1.0, on
+  2026-11-30) never calls it. Its reader,
+  `modules/operations-center/muster-stages.ts`, stays: `/v1/ops/overview`
+  uses it. A monitor on the phone again would be a new route on that reader.
 - **The Pengawas Lapangan reads what the web reads** (S5): unit status and
   its trail (`/unit-status`, unpaged; the web's screen reads the paged
   `/unit-status/list` beside it, ADR-0012 amendment of 2026-12-15, and one

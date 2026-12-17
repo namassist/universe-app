@@ -2,9 +2,7 @@
  * Each timeline stage on the date of the muster it belongs to, and how it
  * went there: the scheduler's own claim and its last logged run.
  *
- * Read by the Operations Center and by the phone's timeline monitor
- * (docs/prd.md, Mobile app → Superadmin), so the two can never tell a
- * different story about the same muster.
+ * Read by the Operations Center's overview (`/v1/ops/overview`).
  */
 
 import { asc } from "drizzle-orm";

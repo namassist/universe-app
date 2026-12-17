@@ -258,17 +258,6 @@ export const FIELDS: Record<string, FieldDoc> = {
   "gates.busDepart": { example: "05:30" },
   remarks: { example: "Unit breakdown 05:33" },
 
-  /* The timeline monitor */
-  "stages.id": { example: UUID.generic },
-  "stages.name": { example: "Validasi spare" },
-  "stages.at": { example: "05:26" },
-  "lastRun.at": { example: ISO },
-  "lastRun.note": {
-    example: "Papan dibuat: 118 dari 120 unit terisi",
-    note: "The scheduler's own sentence for the run.",
-  },
-  schedulerLastTick: { example: "2026-11-09T05:44:30.000Z" },
-
   /* Times stamped by the API */
   createdAt: { example: "2026-10-17T08:12:00.000Z" },
   updatedAt: { example: "2026-11-09T05:33:00.000Z" },
