@@ -7,6 +7,7 @@ import { CalendarDays, Clock, CloudOff, Truck, XCircle } from "lucide-react";
 import type { MenuSlug } from "@/lib/access";
 import { errorMessage } from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
+import { fmt } from "@/lib/i18n/fmt";
 import { dashboardQueryOptions } from "@/lib/queries/dashboard";
 import { siteClock } from "@/lib/site-clock";
 import { useRole } from "@/components/providers/role-context";
@@ -83,7 +84,7 @@ export function DashboardMenu() {
     return {
       taps: {
         total: data?.operatorTaps?.scheduled ?? 0,
-        belum: Math.max(
+        noTap: Math.max(
           0,
           (data?.operatorTaps?.scheduled ?? 0) -
             (data?.operatorTaps?.tapped ?? 0)
@@ -159,7 +160,8 @@ export function DashboardMenu() {
       label={t.statUnfit}
       detail={
         <>
-          {t.dAbsent1} <b>{facts.ftw.total}</b> {t.dFtwObliged}
+          <div>{fmt(t.dOfFtwObliged, { n: facts.ftw.total })}</div>
+          <div>{t.dUnfit}</div>
         </>
       }
     />
@@ -173,13 +175,9 @@ export function DashboardMenu() {
       href={link("attendance")}
       icon={<Clock />}
       iconStyle={CARD_WARNING}
-      value={String(facts.taps.belum)}
-      label={t.statAbsent}
-      detail={
-        <>
-          {t.dAbsent1} <b>{facts.taps.total}</b> {t.dOps}
-        </>
-      }
+      value={String(facts.taps.noTap)}
+      label={t.statNoTap}
+      detail={fmt(t.dOfOperators, { n: facts.taps.total })}
     />
   );
   const cardBreakdown = () => (
@@ -209,11 +207,7 @@ export function DashboardMenu() {
       iconStyle={CARD_WARNING}
       value={String(facts.ftw.belum)}
       label={t.statFtwBelum}
-      detail={
-        <>
-          {t.dAbsent1} <b>{facts.ftw.total}</b> {t.dFtwObliged}
-        </>
-      }
+      detail={fmt(t.dOfFtwObliged, { n: facts.ftw.total })}
     />
   );
   const cardAlloc = () => (
