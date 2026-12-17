@@ -2,10 +2,10 @@
  * Who owes a fit-to-work filing, as one rule with one home.
  *
  * Two conditions, both the owner's (2026-09-14). The first is being an
- * Operator (`operatorWhere`): the position must be one that
- * is allocated a unit at all — a payroll officer on the roster is not somebody
- * the muster is waiting on. And the person must hold a licence for at least one
- * unit the master marks `ftw`.
+ * Operator (`operatorWhere`): the position must be one that is allocated a
+ * unit at all, because a payroll officer on the roster is not somebody the
+ * muster is waiting on. The second is a licence for at least one unit the
+ * master marks `ftw`.
  *
  * **The master register is the authority, not what is running today.** The flag
  * is read across every unit carrying that simper code, active or not: `active`
