@@ -1440,7 +1440,6 @@ export const id = {
     "Realisasi kehadiran dari jadwal roster yang diunggah, dikelompokkan per data roster; koreksi lewat",
   attSubB: ", bukan edit langsung.",
   attLog: "Log absensi",
-  allDepts: "Semua departemen",
   /* Scan ID Card — a card held up to a phone at the gate. */
   scanTitle: "Scan ID Card",
   scanLead: "Arahkan kamera ke kode QR pada kartu.",

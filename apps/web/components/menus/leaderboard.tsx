@@ -10,13 +10,18 @@ import {
 import { CalendarX, Search, SearchX, TriangleAlert } from "lucide-react";
 
 import {
+  draftRaw,
+  LEADERBOARD_FILTER_SPEC,
   LEADERBOARD_MAX_DAYS,
   PAGE_SIZES,
+  parseFilter,
   type PageSize,
 } from "@universe/contracts";
 
 import { errorMessage } from "@/lib/api";
+import { menuSections, pillItems } from "@/lib/filters";
 import { fmt, menuLabel, useI18n } from "@/lib/i18n";
+import { leaderboardFilterFields } from "@/lib/leaderboard-filters";
 import {
   pickerView,
   readPeriod,
@@ -35,6 +40,7 @@ import {
 } from "@/lib/queries/leaderboard";
 import { useRole } from "@/components/providers/role-context";
 import { Button } from "@/components/ui/button";
+import { FilterBar } from "@/components/ui/filter-bar";
 import { Pagination } from "@/components/ui/pagination";
 import {
   FootSum,
@@ -47,7 +53,6 @@ import {
 } from "@/components/ui/panel";
 import { SearchInput } from "@/components/ui/search-input";
 import { Segmented, SegmentedButton } from "@/components/ui/segmented";
-import { Select } from "@/components/ui/select";
 import { StateBox } from "@/components/ui/state-box";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
@@ -64,9 +69,10 @@ const SEARCH_DEBOUNCE_MS = 250;
  * ranked table beneath, a page at a time.
  *
  * Read-only. Nothing here scores: the ledger is written by the API as each
- * shift closes, so a shift still running is not on the board yet. Department opens on the whole site for a role
- * that sees it and on its own for one scoped to a department; the API
- * enforces the second either way, and the select only says so.
+ * shift closes, so a shift still running is not on the board yet. Departemen
+ * defines the leaderboard: operators are ranked among the chosen departments.
+ * A role scoped to one department is not offered it; the API applies theirs,
+ * and refuses an address naming another.
  *
  * The URL is the one source of truth for what is shown, read through the
  * parser the route's prefetch uses so both build the same query key
@@ -79,7 +85,7 @@ export function LeaderboardMenu() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const state = React.useMemo(() => list.parse(searchParams), [searchParams]);
-  const { from, to, unitType, department, page, pageSize } = state;
+  const { from, to, unitType, page, pageSize } = state;
 
   /* The native `history.replaceState`, which Next syncs into `useSearchParams`
      without a server round trip; `null` state, as Next skips the sync for one
@@ -117,6 +123,13 @@ export function LeaderboardMenu() {
     lastQ.current = "";
     setQInput("");
     update(list.withSearch(state, ""));
+  }
+
+  /* Hapus semua under an empty table: the departments go with the search. */
+  function clearNarrowing() {
+    lastQ.current = "";
+    setQInput("");
+    update(list.clearNarrowing(state));
   }
 
   const [picked, setPicked] = React.useState<PickedPeriod | null>(null);
@@ -162,7 +175,33 @@ export function LeaderboardMenu() {
     );
   }, [queryClient, state, page, pageCount, boardQ.isPlaceholderData]);
 
-  const siteWide = scope === "all";
+  const scoped = scope !== "all";
+  const fields = leaderboardFilterFields(t, {
+    scoped,
+    departments: deptQ.data,
+  });
+  const filterLabels = {
+    add: t.fltAdd,
+    searchFields: t.fltSearchField,
+    other: t.fltOther,
+    noField: t.fltNoField,
+    clearAll: t.fltClearAll,
+    apply: t.fltApply,
+    remove: t.fltRemove,
+    operator: t.fltOperator,
+    value: t.fltValue,
+    activeFilters: t.fltActive,
+    removeOne: (field: string) => fmt(t.fltRemoveOne, { field }),
+    resetOne: (field: string) => fmt(t.fltResetOne, { field }),
+    editOne: (field: string) => fmt(t.fltEditOne, { field }),
+    locked: t.fltLocked,
+    choice: {
+      searchLabel: t.faSkillSearch,
+      clearLabel: t.faSkillClear,
+      noMatchLabel: t.faSkillNoMatch,
+      closeLabel: t.btnClose,
+    },
+  };
   const perType = unitType !== "";
   /* A picked type with no points here keeps its tab, named by the answer. */
   const unitTypes = boardTabs(
@@ -173,6 +212,12 @@ export function LeaderboardMenu() {
     unitTypes.find((u) => u.id === unitType)?.name ??
     /* An address naming a type nobody knows is not All units. */
     (perType ? t.lbTypes : t.lbAllTypes);
+
+  const clearButton = (
+    <Button variant="secondary" className="mx-auto" onClick={clearNarrowing}>
+      {t.fltClearAll}
+    </Button>
+  );
 
   const body = (() => {
     if (picker.error)
@@ -203,10 +248,13 @@ export function LeaderboardMenu() {
           body={errorMessage(boardQ.error, t.lbLoadErr)}
         />
       );
-    /* Nobody on the leaderboard at all, which no search explains. */
+    /* Nobody on the leaderboard at all, which no search explains; a
+       department choice may, and is offered to be cleared. */
     if (!boardQ.data.podium.length)
       return (
-        <StateBox icon={<SearchX />} title={t.lbEmptyT} body={t.lbEmptyB} />
+        <StateBox icon={<SearchX />} title={t.lbEmptyT} body={t.lbEmptyB}>
+          {!scoped && state.filters.department ? clearButton : null}
+        </StateBox>
       );
     if (!rows.length)
       return (
@@ -215,9 +263,7 @@ export function LeaderboardMenu() {
           title={t.noResTitle}
           body={t.lbNoMatchB}
         >
-          <Button variant="secondary" className="mx-auto" onClick={clearSearch}>
-            {t.fltClearAll}
-          </Button>
+          {clearButton}
         </StateBox>
       );
     return <LeaderboardTable rows={rows} perType={perType} state={state} />;
@@ -236,20 +282,28 @@ export function LeaderboardMenu() {
             period={picker.period}
             onChange={changePeriod}
           />
-          <Select
-            wrapperClassName="w-full sm:w-[220px]"
-            value={siteWide ? department : ""}
-            onChange={(e) => update(list.withDepartment(state, e.target.value))}
-            disabled={!siteWide}
-            aria-label={t.allDepts}
-          >
-            {siteWide ? <option value="">{t.allDepts}</option> : null}
-            {(deptQ.data ?? []).map((d) => (
-              <option key={d.id} value={siteWide ? d.id : ""}>
-                {d.name} · {d.company}
-              </option>
-            ))}
-          </Select>
+          {fields.some((f) => !f.hidden) ? (
+            /* The shared pill builder, laid on the header's own row. */
+            <FilterBar
+              className="mb-0 w-full flex-row flex-wrap items-center gap-2 sm:w-auto"
+              fields={fields}
+              menu={(q) => menuSections(fields, state.filters, q)}
+              items={pillItems(fields, state.filters)}
+              labels={filterLabels}
+              /* With no pill after it, the button is at the right edge. */
+              addAlign={state.filters.department ? "start" : "end"}
+              onApply={(key, draft) => {
+                const next = parseFilter(
+                  "choice",
+                  draftRaw(draft.operator, draft.value),
+                  LEADERBOARD_FILTER_SPEC.department
+                );
+                if (next) update(list.withFilter(state, key, next));
+              }}
+              onRemove={(key) => update(list.withoutFilter(state, key))}
+              onClear={() => update(list.withoutFilters(state))}
+            />
+          ) : null}
         </ToolbarGroup>
       </PageTitle>
 

@@ -211,6 +211,7 @@ function FilterEditor({
   onApply,
   onRemove,
   onClose,
+  className,
 }: {
   field: FilterFieldDef;
   initial?: FilterDraft;
@@ -218,6 +219,7 @@ function FilterEditor({
   onApply: (draft: FilterDraft) => void;
   onRemove?: () => void;
   onClose: () => void;
+  className?: string;
 }) {
   const isDate = field.type === "date";
   const [operator, setOperator] = React.useState(
@@ -238,7 +240,8 @@ function FilterEditor({
       className={cn(
         panelClass,
         isDate && "w-auto max-w-[calc(100vw-2rem)]",
-        "flex flex-col gap-3"
+        "flex flex-col gap-3",
+        className
       )}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
@@ -312,6 +315,7 @@ function FilterFieldMenu({
   onQuery,
   onPick,
   onClose,
+  className,
 }: {
   sections: readonly {
     section: "column" | "other";
@@ -322,11 +326,15 @@ function FilterFieldMenu({
   onQuery: (query: string) => void;
   onPick: (key: string) => void;
   onClose: () => void;
+  className?: string;
 }) {
   return (
     <DropMenu
       open
-      className="right-auto left-0 max-h-96 w-64 overflow-y-auto"
+      className={cn(
+        "right-auto left-0 max-h-96 w-64 overflow-y-auto",
+        className
+      )}
       onKeyDown={(e) => {
         walkMenu(e);
         if (e.key === "Escape") {
@@ -492,6 +500,7 @@ function FilterBar({
   search,
   extras,
   actions,
+  addAlign = "start",
   className,
 }: {
   /** Every field the screen declares, keyed lookups for pills and editors. */
@@ -512,6 +521,9 @@ function FilterBar({
   extras?: React.ReactNode;
   /** Actions over the rows on screen (export), at the right. */
   actions?: React.ReactNode;
+  /** Which edge of + Tambah filter its menu and a new filter's editor keep:
+      `end` where the button closes a row at the page's right edge. */
+  addAlign?: "start" | "end";
   className?: string;
 }) {
   const rootRef = React.useRef<HTMLDivElement>(null);
@@ -530,6 +542,8 @@ function FilterBar({
      has nothing to add; a row of locked pills has nothing to clear. */
   const addable = fields.some((f) => !f.hidden && !f.default);
   const clearable = items.some((i) => !i.locked);
+  /* A narrow screen stacks the row from the left, so only a wide one turns. */
+  const addPanel = addAlign === "end" ? "sm:right-0 sm:left-auto" : undefined;
 
   return (
     <div
@@ -563,6 +577,7 @@ function FilterBar({
             </Button>
             {menuOpen ? (
               <FilterFieldMenu
+                className={addPanel}
                 sections={menu(query)}
                 labels={labels}
                 query={query}
@@ -579,6 +594,7 @@ function FilterBar({
             ) : null}
             {newField ? (
               <FilterEditor
+                className={addPanel}
                 field={newField}
                 labels={labels}
                 onApply={(draft) => {
