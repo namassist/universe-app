@@ -78,9 +78,9 @@ import {
   operatorBreakdown,
 } from "./operator-breakdown";
 import {
+  departmentFilterOf,
   departmentsFor,
   reportDepartments,
-  type DepartmentFilter,
 } from "../report/service";
 import { pageFields } from "../../libs/page";
 import { ErrorSchema } from "../../libs/schemas";
@@ -112,14 +112,10 @@ const LeaderboardQuery = t.Object({
 });
 
 /** The departments a query names; none where it names none it can be read by. */
-function askedDepartments(
-  raw: string | undefined
-): DepartmentFilter | undefined {
-  const { department } = parseFilters(LEADERBOARD_FILTER_SPEC, () => raw);
-  return department?.type === "choice"
-    ? { ids: department.values, negate: department.operator === "notin" }
-    : undefined;
-}
+const askedDepartments = (raw: string | undefined) =>
+  departmentFilterOf(
+    parseFilters(LEADERBOARD_FILTER_SPEC, () => raw).department
+  );
 
 /** The leaderboard's own query: Rincian Poin's, and one page of the rows. */
 const LeaderboardPageQuery = t.Object({

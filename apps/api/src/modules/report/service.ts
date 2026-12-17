@@ -5,7 +5,7 @@
  */
 
 import { asc, eq } from "drizzle-orm";
-import type { SessionPrincipal } from "@universe/contracts";
+import type { Filter, SessionPrincipal } from "@universe/contracts";
 
 import { departmentIdOfNik } from "../auth/service";
 import { db, schema } from "../../db/index";
@@ -54,6 +54,16 @@ export async function reportDepartment(
 
 /** The departments a query names: these, or (`negate`) every one but these. */
 export type DepartmentFilter = { ids: string[]; negate: boolean };
+
+/** A parsed Departemen filter (ADR-0013) as the scope rule takes it; none
+    where it is absent. */
+export function departmentFilterOf(
+  filter: Filter | undefined
+): DepartmentFilter | undefined {
+  return filter?.type === "choice"
+    ? { ids: filter.values, negate: filter.operator === "notin" }
+    : undefined;
+}
 
 /** `DepartmentScope` for several departments: what a sheet holds and is named
     by. */
