@@ -19,6 +19,7 @@ import {
 } from "@universe/contracts";
 
 import { clientIp } from "../../libs/client-ip";
+import { marksGuard } from "../../plugins/auth";
 import { buildOpsOverview } from "./overview";
 import {
   OPS_COOKIE,
@@ -47,6 +48,7 @@ const unauthenticated = {
 export const requireOps = new Elysia({ name: "ops/guard" }).macro({
   ops(enabled: boolean) {
     return {
+      introspect: marksGuard("opsCookie", OPS_COOKIE),
       async resolve({ cookie, status }) {
         if (!enabled || !opsEnabled()) return status(404, notFound);
         const id = cookie[OPS_COOKIE]?.value as string | undefined;

@@ -20,7 +20,7 @@ Plugins live in `src/plugins/`: `auth.ts` and `error-handler.ts`, imported by re
 | `src/plugins/auth.ts`          | `requireSelf`    | `self`    | `"auth/self"`         |
 | `src/plugins/error-handler.ts` | `errorHandler`   | none      | `"app/error-handler"` |
 
-`src/plugins/auth.ts` also exports the helper types and functions its macros share: `AuthOptions`, `toUserPrincipal`, `toPrincipal` and `sessionUser`.
+`src/plugins/auth.ts` also exports the helper types and functions its macros share: `AuthOptions`, `toUserPrincipal`, `toPrincipal` and `sessionUser`; and `ROUTE_GUARD`, `RouteGuard` and `marksGuard`, with which a guard macro records the credential its routes take for the OpenAPI export ([openapi.md](./openapi.md)).
 
 What each macro is for:
 
@@ -56,6 +56,7 @@ export const requireAuth = new Elysia({ name: "auth/macro" }).macro({
 
 - The file is `src/plugins/<concern>.ts`, the export is a `require<Gate>` or a camelCase plugin name, and the Elysia `name` is `"<area>/<thing>"`.
 - A module composes the plugin with `.use(requireAuth)` and then declares `auth: { menu, mode }` on each route. The macro is what makes the OpenAPI spec accurate: declare it per route, not once for the group.
+- A guard macro that reads a cookie returns `introspect: marksGuard(scheme, cookie)` beside its `resolve` (`marksSession` in `auth.ts`; `marksGuard("opsCookie", OPS_COOKIE)` in `requireOps`), so `bun run openapi:export` puts the right security scheme on its routes. It changes nothing at request time and nothing in the committed document.
 - A macro's `resolve` is returned unconditionally and honours its flag inside. Short-circuiting the macro itself (`if (!enabled) return`) makes it infer as `undefined | { resolve }` and the injected properties vanish from every handler's context. `requireSession` carries a comment saying so; keep it.
 - A plugin refuses by throwing one of the error classes ([errors-and-responses.md](./errors-and-responses.md)).
 - Plugins do **not** register routes.

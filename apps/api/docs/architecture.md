@@ -10,6 +10,8 @@ src/
   app.ts          # composes every route module under /v1 (no listen)
   index.ts        # process entry: listens, starts scheduler and prober, exports `App`
   env.ts          # validated environment (fails fast at startup)
+  openapi-export.ts # the whole API's document for an API tool (`bun run openapi:export`):
+                  # 3.0, a local server, the cookie each guarded route takes; gitignored
   db/
     schema/       # Drizzle schema, one file per aggregate — source of truth for the database
       index.ts    # the barrel: `db` and drizzle-kit read the schema through it

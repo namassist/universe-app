@@ -17,6 +17,8 @@ and a check holds each to the code:
 
 The first is the contract proof for a refactor (ADR-0011): it must not change unless the change is meant. You never edit either by hand; you regenerate it.
 
+A third copy is for people, not for a check: `bun run openapi:export` writes the whole API's document to `apps/api/openapi/universe-api.openapi.json` for Bruno, Postman or Insomnia (`src/openapi-export.ts`). It is the app's document passed through `as30` (`src/libs/openapi-30.ts`), with a localhost server and a security scheme on every guarded operation. It is gitignored and never committed, and it changes neither the baseline nor `openapi:check`.
+
 `openapi()` is mounted unconditionally in `src/app.ts`. Adding a switch for it (an environment flag, a provider setting) is a change to the app and its environment and the owner's call, not a drive-by in a route change (see [contradiction-halt.md](./contradiction-halt.md)).
 
 You don't write OpenAPI JSON by hand. Every documentation field comes from how routes are declared.
@@ -29,6 +31,7 @@ bun run openapi:check          # compare the app's document with the baseline; e
 bun run openapi:dump --write   # rewrite the baseline (only in a PR meant to change the contract)
 bun run openapi:dump           # print the document
 bun run openapi:integration    # rewrite the integration document after changing an integration route
+bun run openapi:export         # write the gitignored document for an API tool (not a check)
 ```
 
 The dump opens no port, starts no scheduler and reads no table: the document is built from the route
@@ -118,7 +121,9 @@ token, and it is set per route on the integration routes (`security: [{ integrat
 `src/modules/integration/index.ts`). Sessions are a cookie or an opaque bearer id and are not
 modelled in the document.
 
-So the document tells a reader a route is gated only through the statuses it lists (`401` and `403`
+The export (`bun run openapi:export`) adds what a tool needs to send: the `sessionCookie` scheme (the `universe_session` cookie) on every operation that declares `auth`, `session` or `self`, and `opsCookie` (`universe_ops`) on the Operations Center's `ops` routes. Each of those macros records its scheme and cookie on the route through `introspect: marksGuard(scheme, cookie)` (`src/plugins/auth.ts`); a new cookie guard macro does the same, or the export shows its routes as open. `src/test/openapi-export.test.ts` lists the open operations, so a new public route is added there on purpose.
+
+So the committed document tells a reader a route is gated only through the statuses it lists (`401` and `403`
 come with the `auth` option) and through the description you write. That is why `detail.description`
 names the access requirement in words, and why [rbac.md](./rbac.md) puts `401` and `403` in `include`.
 
