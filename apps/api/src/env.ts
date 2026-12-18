@@ -41,12 +41,37 @@ function boolean(name: string, fallback: string): boolean {
   return raw === "true";
 }
 
+/** Pino's level names, quietest last. `silent` writes nothing. */
+export const LOG_LEVELS = [
+  "fatal",
+  "error",
+  "warn",
+  "info",
+  "debug",
+  "trace",
+  "silent",
+] as const;
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+function logLevel(name: string, fallback: LogLevel): LogLevel {
+  const raw = required(name, fallback);
+  const level = LOG_LEVELS.find((candidate) => candidate === raw);
+  if (!level)
+    throw new Error(
+      `Env var ${name} must be one of ${LOG_LEVELS.join(", ")}, got "${raw}"`
+    );
+  return level;
+}
+
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 
 export const env = {
   NODE_ENV: required("NODE_ENV", "development"),
   PORT: Number(required("PORT", "3001")),
+  /** How much the API logs (`@logger`). Under `bun test` the logger is silent
+   *  whatever this says. A typo fails the boot rather than silencing the log. */
+  LOG_LEVEL: logLevel("LOG_LEVEL", "info"),
   /** Comma-separated. Mobile clients send no Origin, so they bypass CORS entirely. */
   CORS_ORIGINS: required("CORS_ORIGINS", "http://localhost:3000").split(","),
 
