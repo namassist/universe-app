@@ -20,11 +20,11 @@ import {
   test,
 } from "bun:test";
 import { eq } from "drizzle-orm";
+import { logger } from "@logger";
 
 import { app } from "../app";
 import { db, schema } from "../db/index";
 import { redis } from "../libs/redis";
-import { logger } from "@logger";
 import { createSession, SESSION_COOKIE } from "../modules/auth/service";
 
 const uid = () => crypto.randomUUID().slice(0, 8);

@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { API_VERSION } from "@universe/contracts";
+import { logger } from "@logger";
 
 import { env, isProd } from "./env";
 import { pingDb } from "./db/index";
@@ -55,7 +56,6 @@ import { unitStatusRoutes } from "./modules/fleet/unit-status";
 import { busSchedulesRoutes, unitsRoutes } from "./modules/fleet/units";
 import { usersRoutes } from "./modules/auth/users";
 import { validationIssues } from "./libs/validation-issues";
-import { logger } from "@logger";
 
 /**
  * Everything mounts under /v1 from day one.
