@@ -1,5 +1,5 @@
 /**
- * The error handler's 500 path (`error-handler.ts`), driven through the whole
+ * The error handler's 500 path (`plugins/error-handler.ts`), driven through the whole
  * composed API. `GET /v1/monitoring-tap/export?date=...` hands its `date`
  * straight to Postgres, so a date no calendar has is an unexpected failure a
  * client can cause without any test-only route. What is pinned is what the

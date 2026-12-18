@@ -4,7 +4,7 @@
  *
  * Elysia publishes the statuses a route declares, each described only as
  * "Response for status 401". Two answers come from the app around every
- * route and are never declared by one (`src/error-handler.ts`), in the error
+ * route and are never declared by one (`src/plugins/error-handler.ts`), in the error
  * envelope `{ status, success, code, message, … }`:
  *
  * - **422 `validation_failed`** when the path, query or body does not match

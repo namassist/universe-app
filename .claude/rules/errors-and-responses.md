@@ -14,7 +14,7 @@ exception is named once, under "The mobile exception" below.
 
 - Envelope + toolkit: `ResponseToolkit`, exported via `@utils`
 - Error classes: exported via `@errors`
-- Mapping: one error handler on the root app in `src/app.ts`
+- Mapping: one error handler, the `errorHandler` plugin (`src/plugins/error-handler.ts`), mounted on the root app in `src/app.ts`
 
 ## The envelope
 

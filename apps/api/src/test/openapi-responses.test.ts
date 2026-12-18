@@ -2,7 +2,7 @@
  * The committed OpenAPI document describes every answer an operation can
  * give: its success, the refusals its route returns, and the two that come
  * from the app around every route — 422 `validation_failed` when the request
- * does not match its schema, and 500 `internal_error` (`error-handler.ts`).
+ * does not match its schema, and 500 `internal_error` (`plugins/error-handler.ts`).
  *
  * A client generated from the document, or a reader of it, should never
  * meet a status the document does not mention.

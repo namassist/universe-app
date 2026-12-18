@@ -8,7 +8,6 @@ on disk streamed with `Bun.file`. Everything mounts under `/v1`.
 ```
 src/
   app.ts          # composes every route module under /v1 (no listen)
-  error-handler.ts # every failure to HTTP; `app.ts` registers it once
   index.ts        # process entry: listens, starts scheduler and prober, exports `App`
   env.ts          # validated environment (fails fast at startup)
   db/

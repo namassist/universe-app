@@ -5,8 +5,8 @@ import { API_VERSION } from "@universe/contracts";
 
 import { env } from "./env";
 import { pingDb } from "./db/index";
-import { errorHandler } from "./error-handler";
 import { pingRedis } from "./libs/redis";
+import { errorHandler } from "./plugins/error-handler";
 import { opsMetrics } from "./modules/operations-center/service";
 import {
   pingApkStorage,
@@ -171,7 +171,7 @@ export const app = new Elysia()
       },
     })
   )
-  .onError(errorHandler)
+  .use(errorHandler)
   .get("/health", async ({ status }) => {
     const [
       database,

@@ -390,7 +390,7 @@ The committed document describes every answer (`libs/openapi-responses.ts`,
 2026-11-09): each operation's success; its route's refusals with the `code`
 values it can send (named in the description, never an `enum`); the session
 gate's `unauthenticated` / `forbidden` / `password_change_required`; and the
-two the app adds around every route in `src/error-handler.ts`, 422 `validation_failed`
+two the app adds around every route in `src/plugins/error-handler.ts`, 422 `validation_failed`
 (with `errors`) wherever the operation takes input and 500 `internal_error`
 everywhere. A test fails on a placeholder description, a missing 422 or 500,
 or a documented code on a status the route does not declare.

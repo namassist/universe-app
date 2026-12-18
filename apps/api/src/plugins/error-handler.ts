@@ -1,4 +1,9 @@
-import { status, type ErrorHandler, type ValidationError } from "elysia";
+import {
+  Elysia,
+  status,
+  type ErrorHandler,
+  type ValidationError,
+} from "elysia";
 import { API_VERSION } from "@universe/contracts";
 import { logger } from "@logger";
 import {
@@ -11,8 +16,8 @@ import {
   type FieldError,
 } from "@errors";
 
-import { isProd } from "./env";
-import { validationIssues } from "./libs/validation-issues";
+import { isProd } from "../env";
+import { validationIssues } from "../libs/validation-issues";
 
 const REFUSALS = [
   BadRequestError,
@@ -126,12 +131,8 @@ function mobileFailure(context: Failure) {
   return status(500, logUnexpected(context, error));
 }
 
-/**
- * Turns every failure into HTTP: a thrown refusal, the framework's own errors,
- * and anything unplanned (`.claude/rules/errors-and-responses.md`). Registered
- * once, on the root app (`app.ts`).
- */
-export const errorHandler = ((context) => {
+/** Every failure to its answer. */
+const answer = ((context) => {
   const { code, error, request, set } = context;
 
   if (error instanceof RateLimitError && error.retryAfterSeconds !== undefined)
@@ -161,3 +162,13 @@ export const errorHandler = ((context) => {
 
   return envelope(500, logUnexpected(context, error));
 }) satisfies ErrorHandler;
+
+/**
+ * Turns every failure into HTTP: a thrown refusal, the framework's own errors,
+ * and anything unplanned (`.claude/rules/errors-and-responses.md`). Mounted
+ * once, on the root app (`app.ts`); global, so it sees every route.
+ */
+export const errorHandler = new Elysia({ name: "app/error-handler" }).onError(
+  { as: "global" },
+  answer
+);

@@ -1,5 +1,5 @@
 /**
- * The error handler, driven through HTTP on a small app: the real handler on
+ * The error handler, driven through HTTP on a small app: the real plugin on
  * the root, as `app.ts` mounts it, and throwaway routes that fail in each way a
  * route can. Touches no store.
  */
@@ -82,7 +82,7 @@ const failingRoutes = (prefix: string) =>
     });
 
 const app = new Elysia()
-  .onError(errorHandler)
+  .use(errorHandler)
   .use(failingRoutes("/v1/roles"))
   .use(failingRoutes("/v1/mobile"));
 
