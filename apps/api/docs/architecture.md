@@ -19,8 +19,9 @@ src/
                   # barrel (ADR-0016): repositories/ (@repositories, every Drizzle query of
                   # new code; EmployeeRepository answers scope, all / dept / self),
                   # domain/ (@domain, business logic two modules need), utils/ (@utils:
-                  # password hashing, four verifications at once; the principal cache),
-                  # errors/ (@errors) and types/ (@types), both still empty, and
+                  # the response envelope and its schemas; password hashing, four
+                  # verifications at once; the principal cache), errors/ (@errors, the
+                  # six error classes), types/ (@types, the page shape) and
                   # logger/ (@logger, the structured logger, ADR-0017)
     redis.ts      # ioredis client
     storage.ts    # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
