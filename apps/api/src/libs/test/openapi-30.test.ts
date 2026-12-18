@@ -15,6 +15,17 @@ describe("as30", () => {
     });
   });
 
+  test("a value that is only ever null becomes a nullable one-value enum", () => {
+    expect(
+      as30({ type: "null", description: "Always null", examples: [null] })
+    ).toEqual({
+      description: "Always null",
+      nullable: true,
+      enum: [null],
+      example: null,
+    });
+  });
+
   test("a literal becomes a one-value enum", () => {
     expect(as30({ type: "string", const: "user" })).toEqual({
       type: "string",
