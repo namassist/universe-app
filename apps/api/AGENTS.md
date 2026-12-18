@@ -102,7 +102,7 @@ work its scope names, and they load when you first read a file under `apps/api`.
 `apps/api/docs/rules.md`.
 ADR-0016 records the layering rules for new code, and ADR-0011 the older layout it amends. In short: a handler calls a service, a service calls repositories
 (`@repositories`), and a module imports no other module. Code that two modules
-need moves to `libs/` (`@domain`, ...). New code in `libs/` imports no module
+need moves to `libs/` (`@domain`, `@logger`, ...). New code in `libs/` imports no module
 (`.claude/rules/shared-code.md`); the legacy `libs/` files that still do import a
 module's `model.ts` only, never its `service.ts`, because a `service.ts`
 barrel pulls in the module's logic, and a load-order cycle through `libs/schemas.ts`

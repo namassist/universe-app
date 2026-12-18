@@ -8,7 +8,8 @@ every unit the moment a shift starts. Read `README.md` for the domain model and
 "Conventions worth keeping"; per-app rules live in `apps/api/AGENTS.md` (Elysia
 on Bun) and `apps/web/AGENTS.md` (Next.js, vendored compound components). The rules for the API are
 the files of `.claude/rules/` (index: its `README.md`); each binds the work its
-scope names. `security.md` and `database.md` are the two carried verbatim from
+scope names. The API's path aliases (`@repositories`, `@domain`, `@logger`, ...)
+are listed in `imports-and-naming.md`. `security.md` and `database.md` are the two carried verbatim from
 the old `apps/api/docs/rules.md`.
 
 Before touching allocation, the walls (`/display/*`) or tickets, read

@@ -20,6 +20,7 @@ Defined in `apps/api/tsconfig.json` `paths` and resolved by Bun directly: there 
 | `@errors`             | `src/libs/errors/index.ts`                                      |
 | `@utils`              | `src/libs/utils/index.ts`                                       |
 | `@types`              | `src/libs/types/index.ts`                                       |
+| `@logger`             | `src/libs/logger/index.ts`                                      |
 | `@universe/contracts` | `packages/contracts` (a workspace package, not a `paths` entry) |
 
 Rules:
