@@ -63,6 +63,24 @@ function granted(
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
+/**
+ * The cookie a guarded route reads, written on the route by its macro so the
+ * OpenAPI export (`src/openapi-export.ts`) can put it on the operation as a
+ * security scheme. Read off `app.routes`; nothing at request time reads it,
+ * and the committed document does not carry it.
+ */
+export const ROUTE_GUARD = Symbol("route guard");
+export type RouteGuard = { scheme: string; cookie: string };
+
+/** A macro's `introspect`: Elysia calls it with the options of each route. */
+export const marksGuard =
+  (scheme: string, cookie: string) =>
+  (route: object): void => {
+    Reflect.set(route, ROUTE_GUARD, { scheme, cookie } satisfies RouteGuard);
+  };
+
+const marksSession = marksGuard("sessionCookie", SESSION_COOKIE);
+
 type SessionSource = {
   cookie: Record<string, { value?: string | undefined } | undefined>;
   headers: Record<string, string | undefined>;
@@ -139,6 +157,7 @@ export const requireSession = new Elysia({ name: "auth/session" }).macro({
   // from every handler's context.
   session(enabled: boolean) {
     return {
+      introspect: marksSession,
       async resolve({ cookie, headers, status }) {
         if (!enabled) return status(401, unauthorized);
         const ids = presentedIds({ cookie, headers } as SessionSource);
@@ -190,6 +209,7 @@ export const requireSession = new Elysia({ name: "auth/session" }).macro({
 export const requireSelf = new Elysia({ name: "auth/self" }).macro({
   self(enabled: boolean) {
     return {
+      introspect: marksSession,
       async resolve({ cookie, headers, status }) {
         if (!enabled) return status(401, unauthorized);
         const ids = presentedIds({ cookie, headers } as SessionSource);
@@ -226,6 +246,7 @@ export const requireSelf = new Elysia({ name: "auth/self" }).macro({
 export const requireAuth = new Elysia({ name: "auth/macro" }).macro({
   auth(options: AuthOptions) {
     return {
+      introspect: marksSession,
       async resolve({ cookie, headers, request, status }) {
         const ids = presentedIds({ cookie, headers } as SessionSource);
         const mutating = !READ_METHODS.has(request.method);
