@@ -197,7 +197,7 @@ bun run db:seed                      # seeds the catalogues and the bootstrap ac
   rule as `src/env.ts` and refuses a missing or dev-named `TEST_DATABASE_URL`.
 - Seeds live in `src/db/seed.ts` and `src/db/seed-master.ts`. Changing the permission catalogue
   (`MENU_SLUGS` and its modes in `@universe/contracts`) means editing the seed too, and every
-  `auth` macro menu string must still match; see [authorization.md](./authorization.md).
+  `auth` macro menu string must still match; see [rbac.md](./rbac.md).
 
 **Differs from the reference: commands.** The reference uses `make db-generate`, `db-migrate`,
 `reset` and `fresh`. We have no Makefile; the scripts are in `apps/api/package.json` (`db:generate`,
