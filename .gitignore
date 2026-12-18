@@ -23,6 +23,9 @@ build/
 # Personal settings and the tool-managed worktrees stay out.
 .claude/settings.local.json
 .claude/worktrees/
+# Installed per machine, not pinned in skills-lock.json.
+.agents/skills/security-audit/
+.claude/skills/security-audit
 CLAUDE.local.md
 
 # codebase-memory-mcp index, when CBM_CACHE_DIR points into the repo
