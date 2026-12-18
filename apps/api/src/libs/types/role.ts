@@ -21,3 +21,15 @@ export type RoleList = {
 
 /** One role as its edit page reads it: the list's row, read by id. */
 export type RoleDetail = RoleList;
+
+/** One role as the selection list offers it: enough to pick it by name. */
+export type RoleOption = {
+  id: string;
+  name: string;
+  scope: Scope;
+};
+
+/** One column of the RBAC matrix: a role's scope and what it grants. */
+export type RoleMatrix = RoleOption & {
+  permissions: EffectivePermissions;
+};

@@ -18,6 +18,15 @@ export const RoleQuerySchema = datatableQueryParams({
   filterExample: roleFilterExample,
 });
 
+/**
+ * The role export's query: the list's own, without its paging, so the file
+ * holds every row the search, the filters and the sort select.
+ */
+export const RoleExportQuerySchema = t.Omit(RoleQuerySchema, [
+  "page",
+  "perPage",
+]);
+
 /** What the list and the detail both say of a role. */
 const roleFields = {
   id: t.String({
@@ -131,4 +140,19 @@ export const RoleUpdateSchema = t.Object({
   description: t.Optional(roleDescription),
   scope: t.Optional(ScopeUnion),
   permissions: t.Optional(PermissionsInputSchema),
+});
+
+/** One role of the selection list: enough to pick it by name. */
+export const RoleOptionSchema = t.Object({
+  id: roleFields.id,
+  name: roleFields.name,
+  scope: roleFields.scope,
+});
+
+/** One column of the RBAC matrix: a role's scope and what it grants. */
+export const RoleMatrixSchema = t.Object({
+  id: roleFields.id,
+  name: roleFields.name,
+  scope: roleFields.scope,
+  permissions: roleFields.permissions,
 });

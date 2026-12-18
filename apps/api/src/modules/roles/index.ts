@@ -3,14 +3,19 @@ import {
   commonPaginatedResponse,
   commonResponse,
   DatatableToolkit,
+  fileResponse,
   ResponseToolkit,
 } from "@utils";
 
+import { XLSX_TYPE } from "../../libs/mime";
 import { requireAuth } from "../../plugins/auth";
 import {
   RoleCreateSchema,
   RoleDetailSchema,
+  RoleExportQuerySchema,
   RoleListSchema,
+  RoleMatrixSchema,
+  RoleOptionSchema,
   RoleQuerySchema,
   RoleUpdateSchema,
 } from "./schema";
@@ -42,6 +47,87 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       },
       response: commonPaginatedResponse(RoleListSchema, {
         include: [200, 400, 401, 403, 422, 500],
+      }),
+    }
+  )
+
+  // === EXPORT ===
+  // The fixed paths are declared before `/:id`, so a word is never read as an
+  // id. The one answer not in the envelope: the body is the file.
+  .get(
+    "/export",
+    async ({ query, request, set }) => {
+      const queryParam = DatatableToolkit.parseFilter(query, request.url);
+      const file = await RoleService.export(queryParam);
+
+      set.headers["content-type"] = XLSX_TYPE;
+      set.headers["content-disposition"] = 'attachment; filename="roles.xlsx"';
+      return new Response(new Uint8Array(file));
+    },
+    {
+      auth: { menu: "roles", mode: "view" },
+      query: RoleExportQuerySchema,
+      detail: {
+        summary: "Export the roles the list selects, as a spreadsheet",
+        description:
+          "Every role the list's `search`, `filter[scope]`, `filter[inUse]` and sort select, unpaged, as an .xlsx file. Requires 'view' access to the roles menu.",
+        responses: fileResponse(
+          XLSX_TYPE,
+          "An .xlsx with the columns role, deskripsi, lingkup, then one column per menu holding none, view or manage",
+          { include: [400, 401, 403, 422, 500] }
+        ),
+      },
+    }
+  )
+
+  // === MATRIX ===
+  // The RBAC matrix reads this and nothing else: every role, whatever the list
+  // above it is searched, filtered or paged to.
+  .get(
+    "/matrix",
+    async () => {
+      const result = await RoleService.matrix();
+      return ResponseToolkit.success(
+        result,
+        "Role matrix retrieved successfully",
+        200
+      );
+    },
+    {
+      auth: { menu: "roles", mode: "view" },
+      detail: {
+        summary: "Every role with its scope and permissions, creation order",
+        description:
+          "Every role, unbounded, in the order it was created, with its scope and what it grants per menu. Requires 'view' access to the roles menu.",
+      },
+      response: commonResponse(t.Array(RoleMatrixSchema), {
+        include: [200, 401, 403, 500],
+      }),
+    }
+  )
+
+  // === OPTIONS ===
+  .get(
+    "/options",
+    async () => {
+      const result = await RoleService.options();
+      return ResponseToolkit.success(
+        result,
+        "Role options retrieved successfully",
+        200
+      );
+    },
+    {
+      // Open to the Users screen too: the account form picks a role from it,
+      // and an admin who manages accounts may hold no `roles` grant.
+      auth: { menu: ["users", "roles"], mode: "view" },
+      detail: {
+        summary: "Selection list of roles",
+        description:
+          "Every role, slim and unbounded, ordered by name (ADR-0012). Requires 'view' access to the users menu or the roles menu.",
+      },
+      response: commonResponse(t.Array(RoleOptionSchema), {
+        include: [200, 401, 403, 500],
       }),
     }
   )

@@ -48,7 +48,6 @@ import { idCardRoutes } from "./modules/ticket/id-card";
 import { meRoutes } from "./modules/auth/me";
 import { mobileRoutes } from "./modules/mobile/index";
 import { masterRoutes } from "./modules/master/index";
-import { rolesRoutes } from "./modules/auth/roles";
 import { RolesModule } from "./modules/roles/index";
 import { rosterRoutes } from "./modules/roster/index";
 import { rosterCorrectionRoutes } from "./modules/roster/corrections";
@@ -68,7 +67,6 @@ const api = new Elysia({ prefix: `/${API_VERSION}` })
   .use(authRoutes)
   .use(dashboardRoutes)
   .use(RolesModule)
-  .use(rolesRoutes)
   .use(usersRoutes)
   .use(devicesRoutes)
   .use(displayRoutes)

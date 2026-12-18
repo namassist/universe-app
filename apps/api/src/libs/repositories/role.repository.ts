@@ -14,6 +14,7 @@ import {
   ne,
   or,
   sql,
+  type SQL,
 } from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import {
@@ -31,6 +32,8 @@ import type {
   PaginationResponse,
   RoleDetail,
   RoleList,
+  RoleMatrix,
+  RoleOption,
 } from "@types";
 import { DatatableToolkit } from "@utils";
 
@@ -141,14 +144,15 @@ export const RoleRepository = () => {
   }
 
   /**
-   * A page of the role list: the search over the name and the description,
-   * the `scope` and `inUse` filters, on the page and on its count alike. An
-   * unknown filter key, an unreadable value or an unknown sort is a
+   * Which roles and in what order a list request means: the search over the
+   * name and the description, the `scope` and `inUse` filters, and the sort.
+   * An unknown filter key, an unreadable value or an unknown sort is a
    * `BadRequestError`.
    */
-  async function findAll(
-    queryParam: DatatableType
-  ): Promise<PaginationResponse<RoleList>> {
+  function listQuery(queryParam: DatatableType): {
+    where: SQL | undefined;
+    orderBy: SQL[];
+  } {
     const filters = DatatableToolkit.readFilters(
       queryParam.filter,
       roleFilterableFields
@@ -159,7 +163,6 @@ export const RoleRepository = () => {
       roleDefaultSort,
       roleTieBreakers
     );
-    const { page, limit, offset } = DatatableToolkit.paging(queryParam);
     const pattern: string | undefined = queryParam.search
       ? literalPattern(queryParam.search)
       : undefined;
@@ -175,6 +178,30 @@ export const RoleRepository = () => {
         ? or(ilike(role.name, pattern), ilike(role.description, pattern))
         : undefined
     );
+    return { where, orderBy };
+  }
+
+  /** List rows with what each role grants, and the timestamp as ISO. */
+  async function withPermissions(
+    rows: (Omit<RoleList, "permissions" | "createdAt"> & { createdAt: Date })[]
+  ): Promise<RoleList[]> {
+    const permissions = await permissionsOf(rows.map((row) => row.id));
+    return rows.map((row) => ({
+      ...row,
+      permissions: permissions.get(row.id) ?? {},
+      createdAt: row.createdAt.toISOString(),
+    }));
+  }
+
+  /**
+   * A page of the role list, the search, filters and sort of `listQuery` on
+   * the page and on its count alike.
+   */
+  async function findAll(
+    queryParam: DatatableType
+  ): Promise<PaginationResponse<RoleList>> {
+    const { where, orderBy } = listQuery(queryParam);
+    const { page, limit, offset } = DatatableToolkit.paging(queryParam);
 
     const [rows, totalCount] = await Promise.all([
       db
@@ -186,15 +213,50 @@ export const RoleRepository = () => {
         .offset(offset),
       db.$count(role, where),
     ]);
-    const permissions = await permissionsOf(rows.map((row) => row.id));
     return {
-      data: rows.map((row) => ({
-        ...row,
-        permissions: permissions.get(row.id) ?? {},
-        createdAt: row.createdAt.toISOString(),
-      })),
+      data: await withPermissions(rows),
       meta: { page, limit, totalCount },
     };
+  }
+
+  /**
+   * Every row the list request selects, in its order, with no paging: what
+   * the role export writes.
+   */
+  async function findAllUnpaged(
+    queryParam: DatatableType
+  ): Promise<RoleList[]> {
+    const { where, orderBy } = listQuery(queryParam);
+    const rows = await db
+      .select(listColumns)
+      .from(role)
+      .where(where)
+      .orderBy(...orderBy);
+    return await withPermissions(rows);
+  }
+
+  /** Every role, slim and unbounded, by name: the selection list. */
+  async function findOptions(): Promise<RoleOption[]> {
+    return await db
+      .select({ id: role.id, name: role.name, scope: role.scope })
+      .from(role)
+      .orderBy(asc(role.name), asc(role.id));
+  }
+
+  /**
+   * Every role with its scope and what it grants, in creation order: the RBAC
+   * matrix, whatever the list is searched, filtered or paged to.
+   */
+  async function findMatrix(): Promise<RoleMatrix[]> {
+    const rows = await db
+      .select({ id: role.id, name: role.name, scope: role.scope })
+      .from(role)
+      .orderBy(asc(role.createdAt), asc(role.id));
+    const permissions = await permissionsOf(rows.map((row) => row.id));
+    return rows.map((row) => ({
+      ...row,
+      permissions: permissions.get(row.id) ?? {},
+    }));
   }
 
   /** The role as stored; `null` when there is none. */
@@ -364,8 +426,11 @@ export const RoleRepository = () => {
     create,
     delete: remove,
     findAll,
+    findAllUnpaged,
     findById,
     findBySlug,
+    findMatrix,
+    findOptions,
     getDetail,
     holderIds,
     holdersWithoutNik,

@@ -340,7 +340,7 @@ export const PermissionsSchema = t.Partial(
   )
 );
 
-/** One role an account holds; also an entry of the role selection list. */
+/** One role an account holds. */
 export const RoleOptionSchema = t.Object({
   id: t.String(),
   name: t.String(),
@@ -412,14 +412,6 @@ export const PrincipalSchema = t.Union([
   UserPrincipalSchema,
   DevicePrincipalSchema,
 ]);
-
-/** One column of the RBAC matrix: a role's scope and what it grants. */
-export const RoleMatrixSchema = t.Object({
-  id: t.String(),
-  name: t.String(),
-  scope: ScopeSchema,
-  permissions: PermissionsSchema,
-});
 
 /* ---------------------------------------------------------- account import */
 

@@ -1,5 +1,7 @@
+import ExcelJS from "exceljs";
 import {
   isMenuSlug,
+  MENU_SLUGS,
   type AccessMode,
   type EffectivePermissions,
   type Scope,
@@ -12,6 +14,8 @@ import type {
   PaginationResponse,
   RoleDetail,
   RoleList,
+  RoleMatrix,
+  RoleOption,
 } from "@types";
 import { invalidatePermissions, invalidateUser } from "@utils";
 
@@ -122,6 +126,25 @@ async function dropRoleCaches(roleId: string): Promise<void> {
     invalidatePermissions(roleId),
     ...holders.map(invalidateUser),
   ]);
+}
+
+/**
+ * The export sheet: a role per row, its description and scope, then one
+ * column per menu with what the role holds there (`none`, `view` or
+ * `manage`).
+ */
+async function roleWorkbook(rows: RoleList[]): Promise<Buffer> {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet("roles");
+  sheet.addRow(["role", "deskripsi", "lingkup", ...MENU_SLUGS]);
+  for (const row of rows)
+    sheet.addRow([
+      row.name,
+      row.description,
+      row.scope,
+      ...MENU_SLUGS.map((slug) => row.permissions[slug] ?? "none"),
+    ]);
+  return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 
 /** Roles and what they grant: the business rules of the Roles screen. */
@@ -260,5 +283,19 @@ export const RoleService = {
       throw error;
     }
     await dropRoleCaches(id);
+  },
+
+  export: async (queryParam: DatatableType): Promise<Buffer> => {
+    return await roleWorkbook(
+      await RoleRepository().findAllUnpaged(queryParam)
+    );
+  },
+
+  matrix: async (): Promise<RoleMatrix[]> => {
+    return await RoleRepository().findMatrix();
+  },
+
+  options: async (): Promise<RoleOption[]> => {
+    return await RoleRepository().findOptions();
   },
 };

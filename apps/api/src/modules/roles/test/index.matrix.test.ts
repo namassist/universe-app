@@ -1,7 +1,7 @@
 /**
- * The RBAC matrix reads its own list of every role, in creation order, whatever
- * the role list is searched, filtered or paged to. The list's own order is
- * tested in the roles module (`modules/roles/test/index.order.test.ts`).
+ * The RBAC matrix over HTTP (#289): its own list of every role, in creation
+ * order, in the envelope, whatever the role list is searched, filtered or
+ * paged to. The list's own order is tested in `index.order.test.ts`.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -9,14 +9,13 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
 import { invalidateUser } from "@utils";
-import { createSession, SESSION_COOKIE } from "../session";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { errorHandler } from "../../../plugins/error-handler";
-import { RolesModule } from "../../roles/index";
-import { rolesRoutes } from "../roles";
+import { RolesModule } from "../index";
 
-const app = new Elysia().use(errorHandler).use(rolesRoutes).use(RolesModule);
+const app = new Elysia().use(errorHandler).use(RolesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Matriks Role ${uid()}`;
@@ -103,16 +102,31 @@ afterAll(async () => {
     await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
 });
 
+type Column = {
+  id: string;
+  name: string;
+  scope: string;
+  permissions: Record<string, string>;
+};
+type Matrix = {
+  status: number;
+  success: boolean;
+  message: string;
+  data: Column[];
+};
+
+const matrixOf = async (path = "/roles/matrix"): Promise<Column[]> =>
+  ((await (await send("GET", path)).json()) as Matrix).data;
+
 describe("GET /roles/matrix", () => {
-  test("answers every role with scope and permissions, in creation order", async () => {
+  test("answers every role with scope and permissions, in creation order, in the envelope", async () => {
     const res = await send("GET", "/roles/matrix");
     expect(res.status).toBe(200);
-    const matrix = (await res.json()) as {
-      id: string;
-      name: string;
-      scope: string;
-      permissions: Record<string, string>;
-    }[];
+    const body = (await res.json()) as Matrix;
+    expect(body.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(typeof body.message).toBe("string");
+    const matrix = body.data;
 
     const all = await db
       .select({ id: schema.roles.id, at: schema.roles.createdAt })
@@ -132,16 +146,14 @@ describe("GET /roles/matrix", () => {
   });
 
   test("an edit does not move a role in the matrix, and a query changes nothing", async () => {
-    const before = (
-      (await (await send("GET", "/roles/matrix")).json()) as { id: string }[]
-    ).map((r) => r.id);
+    const before = (await matrixOf()).map((r) => r.id);
     const edit = await send("PATCH", `/roles/${made.roles.at(-1)}`, {
       description: "x",
     });
     expect(edit.status).toBe(200);
-    const after = (await (
-      await send("GET", `/roles/matrix?q=zzzz&page=9&pageSize=1&scope=self`)
-    ).json()) as { id: string }[];
+    const after = await matrixOf(
+      "/roles/matrix?search=zzzz&page=9&perPage=5&filter[scope]=in.self"
+    );
     expect(after.map((r) => r.id)).toEqual(before);
   });
 

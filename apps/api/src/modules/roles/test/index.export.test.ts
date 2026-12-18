@@ -1,7 +1,7 @@
 /**
- * The role export (ADR-0013): the sheet follows the search and the Lingkup and
- * Dipakai filters, with no paging. The list itself is tested in the roles
- * module (`modules/roles/test/index.list.test.ts`).
+ * The role export over HTTP (#289): the workbook file, not an envelope, read
+ * with the list's own query (`search`, `filter[scope]`, `filter[inUse]`, the
+ * sort) and with no paging. The list itself is tested in `index.list.test.ts`.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -12,12 +12,13 @@ import { inArray } from "drizzle-orm";
 import { MENU_SLUGS } from "@universe/contracts";
 
 import { invalidateUser } from "@utils";
-import { createSession, SESSION_COOKIE } from "../session";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { rolesRoutes } from "../roles";
+import { errorHandler } from "../../../plugins/error-handler";
+import { RolesModule } from "../index";
 
-const app = new Elysia().use(rolesRoutes);
+const app = new Elysia().use(errorHandler).use(RolesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZRL${uid().toUpperCase()}`;
@@ -96,6 +97,8 @@ beforeAll(async () => {
   role.self = await addRole("echo self", "self");
   // One account holds `dflt` by default and `extra` as an extra role.
   await addUser(role.dflt, [role.extra]);
+  // More of this test's roles than a page of the list holds.
+  for (let n = 1; n <= 6; n++) await addRole(`foxtrot ${n}`, "self");
 });
 
 afterAll(async () => {
@@ -132,21 +135,62 @@ describe("GET /roles/export", () => {
   }
 
   test("writes today's columns: role, description, scope, one per menu", async () => {
-    const { header } = await sheet(`q=${tag}`);
+    const { header } = await sheet(`search=${tag}`);
     expect(header).toEqual(["role", "deskripsi", "lingkup", ...MENU_SLUGS]);
   });
 
-  test("follows the search and filters, with no paging", async () => {
-    const all = await sheet(`q=${tag}`);
-    expect(all.rows.length).toBe(7);
-    const scoped = await sheet(`q=${tag}&scope=in.dept&inUse=in.yes`);
+  test("answers the file, not an envelope", async () => {
+    const res = await send(`/roles/export?search=${tag}`, viewer);
+    expect(res.status).toBe(200);
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    // An .xlsx is a zip: it opens with "PK", where an envelope opens with "{".
+    expect(String.fromCharCode(bytes[0]!, bytes[1]!)).toBe("PK");
+  });
+
+  test("follows the search and the filters, with no paging", async () => {
+    const all = await sheet(`search=${tag}&page=2&perPage=5`);
+    expect(all.rows.length).toBe(13);
+    const scoped = await sheet(
+      `search=${tag}&filter[scope]=in.dept&filter[inUse]=in.yes`
+    );
     expect(scoped.rows.map((r) => r[0])).toEqual([`${tag} bravo extra`]);
     expect(scoped.rows[0]![1]).toBe("hanya tambahan");
     expect(scoped.rows[0]![2]).toBe("dept");
   });
 
+  test("follows the list's sort", async () => {
+    const { rows } = await sheet(
+      `search=${tag}&filter[scope]=in.dept,self&sort=name&sortDirection=desc`
+    );
+    expect(rows.map((r) => r[0]!.replace(`${tag} `, ""))).toEqual([
+      "foxtrot 6",
+      "foxtrot 5",
+      "foxtrot 4",
+      "foxtrot 3",
+      "foxtrot 2",
+      "foxtrot 1",
+      "echo self",
+      "delta dept",
+      "charlie free",
+      "bravo extra",
+    ]);
+  });
+
+  test("an unknown filter key is a 400, an unknown sort a 422", async () => {
+    const unknown = await send(`/roles/export?filter[colour]=in.red`, viewer);
+    expect(unknown.status).toBe(400);
+    expect(((await unknown.json()) as { code: string }).code).toBe(
+      "filter_unknown"
+    );
+    const badSort = await send(`/roles/export?sort=colour`, viewer);
+    expect(badSort.status).toBe(422);
+    expect(((await badSort.json()) as { code: string }).code).toBe(
+      "validation_failed"
+    );
+  });
+
   test("a menu column holds none, view or manage", async () => {
-    const { header, rows } = await sheet(`q=${tag}+grant`);
+    const { header, rows } = await sheet(`search=${tag}+grant`);
     const at = header.indexOf("roles");
     expect(rows.some((r) => r[at] === "view")).toBe(true);
     expect(rows.every((r) => ["none", "view", "manage"].includes(r[at]!))).toBe(

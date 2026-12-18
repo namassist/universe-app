@@ -1,20 +1,21 @@
 /**
- * The role selection list: `GET /roles/options`, every role slim, unbounded,
- * ordered by name, open to a holder of `view` on either `users` or `roles`
- * (ADR-0012). Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/modules/auth/test/roles.options.test.ts
+ * The role selection list over HTTP (#289): `GET /roles/options`, every role
+ * slim, unbounded, ordered by name, in the envelope, and open to a holder of
+ * `view` on either `users` or `roles` (the account form picks a role from it).
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../service";
+import { invalidateUser } from "@utils";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { rolesRoutes } from "../roles";
+import { errorHandler } from "../../../plugins/error-handler";
+import { RolesModule } from "../index";
 
-const app = new Elysia().use(rolesRoutes);
+const app = new Elysia().use(errorHandler).use(RolesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ RoleOpsi ${uid()}`;
@@ -83,6 +84,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await Promise.all(made.users.map(invalidateUser));
   if (made.users.length)
     await db.delete(schema.users).where(inArray(schema.users.id, made.users));
   if (made.roles.length)
@@ -103,16 +105,25 @@ describe("GET /roles/options", () => {
   });
 
   test("is refused (403) with neither grant, 401 without a session", async () => {
-    expect((await get(neither)).status).toBe(403);
+    const refused = await get(neither);
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { code: string }).code).toBe("forbidden");
     expect((await get()).status).toBe(401);
   });
 
-  test("answers every role slim, in name order", async () => {
-    const rows = (await (await get(usersOnly)).json()) as {
-      id: string;
-      name: string;
-      scope: string;
-    }[];
+  test("answers every role slim, in name order, in the envelope", async () => {
+    const res = await get(usersOnly);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      status: number;
+      success: boolean;
+      message: string;
+      data: { id: string; name: string; scope: string }[];
+    };
+    expect(body.status).toBe(200);
+    expect(body.success).toBe(true);
+    expect(typeof body.message).toBe("string");
+    const rows = body.data;
     for (const r of rows)
       expect(Object.keys(r).sort()).toEqual(["id", "name", "scope"]);
 
