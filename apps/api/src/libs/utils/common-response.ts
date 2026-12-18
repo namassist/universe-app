@@ -161,6 +161,14 @@ export function commonResponse<
 
 const EMPTY_PAGE = { page: 1, limit: 10, totalCount: 0 };
 
+/**
+ * A count. Not Elysia's `t.Integer`, which also takes a string: a `count(*)`
+ * that Postgres answered as text would reach the client as `"42"`. This
+ * makes it the route's own 500 instead (`src/plugins/error-handler.ts`).
+ */
+const wholeNumber = (options: { description: string; examples: number[] }) =>
+  t.Number({ ...options, multipleOf: 1 });
+
 const pageSchema = <I extends TSchema>(item: I) =>
   t.Object(
     {
@@ -170,15 +178,15 @@ const pageSchema = <I extends TSchema>(item: I) =>
       }),
       meta: t.Object(
         {
-          page: t.Integer({
+          page: wholeNumber({
             description: "This page's number, from 1.",
             examples: [1],
           }),
-          limit: t.Integer({
+          limit: wholeNumber({
             description: "The most rows a page holds.",
             examples: [10],
           }),
-          totalCount: t.Integer({
+          totalCount: wholeNumber({
             description: "The rows of the whole list, across every page.",
             examples: [42],
           }),

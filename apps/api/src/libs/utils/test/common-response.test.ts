@@ -102,6 +102,10 @@ const refusals = new Elysia({ prefix: "/refusals" })
   .get("/query", () => ResponseToolkit.success(ROLE), {
     query: t.Object({ page: t.Number() }),
     response: commonResponse(RoleSchema, { include: [200, 422] }),
+  })
+  .post("/body", () => ResponseToolkit.success(ROLE), {
+    body: t.Object({ name: t.String() }),
+    response: commonResponse(RoleSchema, { include: [200, 400, 422] }),
   });
 
 const answers = new Elysia({ prefix: "/answers" })
@@ -144,6 +148,23 @@ const answers = new Elysia({ prefix: "/answers" })
     "/paginated",
     () => ResponseToolkit.paginated(PAGE.data, PAGE.meta, "Roles retrieved"),
     { response: commonPaginatedResponse(RoleSchema, { include: [200] }) }
+  )
+  // The casts stand for the bug: Postgres answers `count(*)` as text, and a
+  // `sql<number>` says otherwise.
+  .get(
+    "/page-counted-as-text",
+    () =>
+      ResponseToolkit.success({
+        data: [],
+        meta: { page: "1", limit: "10", totalCount: "42" },
+      } as never),
+    { response: commonPaginatedResponse(RoleSchema, { include: [200, 500] }) }
+  )
+  .get(
+    "/page-counted-in-halves",
+    () =>
+      ResponseToolkit.paginated([], { page: 1, limit: 10, totalCount: 1.5 }),
+    { response: commonPaginatedResponse(RoleSchema, { include: [200, 500] }) }
   );
 
 const app = new Elysia()
@@ -160,6 +181,11 @@ const call = async (path: string, init?: RequestInit) => {
 };
 
 const POST = { method: "POST" };
+const BAD_JSON = {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: '{"name": ',
+};
 
 // The 500 is logged; the log is the error handler's to test.
 let quiet: ReturnType<typeof spyOn<typeof logger, "error">>;
@@ -234,6 +260,18 @@ const documented = (schema: TSchema, body: unknown) => ({
   sent: Object.keys(body as object).sort(),
 });
 
+describe("a page's counts", () => {
+  test.each([
+    "/answers/page-counted-as-text",
+    "/answers/page-counted-in-halves",
+  ])("%p are refused as the route's own bug, never sent", async (path) => {
+    const answer = await call(path);
+
+    expect(answer.status).toBe(500);
+    expect(answer.body).toMatchObject({ code: "internal_error" });
+  });
+});
+
 describe("a refusal", () => {
   test.each([400, 401, 403, 404, 422, 429, 500] as const)(
     "%p is sent as documented",
@@ -262,6 +300,30 @@ describe("a refusal", () => {
     expect(matches).toBe(true);
     expect(sent).toEqual(fields);
   });
+
+  // The words are copied from the error handler, which `libs/` may not
+  // import; this is what keeps the two the same. The 500's example is the
+  // production message, which a test run never sends.
+  test.each([
+    [400, "/refusals/body", BAD_JSON],
+    [422, "/refusals/query?page=x", undefined],
+    [404, "/nowhere", undefined],
+  ] as const)(
+    "the example of a %p is what the handler sends",
+    async (status, path, init) => {
+      const answer = await call(path, init);
+      const sent = answer.body as { code: string; message: string };
+      const { code, message } = commonResponse(RoleSchema, {
+        include: [status],
+      })[status].properties;
+
+      expect(answer.status).toBe(status);
+      expect({ code: sent.code, message: sent.message }).toEqual({
+        code: code.examples[0],
+        message: message.examples[0],
+      });
+    }
+  );
 
   test("a page's refusal is documented as a plain route's is", () => {
     expect(
@@ -354,11 +416,11 @@ describe("the OpenAPI document", () => {
       "page",
       "totalCount",
     ]);
-    // Elysia's `t.Integer` also documents the string a query would send.
-    for (const count of Object.values(propertiesOf(page.meta!)))
-      expect((count.anyOf as Json[] | undefined) ?? [count]).toContainEqual(
-        expect.objectContaining({ type: "integer" })
-      );
+    // A whole number, never the string Elysia's `t.Integer` also takes.
+    for (const count of Object.values(propertiesOf(page.meta!))) {
+      expect(count).toMatchObject({ type: "number", multipleOf: 1 });
+      expect(count).not.toHaveProperty("anyOf");
+    }
   });
 
   /** The envelope's own fields, leaving out the route's data. */
@@ -414,7 +476,7 @@ const expectType = <Assertion extends true>(): Assertion | void => undefined;
 type Routes = (typeof app)["~Routes"];
 type RoleAnswers = Routes["answers"]["role"]["get"]["response"];
 type PageAnswers = Routes["answers"]["page"]["get"]["response"];
-type RefusalAnswers<Path extends keyof Routes["refusals"]> =
+type RefusalAnswers<Path extends Exclude<keyof Routes["refusals"], "body">> =
   Routes["refusals"][Path]["get"]["response"];
 
 type PlainError<S> = {
