@@ -11,9 +11,15 @@ import apiLayers, {
 } from "./apps/api/eslint/module-boundaries.mjs";
 import { MODULE_CONTROLLERS } from "./apps/api/eslint/module-controllers.mjs";
 import {
+  LEGACY_CONSOLE_CALLERS,
   LEGACY_CONTROLLER_DB_IMPORTS,
   LEGACY_MODULE_IMPORTS,
 } from "./apps/api/eslint/legacy.mjs";
+import {
+  NO_CONSOLE_FILES,
+  NO_CONSOLE_IGNORES,
+  NO_CONSOLE_MESSAGE,
+} from "./apps/api/eslint/no-console.mjs";
 import noColourLiteral from "./apps/web/eslint/no-colour-literal.mjs";
 
 // Absolute path to the web app. The Next plugin resolves `rootDir` against the
@@ -273,6 +279,24 @@ export default defineConfig([
   // The files that predate 1 and 2 sit on the lists in
   // `apps/api/eslint/legacy.mjs`, which only shrink.
   ...apiModuleBoundaries(),
+
+  // The API logs through `@logger`, not `console` (ADR-0017). The files that
+  // still call it sit on `LEGACY_CONSOLE_CALLERS`, which only shrinks; the seeds
+  // and the bootstrap print to a terminal on purpose and are exempt
+  // (`apps/api/eslint/no-console.mjs`).
+  {
+    files: NO_CONSOLE_FILES,
+    ignores: [
+      ...NO_CONSOLE_IGNORES,
+      ...LEGACY_CONSOLE_CALLERS.map((file) => `apps/api/src/${file}`),
+    ],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        { name: "console", message: NO_CONSOLE_MESSAGE },
+      ],
+    },
+  },
 
   // Next.js web app.
   {

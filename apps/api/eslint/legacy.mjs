@@ -235,3 +235,38 @@ export const LEGACY_CONTROLLER_DB_IMPORTS = [
   "modules/ticket/index.ts",
   "modules/ticket/printers.ts",
 ];
+
+/**
+ * Files (relative to `apps/api/src`) that still call `console`; each moves to
+ * `@logger` with its module (#247), then its entry leaves the list. The seeds and
+ * the bootstrap are exempt from the rule and are not listed.
+ */
+export const LEGACY_CONSOLE_CALLERS = [
+  "index.ts",
+  "libs/redis.ts",
+  "modules/allocation/induction-hold.ts",
+  "modules/auth/provision.ts",
+  "modules/fingerprint/device-log.ts",
+  "modules/fingerprint/device-taps.ts",
+  "modules/fingerprint/live-listener.ts",
+  "modules/fingerprint/prober.ts",
+  "modules/integration/auth.ts",
+  "modules/integration/clients.ts",
+  "modules/integration/test/clients.edit.test.ts",
+  "modules/mobile/index.ts",
+  "modules/muster/scheduler.ts",
+  "modules/muster/stage-time.ts",
+  "modules/notice/announce.ts",
+  "modules/notice/fcm.ts",
+  "modules/notice/notify.ts",
+  "modules/notice/person-notify.ts",
+  "modules/notice/photos.ts",
+  "modules/operations-center/metrics.ts",
+  "modules/operations-center/session.ts",
+  "modules/readiness/ingest-sync.ts",
+  "modules/readiness/ingest.ts",
+  "modules/roster/corrections.ts",
+  "modules/roster/index.ts",
+  "modules/roster/sync.ts",
+  "modules/ticket/printer-check.ts",
+];
