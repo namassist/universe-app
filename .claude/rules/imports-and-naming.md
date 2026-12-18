@@ -23,6 +23,8 @@ Defined in `apps/api/tsconfig.json` `paths` and resolved by Bun directly: there 
 | `@logger`             | `src/libs/logger/index.ts`                                      |
 | `@universe/contracts` | `packages/contracts` (a workspace package, not a `paths` entry) |
 
+`apps/web` type-checks `apps/api/src/app.ts` through the Eden `App` type, so an alias that anything `app.ts` reaches needs a `paths` entry in `apps/web/tsconfig.json` too, or the web typecheck fails. That file holds the entry for `@logger`.
+
 Rules:
 
 - **Use the alias for a `libs/` bucket that has one.** Never `../../libs/repositories/...`. A bucket without an alias (the flat files of `src/libs/`, `src/db/`, `src/plugins/`) is imported by relative path; the alias comes with the bucket (see `shared-code.md`).
