@@ -99,36 +99,49 @@ it answers 500. Use the schema constant directly.
 ## List query schemas come from `datatableQueryParams`
 
 A list route's `query` schema is built once per module in that module's `schema.ts`, from a shared
-builder, passing the repository's **exported** allow-lists:
+builder, passing the repository's **exported** allow-lists and default order:
 
 ```ts
-import { roleFilterableFields, roleSortableFields } from "@repositories";
+import {
+  employeeDefaultSort,
+  employeeFilterableFields,
+  employeeFilterExample,
+  employeeSortableFields,
+} from "@repositories";
 import { datatableQueryParams } from "@types";
 
-export const RoleQuerySchema = datatableQueryParams({
-  sortFields: roleSortableFields,
-  filterFields: roleFilterableFields,
+export const EmployeeQuerySchema = datatableQueryParams({
+  sortFields: employeeSortableFields,
+  filterFields: employeeFilterableFields,
+  defaultSort: employeeDefaultSort,
+  filterExample: employeeFilterExample,
 });
 ```
 
 What that buys, and why the exports rather than a restated list:
 
-- `sort` becomes a **closed union of the allowed values**, so `/docs` renders a dropdown carrying
-  `defaultSort` as its default, and an unrecognised value is refused by validation.
-- The `filter` object gets **one typed property per allowed key** — an enum key renders as a
-  dropdown of its values, every other key shows the sample from `<entity>FilterExample`. This is
-  what replaces a single opaque description blob.
+- `sort` and `sortDirection` become **closed unions**, so `/docs` renders dropdowns and an
+  unrecognised value is refused by validation (422). `sort` has **no default value** in the schema:
+  absent, the repository reads in its own `defaultSort`, which the parameter's description names.
+  (An optional union with a default would inject that value into every request.)
+- `page` defaults to 1, and `perPage` to 10 with a ceiling of 100. `perPage` is a bounded integer,
+  not a union of the page sizes: Elysia coerces a query string to a number only outside a union.
+  The screens offer the shared sizes (`PAGE_SIZES`, ADR-0012).
+- `search` is the free-text parameter (not `q`).
+- The `filter` object gets **one property per allowed key**, described with its type's operators,
+  its enum values or its id kind, and its default, with the sample from `<entity>FilterExample`.
 - **That filter object is documentation, not validation.** Elysia strips `filter[<key>]` query
   parameters before the schema runs, so nothing there ever receives a value; the repository enforces
-  both the key set and the enum ranges. See [repositories.md](./repositories.md), which owns the
-  allow-lists, and [errors-and-responses.md](./errors-and-responses.md) for the refusal.
+  both the key set and the values (`readFilters`). See [repositories.md](./repositories.md), which
+  owns the allow-lists, and [errors-and-responses.md](./errors-and-responses.md) for the refusal.
 - Nothing can drift. The documented list and the enforced list are the same array.
 
-The grammar is `filter[key]=value` for filters and `sort` for ordering, with
-`page`, `perPage` and `sortDirection` already described and defaulted by the builder — do not
-redeclare them per module. Passing a hand-written array here defeats all three.
+The grammar is `filter[key]=operator.value` for filters (ADR-0013's operators, inside the
+bracketed key), `sort` + `sortDirection` for ordering, and `page`, `perPage` and `search`, all
+already described and defaulted by the builder — do not redeclare them per module. Passing a
+hand-written array here defeats all of it.
 
-ADR-0012 and ADR-0013 yield on the list shape and `filter[key]=value` (their 2026-12-18 amendments); the rest of both stands.
+ADR-0012 and ADR-0013 yield on the list shape and the `filter[key]` wire format (their 2026-12-18 amendments); the operators, the per-list default order, server paging, list state in the URL and the pill UI stand.
 
 ## Response schemas
 

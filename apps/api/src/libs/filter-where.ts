@@ -6,9 +6,14 @@
  */
 
 import {
+  and,
+  gte,
+  ilike,
   inArray,
   isNotNull,
   isNull,
+  lte,
+  not,
   notInArray,
   or,
   sql,
@@ -17,6 +22,47 @@ import {
 import type { PgColumn } from "drizzle-orm/pg-core";
 
 import type { Filter } from "@universe/contracts";
+import { DatatableToolkit, type DateRange } from "@utils";
+
+import { literalExact, literalPattern } from "./like";
+
+/** A text filter on `column`: case-insensitive, `%` and `_` meaning themselves. */
+export function textWhere(
+  column: PgColumn,
+  filter: Filter | undefined
+): SQL | undefined {
+  if (filter?.type !== "text") return undefined;
+  switch (filter.operator) {
+    case "contains":
+      return ilike(column, literalPattern(filter.value));
+    case "notcontains":
+      return not(ilike(column, literalPattern(filter.value)));
+    case "eq":
+      return ilike(column, literalExact(filter.value));
+  }
+}
+
+/**
+ * A date filter on a `date` column, presets resolved against `today` (the
+ * site's date) through `DatatableToolkit.filterDateRange`; `empty` reads the
+ * null. Not for a timestamp column, whose day is a range of instants.
+ */
+export function dateWhere(
+  column: PgColumn,
+  filter: Filter | undefined,
+  today: string
+): SQL | undefined {
+  if (filter?.type !== "date") return undefined;
+  const range: DateRange | null = DatatableToolkit.filterDateRange(
+    filter,
+    today
+  );
+  if (!range) return isNull(column);
+  return and(
+    range.from === undefined ? undefined : gte(column, range.from),
+    range.to === undefined ? undefined : lte(column, range.to)
+  );
+}
 
 /**
  * A choice filter as any of / none of `column`. Values `valid` refuses are

@@ -128,6 +128,33 @@ enforced by the route (`mismatchedOrganisation`), not by a database constraint
 `departments(id, company_id)` (organisation-chain D3). Every application write
 path goes through the check; a hand-written `INSERT` does not.
 
+### A refused page number names no field
+
+A list's `page` or `pageSize` (`perPage` on the reference's lists) outside its
+bounds is refused with a 422 `validation_failed`, as it should be, but the
+error's `errors[0].field` is `""`: Elysia coerces a numeric query parameter
+before validating it, and the path it reports for the coerced value is empty.
+Found by the #262 end-to-end check, on the old routes as on the new builder.
+
+**Symptom:** a client that marks the offending field from `errors[].field`
+marks nothing; the message ("Expected integer to be less or equal to 100")
+is there, the field name is not. Closing it means the error handler naming
+the query property for a coerced value.
+
+### The register's URL sends ids it never checked
+
+The browser reads a filter's ids as any text: `?department=in.not-a-uuid`
+survives the URL parser and reaches `GET /v1/employees`, which drops it on its
+own. Harmless today. Under the reference's list contract (#262), the API
+refuses a non-uuid id with a 400, so when the web moves to it (#247) a
+hand-edited or truncated link would show an error instead of the default
+view, against ADR-0012's "a malformed value is its default". Found by the #262
+browser check.
+
+**Symptom (after #247):** a link that worked opens on an error. Closing it
+means the web's URL parser dropping an id that is not a uuid (and a value
+outside a closed choice) before a request is sent.
+
 ## Closed
 
 ### Reshuffling Fleet Setting rewrote every board already generated _(closed)_

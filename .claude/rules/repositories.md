@@ -85,67 +85,72 @@ The repository never opens the transaction; the service does ([services.md](./se
 - **No soft delete.** Our schema has no `deleted_at` (`schema.md`): a row is deactivated (`active = false`), revoked or withdrawn, and a read that must
   exclude those filters that column, not a timestamp. Don't add `deleted_at` filtering to a
   repository.
-- **Datatable reads**: read pagination/search/sort from `DatatableType` (from `@types`).
-  Default to `defaultSort` and `desc`. Never trust
-  `queryParam.sort` or `queryParam.filter` directly — every list repository declares two allow-lists
-  at **module scope** and exports both:
+- **Datatable reads**: read paging, search, sort and filters from `DatatableType` (from `@types`).
+  Never trust `queryParam.sort` or `queryParam.filter` directly. Every list repository declares
+  its sort keys and its filters at **module scope** and exports them, with its default order:
 
   ```ts
-  /* Keys are the API-facing sort names (camelCase, aligned with the shared
-     defaultSort constant); values are the Drizzle columns they map onto. */
-  const roleOrderableColumns = {
-    id: schema.roles.id,
-    name: schema.roles.name,
-    createdAt: schema.roles.createdAt,
-    updatedAt: schema.roles.updatedAt,
+  /* Keys are the API-facing sort names (camelCase). A column key is named after
+     its column; an expression or a compound key is named for what it orders by. */
+  const employeeOrderableColumns = {
+    name: schema.employees.name,
+    recent: [
+      sql`(${schema.employees.status} <> 'nonaktif')`,
+      schema.employees.updatedAt,
+    ],
   };
 
-  export const roleSortableFields = Object.keys(roleOrderableColumns);
-  export const roleFilterableFields = ["name"];
+  export const employeeSortableFields = Object.keys(employeeOrderableColumns);
+  export const employeeDefaultSort: DefaultSort = {
+    sort: "recent",
+    direction: "desc",
+  };
+  export const employeeFilterableFields = DatatableToolkit.fieldsOf(
+    EMPLOYEE_FILTER_SPEC,
+    {
+      department: { kind: "id" },
+      status: { enum: EMPLOYEE_STATUSES },
+    }
+  );
   ```
 
-  `findAll` then calls `DatatableToolkit.assertFilterKeys(filter, roleFilterableFields)` before
-  building the `WHERE`, and `DatatableToolkit.parseSort(roleOrderableColumns, orderBy)` for the
-  `ORDER BY`. Both **throw** `BadRequestError` on an unrecognised value (the refusal is in
-  [errors-and-responses.md](./errors-and-responses.md)).
+  `findAll` then calls `DatatableToolkit.readFilters(queryParam.filter, employeeFilterableFields)`
+  before building the `WHERE`, `DatatableToolkit.parseSort(employeeOrderableColumns, queryParam,
+employeeDefaultSort, tieBreakers)` for the `ORDER BY`, and `DatatableToolkit.paging(queryParam)`
+  for `LIMIT`/`OFFSET`. `readFilters` and `parseSort` **throw** `BadRequestError` on an unrecognised
+  key or value (the refusal is in [errors-and-responses.md](./errors-and-responses.md)).
 
   The exports exist so the module's `schema.ts` can document the same lists through
-  `datatableQueryParams({ sortFields, filterFields })` — see [validation.md](./validation.md), which
+  `datatableQueryParams({ sortFields, filterFields, defaultSort })` — see [validation.md](./validation.md), which
   owns that call. Passing anything other than the repository's own exports there re-opens the drift
   this is designed to prevent.
 
-  **The keys are camelCase on purpose**, the same as our Drizzle keys (`schema.roles.createdAt`, `schema.md`), so the map is key to same-named column. `defaultSort` is `"createdAt"`, so a map keyed `created_at`
-  would never match the default — every unsorted request would be rejected, or silently reordered if
-  the rejection is ever softened. Keep the map keys and `defaultSort` in the same vocabulary.
+  **The default order is the list's own** (ADR-0012, amended 2026-12-18). A request with no `sort`
+  reads in `<entity>DefaultSort`, which must be a key of the repository's own orderable map: a
+  column, an SQL expression (a verdict's colour, a rank) or a compound key whose terms all point
+  the key's direction. A list with no order of its own declares `{ sort: "createdAt", direction:
+"desc" }`. The tie-breakers (a stable key such as name then id) always follow, whatever the sort,
+  so equal rows never swap places between pages.
 
-  **Enum-typed filter keys carry their values.** An entry in `<entity>FilterableFields` may be a plain
-  key string or `{ field, enum }`, and a sibling `<entity>FilterExample` supplies samples for the
-  rest:
+  **The filters come from `@universe/contracts`.** The screen's `<ENTITY>_FILTER_SPEC` declares each
+  field's type (text, choice, set, date), its presets and its default; `DatatableToolkit.fieldsOf`
+  turns it into the repository's `FilterField[]`, adding only what the API checks that the grammar
+  cannot: `kind: "id"` (every value is a uuid, checked before any cast) and `enum` (the closed set
+  a choice takes; pass the contracts constant, which is also what `pgEnum` reads, `schema.md`). Do
+  not restate the keys. A sibling `<entity>FilterExample` supplies a sample per key for `/docs`.
 
-  ```ts
-  export const roleFilterableFields: FilterField[] = [
-    { field: "scope", enum: [...SCOPES] },
-    "name",
-  ];
+  One array drives three things: the key-set check, the value check, and the documentation
+  rendering. The pills, the allow-list and `/docs` read the same declaration.
 
-  export const roleFilterExample: Record<string, string> = {
-    name: "pengawas",
-  };
-  ```
-
-  One array drives three things: the key-set check
-  (`DatatableToolkit.assertFilterKeys(filter, filterFieldNames(...))`), the enum-range check
-  (`DatatableToolkit.assertFilterEnums(filter, ...)`), and the documentation rendering — an enum key
-  becomes a dropdown, every other key shows its sample. Pass the constant from
-  `@universe/contracts` (`SCOPES`, `ACCESS_MODES`) rather than restating the members, so a new enum
-  value updates validation and docs together; the constant is also what `pgEnum` reads (`schema.md`).
-
-  **Filter values stay strings.** `DatatableToolkit.parseFilter` does not coerce them; only the
-  repository knows whether a value is a scalar, a comma-separated list, or a `start,end` range. Split
-  with `DatatableToolkit.filterValues(value)` and use `inArray(...)` for multi-value keys.
+  **Filter values carry their operator.** `readFilters` parses each value with the field type's
+  `operator.value` grammar (ADR-0013) into a contracts `Filter`, so the repository branches on
+  `filter.operator` and never splits a raw string. The field's default applies where its key is
+  absent.
 
 - **Counts**: use `database.$count(table, whereCondition)` alongside the paged select — run both
-  inside `Promise.all([...])`.
+  inside `Promise.all([...])`. Where the `WHERE` reaches a joined table (a search over catalogue
+  names), count with `select({ total: count() })` over the same joins instead, so the total and the
+  page describe one set.
 - **Returning**: paginated reads return `PaginationResponse<T>` from `@types`, the
   envelope's `{ data, meta }` of `errors-and-responses.md`. Detail/list item DTOs (`RoleList`,
   `RoleDetail`) are in `@types` too — define a new one there if the shape differs.
@@ -188,7 +193,7 @@ The table is the shape of the lookups, not a list of methods to create: add a lo
 whoever throws, and that is the service (`services-crud.md`). Do not move a check down into the repository.
 
 The datatable guards are the repository's, and they throw `BadRequestError`:
-`assertFilterKeys`, `assertFilterEnums`, `parseSort`, `filterDateRange` (all `DatatableToolkit`). Those validate the _query inputs_, not the domain.
+`readFilters` (with its `assertFilterKeys`) and `parseSort` (both `DatatableToolkit`). Those validate the _query inputs_, not the domain.
 
 ## Filters come off the raw URL, not the validated query
 
@@ -204,54 +209,41 @@ Two consequences, both load-bearing:
    `new URL(url).searchParams`. The second argument is required precisely so a new list route
    cannot forget it — omitting it is a compile error, not a silently filter-less endpoint.
 2. **The `filter` object in the query schema is documentation only.** It never receives a value, so
-   it cannot validate one. Enum ranges and the key set are enforced in the repository
-   (`assertFilterKeys` / `assertFilterEnums`), which is why an unknown key or a bad enum value is a
-   **400** rather than a 422.
+   it cannot validate one. The key set and the values are enforced in the repository
+   (`readFilters`), which is why an unknown key or an unreadable value is a **400** rather than a 422.
 
 Do not "simplify" this by dropping the `url` argument and reading `query` alone. That is how
 filtering silently stops working: `parseFilter` scanned `query` for keys starting
 with `filter[`, the validated object never contained any, so `filter` was always `undefined` and no
 `where` branch ever ran — on every list endpoint, with no error anywhere.
 
-### Comma conventions per filter kind
+### Values by field type
 
-A comma means different things depending on the key, so each key declares its `kind` and the
-documentation says which:
+A filter's value is `operator.value`, read by the field's contracts type (ADR-0013). A comma means
+what the type says:
 
-| `kind`      | Comma means               | Matched with                                   |
-| ----------- | ------------------------- | ---------------------------------------------- |
-| `id`        | several ids               | `IN` — **never** a scalar equality             |
-| `list`      | several arbitrary values  | `IN`                                           |
-| `date`      | the two ends of a range   | `>= start-of-first-day AND <= end-of-last-day` |
-| _(omitted)_ | nothing — a literal comma | as-is                                          |
+| Type     | Operators                                                     | Comma means                      |
+| -------- | ------------------------------------------------------------- | -------------------------------- |
+| `text`   | `contains`, `notcontains`, `eq`                               | nothing: a literal comma         |
+| `choice` | `in`, `notin`, `empty`, `notempty` (the last two if nullable) | several values, matched with IN  |
+| `set`    | `any`, `all`, `none`, `empty`                                 | several values, matched per row  |
+| `date`   | `on`, `between`, and the presets the field declares           | `between`: the two ends of range |
 
-```ts
-export const userFilterableFields: FilterField[] = [
-  { field: "active", enum: ["true", "false"] },
-  "name",
-  { field: "roleId", kind: "id" },
-  { field: "createdAt", kind: "date" },
-];
+```http
+GET /v1/employees/?filter[department]=notin.<id>,<id>&filter[simperExp]=within.30&filter[simperCategory]=empty
 ```
 
-**Every id-ish key is `kind: "id"` and splits.** Assigning a raw value to a scalar is wrong even when
-a single id is the common case — it silently makes multi-value input match nothing:
+**Every id-ish key is `kind: "id"`.** A value that is not a uuid is a 400 before it reaches a uuid
+column, where it would be a 500. A choice is matched with `inArray` / `notInArray`
+(`choiceWhere` in `src/libs/filter-where.ts`); on a nullable column `notin` keeps the rows that hold
+nothing, and `empty` reads the null.
 
-```ts
-// WRONG — one id only, and a comma-separated value matches no row at all
-eq(schema.userRoles.roleId, filter.roleId as string);
-
-// RIGHT
-inArray(schema.userRoles.roleId, DatatableToolkit.filterValues(filter.roleId));
-```
-
-**Date keys go through `DatatableToolkit.filterDateRange(value, key)`**, which returns an inclusive
-`{ from, to }`. A single date matches **that whole day** — these are timestamp columns, so an
-equality match on a bare date would almost never hit a row. The helper rejects an unparseable date, a
-reversed range, and more than two parts with a 400; left unchecked those become `Invalid Date` and
-surface as a 500 or silently match nothing.
-
-Do not hand-roll `new Date(...)` per repository. The helper resolves a bare `YYYY-MM-DD` and the relative date presets against the site's clock (ADR-0013's 2026-12-14 amendment), never the host's.
+**Dates go through `DatatableToolkit.filterDateRange(filter, today)`**, which returns inclusive
+`{ from?, to? }` bounds (`null` for `empty`), with the presets resolved against `today`: the site's
+date, `localDate(new Date())` from `@utils`, never the host's UTC date (ADR-0013's 2026-12-14
+amendment). `dateWhere` (`src/libs/filter-where.ts`) applies it to a `date` column. On a timestamp
+column a day is a range of instants: compare from the start of the first day to the end of the
+last. Do not hand-roll `new Date(...)` per repository.
 
 ## What repositories should NOT do
 
@@ -287,9 +279,12 @@ Do not hand-roll `new Date(...)` per repository. The helper resolves a bare `YYY
 - [ ] Every mutating method accepts `tx?: Transaction` and uses `const database = tx || dbInstance`.
 - [ ] The repository opens no transaction and throws no business refusal.
 - [ ] Reads that find nothing return `null`.
-- [ ] A list repository exports `<entity>SortableFields` and `<entity>FilterableFields` and enforces
-      them with the toolkit; `schema.ts` uses those exports, not a hand-written array.
-- [ ] Filter keys that take ids are `kind: "id"` and split with `filterValues`; dates go through
-      `filterDateRange`.
+- [ ] A list repository exports `<entity>SortableFields`, `<entity>DefaultSort` and
+      `<entity>FilterableFields` and enforces them with the toolkit; `schema.ts` uses those exports,
+      not a hand-written array.
+- [ ] `<entity>FilterableFields` comes from the contracts `*_FILTER_SPEC` through `fieldsOf`; keys
+      that take ids are `kind: "id"`, closed choices carry `enum`; dates go through
+      `filterDateRange` against the site's date.
+- [ ] The `ORDER BY` ends in a stable tie-breaker.
 - [ ] No `deleted_at` filter and no `error.code` read.
 - [ ] Nothing is selected that a response must not carry (`passwordHash`, token hashes).

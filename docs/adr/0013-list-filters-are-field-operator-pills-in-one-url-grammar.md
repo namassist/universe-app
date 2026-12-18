@@ -54,3 +54,9 @@ The grammar is unchanged.
 ## Amendment 2026-12-18: the reference's filter shape wins
 
 Spec #248 adopts the reference's `filter[key]=value` in place of the `operator.value` grammar set here. The text above stays as the record of the pilot; from now on the reference wins, and the code follows in the refactor (#247), with `apps/web`, in one release. The pill UI and the choice of which columns earn a filter are untouched by this note.
+
+## Amendment 2026-12-18: the operators survive inside `filter[key]` (#262)
+
+The amendment above replaced the parameter name, not what a filter can say. The grill of #262 settled that the value keeps this record's grammar: `filter[department]=notin.<id>,<id>`, `filter[simperExp]=within.30`, `filter[simperCategory]=empty`. Every operator, preset, default, `all`, `required` and `single` stands, so no pill loses a choice. The screen's field declaration in `packages/contracts` is the one the API's allow-list is derived from, so the pills, the API and its documentation cannot name different fields.
+
+The one change is the API's answer to a malformed filter: an unknown key or a value its field cannot read is a 400, where this record had it ignored. The browser's reading is unchanged: it still drops what it cannot read before a request is sent.

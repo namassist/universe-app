@@ -13,14 +13,14 @@ A bucket is created only when a shared thing needs it (see the decision flow). T
 
 ## The buckets (and what belongs in each)
 
-| Bucket               | Alias           | Belongs here                                                                                                                                       |
-| -------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `libs/repositories/` | `@repositories` | Data-access factories, the only code that writes Drizzle queries (see `repositories.md`)                                                           |
-| `libs/domain/`       | `@domain`       | Business logic that two or more modules need (rules, derivations)                                                                                  |
-| `libs/errors/`       | `@errors`       | The six error classes (see `errors-and-responses.md`)                                                                                              |
-| `libs/utils/`        | `@utils`        | `ResponseToolkit`, `commonResponse`, `commonPaginatedResponse`, `DatatableToolkit`, password hashing, the principal cache and other shared helpers |
-| `libs/types/`        | `@types`        | `DatatableType`, `PaginationResponse` and row types shared across modules                                                                          |
-| `libs/logger/`       | `@logger`       | The structured logger: `logger`, `createLogger` (ADR-0017)                                                                                         |
+| Bucket               | Alias           | Belongs here                                                                                                                                                    |
+| -------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `libs/repositories/` | `@repositories` | Data-access factories, the only code that writes Drizzle queries (see `repositories.md`)                                                                        |
+| `libs/domain/`       | `@domain`       | Business logic that two or more modules need (rules, derivations)                                                                                               |
+| `libs/errors/`       | `@errors`       | The six error classes (see `errors-and-responses.md`)                                                                                                           |
+| `libs/utils/`        | `@utils`        | `ResponseToolkit`, `commonResponse`, `commonPaginatedResponse`, `DatatableToolkit`, `localDate`, password hashing, the principal cache and other shared helpers |
+| `libs/types/`        | `@types`        | `DatatableType`, `datatableQueryParams`, `PaginationResponse` and row types shared across modules                                                               |
+| `libs/logger/`       | `@logger`       | The structured logger: `logger`, `createLogger` (ADR-0017)                                                                                                      |
 
 Constants sit beside the code that owns them, or in `@universe/contracts`. Redis is `src/libs/redis.ts`; configuration is `src/env.ts`; the database client is `src/db/`.
 
@@ -48,7 +48,7 @@ These files are used by relative path, and **new code does not add another flat 
 src/libs/
 ├── actor.ts              # Actor, actorOf, actorColumns
 ├── client-ip.ts          # clientIp
-├── filter-where.ts       # choiceWhere, flagWhere, choiceClause, oneOf, idIn
+├── filter-where.ts       # textWhere, dateWhere, choiceWhere, flagWhere, choiceClause, oneOf, idIn
 ├── http-cache.ts         # stillFresh, acceptsGzip
 ├── ipv4.ts               # IPV4, invalidIp
 ├── like.ts               # literalPattern, literalExact

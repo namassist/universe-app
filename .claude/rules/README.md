@@ -92,10 +92,11 @@ phone builds lag and depend on it ([errors-and-responses.md](./errors-and-respon
 
 ### ADR-0012 and ADR-0013 yield
 
-The list response shape and the `filter[key]=value` grammar are the rules', so ADR-0012
-(`pageOf`, `src/libs/page.ts`) and ADR-0013 (the field-operator filter URL grammar) yield on those
-two points; each carries a dated amendment note. Their other content (server-side paging, list
-state in the URL, pills as the filter UI) stands ([repositories.md](./repositories.md)).
+The list response shape and the `filter[key]=operator.value` wire format are the rules', so
+ADR-0012 (`pageOf`, `src/libs/page.ts`) and ADR-0013 (the field-operator filter URL grammar) yield
+on those two points; each carries dated amendment notes. Their other content (server-side paging,
+the operators inside the value, each list's own default order, list state in the URL, pills as the
+filter UI) stands ([repositories.md](./repositories.md)).
 
 ### `plugins.md` and `security.md` are slated to move to docs
 

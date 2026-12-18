@@ -28,6 +28,7 @@ import type {
   ShiftKind,
   TimelineAction,
 } from "@universe/contracts";
+import { localDate } from "@utils";
 
 import { db, schema, type TimelineStageRow } from "../../db/index";
 import { env } from "../../env";
@@ -113,13 +114,12 @@ const SIMPER_SWEEP_CLAIM = "simper-sweep";
 export const claimKey = (stageId: string, date: string) =>
   `stage:${stageId}:${date}`;
 
-/** Local calendar date — the schedule is a fact about the site's morning. */
-export function localDate(now: Date): string {
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
+/**
+ * Local calendar date — the schedule is a fact about the site's morning. It
+ * lives in `@utils` (a list's date filter reads it too); re-exported for the
+ * module code that imports it from here, which moves with its module (#247).
+ */
+export { localDate };
 
 /** Minutes since local midnight, which is what a `time` column compares to. */
 export function minutesOfDay(now: Date): number {

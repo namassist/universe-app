@@ -3,6 +3,18 @@
  * and the row types of the repositories. Import it as `@types`.
  * Re-export every file of the bucket here, or the alias will not see it.
  *
- * The page shape is here; #262 adds the list query and the row types.
+ * The page shape, the list query (`DatatableType`, `datatableQueryParams`)
+ * and the row types the repositories return.
  */
 export type { PaginationMeta, PaginationResponse } from "./pagination";
+export type {
+  DatatableQuerySchema,
+  DatatableType,
+  DefaultSort,
+  FilterField,
+  OrderableColumns,
+  OrderKey,
+  SortDirection,
+} from "./datatable";
+export { datatableQueryParams } from "./datatable";
+export type { EmployeeList } from "./employee";
