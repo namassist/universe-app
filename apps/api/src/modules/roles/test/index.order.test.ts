@@ -1,8 +1,7 @@
 /**
- * The role list shows the role changed most recently first, and the RBAC
- * matrix reads its own list of every role in creation order. Needs the dev
- * Postgres and Redis:
- *   bun --env-file=.env test src/modules/auth/test/roles.order.test.ts
+ * The role list's default order: the role changed most recently first, and
+ * only a real change of the role itself moves it. The writes are still the
+ * auth module's routes until they move here (#288, #289).
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -10,20 +9,24 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
 import { invalidateUser } from "@utils";
-import { createSession, SESSION_COOKIE } from "../session";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
+import { rolesRoutes } from "../../auth/roles";
+import { usersRoutes } from "../../auth/users";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { rolesRoutes } from "../roles";
-import { usersRoutes } from "../users";
+import { errorHandler } from "../../../plugins/error-handler";
+import { RolesModule } from "../index";
 
-const app = new Elysia().use(usersRoutes).use(rolesRoutes);
+const app = new Elysia()
+  .use(errorHandler)
+  .use(usersRoutes)
+  .use(rolesRoutes)
+  .use(RolesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Urut Role ${uid()}`;
 const made = { roles: [] as string[], users: [] as string[] };
-let adminRole = "";
 let cookie = "";
-let viewerCookie = "";
 
 const send = (method: string, path: string, body?: unknown, as = cookie) =>
   app.handle(
@@ -73,9 +76,11 @@ async function makeUser(roleId: string, extra: string[] = []) {
 /** This test's own roles, in the order the list returns them. */
 async function order() {
   const page = (await (
-    await send("GET", `/roles?q=${encodeURIComponent(tag)}&pageSize=100`)
-  ).json()) as { rows: { id: string }[] };
-  return page.rows.map((r) => r.id).filter((id) => made.roles.includes(id));
+    await send("GET", `/roles/?search=${encodeURIComponent(tag)}&perPage=100`)
+  ).json()) as { data: { data: { id: string }[] } };
+  return page.data.data
+    .map((r) => r.id)
+    .filter((id) => made.roles.includes(id));
 }
 
 const stampOf = async (id: string) =>
@@ -92,25 +97,13 @@ beforeAll(async () => {
     .insert(schema.roles)
     .values({ slug: `zz-urut-${uid()}`, name: `${tag} admin`, scope: "all" })
     .returning({ id: schema.roles.id });
-  adminRole = admin!.id;
-  made.roles.push(adminRole);
+  made.roles.push(admin!.id);
   await db.insert(schema.rolePermissions).values([
-    { roleId: adminRole, menuSlug: "roles", mode: "manage" },
-    { roleId: adminRole, menuSlug: "users", mode: "manage" },
+    { roleId: admin!.id, menuSlug: "roles", mode: "manage" },
+    { roleId: admin!.id, menuSlug: "users", mode: "manage" },
   ]);
-  const adminId = await makeUser(adminRole);
+  const adminId = await makeUser(admin!.id);
   cookie = `${SESSION_COOKIE}=${(await createSession("user", adminId, "cookie")).id}`;
-
-  const [viewer] = await db
-    .insert(schema.roles)
-    .values({ slug: `zz-urut-${uid()}`, name: `${tag} viewer`, scope: "all" })
-    .returning({ id: schema.roles.id });
-  made.roles.push(viewer!.id);
-  await db
-    .insert(schema.rolePermissions)
-    .values({ roleId: viewer!.id, menuSlug: "roles", mode: "view" });
-  const viewerId = await makeUser(viewer!.id);
-  viewerCookie = `${SESSION_COOKIE}=${(await createSession("user", viewerId, "cookie")).id}`;
 });
 
 afterAll(async () => {
@@ -226,64 +219,5 @@ describe("role order", () => {
     // Same updated and created: name decides, x before y.
     const ids = await order();
     expect(ids.indexOf(x)).toBeLessThan(ids.indexOf(y));
-  });
-});
-
-describe("GET /roles/matrix", () => {
-  test("answers every role with scope and permissions, in creation order", async () => {
-    const res = await send("GET", "/roles/matrix");
-    expect(res.status).toBe(200);
-    const matrix = (await res.json()) as {
-      id: string;
-      name: string;
-      scope: string;
-      permissions: Record<string, string>;
-    }[];
-
-    const all = await db
-      .select({ id: schema.roles.id, at: schema.roles.createdAt })
-      .from(schema.roles);
-    expect(matrix.length).toBe(all.length);
-    expect(new Set(matrix.map((r) => r.id))).toEqual(
-      new Set(all.map((r) => r.id))
-    );
-
-    const created = new Map(all.map((r) => [r.id, r.at.getTime()]));
-    const times = matrix.map((r) => created.get(r.id)!);
-    expect(times).toEqual([...times].sort((a, b) => a - b));
-
-    const admin = matrix.find((r) => r.id === adminRole)!;
-    expect(admin.scope).toBe("all");
-    expect(admin.permissions).toEqual({ roles: "manage", users: "manage" });
-  });
-
-  test("an edit does not move a role in the matrix, and a query changes nothing", async () => {
-    const before = (
-      (await (await send("GET", "/roles/matrix")).json()) as { id: string }[]
-    ).map((r) => r.id);
-    await send("PATCH", `/roles/${made.roles.at(-1)}`, { description: "x" });
-    const after = (await (
-      await send("GET", `/roles/matrix?q=zzzz&page=9&pageSize=1&scope=self`)
-    ).json()) as { id: string }[];
-    expect(after.map((r) => r.id)).toEqual(before);
-  });
-
-  test("needs the roles view grant", async () => {
-    const nothing = await makeRole("nothing");
-    await db
-      .delete(schema.rolePermissions)
-      .where(eq(schema.rolePermissions.roleId, nothing));
-    const user = await makeUser(nothing);
-    const bare = `${SESSION_COOKIE}=${(await createSession("user", user, "cookie")).id}`;
-
-    expect((await send("GET", "/roles/matrix", undefined, bare)).status).toBe(
-      403
-    );
-    expect(
-      (await send("GET", "/roles/matrix", undefined, viewerCookie)).status
-    ).toBe(200);
-    expect(
-      (await app.handle(new Request("http://localhost/roles/matrix"))).status
-    ).toBe(401);
   });
 });

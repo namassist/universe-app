@@ -1,8 +1,7 @@
 /**
- * The role list's API (ADR-0012, ADR-0013): the paged read, its search, its
- * Lingkup and Dipakai filters, and the export that follows them. Needs the dev
- * Postgres and Redis:
- *   bun --env-file=.env test src/modules/auth/test/roles.list.test.ts
+ * The role export (ADR-0013): the sheet follows the search and the Lingkup and
+ * Dipakai filters, with no paging. The list itself is tested in the roles
+ * module (`modules/roles/test/index.list.test.ts`).
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -24,19 +23,6 @@ const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZRL${uid().toUpperCase()}`;
 const made = { roles: [] as string[], users: [] as string[] };
 
-type Row = {
-  id: string;
-  slug: string;
-  createdAt: string;
-  name: string;
-  description: string;
-  scope: string;
-  locked: boolean;
-  userCount: number;
-  permissions: Record<string, string>;
-};
-type Page = { rows: Row[]; total: number; page: number; pageSize: number };
-
 let viewer = "";
 let noGrant = "";
 // Own roles by what they are: held as default, held as extra, held by nobody.
@@ -47,17 +33,6 @@ const send = (path: string, cookie?: string) =>
     new Request(`http://localhost${path}`, {
       headers: cookie ? { cookie } : {},
     })
-  );
-
-const list = async (query: string, cookie = viewer) => {
-  const res = await send(`/roles?${query}`, cookie);
-  expect(res.status).toBe(200);
-  return (await res.json()) as Page;
-};
-/** This test's own roles (by name), in the order the list returns them. */
-const mine = async (extra = "") =>
-  (await list(`q=${tag}&pageSize=25${extra ? `&${extra}` : ""}`)).rows.map(
-    (r) => r.name.replace(`${tag} `, "")
   );
 
 async function addRole(
@@ -131,126 +106,12 @@ afterAll(async () => {
     await db.delete(schema.roles).where(inArray(schema.roles.id, made.roles));
 });
 
-describe("GET /roles paging", () => {
-  test("answers { rows, total, page, pageSize } with the default size 10", async () => {
-    const page = await list(`q=${tag}`);
-    expect(page.page).toBe(1);
-    expect(page.pageSize).toBe(10);
-    expect(page.total).toBeGreaterThanOrEqual(7);
-    expect(page.rows.length).toBeLessThanOrEqual(10);
-  });
-
-  test("rows keep the role shape: permissions, user count, locked", async () => {
-    const page = await list(`q=${tag}+alfa`);
-    expect(page.rows).toHaveLength(1);
-    expect(page.rows[0]).toEqual({
-      id: role.dflt,
-      slug: expect.any(String),
-      name: `${tag} alfa held`,
-      description: "dipegang sebagai default",
-      scope: "all",
-      locked: false,
-      userCount: 1,
-      permissions: {},
-      createdAt: expect.any(String),
-    });
-  });
-
-  test("pages do not overlap, and a page past the end is empty with the true total", async () => {
-    const one = await list(`q=${tag}&pageSize=5&page=1`);
-    const two = await list(`q=${tag}&pageSize=5&page=2`);
-    expect(one.rows).toHaveLength(5);
-    const ids = new Set(one.rows.map((r) => r.id));
-    expect(two.rows.some((r) => ids.has(r.id))).toBe(false);
-    const past = await list(`q=${tag}&pageSize=5&page=99`);
-    expect(past.rows).toEqual([]);
-    expect(past.total).toBe(one.total);
-    expect(past.page).toBe(99);
-  });
-
-  test("no unbounded mode: a pageSize past 100 is refused", async () => {
-    expect((await send("/roles?pageSize=5000", viewer)).status).toBe(422);
-  });
-
+describe("GET /roles/export", () => {
   test("no session is 401, no grant is 403", async () => {
-    expect((await send("/roles")).status).toBe(401);
-    expect((await send("/roles", noGrant)).status).toBe(403);
+    expect((await send("/roles/export")).status).toBe(401);
     expect((await send("/roles/export", noGrant)).status).toBe(403);
   });
-});
 
-describe("search and filters", () => {
-  test("search reaches the name and the description", async () => {
-    expect(await mine()).toHaveLength(7);
-    const byName = await list(`q=${tag}+bravo`);
-    expect(byName.rows.map((r) => r.id)).toEqual([role.extra]);
-    const byDescription = await list(`q=${tag}Unik`);
-    expect(byDescription.rows.map((r) => r.id)).toEqual([role.free]);
-    expect((await list("q=dipegang+sebagai")).rows.map((r) => r.id)).toContain(
-      role.dflt
-    );
-  });
-
-  test("the search means % and _ literally", async () => {
-    expect((await list(`q=${tag}%`)).total).toBe(0);
-    expect(
-      (await list("q=_")).rows.every((r) => /_/.test(r.name + r.description))
-    ).toBe(true);
-  });
-
-  test("scope in / notin", async () => {
-    expect((await mine("scope=in.dept")).sort()).toEqual(
-      ["bravo extra", "delta dept"].sort()
-    );
-    expect((await mine("scope=in.dept,self")).length).toBe(
-      (await mine("scope=in.dept")).length +
-        (await mine("scope=in.self")).length
-    );
-    const notAll = await mine("scope=notin.all");
-    expect(notAll).not.toContain("alfa held");
-    expect(notAll).toContain("echo self");
-    expect(await mine("scope=notin.all,dept,self")).toEqual([]);
-  });
-
-  test("Dipakai counts the default and the extra holders", async () => {
-    const used = await mine("inUse=in.yes");
-    expect(used).toContain("alfa held");
-    expect(used).toContain("bravo extra");
-    expect(used).not.toContain("charlie free");
-    const unused = await mine("inUse=in.no");
-    expect(unused).toContain("charlie free");
-    expect(unused).not.toContain("bravo extra");
-    expect(unused).not.toContain("alfa held");
-  });
-
-  test("Dipakai negation, and both values mean no narrowing", async () => {
-    expect(await mine("inUse=notin.yes")).toEqual(await mine("inUse=in.no"));
-    expect(await mine("inUse=notin.no")).toEqual(await mine("inUse=in.yes"));
-    expect(await mine("inUse=in.yes,no")).toEqual(await mine());
-    expect(await mine("inUse=notin.yes,no")).toEqual([]);
-  });
-
-  test("filters combine with AND and with the search", async () => {
-    expect(await mine("scope=in.dept&inUse=in.yes")).toEqual(["bravo extra"]);
-    const res = await list(`q=${tag}+charlie&inUse=in.no&scope=in.self`);
-    expect(res.rows.map((r) => r.id)).toEqual([role.free]);
-    expect((await list(`q=${tag}+charlie&inUse=in.yes`)).rows).toEqual([]);
-  });
-
-  test("malformed and unknown parameters are ignored", async () => {
-    const all = await mine();
-    expect(await mine("scope=garbage")).toEqual(all);
-    expect(await mine("scope=in.nowhere")).toEqual(all);
-    expect(await mine("inUse=in.maybe")).toEqual(all);
-    expect(await mine("inUse=whatever")).toEqual(all);
-    expect(await mine("bogus=in.x")).toEqual(all);
-    expect(await mine("scope=in.dept,nowhere")).toEqual(
-      await mine("scope=in.dept")
-    );
-  });
-});
-
-describe("GET /roles/export", () => {
   async function sheet(query: string) {
     const res = await send(`/roles/export?${query}`, viewer);
     expect(res.status).toBe(200);

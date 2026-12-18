@@ -1,7 +1,6 @@
 import {
   and,
   asc,
-  count,
   desc,
   eq,
   exists,
@@ -18,7 +17,6 @@ import {
   isRoleInUse,
   MENU_SLUGS,
   parseFilters,
-  DEFAULT_PAGE_SIZE,
   ROLE_FILTER_SPEC,
   SCOPES,
   type EffectivePermissions,
@@ -45,7 +43,6 @@ import {
   PermissionsInputSchema,
   RoleMatrixSchema,
   RoleOptionSchema,
-  RolePageSchema,
   RoleSchema,
   ScopeSchema,
 } from "../../libs/schemas";
@@ -168,14 +165,17 @@ async function writePermissions(
 
 /* ----------------------------------------------------- search and filters */
 
-/** What narrows the list: the search and the filters, never the paging. */
-const listQuery = {
+/**
+ * What narrows the export: the search and the filters in the list's former
+ * grammar. The list itself moved to the roles module (#287); the export
+ * follows it there and takes its query in #288.
+ */
+const ListQuerySchema = t.Object({
   q: t.Optional(t.String()),
   // `operator.value` filters (ADR-0013): see `ROLE_FILTER_SPEC`.
   scope: t.Optional(t.String()),
   inUse: t.Optional(t.String()),
-};
-const ListQuerySchema = t.Object(listQuery);
+});
 
 const isScope = (value: string): value is Scope =>
   (SCOPES as readonly string[]).includes(value);
@@ -197,9 +197,8 @@ const heldByAnAccount = or(
 )!;
 
 /**
- * The list's where clause: the one place the list, its count and the export
- * decide which roles a search and filters mean. The search reaches the name
- * and the description.
+ * The export's where clause: which roles a search and filters mean. The
+ * search reaches the name and the description.
  */
 function listWhere(query: typeof ListQuerySchema.static) {
   const needle = query.q?.trim();
@@ -218,7 +217,7 @@ function listWhere(query: typeof ListQuerySchema.static) {
   );
 }
 
-/** The list's order: the latest change first; `id` keeps pages from overlapping. */
+/** The export's order, the list's default: the latest change first, then `id`. */
 const listOrder = [
   desc(schema.roles.updatedAt),
   desc(schema.roles.createdAt),
@@ -252,62 +251,10 @@ async function roleWorkbook(
 export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
   .use(requireAuth)
 
-  .get(
-    "/",
-    async ({ query }) => {
-      const page = query.page ?? 1;
-      const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
-      const where = listWhere(query);
-
-      const [rows, [totals]] = await Promise.all([
-        db
-          .select()
-          .from(schema.roles)
-          .where(where)
-          .orderBy(...listOrder)
-          .limit(pageSize)
-          .offset((page - 1) * pageSize),
-        db.select({ total: count() }).from(schema.roles).where(where),
-      ]);
-      const ids = rows.map((r) => r.id);
-      const [perms, counts] = await Promise.all([
-        permissionsOf(ids),
-        userCounts(ids),
-      ]);
-      return {
-        rows: rows.map((r) =>
-          toRole(r, perms.get(r.id) ?? {}, counts.get(r.id) ?? 0)
-        ),
-        total: totals?.total ?? 0,
-        page,
-        pageSize,
-      };
-    },
-    {
-      auth: { menu: "roles", mode: "view" },
-      query: t.Object({
-        ...listQuery,
-        page: t.Optional(t.Integer({ minimum: 1 })),
-        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
-      }),
-      response: {
-        200: RolePageSchema,
-        401: ErrorSchema,
-        403: ErrorSchema,
-      },
-      detail: {
-        summary: "A page of the role list, latest change first",
-        description:
-          "Search (`q`) matches the name and the description. Filters: `scope` (any of / none of `all`, `dept`, `self`) and `inUse` (`yes` held by an account as its default or an extra role, `no` held by none). Paged by `page` and `pageSize` (default 10, no unbounded mode); a page past the end answers no rows with the true total (ADR-0012, ADR-0013).",
-      },
-    }
-  )
-
   // Declared before any `/:id` read, so "export" is never parsed as an id.
   .get(
     "/export",
     async ({ query, set }) => {
-      // The list's where clause, so the sheet is the list without its paging.
       const rows = await db
         .select()
         .from(schema.roles)
