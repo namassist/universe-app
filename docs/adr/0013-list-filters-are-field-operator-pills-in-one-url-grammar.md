@@ -50,3 +50,7 @@ On every other list a Departemen filter narrows a set whose order does not depen
 - **Placement** (note, 2026-12-17). This ADR puts **+ Tambah filter** and its pills beside the search box. On Peringkat Operator they sit in the page header beside the period, away from the search: Departemen chooses the leaderboard, so it sits above the podium with the other choice of what is read, while the search only narrows rows and stays on the table below. The pill builder and the grammar are the shared ones; no other list moves its pills.
 
 The grammar is unchanged.
+
+## Amendment 2026-12-18: the reference's filter shape wins
+
+Spec #248 adopts the reference's `filter[key]=value` in place of the `operator.value` grammar set here. The text above stays as the record of the pilot; from now on the reference wins, and the code follows in the refactor (#247), with `apps/web`, in one release. The pill UI and the choice of which columns earn a filter are untouched by this note.

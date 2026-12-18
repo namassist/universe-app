@@ -16,7 +16,7 @@ import { MODULE_CONTROLLERS } from "../apps/api/eslint/module-controllers.mjs";
 /**
  * The seam is the repository's own ESLint configuration (`eslint.config.mjs`),
  * driven through ESLint's Node API: a snippet is linted as if it sat at a given
- * path and the messages that come out are what is asserted (spec #245). Nothing
+ * path and the messages that come out are what is asserted (spec #248). Nothing
  * here reads the config's internals.
  */
 setDefaultTimeout(120_000);
