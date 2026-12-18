@@ -9,11 +9,37 @@
  * predicate here (`.claude/rules/rbac.md`).
  */
 
-import { eq, inArray, sql, type SQL } from "drizzle-orm";
-import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import type { SessionPrincipal } from "@universe/contracts";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  notExists,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
+import type { AnyPgColumn, PgSelect } from "drizzle-orm/pg-core";
+import {
+  EMPLOYEE_FILTER_SPEC,
+  EMPLOYEE_STATUSES,
+  type Filter,
+  type SessionPrincipal,
+} from "@universe/contracts";
+import type {
+  DatatableType,
+  DefaultSort,
+  EmployeeList,
+  PaginationResponse,
+} from "@types";
+import { DatatableToolkit, localDate } from "@utils";
 
 import { db, schema } from "../../db/index";
+import { choiceWhere, dateWhere, textWhere } from "../filter-where";
+import { literalPattern } from "../like";
 
 /** Matches nothing. The shape every unresolvable scope collapses to. */
 const NOTHING: SQL = sql`false`;
@@ -34,6 +60,146 @@ export type ScopeColumns = {
   /** The NIK column identifying whose record a row is, when it has one. */
   self?: AnyPgColumn;
 };
+
+const emp = schema.employees;
+const cmp = schema.companies;
+const pos = schema.positions;
+const dpt = schema.departments;
+const spt = schema.simperTypes;
+const skills = schema.employeeSkills;
+
+/**
+ * The register's sort keys. `recent` is its own order (owner, 2026-12-02): the
+ * active and standby first, then the most recently edited, `created_at` for
+ * rows older than `updated_at`. Compound, so it reads in one direction.
+ */
+const employeeOrderableColumns = {
+  recent: [sql`(${emp.status} <> 'nonaktif')`, emp.updatedAt, emp.createdAt],
+};
+
+export const employeeSortableFields = Object.keys(employeeOrderableColumns);
+
+export const employeeDefaultSort: DefaultSort = {
+  sort: "recent",
+  direction: "desc",
+};
+
+/**
+ * `choiceWhere` drops values its check refuses; `readFilters` has already
+ * refused them with a 400 (ids are uuids, the status in its enum).
+ */
+const checked = (): boolean => true;
+
+/** Equal rows never swap places between pages. */
+const employeeTieBreakers = [asc(emp.name), asc(emp.id)];
+
+/**
+ * The register's filters, as the screen declares them in
+ * `@universe/contracts`: catalogue keys are ids, the status a closed set.
+ */
+export const employeeFilterableFields = DatatableToolkit.fieldsOf(
+  EMPLOYEE_FILTER_SPEC,
+  {
+    simperCode: { kind: "id" },
+    department: { kind: "id" },
+    position: { kind: "id" },
+    simperCategory: { kind: "id" },
+    status: { enum: EMPLOYEE_STATUSES },
+  }
+);
+
+export const employeeFilterExample: Record<
+  keyof typeof EMPLOYEE_FILTER_SPEC,
+  string
+> = {
+  name: "contains.budi",
+  nik: "contains.1203",
+  simperCode: "any.<simper code id>",
+  simperExp: "within.30",
+  department: "in.<department id>,<department id>",
+  position: "notin.<position id>",
+  simperCategory: "empty",
+  status: "in.aktif,standby",
+};
+
+/** What the register's table shows, one slim row per person. */
+const listColumns = {
+  id: emp.id,
+  nik: emp.nik,
+  name: emp.name,
+  departmentName: dpt.name,
+  positionName: pos.name,
+  simperTypeName: spt.name,
+  simperNo: emp.simperNo,
+  simperExp: emp.simperExp,
+  status: emp.status,
+  /* Standby because the system held them for induction today, not because an
+     admin put them there — the screens colour the two apart. Read with the
+     status so the two can never disagree on the row. */
+  inductionHold: sql<boolean>`(${emp.status} = 'standby' and exists (
+    select 1 from ${schema.inductionHolds}
+    where ${schema.inductionHolds.employeeId} = ${emp.id}
+      and ${schema.inductionHolds.releasedAt} is null
+  ))`,
+  photoFileName: emp.photoFileName,
+};
+
+/**
+ * The joins the search reaches through: company, position and department,
+ * inner joins on not-null keys, so they never drop a person. The page and its
+ * count share it, so the total cannot describe a different set than the rows.
+ */
+function registerSource<T extends PgSelect>(query: T) {
+  return query
+    .innerJoin(cmp, eq(cmp.id, emp.companyId))
+    .innerJoin(pos, eq(pos.id, emp.positionId))
+    .innerJoin(dpt, eq(dpt.id, emp.departmentId));
+}
+
+/**
+ * The SIMPER code set filter as existence checks on the person's codes, so a
+ * page never multiplies rows and the count stays a count of people. `all`
+ * counts the distinct listed codes held (the key is unique per person and code).
+ */
+function simperCodeWhere(filter: Filter | undefined): SQL | undefined {
+  if (filter?.type !== "set") return undefined;
+  const held = (...extra: (SQL | undefined)[]) =>
+    db
+      .select({ one: sql`1` })
+      .from(skills)
+      .where(and(eq(skills.employeeId, emp.id), ...extra));
+  if (filter.operator === "empty") return notExists(held());
+  const listed = inArray(skills.simperCodeId, filter.values);
+  switch (filter.operator) {
+    case "any":
+      return exists(held(listed));
+    case "none":
+      return notExists(held(listed));
+    case "all":
+      return sql`(select count(*) from ${skills} where ${skills.employeeId} = ${emp.id} and ${listed}) = ${filter.values.length}`;
+  }
+}
+
+/** The names of the codes each person on a page holds, in one query. */
+async function simperCodesOf(ids: string[]): Promise<Map<string, string[]>> {
+  const byEmployee = new Map<string, string[]>();
+  if (!ids.length) return byEmployee;
+  const rows = await db
+    .select({ employeeId: skills.employeeId, name: schema.simperCodes.name })
+    .from(skills)
+    .innerJoin(
+      schema.simperCodes,
+      eq(schema.simperCodes.id, skills.simperCodeId)
+    )
+    .where(inArray(skills.employeeId, ids))
+    .orderBy(asc(schema.simperCodes.name));
+  for (const row of rows)
+    byEmployee.set(row.employeeId, [
+      ...(byEmployee.get(row.employeeId) ?? []),
+      row.name,
+    ]);
+  return byEmployee;
+}
 
 export const EmployeeRepository = () => {
   /**
@@ -131,5 +297,73 @@ export const EmployeeRepository = () => {
     );
   }
 
-  return { departmentIdOfNik, nikInScope, scopeWhere };
+  /**
+   * A page of the register for `principal`: their scope, the search over the
+   * person's own columns and the catalogue names the table shows, and the
+   * filters, on the page and on its count alike. An unknown filter key or an
+   * unreadable value is a `BadRequestError`, as is an unknown sort.
+   */
+  async function findAll(
+    queryParam: DatatableType,
+    principal: SessionPrincipal
+  ): Promise<PaginationResponse<EmployeeList>> {
+    const filters = DatatableToolkit.readFilters(
+      queryParam.filter,
+      employeeFilterableFields
+    );
+    const orderBy = DatatableToolkit.parseSort(
+      employeeOrderableColumns,
+      queryParam,
+      employeeDefaultSort,
+      employeeTieBreakers
+    );
+    const { page, limit, offset } = DatatableToolkit.paging(queryParam);
+    const today = localDate(new Date());
+    const pattern: string | undefined = queryParam.search
+      ? literalPattern(queryParam.search)
+      : undefined;
+    const where = and(
+      await scopeWhere(principal, { dept: emp.departmentId, self: emp.nik }),
+      textWhere(emp.name, filters.name),
+      textWhere(emp.nik, filters.nik),
+      dateWhere(emp.simperExp, filters.simperExp, today),
+      simperCodeWhere(filters.simperCode),
+      choiceWhere(emp.departmentId, filters.department, checked),
+      choiceWhere(emp.positionId, filters.position, checked),
+      choiceWhere(emp.simperTypeId, filters.simperCategory, checked, true),
+      choiceWhere(emp.status, filters.status, checked),
+      pattern
+        ? or(
+            ilike(emp.nik, pattern),
+            ilike(emp.name, pattern),
+            ilike(emp.email, pattern),
+            ilike(cmp.name, pattern),
+            ilike(pos.name, pattern),
+            ilike(dpt.name, pattern)
+          )
+        : undefined
+    );
+
+    const [rows, [totals]] = await Promise.all([
+      registerSource(db.select(listColumns).from(emp).$dynamic())
+        .leftJoin(spt, eq(spt.id, emp.simperTypeId))
+        .where(where)
+        .orderBy(...orderBy)
+        .limit(limit)
+        .offset(offset),
+      registerSource(db.select({ total: count() }).from(emp).$dynamic()).where(
+        where
+      ),
+    ]);
+    const codes = await simperCodesOf(rows.map((row) => row.id));
+    return {
+      data: rows.map((row) => ({
+        ...row,
+        simperCodes: codes.get(row.id) ?? [],
+      })),
+      meta: { page, limit, totalCount: totals?.total ?? 0 },
+    };
+  }
+
+  return { departmentIdOfNik, findAll, nikInScope, scopeWhere };
 };

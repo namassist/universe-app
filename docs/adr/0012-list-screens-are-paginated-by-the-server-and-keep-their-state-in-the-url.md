@@ -56,3 +56,13 @@ Peringkat Operator (spec #228, ticket #230) follows this ADR where it is a list:
 ## Amendment 2026-12-18: the reference's list shape wins
 
 Spec #248 adopts the reference's list shape (its paging members and envelope) in place of `{ rows, total, page, pageSize }`, and its `filter[key]=value` parameters in place of the paging names and per-field parameters set here. The text above stays as the record of the pilot; from now on the reference wins, and the code follows in the refactor (#247), with `apps/web`, in one release. `/v1/mobile/*` and the phone's unpaged reads keep their contracts (ADR-0016).
+
+## Amendment 2026-12-18: what the reference's shape keeps from this record (#262)
+
+The grill of #262 settled how the reference's list contract reads the points above. It holds from the first route that adopts it (#264) and through the refactor (#247).
+
+- **Paging.** A request takes `page` and `perPage` and the answer's `meta` is `{ page, limit, totalCount }`. No unbounded mode, a page past the end answers empty `data` with the true `totalCount`, and the scope narrows the page and the count alike, as above. `perPage` is bounded at 100; the screens keep offering 5, 10 and 25.
+- **Search** is `search`, in place of `q`.
+- **Sort** is `sort` plus `sortDirection` in place of `sort=<column>.<dir>`. The clicks, `aria-sort`, the export following the sort and the stable tie-break all stand.
+- **The default order stays the list's own.** A request with no `sort` reads in the order its list declares (the register's "active first, most recently edited", Monitoring FTW's verdict colour, a leaderboard's rank), not one order shared by every list. A list declares its default as one of its own sort keys, and a key may be an expression or a compound of several, so such an order is expressible.
+- **The API refuses what the URL drops.** The browser still reads a malformed value in the URL as its default, so an old link never shows an error. The API no longer does: an unknown sort or direction is a 422 and an unknown filter key or an unreadable filter value a 400, because the browser never sends one and a client that does should be told.

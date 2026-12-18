@@ -60,19 +60,22 @@ unchanged and declare `commonPaginatedResponse`.
 ```
 
 `RoleQuerySchema` is built in the module's own `schema.ts` from
-`datatableQueryParams({ sortFields, filterFields })`, passing the repository's exported allow-lists —
-`roleSortableFields` and `roleFilterableFields`. Do not redeclare page/perPage/search/sort/filter per
+`datatableQueryParams({ sortFields, filterFields, defaultSort })`, passing the repository's exports —
+`roleSortableFields`, `roleFilterableFields` and `roleDefaultSort`. Do not redeclare page/perPage/search/sort/filter per
 module: a list route that advertises no allowed sort values or filter keys is an incomplete route.
 See [validation.md](./validation.md) and [repositories.md](./repositories.md).
 
-The list shape is `{ data, meta }` and the filter grammar is `filter[key]=value`; ADR-0012 and ADR-0013 yield to them on those two points and nothing else (server-side paging, list state in the URL and pills as the filter UI stand).
+The list shape is `{ data, meta }` and the filter grammar is `filter[key]=operator.value`; ADR-0012 and ADR-0013 yield to them on those two points and nothing else (server-side paging, the operators, each list's own default order, list state in the URL and pills as the filter UI stand).
+
+A list of scoped rows (people, their records) passes `principal` too, down the service to the repository, which applies the scope to the page and its count, as `EmployeeRepository().findAll(queryParam, principal)` does ([rbac.md](./rbac.md)).
 
 Two codes are always in the `include` for a list route:
 
 - `422` — `sort` and `sortDirection` are closed unions in the schema, so an unrecognised value is
   rejected by validation before the handler runs.
-- `400` — filter keys arrive as separate flat query parameters (`filter[name]=x`) that the schema
-  cannot name, so the repository's `assertFilterKeys` is what rejects an unknown one.
+- `400` — filter keys arrive as separate flat query parameters (`filter[name]=contains.x`) that the
+  schema cannot name, so the repository's call to `DatatableToolkit.readFilters` is what rejects an
+  unknown key or an unreadable value.
 
 ## Create
 

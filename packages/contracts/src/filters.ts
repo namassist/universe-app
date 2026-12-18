@@ -311,6 +311,26 @@ const acceptsAll = (field: FilterField): boolean =>
   field.default !== undefined && !field.maxRangeDays && !field.required;
 
 /**
+ * One parameter value of `field`, or null when it is malformed for that field:
+ * `all` where the field does not accept it, and `empty` / `notempty` on a
+ * choice that is never empty, are malformed too. The field's default is not
+ * applied here; `parseFilters` applies it, and the API refuses instead.
+ */
+export function readFilter(field: FilterField, raw: string): Filter | null {
+  if (raw === "all") return acceptsAll(field) ? { type: "all" } : null;
+  const filter = parseFilter(field.type, raw, field);
+  // `empty` / `notempty` mean nothing on a column that is never empty.
+  if (
+    filter?.type === "choice" &&
+    isChoiceOperator(filter.operator) &&
+    !filter.values.length &&
+    !field.nullable
+  )
+    return null;
+  return filter;
+}
+
+/**
  * Reads every field `spec` declares through `read` (a URL's or a query's
  * lookup). Fields it does not declare are never asked for. A field with a
  * default is always in the result: its default when the parameter is absent or
@@ -323,17 +343,8 @@ export function parseFilters(
   const out: Filters = {};
   for (const [name, field] of Object.entries(spec)) {
     const raw = read(name);
-    let filter: Filter | null = null;
-    if (raw === "all" && acceptsAll(field)) filter = { type: "all" };
-    else if (raw !== undefined) filter = parseFilter(field.type, raw, field);
-    // `empty` / `notempty` mean nothing on a column that is never empty.
-    if (
-      filter?.type === "choice" &&
-      isChoiceOperator(filter.operator) &&
-      !filter.values.length &&
-      !field.nullable
-    )
-      filter = null;
+    let filter: Filter | null =
+      raw === undefined ? null : readFilter(field, raw);
     if (!filter && field.default !== undefined)
       filter = parseFilter(field.type, field.default, field);
     if (filter) out[name] = filter;
