@@ -135,6 +135,19 @@ describe("an unexpected failure", () => {
     });
   });
 
+  test("writes the failed query with no bound value but the one Postgres quotes", async () => {
+    await exportOn(`date=${BAD_DATE}`);
+
+    const { err } = lines()[0] as { err: Record<string, unknown> };
+    expect(err.message).toContain("Failed query: select");
+    expect(err.postgres).toMatchObject({ code: "22007" });
+    expect(err).not.toHaveProperty("params");
+    // Postgres quotes the one value it refused; the range's other end was
+    // bound too and is nowhere in the line.
+    expect(err.message).toContain(`"${BAD_DATE} 00:00:00"`);
+    expect(written.join("")).not.toContain(`${BAD_DATE} 23:59:59`);
+  });
+
   test("never writes the query string, not even a token in it", async () => {
     await exportOn(`date=${BAD_DATE}&token=uvk_do-not-log-me`);
 
