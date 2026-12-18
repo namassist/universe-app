@@ -1,7 +1,6 @@
 /**
  * The role list's default order: the role changed most recently first, and
- * only a real change of the role itself moves it. The writes are still the
- * auth module's routes until they move here (#288, #289).
+ * only a real change of the role itself moves it.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -10,18 +9,13 @@ import { eq, inArray } from "drizzle-orm";
 
 import { invalidateUser } from "@utils";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
-import { rolesRoutes } from "../../auth/roles";
 import { usersRoutes } from "../../auth/users";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { errorHandler } from "../../../plugins/error-handler";
 import { RolesModule } from "../index";
 
-const app = new Elysia()
-  .use(errorHandler)
-  .use(usersRoutes)
-  .use(rolesRoutes)
-  .use(RolesModule);
+const app = new Elysia().use(errorHandler).use(usersRoutes).use(RolesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Urut Role ${uid()}`;
@@ -49,9 +43,16 @@ async function makeRole(name: string) {
     permissions: { dashboard: "view" },
   });
   expect(res.status).toBe(201);
-  const row = (await res.json()) as { id: string };
-  made.roles.push(row.id);
-  return row.id;
+  // Create answers no data: the new role is found through the list.
+  const page = (await (
+    await send(
+      "GET",
+      `/roles/?search=${encodeURIComponent(`${tag} ${name}`)}&perPage=100`
+    )
+  ).json()) as { data: { data: { id: string; name: string }[] } };
+  const row = page.data.data.find((r) => r.name === `${tag} ${name}`);
+  made.roles.push(row!.id);
+  return row!.id;
 }
 
 async function makeUser(roleId: string, extra: string[] = []) {

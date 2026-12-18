@@ -39282,6 +39282,7 @@
         ]
       },
       "post": {
+        "description": "A new role with its scope and what it grants per menu. A name another role already holds is a 422 `role_exists`, a name with a comma a 422 `role_name_comma`, and a menu that does not exist a 422 `unknown_menu_slug`. Requires 'manage' access to the roles menu.",
         "operationId": "postV1Roles",
         "requestBody": {
           "content": {
@@ -39289,13 +39290,28 @@
               "schema": {
                 "properties": {
                   "description": {
+                    "description": "What the role is for",
+                    "examples": [
+                      "Mengelola alokasi unit dan roster"
+                    ],
                     "type": "string"
                   },
                   "name": {
+                    "description": "The role's name; unique, compared by its slug, and without a comma (the account import splits on it)",
+                    "examples": [
+                      "Admin Produksi"
+                    ],
                     "minLength": 1,
                     "type": "string"
                   },
                   "permissions": {
+                    "description": "The mode the role grants per menu; a menu left out is not granted",
+                    "examples": [
+                      {
+                        "roles": "manage",
+                        "users": "view"
+                      }
+                    ],
                     "patternProperties": {
                       "^(.*)$": {
                         "default": "view",
@@ -39309,7 +39325,6 @@
                     "type": "object"
                   },
                   "scope": {
-                    "default": "all",
                     "enum": [
                       "all",
                       "dept",
@@ -39330,13 +39345,28 @@
               "schema": {
                 "properties": {
                   "description": {
+                    "description": "What the role is for",
+                    "examples": [
+                      "Mengelola alokasi unit dan roster"
+                    ],
                     "type": "string"
                   },
                   "name": {
+                    "description": "The role's name; unique, compared by its slug, and without a comma (the account import splits on it)",
+                    "examples": [
+                      "Admin Produksi"
+                    ],
                     "minLength": 1,
                     "type": "string"
                   },
                   "permissions": {
+                    "description": "The mode the role grants per menu; a menu left out is not granted",
+                    "examples": [
+                      {
+                        "roles": "manage",
+                        "users": "view"
+                      }
+                    ],
                     "patternProperties": {
                       "^(.*)$": {
                         "default": "view",
@@ -39350,7 +39380,6 @@
                     "type": "object"
                   },
                   "scope": {
-                    "default": "all",
                     "enum": [
                       "all",
                       "dept",
@@ -39371,13 +39400,28 @@
               "schema": {
                 "properties": {
                   "description": {
+                    "description": "What the role is for",
+                    "examples": [
+                      "Mengelola alokasi unit dan roster"
+                    ],
                     "type": "string"
                   },
                   "name": {
+                    "description": "The role's name; unique, compared by its slug, and without a comma (the account import splits on it)",
+                    "examples": [
+                      "Admin Produksi"
+                    ],
                     "minLength": 1,
                     "type": "string"
                   },
                   "permissions": {
+                    "description": "The mode the role grants per menu; a menu left out is not granted",
+                    "examples": [
+                      {
+                        "roles": "manage",
+                        "users": "view"
+                      }
+                    ],
                     "patternProperties": {
                       "^(.*)$": {
                         "default": "view",
@@ -39391,7 +39435,6 @@
                     "type": "object"
                   },
                   "scope": {
-                    "default": "all",
                     "enum": [
                       "all",
                       "dept",
@@ -39417,389 +39460,38 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "createdAt": {
-                      "type": "string"
+                    "data": {
+                      "type": "null"
                     },
-                    "description": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "locked": {
-                      "type": "boolean"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "permissions": {
-                      "properties": {
-                        "allocation-priority": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "attendance": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "bus": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "dashboard": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "database-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "departemen": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "display-attendance": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "display-fitwork": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "display-fleet": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "employees": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fit-to-work": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fleet-allocation": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fleet-setting": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "integrations": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "jabatan": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "jenis-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "kelas-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "kode-simper": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "leaderboard": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "merk-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mesin-fingerprint": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mesin-printer": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mess": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "model-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "monitoring-fingerprint": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "monitoring-tap": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "notifications": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "perusahaan": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "report": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roles": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roster-correction": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roster-data": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "running-text": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "scan-id": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "setting": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "simper": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "sound": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "tiket": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "timeline": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "unit-status": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "users": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "scope": {
-                      "default": "all",
-                      "enum": [
-                        "all",
-                        "dept",
-                        "self"
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
                       ],
                       "type": "string"
                     },
-                    "slug": {
-                      "type": "string"
+                    "status": {
+                      "const": 201,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        201
+                      ],
+                      "type": "number"
                     },
-                    "userCount": {
-                      "anyOf": [
-                        {
-                          "default": 0,
-                          "format": "integer",
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
-                        }
-                      ]
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "id",
-                    "slug",
-                    "name",
-                    "description",
-                    "scope",
-                    "locked",
-                    "userCount",
-                    "permissions",
-                    "createdAt"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -39807,21 +39499,139 @@
             },
             "description": "Response for status 201"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -39835,15 +39645,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -39851,49 +39695,145 @@
             },
             "description": "Response for status 403"
           },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 409"
-          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
                       "type": "string"
                     },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
         "summary": "Create a role",
@@ -40473,6 +40413,7 @@
     },
     "/v1/roles/{id}": {
       "delete": {
+        "description": "Deletes the role and what it grants. A role an account still holds, as its default or an extra one, is a 422 `role_in_use`; the locked role (the bootstrap superadmin) a 422 `role_locked`. Requires 'manage' access to the roles menu.",
         "operationId": "deleteV1RolesById",
         "parameters": [
           {
@@ -40491,12 +40432,38 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "ok": {
+                    "data": {
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 200,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        200
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
+                      ],
                       "type": "boolean"
                     }
                   },
                   "required": [
-                    "ok"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -40504,21 +40471,139 @@
             },
             "description": "Response for status 200"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -40532,15 +40617,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -40554,15 +40673,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -40570,39 +40723,145 @@
             },
             "description": "Response for status 404"
           },
-          "409": {
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
                       "type": "string"
                     },
-                    "holders": {
-                      "anyOf": [
-                        {
-                          "default": 0,
-                          "format": "integer",
-                          "type": "string"
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
                         },
-                        {
-                          "type": "integer"
-                        }
-                      ]
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "Response for status 409"
+            "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
         "summary": "Delete a role",
@@ -40611,7 +40870,7 @@
         ]
       },
       "get": {
-        "description": "Serves the edit page's prefetch. A locked role is returned too: the page shows it read-only.",
+        "description": "Serves the edit page's prefetch. A locked role is answered too: the page shows it read-only. An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
         "operationId": "getV1RolesById",
         "parameters": [
           {
@@ -40630,389 +40889,467 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "description": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "locked": {
-                      "type": "boolean"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "permissions": {
+                    "data": {
                       "properties": {
-                        "allocation-priority": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
+                        "createdAt": {
+                          "description": "When the role was created, an ISO timestamp",
+                          "examples": [
+                            "2026-12-18T01:30:00.000Z"
                           ],
                           "type": "string"
                         },
-                        "attendance": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
+                        "description": {
+                          "description": "What the role is for; empty when none was written",
+                          "examples": [
+                            "Mengelola alokasi unit dan roster"
                           ],
                           "type": "string"
                         },
-                        "bus": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
+                        "id": {
+                          "description": "The role's id",
+                          "examples": [
+                            "0b7e3c1a-4f2d-4c8e-9a51-2d6f0e9b7c43"
+                          ],
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "locked": {
+                          "description": "The bootstrap superadmin: shown read-only, never edited or deleted",
+                          "examples": [
+                            false
+                          ],
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "description": "The role's name",
+                          "examples": [
+                            "Admin Produksi"
                           ],
                           "type": "string"
                         },
-                        "dashboard": {
-                          "default": "view",
+                        "permissions": {
+                          "description": "The mode the role grants per menu; a menu it does not name is not granted",
+                          "examples": [
+                            {
+                              "roles": "manage",
+                              "users": "view"
+                            }
+                          ],
+                          "properties": {
+                            "allocation-priority": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "attendance": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "bus": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "dashboard": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "database-unit": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "departemen": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "display-attendance": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "display-fitwork": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "display-fleet": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "employees": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "fit-to-work": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "fleet-allocation": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "fleet-setting": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "integrations": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "jabatan": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "jenis-unit": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "kelas-unit": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "kode-simper": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "leaderboard": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "merk-unit": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "mesin-fingerprint": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "mesin-printer": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "mess": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "model-unit": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "monitoring-fingerprint": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "monitoring-tap": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "notifications": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "perusahaan": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "report": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "roles": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "roster-correction": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "roster-data": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "running-text": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "scan-id": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "setting": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "simper": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "sound": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "tiket": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "timeline": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "unit-status": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            },
+                            "users": {
+                              "default": "view",
+                              "enum": [
+                                "view",
+                                "manage"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "scope": {
+                          "default": "all",
+                          "description": "Which rows a holder sees: all of them, their department's, or their own",
                           "enum": [
-                            "view",
-                            "manage"
+                            "all",
+                            "dept",
+                            "self"
+                          ],
+                          "examples": [
+                            "dept"
                           ],
                           "type": "string"
                         },
-                        "database-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
+                        "slug": {
+                          "description": "The role's unique key, derived from its name",
+                          "examples": [
+                            "admin-produksi"
                           ],
                           "type": "string"
                         },
-                        "departemen": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
+                        "userCount": {
+                          "anyOf": [
+                            {
+                              "default": 0,
+                              "format": "integer",
+                              "type": "string"
+                            },
+                            {
+                              "description": "Accounts holding the role, as their default or an extra one, each counted once",
+                              "examples": [
+                                3
+                              ],
+                              "type": "integer"
+                            }
                           ],
-                          "type": "string"
-                        },
-                        "display-attendance": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "display-fitwork": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "display-fleet": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "employees": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fit-to-work": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fleet-allocation": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fleet-setting": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "integrations": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "jabatan": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "jenis-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "kelas-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "kode-simper": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "leaderboard": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "merk-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mesin-fingerprint": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mesin-printer": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mess": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "model-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "monitoring-fingerprint": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "monitoring-tap": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "notifications": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "perusahaan": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "report": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roles": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roster-correction": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roster-data": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "running-text": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "scan-id": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "setting": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "simper": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "sound": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "tiket": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "timeline": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "unit-status": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "users": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
+                          "description": "Accounts holding the role, as their default or an extra one, each counted once",
+                          "examples": [
+                            3
+                          ]
                         }
                       },
+                      "required": [
+                        "id",
+                        "slug",
+                        "name",
+                        "description",
+                        "scope",
+                        "locked",
+                        "userCount",
+                        "permissions",
+                        "createdAt"
+                      ],
                       "type": "object"
                     },
-                    "scope": {
-                      "default": "all",
-                      "enum": [
-                        "all",
-                        "dept",
-                        "self"
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
                       ],
                       "type": "string"
                     },
-                    "slug": {
-                      "type": "string"
+                    "status": {
+                      "const": 200,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        200
+                      ],
+                      "type": "number"
                     },
-                    "userCount": {
-                      "anyOf": [
-                        {
-                          "default": 0,
-                          "format": "integer",
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
-                        }
-                      ]
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "id",
-                    "slug",
-                    "name",
-                    "description",
-                    "scope",
-                    "locked",
-                    "userCount",
-                    "permissions",
-                    "createdAt"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -41020,21 +41357,139 @@
             },
             "description": "Response for status 200"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -41048,15 +41503,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -41070,21 +41559,195 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 404"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
         "summary": "One role with its permissions",
@@ -41093,7 +41756,7 @@
         ]
       },
       "patch": {
-        "description": "A locked role (the bootstrap superadmin) is refused with 409 `role_locked` and nothing is written.",
+        "description": "Only the fields sent change, and a save that changes nothing does not move the role to the top of the list. A holder's next request is answered with the new grants. A locked role (the bootstrap superadmin) is a 422 `role_locked`; a name another role holds a 422 `role_exists`; a scope that needs a NIK some holder lacks a 422 `scope_unsatisfiable`. Requires 'manage' access to the roles menu.",
         "operationId": "patchV1RolesById",
         "parameters": [
           {
@@ -41112,13 +41775,28 @@
               "schema": {
                 "properties": {
                   "description": {
+                    "description": "What the role is for",
+                    "examples": [
+                      "Mengelola alokasi unit dan roster"
+                    ],
                     "type": "string"
                   },
                   "name": {
+                    "description": "The role's name; unique, compared by its slug, and without a comma (the account import splits on it)",
+                    "examples": [
+                      "Admin Produksi"
+                    ],
                     "minLength": 1,
                     "type": "string"
                   },
                   "permissions": {
+                    "description": "The mode the role grants per menu; a menu left out is not granted",
+                    "examples": [
+                      {
+                        "roles": "manage",
+                        "users": "view"
+                      }
+                    ],
                     "patternProperties": {
                       "^(.*)$": {
                         "default": "view",
@@ -41147,13 +41825,28 @@
               "schema": {
                 "properties": {
                   "description": {
+                    "description": "What the role is for",
+                    "examples": [
+                      "Mengelola alokasi unit dan roster"
+                    ],
                     "type": "string"
                   },
                   "name": {
+                    "description": "The role's name; unique, compared by its slug, and without a comma (the account import splits on it)",
+                    "examples": [
+                      "Admin Produksi"
+                    ],
                     "minLength": 1,
                     "type": "string"
                   },
                   "permissions": {
+                    "description": "The mode the role grants per menu; a menu left out is not granted",
+                    "examples": [
+                      {
+                        "roles": "manage",
+                        "users": "view"
+                      }
+                    ],
                     "patternProperties": {
                       "^(.*)$": {
                         "default": "view",
@@ -41182,13 +41875,28 @@
               "schema": {
                 "properties": {
                   "description": {
+                    "description": "What the role is for",
+                    "examples": [
+                      "Mengelola alokasi unit dan roster"
+                    ],
                     "type": "string"
                   },
                   "name": {
+                    "description": "The role's name; unique, compared by its slug, and without a comma (the account import splits on it)",
+                    "examples": [
+                      "Admin Produksi"
+                    ],
                     "minLength": 1,
                     "type": "string"
                   },
                   "permissions": {
+                    "description": "The mode the role grants per menu; a menu left out is not granted",
+                    "examples": [
+                      {
+                        "roles": "manage",
+                        "users": "view"
+                      }
+                    ],
                     "patternProperties": {
                       "^(.*)$": {
                         "default": "view",
@@ -41222,389 +41930,38 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "createdAt": {
-                      "type": "string"
+                    "data": {
+                      "type": "null"
                     },
-                    "description": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "locked": {
-                      "type": "boolean"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "permissions": {
-                      "properties": {
-                        "allocation-priority": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "attendance": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "bus": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "dashboard": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "database-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "departemen": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "display-attendance": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "display-fitwork": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "display-fleet": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "employees": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fit-to-work": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fleet-allocation": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "fleet-setting": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "integrations": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "jabatan": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "jenis-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "kelas-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "kode-simper": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "leaderboard": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "merk-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mesin-fingerprint": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mesin-printer": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "mess": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "model-unit": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "monitoring-fingerprint": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "monitoring-tap": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "notifications": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "perusahaan": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "report": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roles": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roster-correction": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "roster-data": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "running-text": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "scan-id": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "setting": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "simper": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "sound": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "tiket": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "timeline": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "unit-status": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        },
-                        "users": {
-                          "default": "view",
-                          "enum": [
-                            "view",
-                            "manage"
-                          ],
-                          "type": "string"
-                        }
-                      },
-                      "type": "object"
-                    },
-                    "scope": {
-                      "default": "all",
-                      "enum": [
-                        "all",
-                        "dept",
-                        "self"
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
                       ],
                       "type": "string"
                     },
-                    "slug": {
-                      "type": "string"
+                    "status": {
+                      "const": 200,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        200
+                      ],
+                      "type": "number"
                     },
-                    "userCount": {
-                      "anyOf": [
-                        {
-                          "default": 0,
-                          "format": "integer",
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
-                        }
-                      ]
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "id",
-                    "slug",
-                    "name",
-                    "description",
-                    "scope",
-                    "locked",
-                    "userCount",
-                    "permissions",
-                    "createdAt"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -41612,21 +41969,139 @@
             },
             "description": "Response for status 200"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -41640,15 +42115,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -41662,15 +42171,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -41678,70 +42221,148 @@
             },
             "description": "Response for status 404"
           },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "holders": {
-                      "items": {
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "name"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 409"
-          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
                       "type": "string"
                     },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
-        "summary": "Edit a role's name, scope, or permissions",
+        "summary": "Edit a role's name, description, scope or permissions",
         "tags": [
           "roles"
         ]

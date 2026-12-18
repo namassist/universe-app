@@ -12,9 +12,11 @@ import { invalidateUser } from "@utils";
 import { createSession, SESSION_COOKIE } from "../session";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
+import { errorHandler } from "../../../plugins/error-handler";
+import { RolesModule } from "../../roles/index";
 import { rolesRoutes } from "../roles";
 
-const app = new Elysia().use(rolesRoutes);
+const app = new Elysia().use(errorHandler).use(rolesRoutes).use(RolesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Matriks Role ${uid()}`;
@@ -42,9 +44,13 @@ async function makeRole(name: string) {
     permissions: { dashboard: "view" },
   });
   expect(res.status).toBe(201);
-  const row = (await res.json()) as { id: string };
-  made.roles.push(row.id);
-  return row.id;
+  // Create answers no data: the new role is found through the list.
+  const page = (await (
+    await send("GET", `/roles/?search=${encodeURIComponent(`${tag} ${name}`)}`)
+  ).json()) as { data: { data: { id: string; name: string }[] } };
+  const row = page.data.data.find((r) => r.name === `${tag} ${name}`);
+  made.roles.push(row!.id);
+  return row!.id;
 }
 
 async function makeUser(roleId: string) {
@@ -129,7 +135,10 @@ describe("GET /roles/matrix", () => {
     const before = (
       (await (await send("GET", "/roles/matrix")).json()) as { id: string }[]
     ).map((r) => r.id);
-    await send("PATCH", `/roles/${made.roles.at(-1)}`, { description: "x" });
+    const edit = await send("PATCH", `/roles/${made.roles.at(-1)}`, {
+      description: "x",
+    });
+    expect(edit.status).toBe(200);
     const after = (await (
       await send("GET", `/roles/matrix?q=zzzz&page=9&pageSize=1&scope=self`)
     ).json()) as { id: string }[];

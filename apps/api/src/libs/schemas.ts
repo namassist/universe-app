@@ -109,12 +109,6 @@ export const UnitStatusSchema = t.UnionEnum(UNIT_STATUSES);
  * keep the literal type intact. The assertions below fail the build if either
  * list drifts from the contracts constant it mirrors.
  */
-const ScopeUnion = t.Union([
-  t.Literal("all"),
-  t.Literal("dept"),
-  t.Literal("self"),
-]);
-
 const DeviceKindUnion = t.Union([
   t.Literal("att"),
   t.Literal("fleet"),
@@ -240,9 +234,6 @@ type Assert<T extends true> = T;
 /* Referenced by nothing on purpose: their only job is to stop compiling if a
    literal list above drifts from the contracts constant it mirrors. */
 /* eslint-disable @typescript-eslint/no-unused-vars */
-type _ScopeInSync = Assert<
-  IsExact<(typeof ScopeUnion)["static"], (typeof SCOPES)[number]>
->;
 type _DeviceKindInSync = Assert<
   IsExact<(typeof DeviceKindUnion)["static"], (typeof DEVICE_KINDS)[number]>
 >;
@@ -302,7 +293,6 @@ type _RosterRevisionStatusInSync = Assert<
 >;
 /* eslint-enable @typescript-eslint/no-unused-vars */
 
-export const OptionalScopeSchema = t.Optional(ScopeUnion);
 export const OptionalDeviceKindSchema = t.Optional(DeviceKindUnion);
 /**
  * A device kind a request must name. The spelled-out union, not
@@ -349,17 +339,6 @@ export const PermissionsSchema = t.Partial(
     ) as Record<MenuSlug, typeof AccessModeSchema>
   )
 );
-
-/**
- * The same map as a *request* body, keyed loosely on purpose.
- *
- * The response schema above names every slug, which is what the OpenAPI spec
- * needs — but as a body schema it would let Elysia strip an unknown slug before
- * the handler ever sees it, and a request to grant a menu that does not exist
- * would be answered with 201 and an empty grant. Accepting any key here lets
- * the handler reject it with 422 and name the offending slug.
- */
-export const PermissionsInputSchema = t.Record(t.String(), AccessModeSchema);
 
 /** One role an account holds; also an entry of the role selection list. */
 export const RoleOptionSchema = t.Object({
@@ -433,18 +412,6 @@ export const PrincipalSchema = t.Union([
   UserPrincipalSchema,
   DevicePrincipalSchema,
 ]);
-
-export const RoleSchema = t.Object({
-  id: t.String(),
-  slug: t.String(),
-  name: t.String(),
-  description: t.String(),
-  scope: ScopeSchema,
-  locked: t.Boolean(),
-  userCount: t.Integer(),
-  permissions: PermissionsSchema,
-  createdAt: t.String(),
-});
 
 /** One column of the RBAC matrix: a role's scope and what it grants. */
 export const RoleMatrixSchema = t.Object({

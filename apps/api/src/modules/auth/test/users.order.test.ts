@@ -19,11 +19,16 @@ import { createSession, SESSION_COOKIE } from "../session";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { authRoutes } from "../index";
-import { rolesRoutes } from "../roles";
 import { usersRoutes } from "../users";
 import { XLSX_TYPE } from "../../../libs/mime";
+import { errorHandler } from "../../../plugins/error-handler";
+import { RolesModule } from "../../roles/index";
 
-const app = new Elysia().use(usersRoutes).use(rolesRoutes).use(authRoutes);
+const app = new Elysia()
+  .use(errorHandler)
+  .use(usersRoutes)
+  .use(RolesModule)
+  .use(authRoutes);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Urut Akun ${uid()}`;

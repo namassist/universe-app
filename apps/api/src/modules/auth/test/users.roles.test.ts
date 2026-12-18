@@ -20,15 +20,20 @@ import { requireAuth } from "../../../plugins/auth";
 import { createSession, SESSION_COOKIE } from "../session";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { rolesRoutes } from "../roles";
 import { usersRoutes } from "../users";
 import { XLSX_TYPE } from "../../../libs/mime";
+import { errorHandler } from "../../../plugins/error-handler";
+import { RolesModule } from "../../roles/index";
 
 const probe = new Elysia()
   .use(requireAuth)
   .get("/probe", () => "ok", { auth: { menu: "dashboard", mode: "view" } });
 
-const app = new Elysia().use(usersRoutes).use(rolesRoutes).use(probe);
+const app = new Elysia()
+  .use(errorHandler)
+  .use(usersRoutes)
+  .use(RolesModule)
+  .use(probe);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Multi ${uid()}`;
@@ -265,17 +270,17 @@ describe("a role held only as an extra", () => {
     await create({ roleId: roleA, roleIds: [roleA, lone] });
 
     const held = (await (await send("GET", `/roles/${lone}`)).json()) as {
-      userCount: number;
+      data: { userCount: number };
     };
-    expect(held.userCount).toBe(1);
+    expect(held.data.userCount).toBe(1);
 
     const del = await send("DELETE", `/roles/${lone}`);
-    expect(del.status).toBe(409);
+    expect(del.status).toBe(422);
     expect(await codeOf(del)).toBe("role_in_use");
 
     // The holder has no NIK, so the role cannot become `dept`.
     const narrow = await send("PATCH", `/roles/${lone}`, { scope: "dept" });
-    expect(narrow.status).toBe(409);
+    expect(narrow.status).toBe(422);
     expect(await codeOf(narrow)).toBe("scope_unsatisfiable");
   });
 });

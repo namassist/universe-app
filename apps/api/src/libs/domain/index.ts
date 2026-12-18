@@ -3,4 +3,4 @@
  * Import it as `@domain`. Re-export every file of the bucket here, or the alias
  * will not see it.
  */
-export {};
+export { scopeNeedsNik } from "./scope";
