@@ -76,11 +76,14 @@ src/
     fleet/        # index.ts (/v1/fleets), units.ts (/v1/units, bus schedules), unit-status.ts;
                   # service.ts: a unit's status reading, category, identity; fleets-import.ts; test/
     auth/         # index.ts (/v1/auth), users.ts, users-list.ts (the list's search and Status filter), users-import.ts (import and
-                  # export workbooks), roles.ts, user-roles.ts, me.ts (the signed-in
+                  # export workbooks), user-roles.ts, me.ts (the signed-in
                   # user's own endpoints); service.ts is what the API takes: session.ts
                   # (Redis sessions, httpOnly cookie), principal.ts (user or kiosk device),
                   # scope.ts (hands on to EmployeeRepository), password.ts (the policy),
                   # login-throttle.ts (D11), site-network.ts (D11), provision.ts
+    roles/        # index.ts (/v1/roles: the list, export, matrix, options and the routes
+                  # by id), schema.ts, service.ts (RoleService; queries in RoleRepository);
+                  # the module built fully to the .claude/rules; test/
     notice/       # index.ts (/v1/notifications), photo-submissions.ts; service.ts is what
                   # the rest of the API takes; one file per person-notice kind, all written
                   # through announce.ts (D14); person-notify.ts holds a person's seat notices

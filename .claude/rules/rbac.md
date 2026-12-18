@@ -114,7 +114,7 @@ in the `where` clause, not in the macro and not after the rows are fetched:
 
 `MENU_SLUGS` in `@universe/contracts` is the whole catalogue (kebab-case:
 `"display-fleet"`, `"fleet-allocation"`, `"users"`, `"roles"`), and the role editor, the seed
-(`src/db/seed.ts`) and the API boundary all validate against it (`isMenuSlug`; `roles.ts` rejects an
+(`src/db/seed.ts`) and the API boundary all validate against it (`isMenuSlug`; `roles/service.ts` rejects an
 unknown slug with 422 `unknown_menu_slug`). A route naming a slug not in the list does not compile,
 because `MenuSlug` is a union. A route naming a slug no role holds fails **closed**: nobody reaches it.
 

@@ -61,7 +61,9 @@ Every `.get / .post / .patch / .delete` MUST declare:
 1. **Validation schemas**: `body`, `query`, `params` as applicable. Schemas come from `./schema.ts`
    (TypeBox) and feed both runtime validation and the spec. See [validation.md](./validation.md).
 2. **`response`**: call `commonResponse(<DataSchema>, { include: [...] })` or
-   `commonPaginatedResponse(...)` from `@utils`. The `include` array enumerates every status code this route can
+   `commonPaginatedResponse(...)` from `@utils`. A route that answers a file declares
+   `detail.responses: fileResponse(...)` instead, with the same `include` rules for its refusals
+   ([handlers.md](./handlers.md), "A file response"). The `include` array enumerates every status code this route can
    legitimately return:
    - `200` for successful GET/PATCH, `201` for POST that creates
    - `400` if input validation can fail in the service layer
