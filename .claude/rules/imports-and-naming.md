@@ -40,7 +40,7 @@ kebab-case throughout, with a role suffix where the role isn't implied by the fo
 | Domain logic            | `<name>.ts` in `src/libs/domain/`                                                                         | a rule two modules share       |
 | Plugin                  | `<concern>.ts` in `src/plugins/`                                                                          | `auth.ts`                      |
 | Env and config          | `src/env.ts`                                                                                              | `env.ts`                       |
-| Drizzle tables          | one file per aggregate in `src/db/schema/` (see `schema.md`)                                              | `schema.ts`                    |
+| Drizzle tables          | one file per aggregate in `src/db/schema/` (see `schema.md`)                                              | `src/db/schema/fleet.ts`       |
 | Module files            | `index.ts` / `schema.ts` / `service.ts`                                                                   | `src/modules/ticket/schema.ts` |
 | Other files in a module | `<what-it-holds>.ts`, kebab-case, no role suffix                                                          | `board-audit.ts`               |
 | Test                    | `test/<stem>.test.ts` or `test/<stem>.<aspect>.test.ts`, where `<stem>.ts` sits beside the `test/` folder | `test/service.test.ts`         |

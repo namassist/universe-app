@@ -13,7 +13,7 @@ The folder `src/db/` holds the schema, the client `db`, `Transaction`, `isUnique
 
 ## File and naming conventions
 
-- One file per aggregate — `src/db/schema/roles.ts`, `src/db/schema/fleet.ts`,
+- One file per aggregate — `src/db/schema/access.ts`, `src/db/schema/fleet.ts`,
   `src/db/schema/roster.ts` — named for the aggregate, with no `.schema.ts` suffix. An aggregate is
   what `apps/api/docs/schema.md` groups under one heading ("Identity & access", "Fleet", "Roster",
   "Displays & schedule", ...).
@@ -131,7 +131,9 @@ two things.
    `db:generate` sees the new file.
 
 A table in a file the barrel does not export is invisible to both: the failure is a missing table in
-the generated migration or a type error at the call site, not at the schema.
+the generated migration or a type error at the call site, not at the schema. The barrel's test
+(`src/db/schema/test/index.test.ts`) fails instead when a file in the folder is missing from it, or
+when the barrel holds anything but `export *` lines.
 
 ## Migrations
 

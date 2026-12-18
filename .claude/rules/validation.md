@@ -70,7 +70,7 @@ three things read it: the database enum, the TypeBox schema and the client.
 export const ACCESS_MODES = ["view", "manage"] as const;
 export type AccessMode = (typeof ACCESS_MODES)[number];
 
-// src/db/schema.ts
+// src/db/schema/access.ts
 export const accessMode = pgEnum("access_mode", ACCESS_MODES);
 
 // a module's schema.ts

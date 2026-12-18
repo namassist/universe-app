@@ -38,9 +38,10 @@ one that merges second regenerates its migration on top of the merged schema:
    go back in at step 5.
 2. Merge the integration branch into the ticket branch. Resolve
    `drizzle/meta/_journal.json` to the integration branch's version, keep
-   `src/db/schema.ts` with both changes, and delete the ticket's own
+   both changes in the aggregate files of `src/db/schema/`, and delete the ticket's own
    `drizzle/NNNN_*.sql` and `drizzle/meta/NNNN_snapshot.json`.
-3. `bun run db:generate`. drizzle-kit diffs `schema.ts` against the newest
+3. `bun run db:generate`. drizzle-kit diffs the schema (the
+   `src/db/schema/index.ts` barrel) against the newest
    snapshot, now the integration branch's, so the new file holds the ticket's
    change alone, under the next number.
 4. `bun run openapi:check`; if the merge changed the contract, refresh the

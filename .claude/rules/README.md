@@ -9,8 +9,8 @@ Coding rules for `apps/api` (Bun + Elysia + Drizzle + PostgreSQL). Each file is 
 enforceable contract: read the relevant one before writing code in that area. Every file here,
 this index included, loads only for work under `apps/api` (see "Known tensions"). A rule file is a contract an agent follows: it holds binding rules only.
 
-**Status note.** The building blocks the rules assume (the repositories, per-aggregate schema
-files, the list and filter helpers) may not exist yet, and a bucket's barrel may still be empty. When a task needs one, build it exactly
+**Status note.** The building blocks the rules assume (the repositories, the list and filter
+helpers) may not exist yet, and a bucket's barrel may still be empty. When a task needs one, build it exactly
 as the rules say, in the place the rules say; never copy a legacy pattern, and report the gap.
 
 ## Always in scope
@@ -38,7 +38,7 @@ Ordered outside-in, the way a request travels.
 | [services.md](./services.md)           | `src/modules/<name>/service.ts`: business rules, transaction ownership, no HTTP context, throwing refusals                                                                                                        |
 | [services-crud.md](./services-crud.md) | `src/modules/<name>/service.ts`: the canonical five-method CRUD service, which **owns the existence and uniqueness checks**.                                                                                      |
 | [repositories.md](./repositories.md)   | `src/libs/repositories/*.repository.ts`: the only code that writes Drizzle queries, the optional transaction argument, a miss returns `null`, sort and filter allow-lists, page shape                             |
-| [schema.md](./schema.md)               | `src/db/` (target: one file per aggregate plus a barrel): Drizzle tables, enums, columns, foreign keys, migrations                                                                                                |
+| [schema.md](./schema.md)               | `src/db/` (one file per aggregate plus a barrel): Drizzle tables, enums, columns, foreign keys, migrations                                                                                                        |
 | [shared-code.md](./shared-code.md)     | `src/libs/<bucket>/`: which bucket a thing belongs in, the alias table, barrel exports, and the rule that no module imports another module                                                                        |
 | [plugins.md](./plugins.md)             | `src/plugins/`: the `auth` macros and the Elysia facts a plugin author needs (name dedupe, `as: "global"`). Slated to move to docs (#246)                                                                         |
 

@@ -1,13 +1,17 @@
 # Database schema — orientation
 
-Source of truth is `src/db/schema.ts` (Drizzle). This document is the map, not
-the definition — when they disagree, the code wins. Change flow: edit
-`schema.ts` → `bun run db:generate` → `bun run db:migrate`; what may be added
-by hand to a generated migration is in `.claude/rules/database.md`.
+Source of truth is `src/db/schema/` (Drizzle): one file per entity group below,
+named after each heading, behind the `index.ts` barrel that `db` and
+`drizzle.config.ts` read. This document is the map, not the definition — when
+they disagree, the code wins. Change flow: edit the group's file →
+`bun run db:generate` → `bun run db:migrate`; a new file also gets its
+`export *` line in the barrel (`.claude/rules/schema.md`, "Registration"). What
+may be added by hand to a generated migration is in
+`.claude/rules/database.md`.
 
 ## Entity groups
 
-**Identity & access**
+**Identity & access** (`access.ts`)
 
 - `roles`, `role_permissions` — the RBAC matrix as data: role × menu ×
   access_mode (`view`/`manage`) × scope (`all`/`dept`/`self`). Seeded, edited
@@ -33,13 +37,13 @@ by hand to a generated migration is in `.claude/rules/database.md`.
   and prefix in place. A live name is unique case-insensitively
   (`integration_clients_live_name_idx`, partial on `revoked_at is null`).
 
-**Master data catalogues** (spreadsheet-importable)
+**Master data catalogues** (spreadsheet-importable; `catalogues.ts`)
 
 - Units: `unit_types` (with `kind`, the silhouette the phone draws: enum `unit_kind`, default `other`), `unit_brands`, `unit_models`, `unit_classes`
 - SIMPER (operator skill licences): `simper_types`, `simper_codes`
 - Organisation: `departments`, `companies`, `positions`, `mess`
 
-**People**
+**People** (`people.ts`)
 
 - `employees` — the personnel record (photo on disk under `PHOTO_DIR`, path in
   the row), status, department, position, mess, blood type, MCU result, and
@@ -56,7 +60,7 @@ by hand to a generated migration is in `.claude/rules/database.md`.
   the file name into `employees.photo_file_name`. Cascades from `employees`.
 - `employee_skills` — employee × SIMPER code; what units they may operate.
 
-**Fleet**
+**Fleet** (`fleet.ts`)
 
 - `units` — the machines; keyed by unit code, classed and typed via the
   catalogues. Since 2026-09-04 a unit also carries **where it is working
@@ -107,15 +111,33 @@ by hand to a generated migration is in `.claude/rules/database.md`.
   `nik`/`name` still say who it was. `created_at` defaults to
   `clock_timestamp()`, not `now()`, so the release and assignment an import
   move writes in one transaction still read in order.
+- `fleet_spare_transports` — the buses the spare pool rides, as the last Fleet
+  Setting import set them: at most two, one `work_area` between them,
+  `position` in file order; replaced whole by each import. A board copies them
+  when it is built. `transport_unit_id` is `restrict`.
+- `allocation_priorities` — the order the engine crews vacant units in when
+  operators are short: one row per unit description (exactly as
+  `units.description` spells it, unique), `rank` 1 crewed first. A description
+  with no row is unranked and sorts last.
 
-**Roster** (monthly, imported from spreadsheet)
+**Roster** (monthly, imported from spreadsheet; `roster.ts`)
 
 - `roster_documents` — one upload per month × department; approval state.
 - `roster_days` — the per-employee per-day shift codes (`roster_code` enum).
 - `roster_revisions`, `roster_revision_items` — post-approval corrections as
   explicit revision records, never silent edits.
+- `roster_corrections` — one person's day set by hand above what unggul_att
+  says (`from_code`, `to_code`, `reason`), laid over every pull that covers its
+  date. Withdrawing stamps `revoked_at`; at most one live row per person-day
+  (partial unique index). Employee and both user columns `restrict`.
+- `induction_holds` — the system's own `aktif → standby` writes for a first day
+  back from leave, so the next day's run releases exactly those. Unique on
+  (`employee_id`, `date`); `released_at` null while the hold stands. Cascades
+  from `employees`.
+- The `shift_kind` enum (`day`/`night`) lives here: the timeline, the board,
+  the tickets, the points and the phone's notices all import it.
 
-**Displays & schedule**
+**Displays & schedule** (`displays.ts`)
 
 - `run_texts`, `device_run_texts`, `sounds` — kiosk content (sound files on
   disk under `SOUND_DIR`).
@@ -175,8 +197,19 @@ by hand to a generated migration is in `.claude/rules/database.md`.
   `miss_count`, the persisted debounce counter. `printers` carries the same
   five columns: a printer paired with an active machine is probed in the same
   cycle, since a dead printer means taps that never become slips.
+- `printers` — the ticket printers, one per booth: name, `ip` (**unique**),
+  `port` (9100), `active` and the prober's five columns.
+  `fingerprint_machines.printer_id` pairs a booth with one (unique, set null).
+- `tickets` — one slip and whether it reached paper (`ticket_status`:
+  `printed` / `failed` / `dry`), with the fields it was built from so a reprint
+  reproduces it. Unique on (`nik`, `date`, `shift`, `content_hash`): a repeat
+  tap prints only when the content changed. `printer_id` set null.
+- `fleet_placements` — every placement made by hand on a board, append-only:
+  who placed whom (`placed_by` set null, `placed_by_name` kept), the FTW and
+  finger verdicts at that moment, and `overrode` when a warning was dismissed.
+  Cascades from the board document and the unit; `employee_id` set null.
 
-**Readiness snapshots** (external sources, ingested)
+**Readiness snapshots** (external sources, ingested; `readiness.ts`)
 
 - `ftw_readings` — per person per day: savera's fit-to-work verdict (sleep
   minutes, sleep category, FTW decision as _text_ — their rules are
@@ -188,8 +221,16 @@ by hand to a generated migration is in `.claude/rules/database.md`.
 - Both deliberately have **no FK to `employees`**: the snapshot must not drop
   people this system has no record for. NIKs are normalized (digits-only, no
   leading zeros); timestamps are source-local strings, never timezone-shifted.
+- `device_requests` — every request this application made to a fingerprint
+  machine (`ip`, `command`, `ok`, `note`, `at`). No foreign key to
+  `fingerprint_machines`: a removed machine keeps its record.
+- `device_taps` — the taps as the machines recorded them, only for NIKs in our
+  register, kept three days. Unique on (`ip`, `nik`, `at`) because every pull
+  replays the whole log; `at` is the machine's wall clock as text.
+- `device_live_events` — taps received live during a muster, kept three days
+  like `device_taps`; unique on the tap, `received_at` beside it.
 
-**Points ledger** (Peringkat Operator)
+**Points ledger** (Peringkat Operator; `points.ts`)
 
 - `operator_points` — one row per `(date, shift, employee_id)` (unique), written
   when the shift is settled at the next `shift-start` (`modules/points/service.ts`) and
@@ -204,8 +245,14 @@ by hand to a generated migration is in `.claude/rules/database.md`.
   leaderboard places such rows at read time. Employee cascade, department set
   null, unit type restrict.
 
-**The phone** (docs/prd.md, Mobile app)
+**Notifications** (the web's notices and the phone's, docs/prd.md → Mobile
+app; `notifications.ts`)
 
+- `notifications` — site-wide notices for the people who run the muster (a
+  board that failed to generate, ...): one row per event, `kind` and `tone`
+  enums, facts in `params`, never error text. Not a queue: no delivery state.
+- `notification_reads` — which of them a user has seen; a row's presence is the
+  whole meaning. PK on (`notification_id`, `user_id`), cascades from both.
 - `person_notifications` — one row per person per event: their seat
   (`seat-assigned`, `seat-removed`), their PLAN (`plan-changed`,
   `plan-reminder`), `simper-expiring`, `roster-changed`, `finger-open`, `photo-approved` / `photo-rejected`, and
@@ -225,9 +272,12 @@ by hand to a generated migration is in `.claude/rules/database.md`.
 ## Enums
 
 `access_mode`, `scope`, `roster_code`, `employee_status`, `blood_type`,
-`mcu_result`, `area_type`, `device_kind`, `display_subject`, `timeline_action`,
-`unit_status`, `point_outcome`, `person_notification_kind`, `push_platform` —
-all Postgres enums in `schema.ts`, with values from `@universe/contracts`.
+`mcu_result`, `device_kind`, `display_subject`, `timeline_action`,
+`unit_status`, `point_outcome`, `person_notification_kind`, `push_platform`,
+among others — Postgres enums, each in the file of the group whose tables use
+it, with values from `@universe/contracts`. One used by two groups sits with
+the group that owns the concept and the other file imports it (`shift_kind`
+in `roster.ts`, `push_platform` in `notifications.ts`).
 
 ## Conventions
 
