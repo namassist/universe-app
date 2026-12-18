@@ -1,20 +1,20 @@
 /**
- * The locked role (Superadmin) cannot be changed through the API: an edit is
- * refused like a delete, with 409 `role_locked`, and nothing is written (#152).
- * Needs Postgres and Redis:
- *   bun test src/modules/auth/test/roles.locked.test.ts
+ * The locked role (Superadmin) cannot be changed through the API: an edit or a
+ * delete is refused with 422 `role_locked`, and nothing is written (#152).
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { createSession, SESSION_COOKIE } from "../service";
+import { invalidateUser } from "@utils";
+import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { rolesRoutes } from "../roles";
+import { errorHandler } from "../../../plugins/error-handler";
+import { RolesModule } from "../index";
 
-const app = new Elysia().use(rolesRoutes);
+const app = new Elysia().use(errorHandler).use(RolesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ RoleLocked ${uid()}`;
@@ -89,6 +89,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
+  await Promise.all(made.users.map(invalidateUser));
   if (made.users.length)
     await db.delete(schema.users).where(inArray(schema.users.id, made.users));
   if (made.roles.length)
@@ -98,7 +99,7 @@ afterAll(async () => {
 describe("PATCH /roles/:id on the locked role", () => {
   const edits = {
     name: { name: `${tag} renamed` },
-    // The lock is answered before the name rules: 409, not 422.
+    // The lock is answered before the name rules: role_locked, not the comma.
     "a name with a comma": { name: `${tag}, renamed` },
     description: { description: "diubah" },
     scope: { scope: "dept" },
@@ -106,13 +107,17 @@ describe("PATCH /roles/:id on the locked role", () => {
   };
 
   for (const [field, edit] of Object.entries(edits))
-    test(`refuses a change of ${field} with 409 role_locked, writing nothing`, async () => {
+    test(`refuses a change of ${field} with 422 role_locked, writing nothing`, async () => {
       const before = await (await send("GET", lockedId)).json();
       const stampBefore = await updatedAtOf(lockedId);
 
       const res = await send("PATCH", lockedId, edit);
-      expect(res.status).toBe(409);
-      expect(((await res.json()) as { code: string }).code).toBe("role_locked");
+      expect(res.status).toBe(422);
+      const refusal = (await res.json()) as { code: string; message: string };
+      expect(refusal.code).toBe("role_locked");
+      expect(refusal.message).toBe(
+        `Role "${tag} locked" terkunci dan tidak bisa diubah`
+      );
 
       expect(await (await send("GET", lockedId)).json()).toEqual(before);
       expect(await updatedAtOf(lockedId)).toBe(stampBefore);
@@ -121,10 +126,12 @@ describe("PATCH /roles/:id on the locked role", () => {
   test("the locked role is still read by GET /roles/:id", async () => {
     const res = await send("GET", lockedId);
     expect(res.status).toBe(200);
-    const body = (await res.json()) as {
-      locked: boolean;
-      name: string;
-      permissions: Record<string, string>;
+    const { data: body } = (await res.json()) as {
+      data: {
+        locked: boolean;
+        name: string;
+        permissions: Record<string, string>;
+      };
     };
     expect(body.locked).toBe(true);
     expect(body.name).toBe(`${tag} locked`);
@@ -137,11 +144,23 @@ describe("PATCH /roles/:id on the locked role", () => {
       permissions: { roles: "view" },
     });
     expect(res.status).toBe(200);
-    const body = (await res.json()) as {
-      name: string;
-      permissions: Record<string, string>;
+    const { data: body } = (await (await send("GET", ordinaryId)).json()) as {
+      data: { name: string; permissions: Record<string, string> };
     };
     expect(body.name).toBe(`${tag} ordinary renamed`);
     expect(body.permissions).toEqual({ roles: "view" });
+  });
+});
+
+describe("DELETE /roles/:id on the locked role", () => {
+  test("is refused with 422 role_locked, and the role stays", async () => {
+    const res = await send("DELETE", lockedId);
+    expect(res.status).toBe(422);
+    const refusal = (await res.json()) as { code: string; message: string };
+    expect(refusal.code).toBe("role_locked");
+    expect(refusal.message).toBe(
+      `Role "${tag} locked" terkunci dan tidak bisa dihapus`
+    );
+    expect((await send("GET", lockedId)).status).toBe(200);
   });
 });

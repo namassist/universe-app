@@ -24,6 +24,7 @@ import type { PaginationResponse } from "@types";
 import {
   commonPaginatedResponse,
   commonResponse,
+  fileResponse,
   ResponseToolkit,
 } from "@utils";
 
@@ -167,11 +168,26 @@ const answers = new Elysia({ prefix: "/answers" })
     { response: commonPaginatedResponse(RoleSchema, { include: [200, 500] }) }
   );
 
+/** A file answers no envelope: its route documents the file and its refusals. */
+const SHEET_TYPE = "application/vnd.ms-excel";
+const files = new Elysia({ prefix: "/files" }).get(
+  "/sheet",
+  () => new Response(new Uint8Array([0x50, 0x4b])),
+  {
+    detail: {
+      responses: fileResponse(SHEET_TYPE, "A sheet of roles", {
+        include: [400, 401],
+      }),
+    },
+  }
+);
+
 const app = new Elysia()
   .use(openapi())
   .use(errorHandler)
   .use(answers)
-  .use(refusals);
+  .use(refusals)
+  .use(files);
 
 const call = async (path: string, init?: RequestInit) => {
   const response = await app.handle(
@@ -401,6 +417,24 @@ describe("the OpenAPI document", () => {
       "status",
       "success",
     ]);
+  });
+
+  test("documents a file as its own type, and its refusals as any route's", () => {
+    const file = paths["/files/sheet"]!.get!.responses as Record<
+      string,
+      { description: string; content: Record<string, { schema: Json }> }
+    >;
+    expect(Object.keys(file).sort()).toEqual(["200", "400", "401"]);
+    expect(file["200"]!.description).toBe("A sheet of roles");
+    expect(file["200"]!.content).toEqual({
+      [SHEET_TYPE]: { schema: { type: "string", format: "binary" } },
+    });
+    // The properties, not the whole schema: Elysia marks a route's own
+    // schema `additionalProperties: false` once the route has answered.
+    for (const status of [400, 401])
+      expect(
+        propertiesOf(file[status]!.content["application/json"]!.schema)
+      ).toEqual(propertiesOf(schemaOf(`/refusals/${status}`, status)));
   });
 
   test("documents a page as its rows and page, limit and totalCount", () => {

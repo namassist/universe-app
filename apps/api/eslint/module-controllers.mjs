@@ -24,6 +24,7 @@ export const MODULE_CONTROLLERS = {
   points: ["index"],
   readiness: ["ingest-sync", "display", "scans"],
   report: ["index", "dashboard"],
+  roles: ["index"],
   roster: ["index", "corrections", "employees"],
   ticket: ["index", "printers", "id-card"],
 };

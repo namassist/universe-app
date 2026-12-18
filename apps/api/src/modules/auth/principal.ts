@@ -16,8 +16,6 @@ import type {
 import {
   cachedOr,
   deviceCacheKey,
-  invalidatePermissions,
-  invalidateUser,
   permissionsCacheKey,
   userCacheKey,
 } from "@utils";
@@ -157,32 +155,4 @@ export async function loadPermissions(
     }
   );
   return value ?? {};
-}
-
-/** Every account holding a role — as its default or as an extra one. */
-export async function roleHolderIds(roleId: string): Promise<string[]> {
-  const [byDefault, byExtra] = await Promise.all([
-    db
-      .select({ id: schema.users.id })
-      .from(schema.users)
-      .where(eq(schema.users.roleId, roleId)),
-    db
-      .select({ id: schema.userRoles.userId })
-      .from(schema.userRoles)
-      .where(eq(schema.userRoles.roleId, roleId)),
-  ]);
-  return [...new Set([...byDefault, ...byExtra].map((h) => h.id))];
-}
-
-/**
- * Every holder of a role loses its cached principal when the role changes —
- * extra holders too, since the cached `roles` carries the role's name and
- * scope.
- */
-export async function invalidateRoleHolders(roleId: string): Promise<void> {
-  const holders = await roleHolderIds(roleId);
-  await Promise.all([
-    invalidatePermissions(roleId),
-    ...holders.map(invalidateUser),
-  ]);
 }

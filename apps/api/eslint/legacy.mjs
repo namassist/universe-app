@@ -204,7 +204,6 @@ export const LEGACY_CONTROLLER_DB_IMPORTS = [
   "modules/allocation/priority.ts",
   "modules/auth/index.ts",
   "modules/auth/me.ts",
-  "modules/auth/roles.ts",
   "modules/auth/users.ts",
   "modules/fingerprint/index.ts",
   "modules/fingerprint/monitoring-tap.ts",

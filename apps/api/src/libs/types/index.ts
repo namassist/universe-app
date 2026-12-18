@@ -18,3 +18,4 @@ export type {
 } from "./datatable";
 export { datatableQueryParams } from "./datatable";
 export type { EmployeeList } from "./employee";
+export type { RoleDetail, RoleList, RoleMatrix, RoleOption } from "./role";

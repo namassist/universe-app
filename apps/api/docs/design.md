@@ -438,8 +438,9 @@ An account holds a default role (`users.role_id`) plus extras
 - **Extras only, not every role, in `user_roles`.** Provisioning, the seed and
   the import keep writing `users.role_id` alone and stay correct, and the
   migration needed no backfill. The cost is that "who holds role X" reads two
-  places. `roleHolderIds` (principal.ts) and `userCounts` (roles.ts) do that
-  reading, and invalidation, deletion and scope narrowing go through them.
+  places. `RoleRepository` (`holderIds`, `holdersWithoutNik` and the role
+  list's holder count) does that reading, and invalidation, deletion and scope
+  narrowing go through it.
 - **The cached principal moved to `princ:user:v2:<id>`.** An entry cached by the
   previous build has no `roles`. A new key misses, and the old entries age out
   on the backstop TTL.

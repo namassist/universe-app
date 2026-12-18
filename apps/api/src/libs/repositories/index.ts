@@ -11,3 +11,10 @@ export {
   employeeSortableFields,
 } from "./employee.repository";
 export type { ScopeColumns } from "./employee.repository";
+export {
+  RoleRepository,
+  roleDefaultSort,
+  roleFilterableFields,
+  roleFilterExample,
+  roleSortableFields,
+} from "./role.repository";

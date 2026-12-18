@@ -32,6 +32,10 @@ CLAUDE.local.md
 # (per-machine, rebuild with index_repository)
 .codebase-memory/
 
+# The API tool document `bun run openapi:export` writes. Generated from the
+# code each run; the committed contract is apps/api/docs/openapi-baseline.json.
+apps/api/openapi/
+
 # Uploaded sound files (SOUND_DIR). Runtime data, not source.
 apps/api/storage/
 apps/api/storage.bak*/

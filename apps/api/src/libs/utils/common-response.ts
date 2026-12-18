@@ -20,6 +20,8 @@ type ErrorStatus = FieldErrorStatus | PlainErrorStatus;
 
 /** Every status a route outside `/v1/mobile/*` may name. */
 export type ResponseStatus = SuccessStatus | ErrorStatus;
+/** The refusals a route may name beside a file it answers. */
+export type RefusalStatus = ErrorStatus;
 /** A page is read, so its only success is a 200. */
 export type PaginatedResponseStatus = 200 | ErrorStatus;
 
@@ -214,4 +216,45 @@ export function commonPaginatedResponse<
   options: { include: readonly S[] }
 ): { [K in S]: SchemaFor<K, PageSchema<I>> } {
   return commonResponse(pageSchema(item), options);
+}
+
+/** An answer as the OpenAPI document states it, under `detail.responses`. */
+type DocumentedResponse = {
+  description: string;
+  content: Record<string, { schema: TSchema | Record<string, string> }>;
+};
+
+/**
+ * The answers of a route whose success is a file (an xlsx export): a 200 of
+ * `contentType`, which no envelope wraps, and the refusals in `include`,
+ * documented as `commonResponse` documents them.
+ *
+ * Goes under `detail.responses`, and the route declares no `response`: a
+ * TypeBox schema would validate the file as an object, and the OpenAPI plugin
+ * replaces `detail.responses` with whatever `response` declares.
+ */
+export function fileResponse(
+  contentType: string,
+  description: string,
+  { include }: { include: readonly RefusalStatus[] }
+): Record<number, DocumentedResponse> {
+  return {
+    200: {
+      description,
+      content: {
+        [contentType]: { schema: { type: "string", format: "binary" } },
+      },
+    },
+    ...Object.fromEntries(
+      include.map((status) => [
+        status,
+        {
+          description: `Response for status ${status}`,
+          content: {
+            "application/json": { schema: schemaFor(status, t.Null()) },
+          },
+        },
+      ])
+    ),
+  };
 }

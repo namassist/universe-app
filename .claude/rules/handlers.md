@@ -52,8 +52,8 @@ service as a plain value.
 
 ## Success responses
 
-Every return goes through `ResponseToolkit` from `@utils`. The argument order is **data
-first**:
+Every return goes through `ResponseToolkit` from `@utils`, except a file (see "A file response"
+below). The argument order is **data first**:
 
 ```ts
 ResponseToolkit.success(data, message, status); // status 200 | 201 | 202, default 200
@@ -70,6 +70,51 @@ ResponseToolkit.paginated(rows, meta, message); // meta is { page, limit, totalC
 - List routes that return a repository's `PaginationResponse<T>` pass it straight to
   `ResponseToolkit.success(result, ..., 200)` and declare `commonPaginatedResponse(...)`, because the
   repository already produced the `{ data, meta }` shape.
+
+## A file response
+
+A file (an xlsx export) is the **only** response not wrapped in the envelope: its body is the file.
+The handler sets `content-type` and `content-disposition` on `set.headers` and returns
+`new Response(bytes)`; the service builds the bytes. Its refusals are still thrown and keep the
+error envelope.
+
+The route declares no `response`. A TypeBox schema would validate the file as an object, and the
+OpenAPI plugin replaces `detail.responses` with whatever `response` declares. It documents the file
+and every refusal it can answer under `detail.responses` with `fileResponse` from `@utils`, whose
+`include` lists the refusals as `commonResponse`'s does:
+
+```ts
+.get(
+  "/export",
+  async ({ query, request, set }) => {
+    const queryParam = DatatableToolkit.parseFilter(query, request.url);
+    const file = await RoleService.export(queryParam);
+
+    set.headers["content-type"] = XLSX_TYPE;
+    set.headers["content-disposition"] = 'attachment; filename="roles.xlsx"';
+    return new Response(new Uint8Array(file));
+  },
+  {
+    auth: { menu: "roles", mode: "view" },
+    query: RoleExportQuerySchema,
+    detail: {
+      summary: "Export the roles the list selects, as a spreadsheet",
+      description: "... Requires 'view' access to the roles menu.",
+      responses: fileResponse(XLSX_TYPE, "An .xlsx with ...", {
+        include: [400, 401, 403, 422, 500],
+      }),
+    },
+  },
+)
+```
+
+**An export route takes the same list query as its list**, so the file holds what the screen's list
+selects: the list's `search`, `filter[...]` and sort, without its paging. Its `query` schema is the
+list's with `page` and `perPage` left out (`t.Omit(RoleQuerySchema, ["page", "perPage"])` in the
+module's `schema.ts`), it is parsed with `DatatableToolkit.parseFilter(query, request.url)` as the
+list's is, and the repository applies the list's own where and order with no `LIMIT`. So an
+unknown filter key is a 400 and an unknown sort a 422, as on the list
+(`src/modules/roles/index.ts`).
 
 ## Errors
 
@@ -96,7 +141,8 @@ The third argument must carry:
    inline, except a trivial param object. See [validation.md](./validation.md).
 3. **`response`** — `commonResponse(<DataSchema>, { include: [...] })` or
    `commonPaginatedResponse(<ItemSchema>, { include: [...] })` (see [openapi.md](./openapi.md)). The `include` array lists every status the route can actually return,
-   no more and no less.
+   no more and no less. A file route declares `detail.responses: fileResponse(...)` instead
+   (see "A file response" above).
 4. **`detail`** — `{ summary, description }`. The description names the access requirement in
    words (the menu and mode). See [openapi.md](./openapi.md).
 

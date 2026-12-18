@@ -8,7 +8,8 @@ type Json = Record<string, unknown>;
 /**
  * The document says 3.0.3, but TypeBox writes 3.1 forms into it: a schema's
  * `examples: [x]` (3.0 has `example: x`), a nullable value as
- * `anyOf: [X, { type: "null" }]` (3.0 has `nullable: true` on X), a literal as
+ * `anyOf: [X, { type: "null" }]` (3.0 has `nullable: true` on X), a value
+ * that is only ever null as `type: "null"` (3.0 has no null type), a literal as
  * `const: x` (3.0 has `enum: [x]`), and a record as `patternProperties` (3.0
  * has `additionalProperties: X`). Validators and client generators reading
  * 3.0 refuse all of them, so they are rewritten — into a new tree, the
@@ -61,9 +62,19 @@ export function as30(node: unknown): unknown {
   else if (additionalProperties !== undefined && additionalProperties !== false)
     out.additionalProperties = as30(additionalProperties);
 
+  /* 3.0 has no null type: a value that is only ever null is a nullable
+     one-value enum. */
+  if (out.type === "null") {
+    delete out.type;
+    out.nullable = true;
+    out.enum = [null];
+  }
+
   if (Array.isArray(anyOf)) {
     const branches = anyOf.map(as30) as Json[];
-    const real = branches.filter((branch) => branch.type !== "null");
+    const real = anyOf
+      .filter((branch) => branch.type !== "null")
+      .map(as30) as Json[];
     const single = oneSchema(real);
     if (single && (real.length > 1 || real.length < branches.length)) {
       const merged: Json = { ...out, ...single };

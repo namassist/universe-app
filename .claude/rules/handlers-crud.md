@@ -28,7 +28,7 @@ Routes are gated by `auth: { menu, mode }`, not permission strings: a menu and a
 and `/v1` comes from `src/app.ts`.
 
 Routes with a fixed path (`/export`, `/options`) are declared before any `/:id` route, so the word
-is never parsed as an id (`src/modules/auth/roles.ts`).
+is never parsed as an id (`src/modules/roles/index.ts`).
 
 ## List
 

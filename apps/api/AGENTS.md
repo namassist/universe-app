@@ -134,5 +134,10 @@ no longer has to. The three layer lints (`universe-api/no-cross-module-import`,
 `universe-api/no-db-in-controller`, `universe-api/no-repository-in-controller`) and the ban on `console` in `src` run with
 `bun run lint`; their test is `bun run test:scripts` from the repo root.
 
+To exercise routes from Bruno, Postman or Insomnia, `bun run openapi:export`
+writes the whole API's document as OpenAPI 3.0, with a local server and the
+session cookie on every guarded route, to the gitignored
+`apps/api/openapi/universe-api.openapi.json` (`.claude/rules/openapi.md`).
+
 To see the contract or run the app code, use these scripts, not `src/index.ts`:
 starting it runs the scheduler and prober against the configured database.

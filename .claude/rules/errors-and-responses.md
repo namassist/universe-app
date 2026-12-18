@@ -7,6 +7,8 @@ paths:
 
 The app speaks **one** success envelope and **one** error vocabulary. Handlers build success
 responses with `ResponseToolkit`; failures are _thrown_ and the error handler turns them into HTTP.
+A file (an xlsx export) is the only success not wrapped in the envelope; how its route answers and
+documents it is in [handlers.md](./handlers.md), "A file response".
 
 **This file is the single source of how a refusal is expressed.** Every other rule file points here
 instead of restating it. There is exactly one way: throw one of the six error classes. The one

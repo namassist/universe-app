@@ -114,7 +114,7 @@ in the `where` clause, not in the macro and not after the rows are fetched:
 
 `MENU_SLUGS` in `@universe/contracts` is the whole catalogue (kebab-case:
 `"display-fleet"`, `"fleet-allocation"`, `"users"`, `"roles"`), and the role editor, the seed
-(`src/db/seed.ts`) and the API boundary all validate against it (`isMenuSlug`; `roles.ts` rejects an
+(`src/db/seed.ts`) and the API boundary all validate against it (`isMenuSlug`; `roles/service.ts` rejects an
 unknown slug with 422 `unknown_menu_slug`). A route naming a slug not in the list does not compile,
 because `MenuSlug` is a union. A route naming a slug no role holds fails **closed**: nobody reaches it.
 
@@ -126,7 +126,7 @@ that is merely close.
 
 Routes that can escalate privilege or take over an account (change what a role grants, assign a role
 to an account, reset a password, issue an integration token) are gated on `mode: "manage"` of the menu
-that owns them: `roles`, `users`, `integrations` (`src/modules/auth/roles.ts`, `users.ts`,
+that owns them: `roles`, `users`, `integrations` (`src/modules/roles/index.ts`, `auth/users.ts`,
 `src/modules/integration/clients.ts`). Never on a `view`. The caller's own account is refused where
 resetting it would lock them out (the `own_account` refusal in `users.ts`).
 
