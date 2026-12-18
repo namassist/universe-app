@@ -35,4 +35,4 @@ Spec #248 (re-grill of the rules, decisions on #245) reverses the two bullets ab
 - **Refusals are thrown** with the reference's six error classes (400, 401, 403, 404, 422, 429), each with a word `code`; a global handler maps them. A service no longer throws a module `Refusal`.
 - **Business conflict is 422**, not 409 (the reference's reasoning: the request is well-formed but the state refuses it).
 - **`/v1/mobile/*` is the named exception.** It keeps `{ code, message }` and 409, because shipped phone builds cannot follow in lockstep.
-- **Reconciled.** The "Rejected" note below that copying the reference whole, envelope and error classes included, was rejected is overtaken for the envelope and error classes; what stays ours is the linter, `libs/domain`, no imports between modules, and the other deviations listed above.
+- **Reconciled.** The "Rejected" note above that copying the reference whole, envelope and error classes included, was rejected is overtaken for the envelope and error classes; what stays ours is the linter, `libs/domain`, no imports between modules, and the other deviations listed above.
