@@ -36,8 +36,9 @@ No conditionals on domain state, no data transformation, no `db` access.
 ```
 
 If a handler needs an `if` that depends on the database, that logic belongs in the service.
-`universe-api/no-db-in-controller` fails a controller that imports the database client
-(`apps/api/eslint/`).
+`universe-api/no-db-in-controller` fails a controller that imports the database client, and
+`universe-api/no-repository-in-controller` one that imports a repository (`apps/api/eslint/`); a
+type-only import passes both.
 
 ## The context is destructured, never passed on
 

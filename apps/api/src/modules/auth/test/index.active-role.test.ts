@@ -15,9 +15,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
+import { hashPassword, invalidateUser } from "@utils";
 import { requireAuth } from "../../../plugins/auth";
-import { hashPassword } from "../password";
-import { invalidateUser } from "../principal";
 import { createSession, setSessionRole } from "../session";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";

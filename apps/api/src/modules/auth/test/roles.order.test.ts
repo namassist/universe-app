@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { invalidateUser } from "../principal";
+import { invalidateUser } from "@utils";
 import { createSession, SESSION_COOKIE } from "../session";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";

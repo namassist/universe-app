@@ -20,7 +20,7 @@ import {
   type Scope,
 } from "@universe/contracts";
 
-import { hashPassword, invalidatePermissions } from "../modules/auth/service";
+import { hashPassword, invalidatePermissions } from "@utils";
 import { env } from "../env";
 import { db, schema } from "./index";
 import { ORGANISATION, seedMasterData, workforce } from "./seed-master";

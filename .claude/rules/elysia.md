@@ -19,7 +19,7 @@ route handler (index.ts) -> service.ts -> repository -> DB
 - **Service** owns business logic: state-dependent validation, transactions, cache invalidation. It is the only layer that opens a transaction.
 - **Repository** owns Drizzle queries and accepts an optional `tx?: Transaction` (the type exported by `src/db/index.ts`). It never opens a transaction of its own.
 
-**Never skip a layer.** A handler does not import `db` to run a query (`universe-api/no-db-in-controller` fails the lint); a repository does not decide business rules. A handler that needs a refusal does not return it: how a refusal is expressed is in `errors-and-responses.md`.
+**Never skip a layer.** A handler does not import `db` to run a query (`universe-api/no-db-in-controller` fails the lint) and does not import a repository (`universe-api/no-repository-in-controller`); a repository does not decide business rules. A handler that needs a refusal does not return it: how a refusal is expressed is in `errors-and-responses.md`.
 
 A handler that calls two services is a smell, but it is the _only_ place allowed to; cross-feature orchestration never lives in a service that belongs to one feature.
 
@@ -40,6 +40,8 @@ Before writing a helper, a constant, or a response shape, check whether it alrea
 | `src/db/index.ts`                  | `db`, `schema`, `Transaction`, `isUniqueViolation`, `isForeignKeyViolation`, `isLockConflict`, `foreignKeyConstraint`, `pingDb`                   |
 | `src/env.ts`                       | `env`, `isProd`, `trustProxy`, `opsPasswordHash`                                                                                                  |
 | `src/plugins/auth.ts`              | `requireAuth` (the `auth: { menu, mode }` macro), `requireSession`, `requireSelf`, `toPrincipal`, `toUserPrincipal`, `sessionUser`, `AuthOptions` |
+| `@utils`                           | `hashPassword`, `verifyPassword`; `invalidateUser`, `invalidateDevice`, `invalidatePermissions` and the principal cache they clear                |
+| `@repositories`                    | `EmployeeRepository`: `scopeWhere`, `nikInScope`, `departmentIdOfNik`                                                                             |
 | `src/libs/page.ts`                 | `pageFields`, `pageOf`: the paging fields of a list query and the page schema of its response                                                     |
 | `src/libs/filter-where.ts`         | `choiceWhere`, `flagWhere`, `choiceClause`, `oneOf`, `idIn`: filter clauses for list queries                                                      |
 | `src/libs/like.ts`                 | `literalPattern`, `literalExact`: escape user text before `LIKE`                                                                                  |

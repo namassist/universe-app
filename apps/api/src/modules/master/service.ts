@@ -40,6 +40,7 @@ import {
   type SessionPrincipal,
   type UnitKind,
 } from "@universe/contracts";
+import { EmployeeRepository } from "@repositories";
 import { db, schema, type NamedCatalogue } from "../../db/index";
 import {
   catalogueTarget,
@@ -50,7 +51,6 @@ import {
 } from "./import";
 import { MasterRecordSchema } from "../../libs/schemas";
 import { literalExact, literalPattern } from "../../libs/like";
-import { departmentIdOfNik } from "../auth/service";
 import { isUuid } from "../../libs/uuid";
 export const MENU_OF_KIND: Record<MasterKind, MenuSlug> = {
   "jenis-unit": "jenis-unit",
@@ -423,7 +423,9 @@ export async function positionScopeRefusal(
     return { code: "forbidden", message: "Akses ditolak" };
   if (principal.scope === "all") return null;
 
-  const own = principal.nik ? await departmentIdOfNik(principal.nik) : null;
+  const own = principal.nik
+    ? await EmployeeRepository().departmentIdOfNik(principal.nik)
+    : null;
   if (!own)
     return {
       code: "forbidden",

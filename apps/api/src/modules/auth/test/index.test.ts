@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 
-import { hashPassword } from "../password";
+import { hashPassword } from "@utils";
 import { db, schema } from "../../../db/index";
 import { env } from "../../../env";
 import { LOGIN_MAX_FAILURES, throttleKey } from "../login-throttle";

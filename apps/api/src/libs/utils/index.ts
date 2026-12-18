@@ -1,0 +1,18 @@
+/**
+ * Helpers that modules share and that are neither a query nor a business rule.
+ * Import it as `@utils`. Re-export every file of the bucket here, or the alias
+ * will not see it.
+ *
+ * Every importer of `@utils` loads all of it, so a hash computed or a connection
+ * opened at load belongs with its caller (`DUMMY_HASH` in `modules/auth`).
+ */
+export { hashPassword, verifyPassword } from "./password";
+export {
+  cachedOr,
+  deviceCacheKey,
+  invalidateDevice,
+  invalidatePermissions,
+  invalidateUser,
+  permissionsCacheKey,
+  userCacheKey,
+} from "./principal-cache";

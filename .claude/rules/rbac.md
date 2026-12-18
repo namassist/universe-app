@@ -98,15 +98,17 @@ See [handlers.md](./handlers.md) for the `response` declaration.
 The menu and mode decide whether the caller may use the route. **Scope** decides which rows. It lives
 in the `where` clause, not in the macro and not after the rows are fetched:
 
-- `scopeWhere(principal, { dept, self })` and `nikInScope(principal, nik)` in
-  `src/modules/auth/scope.ts` build the predicate. Pass the table's department column and NIK column;
+- `EmployeeRepository().scopeWhere(principal, { dept, self })` and
+  `EmployeeRepository().nikInScope(principal, nik)` (`@repositories`) build the predicate. Pass the table's department column and NIK column;
   a table with neither yields an empty set.
 - It **fails closed**: a scope with no meaningful column, a NIK that matches no employee, or a device
   principal yields nothing, never the full collection.
 - **Write routes respect scope the same way read routes do.** The dept-scope bug class came from write
   routes reaching past it (`.claude/rules/security.md`, rule 2).
-- The service gets scope as a plain value taken from `principal`, never the HTTP context. See
-  [services.md](./services.md).
+- **The repository applies it.** The handler passes `principal` to the service as a plain value, the
+  service passes it on, and the repository method that reads or writes the rows builds the
+  predicate. Neither a handler nor a service holds a piece of SQL, and the service never gets the
+  HTTP context. See [services.md](./services.md).
 
 ## Menu slugs come from the contracts, not from your imagination
 
@@ -147,8 +149,8 @@ gated route missing `403` under-documents a real outcome. The baseline lists `40
 - [ ] The module chains `.use(requireAuth)` (or the sibling it needs) above this route.
 - [ ] The route declares `auth: { menu, mode }`, with `mode: "manage"` for anything that writes.
 - [ ] The `menu` is a slug in `MENU_SLUGS`; a new menu also updates `MENU_LABELS` and the seed.
-- [ ] A scoped read or write builds its predicate with `scopeWhere` / `nikInScope`, passed in from
-      `principal`.
+- [ ] A scoped read or write takes `principal` down to the repository, which builds its predicate with
+      `scopeWhere` / `nikInScope`.
 - [ ] `allowDevice` is set only on a read of display data.
 - [ ] Privilege-granting or account-takeover routes require `manage` on `roles`, `users` or
       `integrations`, and no body schema carries a privilege field.

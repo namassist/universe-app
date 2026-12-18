@@ -7,7 +7,6 @@
 
 /** File (relative to `apps/api/src`) to the import specifiers it still has. */
 export const LEGACY_MODULE_IMPORTS = {
-  "db/seed.ts": ["../modules/auth/service"],
   "index.ts": ["./modules/fingerprint/service", "./modules/muster/service"],
   "libs/openapi-examples.ts": ["../modules/readiness/model"],
   "libs/schemas.ts": [
@@ -71,7 +70,6 @@ export const LEGACY_MODULE_IMPORTS = {
   "modules/fleet/units.ts": ["../master/service"],
   "modules/integration/auth.ts": ["../muster/service"],
   "modules/integration/clients.ts": ["../muster/service"],
-  "modules/master/service.ts": ["../auth/service"],
   "modules/mobile/service.ts": [
     "../allocation/service",
     "../fleet/service",
@@ -113,7 +111,6 @@ export const LEGACY_MODULE_IMPORTS = {
     "../fingerprint/service",
     "../muster/service",
   ],
-  "modules/operations-center/session.ts": ["../auth/service"],
   "modules/points/index.ts": [
     "../muster/service",
     "../readiness/service",
@@ -154,7 +151,6 @@ export const LEGACY_MODULE_IMPORTS = {
   "modules/report/index.ts": ["../muster/service"],
   "modules/report/list-query.ts": ["../muster/service"],
   "modules/report/rows.ts": ["../allocation/service"],
-  "modules/report/service.ts": ["../auth/service"],
   "modules/roster/correction-list.ts": ["../muster/service"],
   "modules/roster/corrections.ts": [
     "../allocation/service",

@@ -108,22 +108,25 @@ from `src/db/index.ts`, never by reading `error.code` (`database.md`). A lock co
 
 The principal and the permission set of a session are cached in Redis, so when a service mutates
 data they carry, drop the cached entry, or the next request will authorize against stale roles and
-grants. The helpers are in `src/modules/auth/principal.ts`:
+grants. Three helpers come from `@utils`:
 
 ```ts
-await invalidateRoleHolders(roleId); // the role's permissions and every holder's principal
 await invalidateUser(userId); // one account's cached principal
+await invalidateDevice(deviceId); // one wall's
+await invalidatePermissions(roleId); // one role's grants
 ```
 
-(`invalidatePermissions(roleId)` and `invalidateDevice(id)` sit beside them.) Invalidate **after**
+`invalidateRoleHolders(roleId)` drops a role's grants and every holder's principal. It needs a
+query and only the auth module uses it, so it stays in `auth/principal.ts`. Invalidate **after**
 the write has committed, as `auth/roles.ts` does: it
 calls `invalidateRoleHolders(row.id)` after the writes, so the next request reloads the new rows.
 
-The cache entry is deleted and the next request reloads it. Cache keys stay inside the module that owns the
-cache (`principal.ts`); never build one inline in a service.
+The cache entry is deleted and the next request reloads it. Cache keys live in the one file that owns
+the cache (`src/libs/utils/principal-cache.ts` for the principal); never build one inline in a
+service.
 
-These helpers live in the auth module, and no module imports another
-(ADR-0016). The role and account services are the auth module's own, so they call them freely; a helper another module needs to call moves to a bucket by function (`shared-code.md`).
+No module imports another (ADR-0016), so an invalidation that a second module needs to call moves to
+a bucket by function (`shared-code.md`), and its keys move with it.
 
 Never log a token, a password or a hash (`security.md`).
 

@@ -9,7 +9,7 @@
  * Neither is identity, role, permission, or scope: `issuedAt` is what the
  * absolute expiry in D2 is measured from, and `transport` is what selects the
  * idle window. Everything a request needs to *authorize* still comes from the
- * caches in `principal.ts`, never from here.
+ * principal cache (read in `principal.ts`), never from here.
  */
 
 import type { SessionTransport } from "@universe/contracts";

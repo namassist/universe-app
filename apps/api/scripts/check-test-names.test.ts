@@ -39,6 +39,25 @@ test("an aspect after a dot names one side of the file; the part before the dot 
   ]);
 });
 
+test("a source file with a dotted name is matched whole, with or without an aspect", () => {
+  const withRepository = (path: string) =>
+    path === "libs/repositories/employee.repository.ts";
+  expect(
+    testNameViolations(
+      [
+        "libs/repositories/test/employee.repository.test.ts",
+        "libs/repositories/test/employee.repository.scope.test.ts",
+        "libs/repositories/test/employee.test.ts",
+        "libs/repositories/test/role.repository.test.ts",
+      ],
+      withRepository
+    )
+  ).toEqual([
+    "libs/repositories/test/employee.test.ts",
+    "libs/repositories/test/role.repository.test.ts",
+  ]);
+});
+
 test("a test beside its code is reported; src/test/ holds cross-feature tests under any name", () => {
   const withDb = (path: string) => exists(path) || path === "db/seed.ts";
   expect(

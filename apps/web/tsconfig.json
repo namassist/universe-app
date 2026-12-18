@@ -20,6 +20,11 @@
     ],
     "paths": {
       "@/*": ["./*"],
+      "@repositories": ["../api/src/libs/repositories/index.ts"],
+      "@domain": ["../api/src/libs/domain/index.ts"],
+      "@errors": ["../api/src/libs/errors/index.ts"],
+      "@utils": ["../api/src/libs/utils/index.ts"],
+      "@types": ["../api/src/libs/types/index.ts"],
       "@logger": ["../api/src/libs/logger/index.ts"]
     }
   },

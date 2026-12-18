@@ -43,13 +43,13 @@ import {
   type RunTextColor,
 } from "@universe/contracts";
 
+import { invalidateDevice } from "@utils";
 import { requireAuth } from "../../plugins/auth";
 import { hazardSentence, MAX_HAZARDS } from "../notice/service";
 import {
   DEVICE_COOKIE,
   cookieAttributes,
   createSession,
-  invalidateDevice,
 } from "../auth/service";
 import {
   db,

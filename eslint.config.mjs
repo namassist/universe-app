@@ -29,7 +29,7 @@ import noColourLiteral from "./apps/web/eslint/no-colour-literal.mjs";
 // would fail to find the App Router directory. An absolute path is stable.
 const WEB_ROOT = path.join(import.meta.dirname, "apps/web");
 
-// Layer rules of the API (ADR-0016, .claude/rules/). The two custom rules live in
+// Layer rules of the API (ADR-0016, .claude/rules/). The custom rules live in
 // apps/api/eslint/module-boundaries.mjs; the offenders that predate them sit on
 // the lists in apps/api/eslint/legacy.mjs, which only shrink.
 function apiModuleBoundaries() {
@@ -37,8 +37,8 @@ function apiModuleBoundaries() {
     rules: { "no-restricted-imports": ["error", { patterns }] },
   });
   return [
-    // No module imports another module, and a controller does not import the
-    // database client. `app.ts` composes the controllers, and tests (the
+    // No module imports another module, and a controller imports neither the
+    // database client nor a repository. `app.ts` composes the controllers, and tests (the
     // cross-feature ones under `src/test`, and any `test/` folder) mount what
     // they drive, so those are exempt.
     {
@@ -56,6 +56,10 @@ function apiModuleBoundaries() {
             controllers: MODULE_CONTROLLERS,
             legacy: LEGACY_CONTROLLER_DB_IMPORTS,
           },
+        ],
+        "universe-api/no-repository-in-controller": [
+          "error",
+          { controllers: MODULE_CONTROLLERS },
         ],
       },
     },
@@ -271,7 +275,9 @@ export default defineConfig([
   //  2. A controller does not import the database client
   //     (`universe-api/no-db-in-controller`). `MODULE_CONTROLLERS` lists the
   //     controllers beside each module's `index.ts`; add a new one there when
-  //     a module gets another.
+  //     a module gets another. It does not import a repository either, by alias
+  //     or by path (`universe-api/no-repository-in-controller`), and no file is
+  //     excused from that.
   //  3. Domain code (a module file that is not a controller) does not import
   //     a controller of its own module, so dependencies run from the
   //     controller to the logic and never back (`no-restricted-imports`).

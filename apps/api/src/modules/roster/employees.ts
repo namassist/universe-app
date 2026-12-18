@@ -59,8 +59,9 @@ import {
   DEFAULT_PAGE_SIZE,
 } from "@universe/contracts";
 
+import { invalidateUser } from "@utils";
 import { requireAuth } from "../../plugins/auth";
-import { departmentIdOfNik, invalidateUser, scopeWhere } from "../auth/service";
+import { departmentIdOfNik, scopeWhere } from "../auth/service";
 import {
   db,
   isForeignKeyViolation,

@@ -7,7 +7,7 @@
 import { asc, eq } from "drizzle-orm";
 import type { Filter, SessionPrincipal } from "@universe/contracts";
 
-import { departmentIdOfNik } from "../auth/service";
+import { EmployeeRepository } from "@repositories";
 import { db, schema } from "../../db/index";
 
 export type Department = { id: string; name: string };
@@ -46,7 +46,7 @@ export async function reportDepartment(
      `scopeWhere` fails for the same accounts. */
   if (principal.scope !== "dept" || !principal.nik)
     return { kind: "forbidden" };
-  const own = await departmentIdOfNik(principal.nik);
+  const own = await EmployeeRepository().departmentIdOfNik(principal.nik);
   if (!own || (requested && requested !== own)) return { kind: "forbidden" };
   const department = await departmentById(own);
   return department ? { kind: "ok", department } : { kind: "forbidden" };

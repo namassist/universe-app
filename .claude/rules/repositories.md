@@ -7,7 +7,8 @@ paths:
 
 Repositories are the **only** layer that talks to Drizzle directly. Services consume them; route
 handlers never import `db` for queries (`universe-api/no-db-in-controller` fails the lint on it for
-new code; ADR-0016).
+new code; ADR-0016), and never import a repository
+(`universe-api/no-repository-in-controller`).
 
 Examples below use the name `Role`.
 
@@ -85,7 +86,7 @@ The repository never opens the transaction; the service does ([services.md](./se
   exclude those filters that column, not a timestamp. Don't add `deleted_at` filtering to a
   repository.
 - **Datatable reads**: read pagination/search/sort from `DatatableType` (from `@types`).
-  Default to `defaultSort` (from `@default`) and `desc`. Never trust
+  Default to `defaultSort` and `desc`. Never trust
   `queryParam.sort` or `queryParam.filter` directly — every list repository declares two allow-lists
   at **module scope** and exports both:
 

@@ -10,8 +10,8 @@ enforceable contract: read the relevant one before writing code in that area. Ev
 this index included, loads only for work under `apps/api` (see "Known tensions"). A rule file is a contract an agent follows: it holds binding rules only.
 
 **Status note.** The building blocks the rules assume (the error classes and the error handler,
-the envelope toolkit, the `@errors` and `@utils` aliases, repositories, per-aggregate schema
-files, the list and filter helpers) may not exist yet. When a task needs one, build it exactly
+the envelope toolkit, the repositories, per-aggregate schema files, the list and filter helpers)
+may not exist yet, and a bucket's barrel may still be empty. When a task needs one, build it exactly
 as the rules say, in the place the rules say; never copy a legacy pattern, and report the gap.
 
 ## Always in scope
@@ -68,10 +68,13 @@ Ordered outside-in, the way a request travels.
   ([documentation.md](./documentation.md)). A new rule file must be added to this index: the
   consistency check (`bun run test:scripts`, `scripts/rules-consistency.test.ts`) fails when the
   index misses a file or lists one that is not there, when a relative link between rule files is
-  broken, and when a rule file lacks `paths: apps/api/**`.
-- Two custom lints (`apps/api/eslint/`: `universe-api/no-cross-module-import` and
-  `universe-api/no-db-in-controller`) enforce the import boundaries between modules and the
-  controller's ban on the database client; a `no-restricted-imports` block in `eslint.config.mjs`
+  broken, and when a rule file lacks `paths: apps/api/**`. The same check holds the path aliases
+  together: it fails when the `paths` of `apps/api/tsconfig.json` and of
+  `apps/web/tsconfig.json`, the folders of `src/libs/` and the two alias tables disagree, or when a rule names an alias that does not exist.
+- Three custom lints (`apps/api/eslint/`: `universe-api/no-cross-module-import`,
+  `universe-api/no-db-in-controller` and `universe-api/no-repository-in-controller`) enforce the
+  import boundaries between modules and the controller's ban on the database client and on
+  repositories; a `no-restricted-imports` block in `eslint.config.mjs`
   (ADR-0011) keeps a module's domain code from importing its own controllers. Their legacy lists
   only shrink.
 

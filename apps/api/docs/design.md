@@ -133,7 +133,7 @@ the LAN. Three rules now hold:
   `first_login_on_site`. It is only said after the right password, so a wrong
   one still reads as `invalid_credentials`. A missing or unreadable address
   is outside.
-- **At most four argon2 verifications at once** (`modules/auth/password.ts`), shared by
+- **At most four argon2 verifications at once** (`libs/utils/password.ts`), shared by
   the person and Operations Center logins. A finishing call hands its slot to
   the next waiter directly, so a newcomer cannot slip in between.
 

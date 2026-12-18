@@ -15,8 +15,8 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 import ExcelJS from "exceljs";
 
+import { invalidateUser } from "@utils";
 import { requireAuth } from "../../../plugins/auth";
-import { invalidateUser } from "../principal";
 import { createSession, SESSION_COOKIE } from "../session";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";

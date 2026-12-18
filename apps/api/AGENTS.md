@@ -129,8 +129,8 @@ the baseline (`bun run openapi:dump --write`). `check:load-order` exists because
 a cycle between modules fails only when the wrong file happens to load first.
 `check:test-names` holds the test naming rule (`.claude/rules/testing.md`, rule 1, and rule 12 of
 `apps/api/docs/rules.md`), so review
-no longer has to. The two layer lints (`universe-api/no-cross-module-import`,
-`universe-api/no-db-in-controller`) and the ban on `console` in `src` run with
+no longer has to. The three layer lints (`universe-api/no-cross-module-import`,
+`universe-api/no-db-in-controller`, `universe-api/no-repository-in-controller`) and the ban on `console` in `src` run with
 `bun run lint`; their test is `bun run test:scripts` from the repo root.
 
 To see the contract or run the app code, use these scripts, not `src/index.ts`:
