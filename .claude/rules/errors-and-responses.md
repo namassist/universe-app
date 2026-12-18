@@ -72,7 +72,7 @@ method. A refusal is thrown.
 
 ## The six error classes
 
-All exported from `@errors`. The status is whatever the error handler assigns:
+All exported from `@errors`. Each class carries its status, and the error handler sends that status:
 
 | Class                      | Status | Body shape                     |
 | -------------------------- | ------ | ------------------------------ |
