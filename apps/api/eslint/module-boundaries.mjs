@@ -87,6 +87,9 @@ function resolveRelative(specifier, filename) {
   return path.resolve(path.dirname(filename), specifier);
 }
 
+/** JSON schema of a list of strings, shared by the options of both rules. */
+const stringList = { type: "array", items: { type: "string" } };
+
 /** Every static place a file names another file: import, re-export, import(). */
 function onEachSource(visit) {
   return {
@@ -107,7 +110,7 @@ export const noCrossModuleImport = {
         properties: {
           legacy: {
             type: "object",
-            additionalProperties: { type: "array", items: { type: "string" } },
+            additionalProperties: stringList,
           },
         },
         additionalProperties: false,
@@ -133,8 +136,13 @@ export const noCrossModuleImport = {
     return onEachSource((node, source) => {
       const specifier = String(source.value);
       const resolved = resolveRelative(specifier, filename);
-      if (!resolved || !resolved.startsWith(modulesDir)) return;
-      const target = moduleOf(resolved.slice(modulesDir.length), groups);
+      if (!resolved) return;
+      // `import "../modules"` names the folder itself, which is no module's file.
+      const isFolder = resolved + path.sep === modulesDir;
+      if (!isFolder && !resolved.startsWith(modulesDir)) return;
+      const target = isFolder
+        ? "modules"
+        : moduleOf(resolved.slice(modulesDir.length), groups);
       if (target === importer) return;
       // A group mounts its nested modules: its own `index.ts` may import theirs.
       if (
@@ -163,9 +171,9 @@ export const noDbInController = {
         properties: {
           controllers: {
             type: "object",
-            additionalProperties: { type: "array", items: { type: "string" } },
+            additionalProperties: stringList,
           },
-          legacy: { type: "array", items: { type: "string" } },
+          legacy: stringList,
         },
         additionalProperties: false,
       },
@@ -202,22 +210,33 @@ export const noDbInController = {
   },
 };
 
+/** The name of an import or export specifier side: an identifier or a string literal. */
+function nameOf(node) {
+  return node.type === "Literal" ? node.value : node.name;
+}
+
 /**
  * Does this import, re-export or `import()` of the db folder hand over the
  * client? A named import or export of anything but `db` (the schema, the
- * violation helpers, a type) does not; a namespace, `export *` or a dynamic
+ * violation helpers) does not, and neither does a type-only one; a namespace, `export *` or a dynamic
  * import might, so they count.
  */
 function takesClient(node) {
   switch (node.type) {
     case "ImportDeclaration":
+      if (node.importKind === "type") return false;
       return node.specifiers.some(
         (specifier) =>
           specifier.type !== "ImportSpecifier" ||
-          specifier.imported.name === "db"
+          (specifier.importKind !== "type" &&
+            nameOf(specifier.imported) === "db")
       );
     case "ExportNamedDeclaration":
-      return node.specifiers.some((specifier) => specifier.local.name === "db");
+      if (node.exportKind === "type") return false;
+      return node.specifiers.some(
+        (specifier) =>
+          specifier.exportKind !== "type" && nameOf(specifier.local) === "db"
+      );
     default:
       return true;
   }

@@ -96,11 +96,18 @@ database, not the code:
 
 ## Where code goes
 
-The mandatory security and database rules are `.claude/rules/` (`security.md`,
-`database.md`); they load when you first read a file under `apps/api`.
+The rules are the files of `.claude/rules/` (index: `README.md`); each binds the
+work its scope names, and they load when you first read a file under `apps/api`.
+`security.md` and `database.md` are the two carried verbatim from the old
+`apps/api/docs/rules.md`.
 ADR-0016 records the layering rules for new code, and ADR-0011 the older layout it amends. In short: a handler calls a service, a service calls repositories
 (`@repositories`), and a module imports no other module. Code that two modules
-need moves to `libs/` (`@domain`, ...).
+need moves to `libs/` (`@domain`, ...). New code in `libs/` imports no module
+(`.claude/rules/shared-code.md`); the legacy `libs/` files that still do import a
+module's `model.ts` only, never its `service.ts`, because a `service.ts`
+barrel pulls in the module's logic, and a load-order cycle through `libs/schemas.ts`
+fails as `Cannot access … before initialization` in whichever test loads first
+(`check:load-order` catches it).
 
 Most modules predate these rules. Their offenders are pinned in
 `apps/api/eslint/legacy.mjs` and listed in ADR-0016; new code in a legacy module
@@ -119,7 +126,8 @@ CI runs all three. `openapi:check` is the proof that a refactor changed no
 endpoint, request or response. Only a PR meant to change the contract refreshes
 the baseline (`bun run openapi:dump --write`). `check:load-order` exists because
 a cycle between modules fails only when the wrong file happens to load first.
-`check:test-names` holds the test naming rule (`apps/api/docs/rules.md`, rule 12), so review
+`check:test-names` holds the test naming rule (`.claude/rules/testing.md`, rule 1, and rule 12 of
+`apps/api/docs/rules.md`), so review
 no longer has to. The two layer lints (`universe-api/no-cross-module-import`,
 `universe-api/no-db-in-controller`) run with `bun run lint`; their test is
 `bun run test:scripts` from the repo root.

@@ -36,18 +36,18 @@ first.
 
 Ordered outside-in, the way a request travels.
 
-| Rule                                   | Applies to                                                                                                                                                                            |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [modules.md](./modules.md)             | `src/modules/<name>/`: the shape of a module (`index.ts` routes, `schema.ts` TypeBox, `service.ts`, `test/` beside them) and how a big feature splits into nested modules             |
-| [handlers.md](./handlers.md)           | `src/modules/<name>/index.ts`: what a route handler may do (HTTP only, one service call), the response envelope, what every route must declare, and the mobile exception              |
-| [handlers-crud.md](./handlers-crud.md) | `src/modules/<name>/index.ts`: the canonical five-route CRUD module and its status codes. There is no reference module yet                                                            |
-| [validation.md](./validation.md)       | `src/modules/<name>/schema.ts`: TypeBox request and response schemas, naming, field requirements, enums, list-query schemas, what never appears in a response                         |
-| [services.md](./services.md)           | `src/modules/<name>/service.ts`: business rules, transaction ownership, no HTTP context, throwing refusals                                                                            |
-| [services-crud.md](./services-crud.md) | `src/modules/<name>/service.ts`: the canonical five-method CRUD service, which **owns the existence and uniqueness checks**. There is no reference module yet                         |
-| [repositories.md](./repositories.md)   | `src/libs/repositories/*.repository.ts`: the only code that writes Drizzle queries, the optional transaction argument, a miss returns `null`, sort and filter allow-lists, page shape |
-| [schema.md](./schema.md)               | `src/db/` (target: one file per aggregate plus a barrel): Drizzle tables, enums, columns, foreign keys, migrations                                                                    |
-| [shared-code.md](./shared-code.md)     | `src/libs/<bucket>/`: which bucket a thing belongs in, the alias table, barrel exports, and the rule that no module imports another module                                            |
-| [plugins.md](./plugins.md)             | `src/plugins/`: the `auth` macros and the Elysia facts a plugin author needs (name dedupe, `as: "global"`). Slated to move to docs (#246)                                             |
+| Rule                                   | Applies to                                                                                                                                                                                                        |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [modules.md](./modules.md)             | `src/modules/<name>/`: the shape of a module (`index.ts` routes, `schema.ts` TypeBox, `service.ts`, `test/` beside them) and how a big feature splits into nested modules                                         |
+| [handlers.md](./handlers.md)           | `src/modules/<name>/index.ts`: what a route handler may do (HTTP only, one service call), the response envelope and what every route must declare. The mobile exception is named once, in errors-and-responses.md |
+| [handlers-crud.md](./handlers-crud.md) | `src/modules/<name>/index.ts`: the canonical five-route CRUD module and its status codes. There is no reference module yet                                                                                        |
+| [validation.md](./validation.md)       | `src/modules/<name>/schema.ts`: TypeBox request and response schemas, naming, field requirements, enums, list-query schemas, what never appears in a response                                                     |
+| [services.md](./services.md)           | `src/modules/<name>/service.ts`: business rules, transaction ownership, no HTTP context, throwing refusals                                                                                                        |
+| [services-crud.md](./services-crud.md) | `src/modules/<name>/service.ts`: the canonical five-method CRUD service, which **owns the existence and uniqueness checks**. There is no reference module yet                                                     |
+| [repositories.md](./repositories.md)   | `src/libs/repositories/*.repository.ts`: the only code that writes Drizzle queries, the optional transaction argument, a miss returns `null`, sort and filter allow-lists, page shape                             |
+| [schema.md](./schema.md)               | `src/db/` (target: one file per aggregate plus a barrel): Drizzle tables, enums, columns, foreign keys, migrations                                                                                                |
+| [shared-code.md](./shared-code.md)     | `src/libs/<bucket>/`: which bucket a thing belongs in, the alias table, barrel exports, and the rule that no module imports another module                                                                        |
+| [plugins.md](./plugins.md)             | `src/plugins/`: the `auth` macros and the Elysia facts a plugin author needs (name dedupe, `as: "global"`). Slated to move to docs (#246)                                                                         |
 
 ## Cross-cutting concerns
 
@@ -79,8 +79,11 @@ Ordered outside-in, the way a request travels.
   consistency check (`bun run test:scripts`, `scripts/rules-consistency.test.ts`) fails when the
   index misses a file or lists one that is not there, when a relative link between rule files is
   broken, and when a rule file lacks `paths: apps/api/**`.
-- The layer lints (`apps/api/eslint/`) enforce the import boundaries; their legacy lists pin the
-  code that does not follow yet and only shrink.
+- Two custom lints (`apps/api/eslint/`: `universe-api/no-cross-module-import` and
+  `universe-api/no-db-in-controller`) enforce the import boundaries between modules and the
+  controller's ban on the database client; a `no-restricted-imports` block in `eslint.config.mjs`
+  (ADR-0011) keeps a module's domain code from importing its own controllers. Their legacy lists
+  pin the code that does not follow yet and only shrink.
 
 ## Known tensions between these rules and the code
 

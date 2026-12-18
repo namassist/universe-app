@@ -5,7 +5,8 @@ The security rules (1-3) and the database rules (8-10) moved, unchanged, to
 [`.claude/rules/database.md`](../../../.claude/rules/database.md), which load
 for any work under `apps/api`. The numbers below are kept so existing references
 still resolve. Reasoning for the shared ones lives in the root `README.md`
-("Conventions worth keeping").
+("Conventions worth keeping"). Rules 4-6, 11 and 12 have no other home and stay
+here; 7 points to its rule file.
 
 ## Routes & validation
 
@@ -18,8 +19,10 @@ still resolve. Reasoning for the shared ones lives in the root `README.md`
 6. **TypeBox schemas stay in `apps/api`** (`libs/schemas.ts` for shared
    ones). They are runtime values; putting them in `@universe/contracts`
    pulls Elysia into the browser bundle. Clients get types from Eden/OpenAPI.
-7. **Error responses use the `ApiError` shape** (`{ code, message }`) so the
-   web can branch on `code`.
+7. **Error responses** follow
+   [`.claude/rules/errors-and-responses.md`](../../../.claude/rules/errors-and-responses.md):
+   thrown error classes, each with a word `code`, in the response envelope, with
+   `/v1/mobile/*` as the named exception (it keeps `{ code, message }`).
 
 ## Framework
 
@@ -30,7 +33,9 @@ still resolve. Reasoning for the shared ones lives in the root `README.md`
 ## Tests
 
 12. Tests sit in the `test/` folder beside the code they cover, named after
-    its file (`apps/api/AGENTS.md`), and run against a Postgres and Redis of
+    its file (`<stem>.test.ts` or `<stem>.<aspect>.test.ts` covers `<stem>.ts`
+    one level up; `bun run check:test-names` enforces it, see
+    [`.claude/rules/testing.md`](../../../.claude/rules/testing.md)), and run against a Postgres and Redis of
     their own, `TEST_DATABASE_URL` and `TEST_REDIS_URL`, never the dev ones:
     `bun test [path]` refuses to start otherwise. They drive the real route
     modules (no mocked db). Clean up what you create. How to make the test

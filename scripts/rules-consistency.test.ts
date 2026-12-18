@@ -3,6 +3,7 @@ import {
   cpSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -20,6 +21,7 @@ import { rulesProblems } from "./rules-consistency";
  */
 const realRules = join(import.meta.dir, "..", ".claude", "rules");
 const temps: string[] = [];
+const scoped = '---\npaths:\n  - "apps/api/**"\n---\n\n';
 
 /**
  * A throwaway copy of the real folder, so a test can break it freely. It sits
@@ -71,7 +73,7 @@ describe("rules folder", () => {
     );
     writeFileSync(
       join(dir, "README.md"),
-      `[orphan](./orphan.md)\n` + realIndexLinks()
+      `${scoped}[orphan](./orphan.md)\n` + realIndexLinks()
     );
     expect(rulesProblems(dir)).toEqual([
       "orphan.md links to ./gone.md, which does not exist",
@@ -86,7 +88,7 @@ describe("rules folder", () => {
     );
     writeFileSync(
       join(dir, "README.md"),
-      `[orphan](./orphan.md)\n${realIndexLinks()}`
+      `${scoped}[orphan](./orphan.md)\n${realIndexLinks()}`
     );
     expect(rulesProblems(dir)).toEqual([]);
   });
@@ -97,6 +99,42 @@ describe("rules folder", () => {
     expect(rulesProblems(dir)).toEqual([
       "testing.md does not declare paths covering apps/api/**",
     ]);
+  });
+
+  test("the README is checked for the scope too", () => {
+    const dir = copyOfRules();
+    const readme = join(dir, "README.md");
+    writeFileSync(
+      readme,
+      readFileSync(readme, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "")
+    );
+    expect(rulesProblems(dir)).toEqual([
+      "README.md does not declare paths covering apps/api/**",
+    ]);
+  });
+
+  test("the scope must be an entry of paths, not any mention in the front matter", () => {
+    const dir = copyOfRules();
+    writeFileSync(
+      join(dir, "testing.md"),
+      '---\ndescription: "applies to apps/api/** only"\npaths:\n  - "apps/web/**"\n---\n\n# Testing\n'
+    );
+    expect(rulesProblems(dir)).toEqual([
+      "testing.md does not declare paths covering apps/api/**",
+    ]);
+  });
+
+  test("a scope entry written without quotes, or inline, is accepted", () => {
+    const dir = copyOfRules();
+    writeFileSync(
+      join(dir, "testing.md"),
+      "---\npaths:\n  - apps/api/**\n---\n"
+    );
+    writeFileSync(
+      join(dir, "security.md"),
+      '---\npaths: ["apps/api/**"]\n---\n'
+    );
+    expect(rulesProblems(dir)).toEqual([]);
   });
 });
 

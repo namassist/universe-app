@@ -58,6 +58,16 @@ describe("modules do not import each other", () => {
     ).toHaveLength(2);
   });
 
+  test("importing the modules folder itself is a crossing too", async () => {
+    const code = `import * as all from "../modules";\nexport const used = all;\n`;
+    expect(
+      only(await lint(`${API}/modules/fleet/zz-new.ts`, code), CROSS_MODULE)
+    ).toHaveLength(1);
+    expect(
+      only(await lint(`${API}/libs/zz-new.ts`, code), CROSS_MODULE)
+    ).toHaveLength(1);
+  });
+
   test("a module importing a file of its own module passes", async () => {
     const code = `import { x } from "./service";\nexport const used = x;\n`;
     expect(
@@ -140,6 +150,33 @@ describe("controllers do not import the database client", () => {
     expect(
       only(await lint(`${API}/modules/zz-new/index.ts`, code), DB_IN_CONTROLLER)
     ).toHaveLength(0);
+  });
+
+  test("a string-literal import specifier does not crash the rule", async () => {
+    const code = `import { "db" as client } from "../../db/index";\nexport const used = client;\n`;
+    expect(
+      only(await lint(`${API}/modules/zz-new/index.ts`, code), DB_IN_CONTROLLER)
+    ).toHaveLength(1);
+    const other = `import { "schema" as s } from "../../db/index";\nexport const used = s;\n`;
+    expect(
+      only(
+        await lint(`${API}/modules/zz-new/index.ts`, other),
+        DB_IN_CONTROLLER
+      )
+    ).toHaveLength(0);
+  });
+
+  test("a type-only import of db does not take the client", async () => {
+    const whole = `import type { db } from "../../db/index";\nexport type Used = typeof db;\n`;
+    const inline = `import { type db } from "../../db/index";\nexport type Used = typeof db;\n`;
+    for (const code of [whole, inline]) {
+      expect(
+        only(
+          await lint(`${API}/modules/zz-new/index.ts`, code),
+          DB_IN_CONTROLLER
+        )
+      ).toHaveLength(0);
+    }
   });
 
   test("a service or a repository may import db", async () => {

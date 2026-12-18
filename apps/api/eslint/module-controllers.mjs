@@ -1,9 +1,12 @@
 /**
- * The controllers of each module (Elysia instances mounted by `app.ts`) besides
- * its `index.ts`, which is always one. Every other file in a module is domain
- * code, which must not import them (ADR-0011) and which may import the database
- * client where a controller may not (ADR-0016). Add a controller here when a
- * module gets another.
+ * The controllers of each module: the files that are Elysia instances mounted
+ * by `app.ts`, by file name without extension. A module with an `index.ts`
+ * lists it too (`index` is a controller by its name alone, but the domain-code
+ * rule below needs it in the list); `readiness` has no `index.ts` and
+ * `external-sources` no controller at all, so theirs differ. Every other file
+ * in a module is domain code, which must not import a controller (ADR-0011) and
+ * which may import the database client where a controller may not (ADR-0016).
+ * Add a controller here when a module gets another.
  */
 export const MODULE_CONTROLLERS = {
   allocation: ["index", "generate", "import", "priority", "actual"],

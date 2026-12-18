@@ -20,17 +20,34 @@ function relativeLinks(markdown: string): string[] {
   return targets.filter(Boolean);
 }
 
+/** The entries of the front matter's `paths` key, block list or inline array. */
+function pathsOf(front: string): string[] {
+  const lines = front.split("\n");
+  const at = lines.findIndex((line) => /^paths:/.test(line));
+  if (at === -1) return [];
+  const unquote = (value: string) =>
+    value.trim().replace(/^(["'])(.*)\1$/, "$2");
+  const inline = /^paths:\s*\[(.*)\]\s*$/.exec(lines[at]!);
+  if (inline) return inline[1]!.split(",").map(unquote);
+  const entries: string[] = [];
+  for (const line of lines.slice(at + 1)) {
+    const item = /^\s+-\s+(.*)$/.exec(line);
+    if (!item) break;
+    entries.push(unquote(item[1]!));
+  }
+  return entries;
+}
+
 /** True when the leading front matter lists a `paths` entry covering `apps/api/**`. */
 function declaresScope(markdown: string): boolean {
   const front = /^---\n([\s\S]*?)\n---/.exec(markdown)?.[1];
-  if (!front) return false;
-  return /^paths:/m.test(front) && front.includes(SCOPE);
+  return front !== undefined && pathsOf(front).includes(SCOPE);
 }
 
 /**
  * Problems in a rules folder: the README must index every rule file and no file
- * that is missing, every relative link must resolve, and every rule file but the
- * README must declare the `apps/api/**` scope. An empty list is a consistent folder.
+ * that is missing, every relative link must resolve, and every rule file, the
+ * README included, must declare the `apps/api/**` scope. An empty list is a consistent folder.
  */
 export function rulesProblems(dir: string): string[] {
   const problems: string[] = [];
@@ -58,7 +75,7 @@ export function rulesProblems(dir: string): string[] {
         problems.push(`${file} links to ${target}, which does not exist`);
       }
     }
-    if (file !== INDEX && !declaresScope(text)) {
+    if (!declaresScope(text)) {
       problems.push(`${file} does not declare paths covering ${SCOPE}`);
     }
   }
