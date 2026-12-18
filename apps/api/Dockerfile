@@ -2,7 +2,7 @@
 #
 # Bun executes TypeScript directly, so bundling would buy nothing here and
 # would cost the one thing the image needs: `drizzle-kit`, which reads
-# `src/db/schema.ts` and the `drizzle/` folder to apply migrations. The same
+# the schema under `src/db/schema/` and the `drizzle/` folder to apply migrations. The same
 # image therefore serves the API and runs the migration and bootstrap steps.
 #
 # One stage on purpose. A separate `deps` stage looks tidier but is wrong for a

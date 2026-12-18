@@ -344,8 +344,8 @@ bun run --cwd apps/api db:seed       # roles, permissions, bootstrap superadmin
 bun run --cwd apps/api db:studio     # browse data
 ```
 
-Schema lives in `apps/api/src/db/schema.ts`, migrations are committed under
-`apps/api/drizzle/`. Enum values come from `@universe/contracts` so the database,
+Schema lives in `apps/api/src/db/schema/`, one file per aggregate behind the
+`index.ts` barrel; migrations are committed under `apps/api/drizzle/`. Enum values come from `@universe/contracts` so the database,
 the API schema, and the client cannot drift apart.
 
 Use `isUniqueViolation(error, 'constraint_name')` from `src/db` rather than

@@ -11,7 +11,8 @@ src/
   index.ts        # process entry: listens, starts scheduler and prober, exports `App`
   env.ts          # validated environment (fails fast at startup)
   db/
-    schema.ts     # Drizzle schema — source of truth for the database
+    schema/       # Drizzle schema, one file per aggregate — source of truth for the database
+      index.ts    # the barrel: `db` and drizzle-kit read the schema through it
     index.ts      # client + isUniqueViolation
     seed.ts, seed-master.ts
   libs/           # shared infrastructure (see ADR-0011); tests in a test/ beside the file
