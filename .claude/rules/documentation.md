@@ -5,8 +5,6 @@ paths:
 
 # Documentation Upkeep Rule
 
-Written from the reference's `documentation.md` (67 lines). Differs from the reference: the sync table lists our docs (`docs/prd.md`, `GLOSSARY.md`, `docs/adr/`, `apps/api/docs/*`, `openapi-baseline.json`, `CLAUDE.md`, the README) and drops the rows for things we do not have (Makefile, Docker suite, i18n catalogs, `docs/PLUGINS.md` and the other reference docs, coverage gate, Copilot instructions). The rule loads only for work under `apps/api`.
-
 ## Principle: docs are part of the change, not an afterthought
 
 When a change makes a documentation file wrong, fixing that doc belongs to the **same change**, not a follow-up, not "later". Code and docs are committed together so the repository never carries documentation that contradicts the code (`docs/workflow.md`, phase 6).
@@ -44,7 +42,7 @@ This is about _keeping existing documentation true_, not about _inventing_ new d
 
 - **Exact facts.** Path aliases, route paths, table and column names, env var names, menu slugs and modes, `package.json` scripts and file paths must match reality. A stale env var name or a renamed helper is a documentation bug, not a nitpick.
 - **No orphan references.** If you rename, move, or delete a file, function, alias, or rule, update every doc that names it. Do not leave pointers to things that no longer exist.
-- **Menu slugs and modes are quoted verbatim.** They are the `MenuSlug` values in `@universe/contracts` (`packages/contracts/src/access.ts`) and the modes `view` and `manage`. A doc or a route that invents a different spelling is a defect, not a variant. Differs from the reference, whose permission strings are `<group> <action>`: ours is the `auth: { menu, mode }` macro ([rbac.md](./rbac.md)).
+- **Menu slugs and modes are quoted verbatim.** They are the `MenuSlug` values in `@universe/contracts` (`packages/contracts/src/access.ts`) and the modes `view` and `manage`. A doc or a route that invents a different spelling is a defect, not a variant. Routes are gated by the `auth: { menu, mode }` macro ([rbac.md](./rbac.md)).
 - **New surfaces get docs.** A new plugin, macro, repository, background job or external integration that establishes a pattern needs its rule written, not just its code.
 - **The OpenAPI spec is documentation.** It is generated from route metadata, so a route is undocumented unless it declares what [openapi.md](./openapi.md) requires. An endpoint that works but is wrong in `/openapi` is an incomplete change.
 - **Barrel exports are part of the contract.** A new file under `src/libs/<bucket>/` that is not re-exported from that bucket's `index.ts` will not resolve through its alias; see [shared-code.md](./shared-code.md).

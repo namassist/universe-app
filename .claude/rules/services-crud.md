@@ -18,21 +18,10 @@ delete:  (id: string) => Promise<void>
 
 Every method has an explicit parameter type; `findAll` has an explicit return type.
 
-**There is no reference module yet.** The reference points at `src/modules/settings/role/service.ts`
-and says to copy its shape; we have no service built this way (today's `src/modules/auth/roles.ts`
-holds its queries and rules inline, answers unwrapped data and `status(409, …)`; other services
-return `kind`-tagged results instead, as `points/service.ts` does with `{ kind: "no-board" }`, so
-both are legacy and not a model; see [services.md](./services.md) for the state of today's `service.ts` files). The first
-module built to these rules becomes the reference, and this paragraph is then replaced with its path.
-Until then the examples below use the name `Role` (and `User`), the reference's code adapted to our
-conventions, and the helpers of the target: `@repositories` (empty today), `@errors`, `@types` and
-`DatatableType` / `PaginationResponse` — **not yet (lands in the refactor, #247)**.
-
-**Differs from the reference: entities follow our schema.** `roles` is unique on `slug` (derived from
+The examples below use the name `Role` (and `User`). Entities follow our schema: `roles` is unique on `slug` (derived from
 the name), has a `locked` flag and a `scope`, and its grants are rows of `role_permissions`
 (`menu_slug`, `mode`). `users` is unique on `email` and on `nik`, switched off with `active`, and
-stores `passwordHash`. Neither has a `deleted_at`, so the reference's soft-delete lookups
-(`findLiveByEmail`) and its soft `delete` are replaced below, and each differing sentence says so.
+stores `passwordHash`. Neither has a `deleted_at`, so there are no soft-delete lookups and `delete` is a real `DELETE`.
 
 ## Where the checks live — the service owns them
 
@@ -43,7 +32,7 @@ stores `passwordHash`. Neither has a `deleted_at`, so the reference's soft-delet
 - anything else that needs database state → the service
 
 The classes, statuses and the word `code` are in
-[errors-and-responses.md](./errors-and-responses.md); the examples show the target constructor
+[errors-and-responses.md](./errors-and-responses.md); the constructor is
 `(code, message, errors?)` from that file.
 
 ```ts
@@ -98,34 +87,30 @@ precisely so the service can decide the status. The repository has no opinion on
 operation should be allowed; it only validates the datatable inputs (sort field, sort direction,
 filter keys) and throws `BadRequestError` for those ([repositories.md](./repositories.md)).
 
-`slugify` is today a private function in `auth/roles.ts`; it moves with the module's service. The
-unique column is `roles.slug`, so the lookup is by slug, not by name: the reference looks up by name
-because its column is the name. `invalidateRoleHolders` is the cache drop of
+`slugify` belongs to the module's service. The
+unique column is `roles.slug`, so the lookup is by slug, not by name. `invalidateRoleHolders` is the cache drop of
 [services.md](./services.md); it is the auth module's own helper (`auth/principal.ts`).
 
-Four rules follow, and each one has bitten the reference codebase:
+Four rules follow:
 
 - **Never split a check across both layers.** Two existence checks for one operation means two
   queries and two places to forget one.
 - **`update` passes the record's own id as `excludeId`.** `findBySlug(slug, id)` — without it, saving
   a record without renaming it rejects itself.
 - **The throw owns its code and message.** They live wherever the throw lives, which is the service.
-  **Differs from the reference:** the reference's rule is "the `t()` key lives in the service" (its
-  `i18n.md`, rule 6). We have no `@i18n`: the message is the string the service throws, and the
+  The message is the string the service throws, and the
   `code` is the stable word the web reads.
 - **A multi-table write is a transaction, opened here.** `roles` + `role_permissions`,
   `users` + `user_roles`. The repository accepts `tx`; it never opens one.
 
-**A uniqueness conflict is 422.** The request is well-formed and fails a business rule. The
-reference settled this at 422 for every entity; ours answers 409 today (`role_exists` in
-`auth/roles.ts`) and the target has no 409, so a new uniqueness check that reaches for 400 or 409 is
+**A uniqueness conflict is 422.** The request is well-formed and fails a business rule. There is no 409 outside the mobile exception, so a uniqueness check that reaches for 400 or 409 is
 wrong. The reasoning and the mobile exception are in `errors-and-responses.md`.
 
 **The check is the friendly path, the constraint is the one that cannot race.** Two requests can
 both pass the lookup. The table's unique index refuses the second, and the write is detected with
 `isUniqueViolation(error, "<constraint>")` from `src/db/index.ts`, never by reading `error.code`
-(`database.md`). Our code already catches it this way (`roles_slug_unique` in `auth/roles.ts`); in the
-service, catch it around the transaction and throw the same `UnprocessableEntityError` the lookup
+(`database.md`). In the
+service (as `roles_slug_unique` in `auth/roles.ts` does), catch it around the transaction and throw the same `UnprocessableEntityError` the lookup
 throws, so the client sees one refusal either way.
 
 Note what 422 does **not** cover: `BadRequestError` is still correct for a malformed request the
@@ -134,10 +119,7 @@ filter key). Those are bad _input_, not a failed business rule.
 
 ## What still throws from a repository
 
-**Differs from the reference: nothing yet.** The reference keeps two throws in
-`user.repository.ts` that are not business rules: an `INSERT ... RETURNING` that comes back empty, a
-condition only the repository can observe. Ours has no repository to carry one. The principle stands
-and is the only thing copied: a repository throws only to assert that its own write behaved, and the
+A repository throws only to assert that its own write behaved, and the
 datatable guards throw `BadRequestError` for bad query input. Everything a service _can_ check, it
 does; do not read an empty `RETURNING` as licence to move an existence or uniqueness check back
 down.
@@ -156,11 +138,7 @@ findAll: async (
 ```
 
 The handler has already run `DatatableToolkit.parseFilter(query, request.url)`, so the service
-receives a parsed `DatatableType` — do not re-parse it. (`DatatableToolkit` is not yet; its role is
-in [repositories.md](./repositories.md) and [handlers-crud.md](./handlers-crud.md).)
-
-**Differs from the reference: no soft-delete filter.** The reference's `findAll` also applies the
-soft-delete filter; our tables have none, so there is nothing to filter.
+receives a parsed `DatatableType` — do not re-parse it. (See [repositories.md](./repositories.md) and [handlers-crud.md](./handlers-crud.md).)
 
 ## findOne
 
@@ -181,7 +159,7 @@ findOne: async (id: string) => {
 ## create
 
 Hash, derive, and transform in the service; let the write happen in one place. Password hashing
-belongs here, never in the repository or the handler. Today it is `hashPassword` in
+belongs here, never in the repository or the handler. It is `hashPassword` in
 `auth/password.ts` (`Bun.password`, argon2id); a module other than auth cannot import it, so a second
 user of it is lifted to a bucket by function (`shared-code.md`).
 
@@ -211,13 +189,10 @@ Uniqueness is checked here, before the write, and the constraint is the backstop
 and `nik` are each unique and at least one must be present (a table check,
 `users_email_or_nik`), so a real `create` checks both; the example shows one.
 
-**Differs from the reference: no `findLiveByEmail`.** The reference filters `deleted_at` so a
-soft-deleted user's address is reusable and the unique constraint is left off the column. Ours has no
-soft delete and the unique constraint is on the column, so the lookup is a plain `findByEmail` and
-the address is never reusable.
+The lookup is a plain `findByEmail`, and the address is never reusable.
 
 The input type is written out explicitly rather than reusing the TypeBox schema's inferred type —
-that is the reference's convention. `password` is plain text in the input and never reaches the
+write it out. `password` is plain text in the input and never reaches the
 repository. When the write touches more than one table (user + extra roles), the repository method
 must accept a `tx` and the service opens the transaction.
 
@@ -264,9 +239,7 @@ or a switched-off account takes effect on the next request (`services.md`).
 
 ## delete
 
-**Differs from the reference: a real `DELETE`, not a soft delete.** The reference stamps `deleted_at`
-and every read filters it. Ours has no such column (`schema.md`), so `delete` removes the row, and
-the interesting case is the one the database refuses: a role still held by an account, a unit still
+`delete` removes the row, and the interesting case is the one the database refuses: a role still held by an account, a unit still
 referenced. Let the foreign key say so and translate it, instead of counting referrers first, which
 races (`isForeignKeyViolation` in `src/db/index.ts`):
 
@@ -292,7 +265,7 @@ delete: async (id: string) => {
 ```
 
 `foreignKeyConstraint(error)` (same file) names the constraint when the refusal must say _which_
-referrer, and a `locked` role is refused before the write like any other state check (`auth/roles.ts` answers `role_locked` today). Which codes a
+referrer, and a `locked` role is refused before the write like any other state check (`role_locked` in `auth/roles.ts`). Which codes a
 refusal uses stays in `errors-and-responses.md`.
 
 ## Beyond CRUD
@@ -317,10 +290,6 @@ one place. Reaching for `UserRepository().getDetail` here would get `null` and n
 repository method stamps `updatedAt` itself where the column's comment says a reset counts
 (`users.updatedAt`, `schema.md`).
 
-**Differs from the reference: no `sendEmailVerification`.** The reference's second example sends a
-verification mail through `AuthMailService`. We have no mail layer (see `services.md`), so there is
-no such method to show.
-
 ## Imports
 
 ```ts
@@ -330,10 +299,7 @@ import { RoleRepository, UserRepository } from "@repositories";
 import type { DatatableType, PaginationResponse, RoleList } from "@types";
 ```
 
-Import only what the service actually uses. `@errors` and `@types` are **not yet** (neither alias is
-in `apps/api/tsconfig.json`; `@repositories` and `@domain` are). `src/db/index.ts` has no alias, so a
-service imports it by relative path, as every module does today. **Differs from the reference:** the
-reference has `@database` and `@i18n`; ours has neither, and a service never imports `schema` tables
+Import only what the service actually uses. `src/db/index.ts` is imported by relative path, and a service never imports `schema` tables
 for a query (that is the repository's).
 
 **Never import `NotFoundError` from `elysia`.** Elysia ships a class of the same name, and the error

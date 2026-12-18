@@ -13,14 +13,7 @@ open to anyone who can reach it, signed in or not.
 There is no framework-level default here: nothing scans routes and rejects the ungated ones. A new
 route with no `auth` option is public. That is the failure mode this rule exists to prevent.
 
-**Differs from the reference: `auth: { menu, mode }` replaces `AuthPlugin`, `PermissionGuard` and
-`RoleGuard`.** The reference proves identity with a plugin and then checks a permission string such
-as `"role list"` or a role name such as `"superuser"` in `beforeHandle`. Our permission model is
-menu-based: a role holds a **mode** (`view` or `manage`) on a **menu**, and a role also has a
-**scope** (`all`, `dept`, `self`) that says how much of the workforce its holder sees
-(`apps/api/docs/rules.md`, README "Conventions worth keeping"). So the gate is a macro on the route,
-the reference's two guard classes do not exist, and there is no `superuser` bypass. A role that may
-do everything is a role that holds `manage` on every menu (`MENU_SLUGS`, `src/db/seed.ts`).
+Authorization is the `auth: { menu, mode }` macro. Our permission model is menu-based: a role holds a **mode** (`view` or `manage`) on a **menu**, and a role also has a **scope** (`all`, `dept`, `self`) that says how much of the workforce its holder sees (`apps/api/docs/rules.md`, README "Conventions worth keeping"). So the gate is a macro on the route; there are no guard classes and there is no `superuser` bypass. A role that may do everything is a role that holds `manage` on every menu (`MENU_SLUGS`, `src/db/seed.ts`).
 
 ## The macro and its siblings
 
@@ -63,15 +56,14 @@ auth: { menu: "roles", mode: "manage" }
   `password_change_required` on every route except the `requireSession` ones.
 
 How those refusals are shaped is defined once, in [errors-and-responses.md](./errors-and-responses.md).
-The macro answers today with `status(401, …)` and `status(403, …)`; that is the macro's own
-legacy, to be moved to the thrown classes with the refactor (#247). Do not copy it into a handler.
+The macro refuses by throwing; a handler never builds that refusal.
 
 ## Where the gate goes
 
 In the route's contract (the third argument), never inside the handler body:
 
 ```ts
-export const rolesRoutes = new Elysia({ prefix: "/roles", tags: ["roles"] })
+export const RoleModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
   .use(requireAuth)
 
   .get(
@@ -99,8 +91,7 @@ the handler has started and is easy to skip on the next route someone adds by co
 also what keeps the generated OpenAPI document accurate: declaring it per route is what lets a mobile
 client see which routes are guarded (`src/plugins/auth.ts`, header comment).
 
-`commonPaginatedResponse` is **not yet**; today's routes declare `response: { 200: Schema, … }` by
-hand. See [handlers.md](./handlers.md).
+See [handlers.md](./handlers.md) for the `response` declaration.
 
 ## Scope is the second half of the gate
 
@@ -116,9 +107,6 @@ in the `where` clause, not in the macro and not after the rows are fetched:
   routes reaching past it (`.claude/rules/security.md`, rule 2).
 - The service gets scope as a plain value taken from `principal`, never the HTTP context. See
   [services.md](./services.md).
-
-`scope.ts` sits in a module today; where it lands when shared code moves to `libs/` is the refactor's
-decision (#247). Until then cite it where it is.
 
 ## Menu slugs come from the contracts, not from your imagination
 
@@ -149,9 +137,9 @@ body.
 ## `403` must be in the response schema
 
 A route with an `auth` option can return 401 and 403, so both belong in its `response`
-(`commonResponse(..., { include: [...] })` once the toolkit exists). A route with no gate must **not**
+(`commonResponse(..., { include: [...] })`). A route with no gate must **not**
 list them: the spec would advertise a status nothing can produce. The reverse mistake is worse: a
-gated route missing `403` under-documents a real outcome. Today's baseline lists `401` and `403` on
+gated route missing `403` under-documents a real outcome. The baseline lists `401` and `403` on
 `/v1/roles/` (`apps/api/docs/openapi-baseline.json`).
 
 ## Checklist for a new protected route

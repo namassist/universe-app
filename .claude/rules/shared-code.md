@@ -9,35 +9,25 @@ If a piece of code is used by **more than one module**, or could plausibly be re
 
 `src/modules/<name>/` is for code that is **specific to that one feature**: its routes, its TypeBox schemas, its service object, its tests. The moment a helper, error class, type, schema or query is referenced from a second module, move it to `libs/`.
 
-**Differs from the reference:** the reference has eleven buckets with eleven aliases. We have two, `libs/repositories` and `libs/domain` ([ADR-0016](../../docs/adr/0016-new-api-code-is-handler-service-repository-and-modules-do-not-import-each-other.md)); both are barrels with nothing in them yet. The rest of today's shared code sits as flat files in `src/libs/` (`page.ts`, `nik.ts`, `storage.ts`, ...) or in `src/db/`, `src/env.ts` and `src/plugins/`: that is legacy, it is not moved by this rule, and it is imported by relative path. A bucket the reference has and we lack is created only when a shared thing needs it (see the decision flow). `libs/domain` has no counterpart in the reference, whose modules are small CRUD with no business logic shared between them.
+A bucket is created only when a shared thing needs it (see the decision flow). The flat files of `src/libs/` (`page.ts`, `nik.ts`, `storage.ts`, ...), `src/db/`, `src/env.ts` and `src/plugins/` are imported by relative path. `libs/domain` holds business logic that two modules share.
 
 ## The buckets (and what belongs in each)
 
-| Bucket               | Alias           | Belongs here                                                                                                                             |
-| -------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `libs/repositories/` | `@repositories` | Data-access factories, the only code that writes Drizzle queries (see `repositories.md`); `index.ts` exists, no repository yet           |
-| `libs/domain/`       | `@domain`       | Business logic that two or more modules need (rules, derivations); `index.ts` exists, empty. Ours, no reference file                     |
-| `libs/errors/`       | `@errors`       | The six error classes (see `errors-and-responses.md`). Not yet: the bucket and its alias are created when the classes are written (#247) |
+| Bucket               | Alias           | Belongs here                                                                                                |
+| -------------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
+| `libs/repositories/` | `@repositories` | Data-access factories, the only code that writes Drizzle queries (see `repositories.md`)                    |
+| `libs/domain/`       | `@domain`       | Business logic that two or more modules need (rules, derivations)                                           |
+| `libs/errors/`       | `@errors`       | The six error classes (see `errors-and-responses.md`)                                                       |
+| `libs/utils/`        | `@utils`        | `ResponseToolkit`, `commonResponse`, `commonPaginatedResponse`, `DatatableToolkit` and other shared helpers |
+| `libs/types/`        | `@types`        | `DatatableType`, `PaginationResponse` and row types shared across modules                                   |
 
-Every other reference bucket has a different home in our code today:
-
-| Reference bucket | Alias in the reference | Where the same thing lives here                                                         |
-| ---------------- | ---------------------- | --------------------------------------------------------------------------------------- |
-| `libs/cache/`    | `@cache`               | Nothing: there is no cache wrapper or cache-key builder. Redis is `src/libs/redis.ts`   |
-| `libs/config/`   | `@config`              | `src/env.ts` (`env`); see `elysia.md`                                                   |
-| `libs/database/` | `@database`            | `src/db/` (`db`, `schema`, `Transaction`, `isUniqueViolation`)                          |
-| `libs/default/`  | `@default`             | Not a bucket; constants sit beside the code that owns them, or in `@universe/contracts` |
-| `libs/guards/`   | `@guards`              | The `auth` macro in `src/plugins/auth.ts` (see `rbac.md`)                               |
-| `libs/mailer/`   | `@mailer`              | Not applicable                                                                          |
-| `libs/plugins/`  | `@plugins`             | `src/plugins/` (only `auth.ts` today; see `plugins.md`)                                 |
-| `libs/types/`    | `@types`               | Types sit beside their schema, or in `@universe/contracts` when the browser needs them  |
-| `libs/utils/`    | `@utils`               | Flat files in `src/libs/` (legacy, listed below)                                        |
+Constants sit beside the code that owns them, or in `@universe/contracts`. Redis is `src/libs/redis.ts`; configuration is `src/env.ts`; the database client is `src/db/`.
 
 `@universe/contracts` (`packages/contracts`) is the one shared package: enums, menus and ids that the web and the API both need, with no runtime dependency on Elysia or TypeBox. A TypeBox schema never goes there, because the browser bundles it.
 
 ## Hard rules
 
-1. **No imports between modules.** A file in `src/modules/auth/` may not import from `../ticket/...`, through any of its files (`service.ts` and `model.ts` included, which ADR-0011 once allowed for older code). If two modules need the same thing, lift it to `libs/`. The lint enforces it (`universe-api/no-cross-module-import`); the offenders that predate it are pinned in `apps/api/eslint/legacy.mjs`, and a legacy file cannot add a new import from a module it already imports.
+1. **No imports between modules.** A file in `src/modules/auth/` may not import from `../ticket/...`, through any of its files (`service.ts` and `model.ts` included, which ADR-0011 once allowed for older code). If two modules need the same thing, lift it to `libs/`. The lint enforces it (`universe-api/no-cross-module-import`); a file listed in `apps/api/eslint/legacy.mjs` cannot add a new import from a module it already imports.
 2. **`libs/` imports no module.** Not even a `model.ts`. Code in `libs/` that needs something from a module means that thing belongs in `libs/`.
 3. **No module-internal helpers leaking out.** Files in `src/modules/<name>/` may only be imported by other files in the **same** module folder. The exceptions are the module's exported Elysia instance, which `src/app.ts` (or its group parent) mounts, and tests.
 4. **Every shared thing in a bucket imports through its alias**, never via a relative path: `import { UserRepository } from "@repositories"`, not `"../../libs/repositories/user.repository"`. The aliases are the `paths` of `apps/api/tsconfig.json`.
@@ -49,9 +39,9 @@ Every other reference bucket has a different home in our code today:
 2. Will two or more modules use it, **or** is it a cross-cutting concern (errors, persistence, queries)? Put it in the appropriate `libs/<bucket>/` and re-export it from that bucket's `index.ts`. A query goes to `@repositories`; a business rule goes to `@domain`.
 3. Doesn't fit any existing bucket but is genuinely shared? Think twice before adding a new bucket. A new bucket means a new `paths` entry in `apps/api/tsconfig.json`, an `index.ts` barrel, and a new mental category for everyone reading the code. Prefer fitting it into an existing bucket unless it is a clear cross-cutting concern.
 
-## Within the flat files of `src/libs/` (legacy)
+## Within the flat files of `src/libs/`
 
-These files predate the buckets. They are used by relative path, they stay where they are until a module that owns them migrates, and **new code does not add another flat file**. Before writing a helper, look here:
+These files are used by relative path, and **new code does not add another flat file**. Before writing a helper, look here:
 
 ```
 src/libs/
@@ -67,7 +57,7 @@ src/libs/
 ├── openapi-*.ts          # OpenAPI document helpers (see openapi.md)
 ├── page.ts               # pageFields, pageOf
 ├── redis.ts              # redis, pingRedis
-├── schemas.ts            # shared TypeBox schemas (mostly single-use: legacy)
+├── schemas.ts            # shared TypeBox schemas (a schema used by one module belongs in that module)
 ├── storage.ts            # stored files: sounds, photos, imports, APK
 ├── test-store.ts         # the test database and Redis the suite is allowed to use
 ├── uuid.ts               # isUuid

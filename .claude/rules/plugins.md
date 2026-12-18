@@ -9,12 +9,7 @@ A plugin is a named Elysia instance that adds cross-cutting behaviour: authentic
 
 This rule is slated to move out of `.claude/rules/` into docs (issue #246, "move `security.md` and `plugins.md` to docs"): it describes how `src/plugins/` is built more than it binds new code. Until it moves, treat it as a rule.
 
-Written from the reference's `plugins.md` (136 lines). The reference's plugin set is a dependency-injected stack (`baseApp`, ten plugins, a DI container) and ours is a single file, so most of its sections have no counterpart. Differs from the reference:
-
-- **The set of plugins.** The reference lists ten files under `src/libs/plugins/` consumed through `@plugins`. Ours has one file, `src/plugins/auth.ts`, imported by relative path (there is no `@plugins` alias, `tsconfig.json` has only `@repositories` and `@domain`). `BodyLimit`, `Di`, `Docs`, `ErrorHandler`, `Locale`, `Logger`, `Performance`, `RequestId` and `Security` plugins do not exist here. See "What the reference's other plugins map to".
-- **No `baseApp`.** There is no global stack composed once and reused. `src/app.ts` builds the root instance directly, and each module chains what it needs (`.use(requireAuth)`).
-- **Auth is macros, not a derive plugin with guards.** The reference's `AuthPlugin` derives `user` and the handler adds `PermissionGuard`. Ours resolves the session and the permission check in one `auth: { menu, mode }` macro ([rbac.md](./rbac.md)).
-- **Naming.** The reference names files `<concern>.plugin.ts` and exports `PascalCasePlugin`. Ours is `auth.ts` exporting `requireAuth`, `requireSession` and `requireSelf` (a `require...` verb, because each is a gate), with Elysia `name`s of the form `area/thing`.
+Plugins live in the single file `src/plugins/auth.ts`, imported by relative path. There is no global stack composed once and reused: `src/app.ts` builds the root instance directly, and each module chains what it needs (`.use(requireAuth)`). Auth is macros: one `auth: { menu, mode }` macro resolves the session and checks the permission ([rbac.md](./rbac.md)). Files are named `<concern>.ts` and export a `require...` verb (each is a gate) with an Elysia `name` of the form `area/thing`.
 
 ## The files that exist
 
@@ -34,15 +29,12 @@ What each macro is for:
 
 Three more macros exist, owned by their modules and not by `src/plugins/`: `requireOps` (`"ops/guard"`, macro `ops`) in `modules/operations-center/index.ts`, `requireIntegration` (`"auth/integration"`, macro `integration`) in `modules/integration/auth.ts`, and the `opsMetrics()` plugin (`"ops/metrics"`) in `modules/operations-center/metrics.ts`, which `src/app.ts` mounts first on the root app. `integration/auth.ts` is deliberately separate from `plugins/auth.ts` so a service token and a user session are never confused.
 
-### What the reference's other plugins map to
+### Where the other cross-cutting concerns live
 
-| Reference plugin                                                               | Ours                                                                                                                                                              |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `SecurityPlugin`                                                               | `cors(...)` mounted inline in `src/app.ts`; no helmet or rate-limit plugin (the login throttle is `modules/auth/login-throttle.ts`)                               |
-| `DocsPlugin`                                                                   | `openapi(...)` from `@elysiajs/openapi`, mounted inline in `src/app.ts` ([openapi.md](./openapi.md))                                                              |
-| `ErrorHandlerPlugin`                                                           | an `.onError(...)` on the root app in `src/app.ts`; the error classes that will replace it are **not yet** ([errors-and-responses.md](./errors-and-responses.md)) |
-| `PerformancePlugin`                                                            | `opsMetrics()`, which times and counts every request for the Operations Center                                                                                    |
-| `LoggerPlugin`, `RequestPlugin`, `LocalePlugin`, `BodyLimitPlugin`, `DiPlugin` | none; no request id, no logger plugin ([clean-code.md](./clean-code.md)), no i18n, no body-limit plugin, no DI container                                          |
+- CORS: `cors(...)` mounted inline in `src/app.ts`. The login throttle is `modules/auth/login-throttle.ts`.
+- The API document: `openapi(...)` from `@elysiajs/openapi`, mounted inline in `src/app.ts` ([openapi.md](./openapi.md)).
+- Error mapping: an `.onError(...)` on the root app in `src/app.ts` ([errors-and-responses.md](./errors-and-responses.md)).
+- Request timing: `opsMetrics()`, which times and counts every request for the Operations Center.
 
 A new plugin is written when behaviour is shared by several modules and cannot be a plain function. Do not move the inline `cors`, `openapi` or `onError` out of `app.ts` as a drive-by; that is a refactor with its own ticket.
 
@@ -64,9 +56,9 @@ export const requireAuth = new Elysia({ name: "auth/macro" }).macro({
 - The file is `src/plugins/<concern>.ts`, the export is a `require<Gate>` or a camelCase plugin name, and the Elysia `name` is `"<area>/<thing>"`.
 - A module composes the plugin with `.use(requireAuth)` and then declares `auth: { menu, mode }` on each route. The macro is what makes the OpenAPI spec accurate: declare it per route, not once for the group.
 - A macro's `resolve` is returned unconditionally and honours its flag inside. Short-circuiting the macro itself (`if (!enabled) return`) makes it infer as `undefined | { resolve }` and the injected properties vanish from every handler's context. `requireSession` carries a comment saying so; keep it.
-- A plugin returns a refusal with `status(401 | 403 | 404, body)` today. Once the error classes exist, a plugin throws one of them instead ([errors-and-responses.md](./errors-and-responses.md)); that is **not yet**.
+- A plugin refuses by throwing one of the error classes ([errors-and-responses.md](./errors-and-responses.md)).
 - Plugins do **not** register routes.
-- Plugins may `.use()` other plugins; `src/plugins/auth.ts` composes none today.
+- Plugins may `.use()` other plugins.
 
 ## Composition: the root app
 
@@ -102,5 +94,5 @@ Authentication proves _who_; it does not decide _whether_. In ours the same macr
 
 - Don't hold per-request state on a plugin. Instantiated middleware (cors) is fine; a module-level mutable variable is not. `opsMetrics()` keeps its per-request state in `WeakMap`s keyed by the `Request`, inside the factory, and that is the pattern. Per-request data goes on the context via `.derive` or `.resolve`.
 - Don't put business logic in a plugin. Resolving a session and its grants is plugin work; deciding what a user may then do with a record is a service's.
-- Don't build an error response ad hoc in a new plugin. Use the refusal shape the module returns today until the error classes exist ([errors-and-responses.md](./errors-and-responses.md)).
+- Don't build an error response ad hoc in a plugin. Throw one of the error classes ([errors-and-responses.md](./errors-and-responses.md)).
 - Don't reuse an existing `name`. Elysia silently drops the second `.use()`, and the symptom is a plugin that "does nothing" for no visible reason. `opsMetrics()` passes `seed: slowMs` so two instances with different options are not deduped.

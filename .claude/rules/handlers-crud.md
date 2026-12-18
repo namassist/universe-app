@@ -8,13 +8,7 @@ paths:
 A full CRUD resource is five routes in one `index.ts`, in this order, each with `auth`, schemas, a
 `response`, and a `detail`.
 
-**There is no reference module yet.** The reference points at `src/modules/settings/role/index.ts` and
-says to copy its shape; we have no module built this way (today's `src/modules/auth/roles.ts` holds
-its queries and rules inline and answers unwrapped data and 409, so it is legacy and not a model).
-The first module built to these rules becomes the reference, and this paragraph is then replaced
-with its path. Until then the examples below use the name `Role` and the helpers of the target
-(`ResponseToolkit`, `commonResponse`, `commonPaginatedResponse`, `DatatableToolkit`,
-`datatableQueryParams`): **not yet (lands in the refactor, #247)**.
+The examples below use the name `Role`.
 
 | Route  | Verb + path     | Service method        | Access (`auth`)                      | Success |
 | ------ | --------------- | --------------------- | ------------------------------------ | ------- |
@@ -26,14 +20,9 @@ with its path. Until then the examples below use the name `Role` and the helpers
 
 `<menu>` is a `MenuSlug` from `@universe/contracts`, the module's own menu. See [rbac.md](./rbac.md).
 
-**Differs from the reference: `auth: { menu, mode }`, not permission strings.** The reference gates
-each route with a seeded `<group> <action>` string (`role list`, `role edit`, ...). Our permission
-model is menu-based: a menu and a mode, `view` for reads and `manage` for everything that writes
-(`manage` satisfies `view`, never the other way round). There is no separate `create`, `edit` or
-`delete` action, so create, update and delete share `manage`.
+Routes are gated by `auth: { menu, mode }`, not permission strings: a menu and a mode, `view` for reads and `manage` for everything that writes (`manage` satisfies `view`, never the other way round). There is no separate `create`, `edit` or `delete` action, so create, update and delete share `manage`.
 
-**Differs from the reference: collection paths are `"/"`, not `""`.** Every collection route in our
-code is written `"/"` and the committed baseline records it with the trailing slash
+**Collection paths are `"/"`, not `""`.** The committed baseline records the trailing slash
 (`/v1/roles/` in `apps/api/docs/openapi-baseline.json`). Writing `""` would change the endpoint, and
 `bun run openapi:check` would fail. Item paths are `"/:id"`. The module `prefix` carries the segment
 and `/v1` comes from `src/app.ts`.
@@ -76,12 +65,7 @@ unchanged and declare `commonPaginatedResponse`.
 module: a list route that advertises no allowed sort values or filter keys is an incomplete route.
 See [validation.md](./validation.md) and [repositories.md](./repositories.md).
 
-**Differs from the reference: the list grammar is the reference's, ours yields.** The list shape
-(`{ data, meta }`) and the `filter[key]=value` grammar are the reference's. Today our lists answer
-`{ rows, total, page, pageSize }` and parse the ADR-0013 pill grammar with `parseFilters` from
-`@universe/contracts`; ADR-0012 and ADR-0013 yield to the reference on those two points and nothing
-else (server-side paging, list state in the URL and pills as the filter UI stand). Until #247 lands,
-the existing list routes keep the old grammar.
+The list shape is `{ data, meta }` and the filter grammar is `filter[key]=value`; ADR-0012 and ADR-0013 yield to them on those two points and nothing else (server-side paging, list state in the URL and pills as the filter UI stand).
 
 Two codes are always in the `include` for a list route:
 
@@ -122,7 +106,7 @@ without it the HTTP status stays 200), the third argument to `ResponseToolkit.su
 equivalent shorthand — pick one style per module and stay with it.
 
 No `404` on create. A duplicate is a refusal, and so a **422** with a word `code`
-(`UnprocessableEntityError`), where our code answers 409 today; see
+(`UnprocessableEntityError`); see
 [errors-and-responses.md](./errors-and-responses.md). Its example above lists `422` because a
 create usually has a duplicate to refuse; drop it if the service throws none.
 
@@ -194,8 +178,7 @@ Same shape as create, plus the `:id` and `404`, and status 200.
 
 Delete returns 200 with a message, not 204 — the envelope always has a body. A row that is still in
 use is a refusal: the service catches the foreign-key violation with `isForeignKeyViolation` (from
-`src/db`) and throws `UnprocessableEntityError` with a word `code`, where our code answers 409
-(`unit_in_use`) today.
+`src/db`) and throws `UnprocessableEntityError` with a word `code`.
 
 ## Status codes by route
 
@@ -211,10 +194,7 @@ Add `422` on any route whose service throws `UnprocessableEntityError`, and drop
 service throws none. Drop `401` and `403` only on a route that is genuinely public. Never list a code
 the route cannot produce, and never omit one it can.
 
-**Differs from the reference: `422` is in the create, update and delete rows.** The reference adds
-`422` only "when the service throws it". With a business conflict now a 422 and not a 409, a create
-that can hit a unique constraint, an update that can, and a delete that can hit a foreign key all
-produce it, so the table lists it by default and the line above says when to drop it.
+The `422` is in the create, update and delete rows by default, because a business conflict is a 422: a create that can hit a unique constraint, an update that can, and a delete that can hit a foreign key all produce it. Drop it where the service throws none.
 
 ## Sub-resource actions
 
@@ -224,10 +204,7 @@ routes in the chain, and keep them visible in the API document
 (`apps/api/docs/openapi-baseline.json`, updated with `bun run openapi:dump --write` only by a change
 meant to change the contract).
 
-**Differs from the reference: no `RoleGuard(["superuser"])` and no route map.** The reference
-raises a privilege-granting action to a superuser guard and lists every route in `routes.md`. We have
-no role guard (the `auth` macro is the one gate), and the route list is the committed OpenAPI
-baseline, not a hand-kept map ([routes.md](./routes.md)).
+There is no role guard: the `auth` macro is the one gate. The route list is the committed OpenAPI baseline, not a hand-kept map ([routes.md](./routes.md)).
 
 ## Checklist
 
