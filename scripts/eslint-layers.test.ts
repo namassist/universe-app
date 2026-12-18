@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { ESLint } from "eslint";
 
 import {
+  LEGACY_CONSOLE_CALLERS,
   LEGACY_CONTROLLER_DB_IMPORTS,
   LEGACY_MODULE_IMPORTS,
 } from "../apps/api/eslint/legacy.mjs";
@@ -12,6 +13,10 @@ import {
   LAYER_IGNORES,
 } from "../apps/api/eslint/module-boundaries.mjs";
 import { MODULE_CONTROLLERS } from "../apps/api/eslint/module-controllers.mjs";
+import {
+  NO_CONSOLE_FILES,
+  NO_CONSOLE_IGNORES,
+} from "../apps/api/eslint/no-console.mjs";
 
 /**
  * The seam is the repository's own ESLint configuration (`eslint.config.mjs`),
@@ -35,6 +40,9 @@ const CROSS_MODULE = "universe-api/no-cross-module-import";
 const DB_IN_CONTROLLER = "universe-api/no-db-in-controller";
 const only = (messages: { ruleId: string | null }[], ruleId: string) =>
   messages.filter((m) => m.ruleId === ruleId);
+
+const NO_CONSOLE = "no-restricted-globals";
+const logs = `export function f(): void {\n  console.log("x");\n}\n`;
 
 const API = "apps/api/src";
 const importsService = `import { currentSpareRide } from "../allocation/service";\nexport const used = currentSpareRide;\n`;
@@ -225,6 +233,13 @@ describe("the legacy lists only shrink", () => {
           ],
         },
       },
+      {
+        files: NO_CONSOLE_FILES,
+        ignores: NO_CONSOLE_IGNORES,
+        rules: {
+          [NO_CONSOLE]: ["error", { name: "console", message: "stale check" }],
+        },
+      },
     ],
   });
   const read = (file: string) => {
@@ -257,6 +272,16 @@ describe("the legacy lists only shrink", () => {
       expect(
         only(messages, DB_IN_CONTROLLER).length,
         `${file} no longer imports db: delete its entry`
+      ).toBeGreaterThan(0);
+    }
+  });
+
+  test("each file on the console list still calls console", async () => {
+    for (const file of LEGACY_CONSOLE_CALLERS) {
+      const messages = await lint(`${API}/${file}`, read(file), strict);
+      expect(
+        only(messages, NO_CONSOLE).length,
+        `${file} no longer calls console: delete its entry`
       ).toBeGreaterThan(0);
     }
   });
@@ -298,5 +323,36 @@ describe("a legacy file is pinned to the imports it has, not to a module", () =>
     expect(only(await lint(issue, pinned), CROSS_MODULE)).toHaveLength(0);
     const grown = `import { b } from "../allocation/zz-new-file";\nexport const used = b;\n`;
     expect(only(await lint(issue, grown), CROSS_MODULE)).toHaveLength(1);
+  });
+});
+
+describe("the API does not call console", () => {
+  test("a new file calling console is an error that names its rule file and the logger", async () => {
+    const found = only(await lint(`${API}/libs/zz-new.ts`, logs), NO_CONSOLE);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain(".claude/rules/clean-code.md");
+    expect(found[0]!.message).toContain("@logger");
+  });
+
+  test("a file on the legacy list passes, one that is not on it does not", async () => {
+    // libs/redis.ts logs its connection errors with console today.
+    expect(LEGACY_CONSOLE_CALLERS).toContain("libs/redis.ts");
+    expect(
+      only(await lint(`${API}/libs/redis.ts`, logs), NO_CONSOLE)
+    ).toHaveLength(0);
+    expect(
+      only(await lint(`${API}/libs/zz-new.ts`, logs), NO_CONSOLE)
+    ).toHaveLength(1);
+  });
+
+  test("scripts, the seeds and the bootstrap pass", async () => {
+    for (const file of [
+      "apps/api/scripts/zz-new.ts",
+      `${API}/db/seed.ts`,
+      `${API}/db/seed-master.ts`,
+      `${API}/db/bootstrap.ts`,
+    ]) {
+      expect(only(await lint(file, logs), NO_CONSOLE), file).toHaveLength(0);
+    }
   });
 });

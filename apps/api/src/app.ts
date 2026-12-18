@@ -2,6 +2,7 @@ import { Elysia } from "elysia";
 import { cors } from "@elysiajs/cors";
 import { openapi } from "@elysiajs/openapi";
 import { API_VERSION } from "@universe/contracts";
+import { logger } from "@logger";
 
 import { env, isProd } from "./env";
 import { pingDb } from "./db/index";
@@ -171,7 +172,8 @@ export const app = new Elysia()
       },
     })
   )
-  .onError(({ code, error, status }) => {
+  .onError((context) => {
+    const { code, error, status } = context;
     // Never leak internals to clients; log them instead.
     if (code === "VALIDATION") {
       // error.message is a giant TypeBox dump — unusable by a client. Flatten
@@ -186,7 +188,21 @@ export const app = new Elysia()
     if (code === "NOT_FOUND")
       return status(404, { code: "not_found", message: "Route not found" });
 
-    console.error("[api] unhandled", error);
+    // The pathname only: a query string can carry a token. `principal` is there
+    // when the auth macro ran before the handler failed, and absent otherwise.
+    const principal = (context as { principal?: { kind: string; id: string } })
+      .principal;
+    logger.error(
+      {
+        method: context.request.method,
+        path: new URL(context.request.url).pathname,
+        status: 500,
+        code: "internal_error",
+        ...(principal?.kind === "user" && { userId: principal.id }),
+        err: error,
+      },
+      "unhandled error"
+    );
     return status(500, {
       code: "internal_error",
       message: isProd ? "Something went wrong" : String(error),

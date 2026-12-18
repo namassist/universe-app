@@ -59,10 +59,11 @@ Prefer `async`/`await` over promise chains. Handle errors explicitly; a swallowe
 
 ## Logging
 
-- Application code that must log writes one fixed message line with a bracketed area prefix, as the code around it does: `console.error("[api] unhandled", error)`, `console.log(\`[integration] ${line}\`)`.
-- Keep the message a fixed string and put the identifiers after it; do not build a sentence by interpolating values you would want to query.
-- Never log a password, a token, a session id or a token-bearing URL. This holds whatever does the logging.
-- Do not add a logging library as part of an unrelated change; that is its own decision.
+- Log through `logger` from `@logger` (Pino, ADR-0017): `logger.error({ method, path }, "request failed")`, `logger.info({ ticketId }, "ticket issued")`. Choose the level that fits; the log level is `LOG_LEVEL`.
+- The message is a fixed string. Put the identifiers you would want to query in the fields object that comes first, not in the message: no interpolated sentence.
+- Never log a password, a token, a session id or a token-bearing URL (log the path without its query string). This holds whatever does the logging. The logger's `redact` list censors the usual credential field names, but it is a safety net, not a reason to pass a secret.
+- Do not add another logging library without a decision of its own (an ADR).
+- Do not use `console` in `apps/api/src`: `no-restricted-globals` fails the lint on a bare `console` reference and names this file (it does not see `globalThis.console`; do not reach it that way). The files that still call it sit on `LEGACY_CONSOLE_CALLERS` in `apps/api/eslint/legacy.mjs` until #247 moves them; the list only shrinks, and a new file never joins it. The seeds, the bootstrap and `apps/api/scripts/` print to a terminal on purpose and are outside the rule.
 
 ## Environment
 
@@ -75,7 +76,7 @@ One block comment above a function, class, or genuinely non-obvious block, expla
 ## Don't
 
 1. No emoji, icons, box-drawing, or decorative symbols, in code, comments, log messages, or generated files.
-2. No new `console.*` in application code beyond the existing logging practice above; no stray `console.log` debugging.
+2. No `console.*` in `apps/api/src`: log through `@logger` (see Logging). The lint enforces it; do not add a file to the legacy list or an `eslint-disable` to get past it.
 3. No `any`.
 4. No unawaited promise.
 5. No `process.env` access outside `src/env.ts` in new code (see Environment).

@@ -168,6 +168,15 @@ docker compose restart api           # restart one service
 docker compose down                  # stop everything (volumes survive)
 ```
 
+The API log mixes two formats until the logging migration finishes (#247). New
+code logs through the structured logger and writes one JSON object per line
+(with `level`, `msg` and fields such as `method`, `path` and `userId`); the code
+not yet migrated still writes plain text, such as the `[ops] session opened from
+…` line. Filter the JSON lines with `jq`, which stops at the first plain-text
+line unless told to skip it: `docker compose logs --no-log-prefix api | jq -R
+'fromjson? | select(.level >= 50)'`. `LOG_LEVEL` (default `info`) sets how much
+the JSON side writes.
+
 ### Deploying a new version
 
 ```sh

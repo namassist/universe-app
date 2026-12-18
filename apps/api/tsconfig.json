@@ -4,7 +4,8 @@
     "types": ["bun"],
     "paths": {
       "@repositories": ["./src/libs/repositories/index.ts"],
-      "@domain": ["./src/libs/domain/index.ts"]
+      "@domain": ["./src/libs/domain/index.ts"],
+      "@logger": ["./src/libs/logger/index.ts"]
     }
   },
   "include": ["src/**/*.ts"]

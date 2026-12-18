@@ -102,7 +102,7 @@ work its scope names, and they load when you first read a file under `apps/api`.
 `apps/api/docs/rules.md`.
 ADR-0016 records the layering rules for new code, and ADR-0011 the older layout it amends. In short: a handler calls a service, a service calls repositories
 (`@repositories`), and a module imports no other module. Code that two modules
-need moves to `libs/` (`@domain`, ...). New code in `libs/` imports no module
+need moves to `libs/` (`@domain`, `@logger`, ...). New code in `libs/` imports no module
 (`.claude/rules/shared-code.md`); the legacy `libs/` files that still do import a
 module's `model.ts` only, never its `service.ts`, because a `service.ts`
 barrel pulls in the module's logic, and a load-order cycle through `libs/schemas.ts`
@@ -111,7 +111,8 @@ fails as `Cannot access … before initialization` in whichever test loads first
 
 Most modules predate these rules. Their offenders are pinned in
 `apps/api/eslint/legacy.mjs` and listed in ADR-0016; new code in a legacy module
-still follows the rules.
+still follows the rules. The same file lists the files that still call `console`:
+new code logs through `@logger` (`.claude/rules/clean-code.md`, ADR-0017).
 
 ### Checks that keep the layout honest
 
@@ -129,8 +130,8 @@ a cycle between modules fails only when the wrong file happens to load first.
 `check:test-names` holds the test naming rule (`.claude/rules/testing.md`, rule 1, and rule 12 of
 `apps/api/docs/rules.md`), so review
 no longer has to. The two layer lints (`universe-api/no-cross-module-import`,
-`universe-api/no-db-in-controller`) run with `bun run lint`; their test is
-`bun run test:scripts` from the repo root.
+`universe-api/no-db-in-controller`) and the ban on `console` in `src` run with
+`bun run lint`; their test is `bun run test:scripts` from the repo root.
 
 To see the contract or run the app code, use these scripts, not `src/index.ts`:
 starting it runs the scheduler and prober against the configured database.

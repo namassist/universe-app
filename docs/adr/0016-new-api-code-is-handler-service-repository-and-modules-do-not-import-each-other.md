@@ -23,7 +23,7 @@ An agent imitates the code around it, and the code around it mixed routes, Drizz
 - The single-use schemas in `libs/schemas.ts`, and the flat files of `libs/` (`page.ts`, `nik.ts`, ...), which are not in buckets.
 - `plugins/auth.ts`, which imports the auth module.
 
-Each module migrates in its own spec; its entries leave `legacy.mjs` and a script test (`scripts/eslint-layers.test.ts`) fails on an entry whose file no longer breaks the rule, so the lists only shrink.
+Each module migrates in its own spec; its entries leave `legacy.mjs` and a script test (`scripts/eslint-layers.test.ts`) fails on an entry whose file no longer breaks the rule, so the lists only shrink. `legacy.mjs` also holds the files that still call `console` (ADR-0017), under the same rule.
 
 **Rejected.** Keeping `service.ts` as the door and only adding layers inside modules: it leaves two kinds of cross-module access and the barrel cycles. Copying the reference whole, including its envelope and error classes: it changes the frozen contract, and shipped phone builds cannot follow in lockstep.
 

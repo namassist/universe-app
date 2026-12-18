@@ -20,6 +20,7 @@ A bucket is created only when a shared thing needs it (see the decision flow). T
 | `libs/errors/`       | `@errors`       | The six error classes (see `errors-and-responses.md`)                                                       |
 | `libs/utils/`        | `@utils`        | `ResponseToolkit`, `commonResponse`, `commonPaginatedResponse`, `DatatableToolkit` and other shared helpers |
 | `libs/types/`        | `@types`        | `DatatableType`, `PaginationResponse` and row types shared across modules                                   |
+| `libs/logger/`       | `@logger`       | The structured logger: `logger`, `createLogger` (ADR-0017)                                                  |
 
 Constants sit beside the code that owns them, or in `@universe/contracts`. Redis is `src/libs/redis.ts`; configuration is `src/env.ts`; the database client is `src/db/`.
 
