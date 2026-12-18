@@ -116,10 +116,11 @@ await invalidateDevice(deviceId); // one wall's
 await invalidatePermissions(roleId); // one role's grants
 ```
 
-`invalidateRoleHolders(roleId)` drops a role's grants and every holder's principal. It needs a
-query and only the auth module uses it, so it stays in `auth/principal.ts`. Invalidate **after**
-the write has committed, as `auth/roles.ts` does: it
-calls `invalidateRoleHolders(row.id)` after the writes, so the next request reloads the new rows.
+Dropping a role's cache drops its grants and every holder's principal. The holders are a query,
+so the service takes them from the repository (`RoleRepository().holderIds(roleId)`, default and
+extra holders) and calls `invalidatePermissions(roleId)` and `invalidateUser` for each. Invalidate
+**after** the write has committed, as `roles/service.ts` does after its writes, so the next request
+reloads the new rows.
 
 The cache entry is deleted and the next request reloads it. Cache keys live in the one file that owns
 the cache (`src/libs/utils/principal-cache.ts` for the principal); never build one inline in a

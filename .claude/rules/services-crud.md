@@ -76,7 +76,7 @@ export const RoleService = {
     const updated = await db.transaction(async (tx) => {
       return await RoleRepository().update(id, data, tx);
     });
-    await invalidateRoleHolders(id);
+    await dropRoleCaches(id);
     return updated;
   },
 };
@@ -88,9 +88,11 @@ operation should be allowed; it only validates the datatable inputs (sort field,
 filter keys) and throws `BadRequestError` for those ([repositories.md](./repositories.md)).
 
 `slugify` belongs to the module's service. The
-unique column is `roles.slug`, so the lookup is by slug, not by name. `invalidateRoleHolders` is the cache drop of
-[services.md](./services.md); it is the auth module's own helper (`auth/principal.ts`), because it needs a
-query. Dropping one account's entry is `invalidateUser` from `@utils`.
+unique column is `roles.slug`, so the lookup is by slug, not by name. `dropRoleCaches` is the cache drop of
+[services.md](./services.md), private to the roles service: it takes the holders from
+`RoleRepository().holderIds(id)` (default and extra holders) and calls `invalidatePermissions(id)`
+and `invalidateUser` for each, both from `@utils`, so the roles module needs nothing of the auth
+module. Dropping one account's entry is `invalidateUser` from `@utils`.
 
 Four rules follow:
 
@@ -111,7 +113,7 @@ wrong. The reasoning and the mobile exception are in `errors-and-responses.md`.
 both pass the lookup. The table's unique index refuses the second, and the write is detected with
 `isUniqueViolation(error, "<constraint>")` from `src/db/index.ts`, never by reading `error.code`
 (`database.md`). In the
-service (as `roles_slug_unique` in `auth/roles.ts` does), catch it around the transaction and throw the same `UnprocessableEntityError` the lookup
+service (as `roles_slug_unique` in `roles/service.ts` does), catch it around the transaction and throw the same `UnprocessableEntityError` the lookup
 throws, so the client sees one refusal either way.
 
 Note what 422 does **not** cover: `BadRequestError` is still correct for a malformed request the
@@ -261,12 +263,12 @@ delete: async (id: string) => {
     }
     throw error;
   }
-  await invalidateRoleHolders(id);
+  await dropRoleCaches(id);
 },
 ```
 
 `foreignKeyConstraint(error)` (same file) names the constraint when the refusal must say _which_
-referrer, and a `locked` role is refused before the write like any other state check (`role_locked` in `auth/roles.ts`). Which codes a
+referrer, and a `locked` role is refused before the write like any other state check (`role_locked` in `roles/service.ts`). Which codes a
 refusal uses stays in `errors-and-responses.md`.
 
 ## Beyond CRUD
