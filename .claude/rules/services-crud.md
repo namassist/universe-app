@@ -20,8 +20,9 @@ Every method has an explicit parameter type; `findAll` has an explicit return ty
 
 **There is no reference module yet.** The reference points at `src/modules/settings/role/service.ts`
 and says to copy its shape; we have no service built this way (today's `src/modules/auth/roles.ts`
-holds its queries and rules inline, answers unwrapped data and `status(409, …)`, so it is legacy and
-not a model; see [services.md](./services.md) for the state of today's `service.ts` files). The first
+holds its queries and rules inline, answers unwrapped data and `status(409, …)`; other services
+return `kind`-tagged results instead, as `points/service.ts` does with `{ kind: "no-board" }`, so
+both are legacy and not a model; see [services.md](./services.md) for the state of today's `service.ts` files). The first
 module built to these rules becomes the reference, and this paragraph is then replaced with its path.
 Until then the examples below use the name `Role` (and `User`), the reference's code adapted to our
 conventions, and the helpers of the target: `@repositories` (empty today), `@errors`, `@types` and

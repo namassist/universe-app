@@ -12,7 +12,10 @@ handlers are the glue. A service is the only layer allowed to open a transaction
 `service.ts` is either a barrel of `export *` lines that other modules import (`auth/service.ts`,
 `notice/service.ts`) or a file of exported functions (`master/service.ts`, `mobile/service.ts`,
 `points/service.ts`); the queries sit in the controllers and a refusal reaches the client from
-the controller as `status(409, { code, message })` (`auth/roles.ts`). That code is **legacy**: new
+the controller as `status(409, { code, message })` (`auth/roles.ts`). Some services return a
+`kind`-tagged result for the controller to map instead (`points/service.ts` returns
+`{ kind: "no-board" }`, `{ kind: "no-deadline" }` or `{ kind: "settled", rows }`; `report/service.ts`
+returns `{ kind: "forbidden" }` and `{ kind: "unknown" }`). That code is **legacy**: new
 code follows this file and each module migrates in its own spec. `src/libs/repositories/index.ts`
 exists and is empty, so the repository calls, the `@repositories` import and the error classes in
 the examples below are the target. Examples use the name `Role` and are the reference's code adapted
