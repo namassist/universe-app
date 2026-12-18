@@ -128,7 +128,11 @@ describe("an unexpected failure", () => {
       code: "internal_error",
       userId: made.userId,
     });
-    expect(line!.err).toMatchObject({ type: expect.any(String) });
+    expect(line!.err).toMatchObject({
+      type: expect.any(String),
+      message: expect.any(String),
+      stack: expect.any(String),
+    });
   });
 
   test("never writes the query string, not even a token in it", async () => {

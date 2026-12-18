@@ -29,7 +29,14 @@ describe("a credential-bearing field", () => {
         authorization: "Bearer bearer-top",
         cookie: "sid=cookie-top",
         sessionId: "session-top",
-        user: { password: "hunter2-nested", token: "token-nested" },
+        user: {
+          password: "hunter2-nested",
+          passwordHash: "argon2id$hash-nested",
+          token: "token-nested",
+          authorization: "Bearer bearer-nested",
+          cookie: "sid=cookie-nested",
+          sessionId: "session-nested",
+        },
       },
       "sign in"
     );
@@ -43,7 +50,11 @@ describe("a credential-bearing field", () => {
       "cookie-top",
       "session-top",
       "hunter2-nested",
+      "argon2id$hash-nested",
       "token-nested",
+      "bearer-nested",
+      "cookie-nested",
+      "session-nested",
     ]) {
       expect(output).not.toContain(secret);
     }
