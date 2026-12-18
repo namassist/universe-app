@@ -1,4 +1,8 @@
-import { firstInvalidFieldIn, safeReturnPath } from "@/lib/form-rules";
+import {
+  fieldIssuesOf,
+  firstInvalidFieldIn,
+  safeReturnPath,
+} from "@/lib/form-rules";
 
 /**
  * The new-correction form's decision logic (ADR-0015), kept pure so the
@@ -74,9 +78,7 @@ export function siteToday(now: Date): string {
  */
 export function issuesByEntry(error: unknown): Map<number, string> {
   const byEntry = new Map<number, string>();
-  const issues = (error as { value?: { issues?: unknown } })?.value?.issues;
-  if (!Array.isArray(issues)) return byEntry;
-  for (const raw of issues) {
+  for (const raw of fieldIssuesOf((error as { value?: unknown })?.value)) {
     const issue = raw as { field?: unknown; message?: unknown };
     if (typeof issue.field !== "string" || typeof issue.message !== "string")
       continue;

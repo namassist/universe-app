@@ -19,6 +19,31 @@ const issues = (...list: { field: string; message: string }[]) => ({
 });
 
 describe("apiFieldErrorsFor", () => {
+  test("the field list is read from `errors` as it is from `issues`", () => {
+    const envelope = (...errors: { field: string; message: string }[]) => ({
+      status: 422,
+      value: {
+        status: 422,
+        success: false,
+        code: "validation_failed",
+        message: "bad",
+        errors,
+      },
+    });
+    expect(
+      apiFieldErrorsFor(
+        declaration,
+        envelope(
+          { field: "companyId", message: "x" },
+          { field: "code", message: "b" }
+        )
+      )
+    ).toEqual({
+      fieldErrors: { parentId: { message: "x" } },
+      formError: { message: "bad" },
+    });
+  });
+
   test("a 422 issue on a rendered field lands on that field", () => {
     expect(
       apiFieldErrorsFor(

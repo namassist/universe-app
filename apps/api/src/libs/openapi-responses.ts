@@ -4,11 +4,12 @@
  *
  * Elysia publishes the statuses a route declares, each described only as
  * "Response for status 401". Two answers come from the app around every
- * route and are never declared by one (`index.ts`, onError):
+ * route and are never declared by one (`src/plugins/error-handler.ts`), in the error
+ * envelope `{ status, success, code, message, … }`:
  *
  * - **422 `validation_failed`** when the path, query or body does not match
- *   the route's schema, with `issues` naming each field at fault. A route
- *   that refuses with 422 itself sends the same shape without `issues`.
+ *   the route's schema, with `errors` naming each field at fault. A route
+ *   that refuses with 422 itself still sends `{ code, message }` alone (#247).
  * - **500 `internal_error`** for anything unhandled; the detail is logged,
  *   never sent.
  *
@@ -88,27 +89,38 @@ const MESSAGES: Record<string, string> = {
 
 /** What a validation failure looks like, for its example. */
 const validationExample = (words: ResponseWords) => ({
+  status: 422,
+  success: false,
   code: "validation_failed",
   message: "Request failed validation",
-  issues: [words.validationIssue],
+  errors: [words.validationIssue],
 });
 
 const PLACEHOLDER = /^Response for status \d{3}$/;
 
-const ERROR_SCHEMA = {
+/** The 500's body, in OpenAPI 3.0's words for a null. */
+const INTERNAL_ERROR_SCHEMA = {
   type: "object",
-  required: ["code", "message"],
-  properties: { code: { type: "string" }, message: { type: "string" } },
+  required: ["status", "success", "code", "message", "data"],
+  properties: {
+    status: { type: "integer" },
+    success: { type: "boolean" },
+    code: { type: "string" },
+    message: { type: "string" },
+    data: { type: "object", nullable: true },
+  },
 };
 
 const VALIDATION_SCHEMA = {
   type: "object",
   required: ["code", "message"],
   properties: {
+    /** These and `errors` come with `validation_failed` only. */
+    status: { type: "integer" },
+    success: { type: "boolean" },
     code: { type: "string" },
     message: { type: "string" },
-    /** Present for `validation_failed`, absent for a route's own 422. */
-    issues: {
+    errors: {
       type: "array",
       items: {
         type: "object",
@@ -206,10 +218,13 @@ export function documentResponses(
     description: [words.internal, words.codes(["internal_error"])].join(" "),
     content: {
       "application/json": {
-        schema: ERROR_SCHEMA,
+        schema: INTERNAL_ERROR_SCHEMA,
         example: {
+          status: 500,
+          success: false,
           code: "internal_error",
           message: words.messages.internal_error ?? MESSAGES.internal_error,
+          data: null,
         },
       },
     },
@@ -229,7 +244,7 @@ export const INDONESIAN: ResponseWords = {
   },
   codes: (codes) => `Kode: ${codes.map((c) => `\`${c}\``).join(", ")}.`,
   validation:
-    "Parameter tidak sesuai aturan (misalnya `limit` lebih dari 500). `issues` menyebut setiap parameter yang salah.",
+    "Parameter tidak sesuai aturan (misalnya `limit` lebih dari 500). `errors` menyebut setiap parameter yang salah.",
   internal:
     "Terjadi kesalahan di server. Detailnya dicatat di server, tidak dikirim. Coba lagi nanti.",
   success: (summary) => (summary ? `Berhasil: ${summary}.` : "Berhasil."),

@@ -31,10 +31,21 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
     : null;
 
 /**
+ * The fields a refusal's body names. The list is `errors` in the API's error
+ * envelope, and `issues` on a route that still answers in the older shape
+ * (#247 moves those).
+ */
+export function fieldIssuesOf(body: unknown): readonly unknown[] {
+  const value = asRecord(body);
+  const list = value?.errors ?? value?.issues;
+  return Array.isArray(list) ? list : [];
+}
+
+/**
  * Sorts an API refusal (an Eden error: `{ status, value }`) or a thrown error
  * into field errors and a form-level error.
  *
- * - 422 `validation_failed`: each `issues[].field` the form renders lands on
+ * - 422 `validation_failed`: each field it names that the form renders lands on
  *   that field; any issue it does not render makes the form-level error.
  * - 409 with a code the form maps: that field is `"taken"`.
  * - 422 with a route's own code the form maps (`refusals`): that field (or the
@@ -70,7 +81,7 @@ export function apiFieldErrorsFor<K extends string>(
   if (e?.status === 422 && value?.code === "validation_failed") {
     const fieldErrors: Partial<Record<K, { message: string }>> = {};
     let unmapped = false;
-    const issues = Array.isArray(value.issues) ? value.issues : [];
+    const issues = fieldIssuesOf(value);
     for (const raw of issues) {
       const issue = asRecord(raw);
       const field =

@@ -92,7 +92,7 @@ Example (the route is `GET /v1/roles/`):
 
 **What the app adds around every route.** Two answers come from the app and are not declared by any
 route: 422 `validation_failed` when the path, query or body does not match the schema (with the
-fields at fault), and 500 `internal_error` for anything unhandled (`onError` in `src/app.ts`).
+fields at fault), and 500 `internal_error` for anything unhandled (`errorHandler` in `src/plugins/error-handler.ts`).
 The `include` arrays above list 422 and 500; which form applies to a route follows [handlers.md](./handlers.md).
 
 ## TypeBox schemas

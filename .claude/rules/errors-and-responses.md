@@ -14,7 +14,7 @@ exception is named once, under "The mobile exception" below.
 
 - Envelope + toolkit: `ResponseToolkit`, exported via `@utils`
 - Error classes: exported via `@errors`
-- Mapping: one error handler on the root app in `src/app.ts`
+- Mapping: one error handler, the `errorHandler` plugin (`src/plugins/error-handler.ts`), mounted on the root app in `src/app.ts`
 
 ## The envelope
 
@@ -91,6 +91,7 @@ One file per class. The constructor takes the word `code` first:
 ```ts
 new NotFoundError(code, message);
 new UnauthorizedError(code, message);
+new RateLimitError(code, message, retryAfterSeconds); // the wait is optional
 new BadRequestError(code, message, errors); // errors required
 new UnprocessableEntityError(code, message, errors); // errors required
 ```
@@ -108,6 +109,9 @@ throw new UnauthorizedError(
 );
 throw new NotFoundError("role_not_found", "Role not found");
 ```
+
+A `RateLimitError` that knows how long the caller must wait says so in seconds, and the error
+handler sends it as `Retry-After`.
 
 The status of each class, the status the error handler sends and the status in the table must agree.
 If you add an error class, add its branch to the error handler in the same change.
@@ -135,9 +139,10 @@ Postgres code sits on `.cause` (`.claude/rules/database.md`).
 
 Beyond the six classes, it owns the framework paths — you never write these branches yourself:
 
-- `code === "VALIDATION"` → 422 with per-field `errors`, code `validation_failed`
+- `code === "VALIDATION"` on the path, query or body → 422 with per-field `errors`, code `validation_failed`
+- `code === "VALIDATION"` on the response → 500, code `internal_error`: the route broke its own schema, so the bug is ours
 - `code === "NOT_FOUND"` → 404 (unmatched route), code `not_found`
-- `code === "PARSE"` → 400 with `errors: [{ field: "body", … }]`
+- `code === "PARSE"` → 400 with `errors: [{ field: "body", … }]`, code `invalid_body`
 - anything else → 500, code `internal_error`, logged server-side and never sent to the client; the message shows only outside production
 
 A message is the string the code throws; the error handler has no catalogue to fall back on, so a thrown error always names its message.

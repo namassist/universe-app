@@ -92,4 +92,11 @@ describe("issuesByEntry", () => {
     expect([...issuesByEntry(error)]).toEqual([[1, "bad"]]);
     expect(issuesByEntry(null).size).toBe(0);
   });
+
+  test("reads the list from `errors` too", () => {
+    const error = {
+      value: { errors: [{ field: "entries.2.code", message: "bad" }] },
+    };
+    expect([...issuesByEntry(error)]).toEqual([[2, "bad"]]);
+  });
 });

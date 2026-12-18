@@ -9,9 +9,8 @@ Coding rules for `apps/api` (Bun + Elysia + Drizzle + PostgreSQL). Each file is 
 enforceable contract: read the relevant one before writing code in that area. Every file here,
 this index included, loads only for work under `apps/api` (see "Known tensions"). A rule file is a contract an agent follows: it holds binding rules only.
 
-**Status note.** The building blocks the rules assume (the error classes and the error handler,
-the envelope toolkit, the repositories, per-aggregate schema files, the list and filter helpers)
-may not exist yet, and a bucket's barrel may still be empty. When a task needs one, build it exactly
+**Status note.** The building blocks the rules assume (the envelope toolkit, the repositories,
+per-aggregate schema files, the list and filter helpers) may not exist yet, and a bucket's barrel may still be empty. When a task needs one, build it exactly
 as the rules say, in the place the rules say; never copy a legacy pattern, and report the gap.
 
 ## Always in scope

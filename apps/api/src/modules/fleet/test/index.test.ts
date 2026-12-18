@@ -1512,7 +1512,7 @@ describe("a composition refusal names its field", () => {
     expect(rows.map((r) => r.leaderTransportUnitId)).toEqual([busUnit.id]);
   });
 
-  /* The bounds are the body schema's, whose issues the whole API flattens, so
+  /* The bounds are the body schema's, whose errors the whole API flattens, so
      these go through it. */
   test("too few or too many members: the units", async () => {
     for (const unitIds of [
@@ -1540,7 +1540,7 @@ describe("a composition refusal names its field", () => {
         expect(response.status).toBe(422);
         expect(await response.json()).toMatchObject({
           code: "validation_failed",
-          issues: [{ field: "unitIds" }],
+          errors: [{ field: "unitIds" }],
         });
       }
   });

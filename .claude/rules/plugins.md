@@ -9,15 +9,16 @@ A plugin is a named Elysia instance that adds cross-cutting behaviour: authentic
 
 This rule is slated to move out of `.claude/rules/` into docs (issue #246, "move `security.md` and `plugins.md` to docs"): it describes how `src/plugins/` is built more than it binds new code. Until it moves, treat it as a rule.
 
-Plugins live in the single file `src/plugins/auth.ts`, imported by relative path. There is no global stack composed once and reused: `src/app.ts` builds the root instance directly, and each module chains what it needs (`.use(requireAuth)`). Auth is macros: one `auth: { menu, mode }` macro resolves the session and checks the permission ([rbac.md](./rbac.md)). Files are named `<concern>.ts` and export a `require...` verb (each is a gate) with an Elysia `name` of the form `area/thing`.
+Plugins live in `src/plugins/`: `auth.ts` and `error-handler.ts`, imported by relative path. There is no global stack composed once and reused: `src/app.ts` builds the root instance directly, and each module chains what it needs (`.use(requireAuth)`). Auth is macros: one `auth: { menu, mode }` macro resolves the session and checks the permission ([rbac.md](./rbac.md)). Files are named `<concern>.ts` and export a `require...` verb (each is a gate) with an Elysia `name` of the form `area/thing`.
 
 ## The files that exist
 
-| File                  | Export           | Macro     | Elysia `name`    |
-| --------------------- | ---------------- | --------- | ---------------- |
-| `src/plugins/auth.ts` | `requireAuth`    | `auth`    | `"auth/macro"`   |
-| `src/plugins/auth.ts` | `requireSession` | `session` | `"auth/session"` |
-| `src/plugins/auth.ts` | `requireSelf`    | `self`    | `"auth/self"`    |
+| File                           | Export           | Macro     | Elysia `name`         |
+| ------------------------------ | ---------------- | --------- | --------------------- |
+| `src/plugins/auth.ts`          | `requireAuth`    | `auth`    | `"auth/macro"`        |
+| `src/plugins/auth.ts`          | `requireSession` | `session` | `"auth/session"`      |
+| `src/plugins/auth.ts`          | `requireSelf`    | `self`    | `"auth/self"`         |
+| `src/plugins/error-handler.ts` | `errorHandler`   | none      | `"app/error-handler"` |
 
 `src/plugins/auth.ts` also exports the helper types and functions its macros share: `AuthOptions`, `toUserPrincipal`, `toPrincipal` and `sessionUser`.
 
@@ -33,10 +34,10 @@ Three more macros exist, owned by their modules and not by `src/plugins/`: `requ
 
 - CORS: `cors(...)` mounted inline in `src/app.ts`. The login throttle is `modules/auth/login-throttle.ts`.
 - The API document: `openapi(...)` from `@elysiajs/openapi`, mounted inline in `src/app.ts` ([openapi.md](./openapi.md)).
-- Error mapping: an `.onError(...)` on the root app in `src/app.ts` ([errors-and-responses.md](./errors-and-responses.md)).
+- Error mapping: `errorHandler` (`src/plugins/error-handler.ts`), a global `onError` mounted on the root app in `src/app.ts` ([errors-and-responses.md](./errors-and-responses.md)).
 - Request timing: `opsMetrics()`, which times and counts every request for the Operations Center.
 
-A new plugin is written when behaviour is shared by several modules and cannot be a plain function. Do not move the inline `cors`, `openapi` or `onError` out of `app.ts` as a drive-by; that is a refactor with its own ticket.
+A new plugin is written when behaviour is shared by several modules and cannot be a plain function. Do not move the inline `cors` or `openapi` out of `app.ts` as a drive-by; that is a refactor with its own ticket.
 
 ## Shape
 
@@ -69,7 +70,7 @@ export const app = new Elysia()
   .use(opsMetrics()) // first: its clock starts before CORS, auth and validation
   .use(cors({ ... }))
   .use(openapi({ ... }))
-  .onError(...)
+  .use(errorHandler)
   .get("/health", ...)
   .use(api); // new Elysia({ prefix: "/v1" }) with every module's routes
 ```
