@@ -3,7 +3,18 @@
  * list reads here, with its sorts and filters declared beside it.
  */
 
-import { and, asc, eq, exists, ilike, inArray, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  ilike,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 import { union } from "drizzle-orm/pg-core";
 import {
   isMenuSlug,
@@ -12,16 +23,18 @@ import {
   ROLE_IN_USE_VALUES,
   SCOPES,
   type EffectivePermissions,
+  type Scope,
 } from "@universe/contracts";
 import type {
   DatatableType,
   DefaultSort,
   PaginationResponse,
+  RoleDetail,
   RoleList,
 } from "@types";
 import { DatatableToolkit } from "@utils";
 
-import { db, schema } from "../../db/index";
+import { db, schema, type RoleRow, type Transaction } from "../../db/index";
 import { choiceWhere, flagWhere, oneOf } from "../filter-where";
 import { literalPattern } from "../like";
 
@@ -105,6 +118,8 @@ const listColumns = {
 };
 
 export const RoleRepository = () => {
+  const dbInstance = db;
+
   /** What each role grants, by role id; a role with no grant maps to `{}`. */
   async function permissionsOf(
     roleIds: string[]
@@ -182,5 +197,180 @@ export const RoleRepository = () => {
     };
   }
 
-  return { findAll, permissionsOf };
+  /** The role as stored; `null` when there is none. */
+  async function findById(
+    id: string,
+    tx?: Transaction
+  ): Promise<RoleRow | null> {
+    const database = tx || dbInstance;
+    const [row] = await database
+      .select()
+      .from(role)
+      .where(eq(role.id, id))
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** One role as the edit page reads it; `null` when there is none. */
+  async function getDetail(
+    id: string,
+    tx?: Transaction
+  ): Promise<RoleDetail | null> {
+    const database = tx || dbInstance;
+    const [row] = await database
+      .select(listColumns)
+      .from(role)
+      .where(eq(role.id, id))
+      .limit(1);
+    if (!row) return null;
+    const permissions = await permissionsOf([row.id]);
+    return {
+      ...row,
+      permissions: permissions.get(row.id) ?? {},
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  /**
+   * The role holding a slug, leaving out `excludeId` (the role being saved);
+   * `null` when none does.
+   */
+  async function findBySlug(
+    slug: string,
+    excludeId?: string,
+    tx?: Transaction
+  ): Promise<RoleRow | null> {
+    const database = tx || dbInstance;
+    const [row] = await database
+      .select()
+      .from(role)
+      .where(
+        and(eq(role.slug, slug), excludeId ? ne(role.id, excludeId) : undefined)
+      )
+      .limit(1);
+    return row ?? null;
+  }
+
+  /** Every account holding the role, as its default or an extra one, once. */
+  async function holderIds(
+    roleId: string,
+    tx?: Transaction
+  ): Promise<string[]> {
+    const database = tx || dbInstance;
+    const [byDefault, byExtra] = await Promise.all([
+      database
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(eq(schema.users.roleId, roleId)),
+      database
+        .select({ id: schema.userRoles.userId })
+        .from(schema.userRoles)
+        .where(eq(schema.userRoles.roleId, roleId)),
+    ]);
+    return [...new Set([...byDefault, ...byExtra].map((h) => h.id))];
+  }
+
+  /**
+   * The role's holders, default or extra, that have no NIK: the accounts a
+   * scope needing one would leave unable to use it.
+   */
+  async function holdersWithoutNik(
+    roleId: string,
+    tx?: Transaction
+  ): Promise<{ id: string; name: string }[]> {
+    const database = tx || dbInstance;
+    const users = schema.users;
+    return await database
+      .select({ id: users.id, name: users.name })
+      .from(users)
+      .where(
+        and(
+          isNull(users.nik),
+          or(
+            eq(users.roleId, roleId),
+            exists(
+              database
+                .select({ one: sql`1` })
+                .from(schema.userRoles)
+                .where(
+                  and(
+                    eq(schema.userRoles.userId, users.id),
+                    eq(schema.userRoles.roleId, roleId)
+                  )
+                )
+            )
+          )
+        )
+      )
+      .orderBy(asc(users.name), asc(users.id));
+  }
+
+  /** Writes a new role, never locked: only the seed makes a locked one. */
+  async function create(
+    data: { slug: string; name: string; description: string; scope: Scope },
+    tx?: Transaction
+  ): Promise<RoleRow> {
+    const database = tx || dbInstance;
+    const [row] = await database
+      .insert(role)
+      .values({ ...data, locked: false })
+      .returning();
+    if (!row) throw new Error("role insert returned no row");
+    return row;
+  }
+
+  /**
+   * Writes a change to the role itself and stamps it, so it moves to the top
+   * of the list (`roles.updated_at`).
+   */
+  async function update(
+    id: string,
+    changes: { name?: string; description?: string; scope?: Scope },
+    tx?: Transaction
+  ): Promise<void> {
+    const database = tx || dbInstance;
+    await database
+      .update(role)
+      .set({ ...changes, updatedAt: new Date() })
+      .where(eq(role.id, id));
+  }
+
+  /** Replaces what the role grants with `permissions`, whole. */
+  async function replacePermissions(
+    roleId: string,
+    permissions: EffectivePermissions,
+    tx?: Transaction
+  ): Promise<void> {
+    const database = tx || dbInstance;
+    await database
+      .delete(schema.rolePermissions)
+      .where(eq(schema.rolePermissions.roleId, roleId));
+    const rows = Object.entries(permissions).flatMap(([menuSlug, mode]) =>
+      mode ? [{ roleId, menuSlug, mode }] : []
+    );
+    if (rows.length) await database.insert(schema.rolePermissions).values(rows);
+  }
+
+  /**
+   * Deletes the role, its grants with it. A role an account still holds is
+   * refused by the foreign key, and the violation propagates.
+   */
+  async function remove(id: string, tx?: Transaction): Promise<void> {
+    const database = tx || dbInstance;
+    await database.delete(role).where(eq(role.id, id));
+  }
+
+  return {
+    create,
+    delete: remove,
+    findAll,
+    findById,
+    findBySlug,
+    getDetail,
+    holderIds,
+    holdersWithoutNik,
+    permissionsOf,
+    replacePermissions,
+    update,
+  };
 };

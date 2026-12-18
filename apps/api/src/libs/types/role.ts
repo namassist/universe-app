@@ -18,3 +18,6 @@ export type RoleList = {
   /** ISO timestamp. */
   createdAt: string;
 };
+
+/** One role as its edit page reads it: the list's row, read by id. */
+export type RoleDetail = RoleList;
