@@ -1,6 +1,6 @@
 # New API code is handler, service, repository, and modules do not import each other
 
-Since 2026-12-18 new code in `apps/api` follows the layering of [aolus-software/clean-elysia](https://github.com/aolus-software/clean-elysia), recorded here (spec #245). The rules are the reason for this record; what follows is why we chose them and where we differ from the reference.
+Since 2026-12-18 new code in `apps/api` follows the layering of [aolus-software/clean-elysia](https://github.com/aolus-software/clean-elysia), recorded here (spec #248). The rules are the reason for this record; what follows is why we chose them and where we differ from the reference.
 
 An agent imitates the code around it, and the code around it mixed routes, Drizzle queries and business rules in files of a thousand lines: 32 controllers import the database client (19 of them to query inline), 11 files are over 1000 lines, and `libs/schemas.ts` holds 150 schemas of which 110 are used by one module. The owner wants to give one prompt ("build feature X") and get every file in the right layer without steering. That needs rules an agent loads, and a linter for the two mistakes that are copied most.
 
@@ -12,8 +12,8 @@ An agent imitates the code around it, and the code around it mixed routes, Drizz
 
 - Repositories live in `libs/repositories`, as in the reference, but nothing in `libs/` imports a module.
 - The reference enforces layers in prose only. We keep a linter, because the point is that an agent does not cross a boundary unnoticed: `universe-api/no-cross-module-import` and `universe-api/no-db-in-controller` (`apps/api/eslint/`). No other layer rule is machine-checked, and there is no file-size gate (the reference has none).
-- The response and error shape stay as the API has them: data returned unwrapped, refusals as `{ code, message }`. The reference wraps every response in an envelope. The owner plans to move our responses, with the web app, to one consistent shape; that is a contract change for the phone and is its own decision.
-- A service reports a refusal by throwing a `Refusal` of its module (status and body); the handler maps it. The reference has shared error classes and a global handler; adopting them changes the contract's error bodies.
+- The response and error shape were first kept as the API had them (data returned unwrapped, refusals as `{ code, message }`); the reference wraps every response in an envelope. Superseded by the 2026-12-18 section below.
+- A service first reported a refusal by throwing a `Refusal` of its module (status and body), which the handler mapped. The reference has shared error classes and a global handler. Superseded by the 2026-12-18 section below.
 
 **Legacy.** Nothing was moved. The code that predates this record is a known exception, and new code follows the rules whatever its neighbours do. The exceptions:
 
@@ -26,3 +26,13 @@ An agent imitates the code around it, and the code around it mixed routes, Drizz
 Each module migrates in its own spec; its entries leave `legacy.mjs` and a script test (`scripts/eslint-layers.test.ts`) fails on an entry whose file no longer breaks the rule, so the lists only shrink.
 
 **Rejected.** Keeping `service.ts` as the door and only adding layers inside modules: it leaves two kinds of cross-module access and the barrel cycles. Copying the reference whole, including its envelope and error classes: it changes the frozen contract, and shipped phone builds cannot follow in lockstep.
+
+## Amendment 2026-12-18: response shape and refusals follow the reference
+
+Spec #248 (re-grill of the rules, decisions on #245) reverses the two bullets above that kept the old shape. The code follows in the refactor (#247), which moves `apps/api` and `apps/web` (and the integration clients) together in one release.
+
+- **Response shape.** Every response moves to the reference envelope `{ status, success, message, data }`, and an error adds a word `code`. List shape and filter grammar are the reference's too (see the amendments to ADR-0012 and ADR-0013).
+- **Refusals are thrown** with the reference's six error classes (400, 401, 403, 404, 422, 429), each with a word `code`; a global handler maps them. A service no longer throws a module `Refusal`.
+- **Business conflict is 422**, not 409 (the reference's reasoning: the request is well-formed but the state refuses it).
+- **`/v1/mobile/*` is the named exception.** It keeps `{ code, message }` and 409, because shipped phone builds cannot follow in lockstep.
+- **Reconciled.** The "Rejected" note above that copying the reference whole, envelope and error classes included, was rejected is overtaken for the envelope and error classes; what stays ours is the linter, `libs/domain`, no imports between modules, and the other deviations listed above.

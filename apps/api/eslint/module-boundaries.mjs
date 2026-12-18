@@ -1,5 +1,5 @@
 /**
- * Two ESLint rules that keep the API's layers honest (spec #245, ADR-0016):
+ * Two ESLint rules that keep the API's layers honest (spec #248, ADR-0016):
  *
  *  - `no-cross-module-import`: a module does not import another module, through
  *    any of its files. What two modules both need is lifted into `libs/`

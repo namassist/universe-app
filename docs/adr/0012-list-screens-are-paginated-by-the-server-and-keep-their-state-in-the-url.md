@@ -52,3 +52,7 @@ Peringkat Operator (spec #228, ticket #230) follows this ADR where it is a list:
 - **Rincian Poin is not a list screen.** It is one operator's period, one line per shift, read whole, because the running total and the streak after each line do not survive a page break. The period bounds its length, not the number of operators.
 - **The route is changed in place.** No phone or integration reads it, so there is no second read to keep, unlike Status Unit and Laporan.
 - The rows are built in memory and the page is cut from them, as Laporan's are.
+
+## Amendment 2026-12-18: the reference's list shape wins
+
+Spec #248 adopts the reference's list shape (its paging members and envelope) in place of `{ rows, total, page, pageSize }`, and its `filter[key]=value` parameters in place of the paging names and per-field parameters set here. The text above stays as the record of the pilot; from now on the reference wins, and the code follows in the refactor (#247), with `apps/web`, in one release. `/v1/mobile/*` and the phone's unpaged reads keep their contracts (ADR-0016).
