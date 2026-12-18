@@ -72,9 +72,8 @@ Ordered outside-in, the way a request travels.
 - Two custom lints (`apps/api/eslint/`: `universe-api/no-cross-module-import` and
   `universe-api/no-db-in-controller`) enforce the import boundaries between modules and the
   controller's ban on the database client; a `no-restricted-imports` block in `eslint.config.mjs`
-  (ADR-0011) keeps a module's domain code from importing its own controllers. A third block, a
-  `no-restricted-globals` rule on `console` (ADR-0017, [clean-code.md](./clean-code.md)), keeps new
-  code in `apps/api/src` logging through `@logger`. Their legacy lists only shrink.
+  (ADR-0011) keeps a module's domain code from importing its own controllers. Their legacy lists
+  only shrink.
 
 ## Known tensions between these rules and the code
 

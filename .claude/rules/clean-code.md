@@ -62,7 +62,7 @@ Prefer `async`/`await` over promise chains. Handle errors explicitly; a swallowe
 - Log through `logger` from `@logger` (Pino, ADR-0017): `logger.error({ method, path }, "request failed")`, `logger.info({ ticketId }, "ticket issued")`. Choose the level that fits; the log level is `LOG_LEVEL`.
 - The message is a fixed string. Put the identifiers you would want to query in the fields object that comes first, not in the message: no interpolated sentence.
 - Never log a password, a token, a session id or a token-bearing URL (log the path without its query string). This holds whatever does the logging. The logger's `redact` list censors the usual credential field names, but it is a safety net, not a reason to pass a secret.
-- Do not add another logging library, or a wrapper around `console`, without a decision of its own (an ADR).
+- Do not add another logging library without a decision of its own (an ADR).
 - Do not use `console` in `apps/api/src`: `no-restricted-globals` fails the lint on a bare `console` reference and names this file (it does not see `globalThis.console`; do not reach it that way). The files that still call it sit on `LEGACY_CONSOLE_CALLERS` in `apps/api/eslint/legacy.mjs` until #247 moves them; the list only shrinks, and a new file never joins it. The seeds, the bootstrap and `apps/api/scripts/` print to a terminal on purpose and are outside the rule.
 
 ## Environment
