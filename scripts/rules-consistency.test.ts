@@ -1,0 +1,147 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import {
+  cpSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { rulesProblems } from "./rules-consistency";
+
+/**
+ * The rules folder `.claude/rules/` must stay internally consistent (spec #248):
+ * the README indexes every rule file and nothing that is not there, every
+ * relative link between rule files resolves, and every rule file is scoped to
+ * `apps/api/**`. The prose itself is reviewed, not tested.
+ */
+const realRules = join(import.meta.dir, "..", ".claude", "rules");
+const temps: string[] = [];
+const scoped = '---\npaths:\n  - "apps/api/**"\n---\n\n';
+
+/**
+ * A throwaway copy of the real folder, so a test can break it freely. It sits
+ * at `<temp>/.claude/rules` with `<temp>/docs` linked to the repo's docs, so
+ * the links from a rule file to an ADR still resolve.
+ */
+function copyOfRules(): string {
+  const root = mkdtempSync(join(tmpdir(), "rules-"));
+  temps.push(root);
+  const dir = join(root, ".claude", "rules");
+  cpSync(realRules, dir, { recursive: true });
+  symlinkSync(join(realRules, "..", "..", "docs"), join(root, "docs"));
+  return dir;
+}
+
+afterEach(() => {
+  for (const dir of temps.splice(0))
+    rmSync(dir, { recursive: true, force: true });
+});
+
+describe("rules folder", () => {
+  test("the real folder is consistent", () => {
+    expect(rulesProblems(realRules)).toEqual([]);
+  });
+
+  test("a rule file the README does not index is reported", () => {
+    const dir = copyOfRules();
+    writeFileSync(
+      join(dir, "orphan.md"),
+      '---\npaths:\n  - "apps/api/**"\n---\n\n# Orphan\n'
+    );
+    expect(rulesProblems(dir)).toEqual(["README.md does not index orphan.md"]);
+  });
+
+  test("an indexed file that does not exist is reported", () => {
+    const dir = copyOfRules();
+    rmSync(join(dir, "testing.md"));
+    const problems = rulesProblems(dir);
+    expect(problems).toContain(
+      "README.md indexes testing.md, which does not exist"
+    );
+  });
+
+  test("a broken relative link is reported with its file", () => {
+    const dir = copyOfRules();
+    writeFileSync(
+      join(dir, "orphan.md"),
+      '---\npaths:\n  - "apps/api/**"\n---\n\nSee [gone](./gone.md).\n'
+    );
+    writeFileSync(
+      join(dir, "README.md"),
+      `${scoped}[orphan](./orphan.md)\n` + realIndexLinks()
+    );
+    expect(rulesProblems(dir)).toEqual([
+      "orphan.md links to ./gone.md, which does not exist",
+    ]);
+  });
+
+  test("links inside code fences and external links are ignored", () => {
+    const dir = copyOfRules();
+    writeFileSync(
+      join(dir, "orphan.md"),
+      '---\npaths:\n  - "apps/api/**"\n---\n\n```md\n[x](./nope.md)\n```\n[ext](https://example.com/a.md) [top](#top)\n'
+    );
+    writeFileSync(
+      join(dir, "README.md"),
+      `${scoped}[orphan](./orphan.md)\n${realIndexLinks()}`
+    );
+    expect(rulesProblems(dir)).toEqual([]);
+  });
+
+  test("a rule file without the apps/api scope is reported", () => {
+    const dir = copyOfRules();
+    writeFileSync(join(dir, "testing.md"), "# Testing\n\nNo front matter.\n");
+    expect(rulesProblems(dir)).toEqual([
+      "testing.md does not declare paths covering apps/api/**",
+    ]);
+  });
+
+  test("the README is checked for the scope too", () => {
+    const dir = copyOfRules();
+    const readme = join(dir, "README.md");
+    writeFileSync(
+      readme,
+      readFileSync(readme, "utf8").replace(/^---\n[\s\S]*?\n---\n/, "")
+    );
+    expect(rulesProblems(dir)).toEqual([
+      "README.md does not declare paths covering apps/api/**",
+    ]);
+  });
+
+  test("the scope must be an entry of paths, not any mention in the front matter", () => {
+    const dir = copyOfRules();
+    writeFileSync(
+      join(dir, "testing.md"),
+      '---\ndescription: "applies to apps/api/** only"\npaths:\n  - "apps/web/**"\n---\n\n# Testing\n'
+    );
+    expect(rulesProblems(dir)).toEqual([
+      "testing.md does not declare paths covering apps/api/**",
+    ]);
+  });
+
+  test("a scope entry written without quotes, or inline, is accepted", () => {
+    const dir = copyOfRules();
+    writeFileSync(
+      join(dir, "testing.md"),
+      "---\npaths:\n  - apps/api/**\n---\n"
+    );
+    writeFileSync(
+      join(dir, "security.md"),
+      '---\npaths: ["apps/api/**"]\n---\n'
+    );
+    expect(rulesProblems(dir)).toEqual([]);
+  });
+});
+
+/** The README's links, so a test can add one file to the index. */
+function realIndexLinks(): string {
+  return readdirSync(realRules)
+    .filter((f) => f.endsWith(".md") && f !== "README.md")
+    .map((f) => `[${f}](./${f})`)
+    .join("\n");
+}

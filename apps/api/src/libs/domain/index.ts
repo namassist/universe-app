@@ -1,0 +1,6 @@
+/**
+ * Business logic that two or more modules need (ADR-0016).
+ * Import it as `@domain`. Re-export every file of the bucket here, or the alias
+ * will not see it.
+ */
+export {};

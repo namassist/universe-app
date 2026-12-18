@@ -26,7 +26,7 @@ security-relevant bugs:
 
 Schema changes go through Drizzle: edit the schema, run `bun run db:generate`,
 and keep the generated DDL and `drizzle/meta/` as written (a backfill may be
-added: `docs/rules.md` #9).
+added: `.claude/rules/database.md`).
 
 ### Two branches add a migration with the same number
 
@@ -96,34 +96,22 @@ database, not the code:
 
 ## Where code goes
 
-Layout and migration rules are in ADR-0011 (`docs/adr/`). In short:
+The rules are the files of `.claude/rules/` (index: `README.md`); each binds the
+work its scope names, and they load when you first read a file under `apps/api`.
+`security.md` and `database.md` are the two carried verbatim from the old
+`apps/api/docs/rules.md`.
+ADR-0016 records the layering rules for new code, and ADR-0011 the older layout it amends. In short: a handler calls a service, a service calls repositories
+(`@repositories`), and a module imports no other module. Code that two modules
+need moves to `libs/` (`@domain`, ...). New code in `libs/` imports no module
+(`.claude/rules/shared-code.md`); the legacy `libs/` files that still do import a
+module's `model.ts` only, never its `service.ts`, because a `service.ts`
+barrel pulls in the module's logic, and a load-order cycle through `libs/schemas.ts`
+fails as `Cannot access … before initialization` in whichever test loads first
+(`check:load-order` catches it).
 
-- A feature lives in `src/modules/<feature>/`: controllers (Elysia instances,
-  usually `index.ts`; a module with several routes may have more), logic files
-  named by role (`rules.ts`, `breakdown.ts`), `service.ts`, an optional pure
-  `model.ts`, and `test/`. A test is named after the file it covers
-  (`test/service.test.ts`; `test/index.test.ts` for the HTTP controller).
-  A file tested from several sides gets one test per side, named
-  `<file>.<aspect>.test.ts` (`test/employees.scope.test.ts`): the part before
-  the first dot is always a file beside `test/`. `db/` keeps its tests in
-  `db/test/` the same way; `src/test/` holds the cross-feature tests, which
-  cover no one file (ADR-0011).
-- `service.ts` is the one file other modules import: it holds, or re-exports,
-  what they need (see `modules/points`, the pilot). `app.ts` mounts the
-  controllers.
-- Shared infrastructure goes in `src/libs/`, shared Elysia plugins in
-  `src/plugins/`. `db/` and `env.ts` stay where they are for now.
-- Import another module only through its `service.ts` or `model.ts`, never its
-  controller. Domain code never imports a controller of its own module.
-- `libs/` may need a constant or schema from a module. Import its `model.ts`
-  (pure, no imports of its own), never its `service.ts`: the service barrels
-  pull in the module's logic, and a load-order cycle through `libs/schemas.ts`
-  surfaces as `Cannot access … before initialization` in whichever test file
-  happens to load first. `plugins/` may import a module's `service.ts` or
-  `model.ts`, never its controller or internals.
-- These import rules are enforced by `no-restricted-imports` in the root
-  `eslint.config.mjs`. When a module gets another controller, add it to
-  `MODULE_CONTROLLERS` there.
+Most modules predate these rules. Their offenders are pinned in
+`apps/api/eslint/legacy.mjs` and listed in ADR-0016; new code in a legacy module
+still follows the rules.
 
 ### Checks that keep the layout honest
 
@@ -138,7 +126,11 @@ CI runs all three. `openapi:check` is the proof that a refactor changed no
 endpoint, request or response. Only a PR meant to change the contract refreshes
 the baseline (`bun run openapi:dump --write`). `check:load-order` exists because
 a cycle between modules fails only when the wrong file happens to load first.
-`check:test-names` holds the naming rule above, so review no longer has to.
+`check:test-names` holds the test naming rule (`.claude/rules/testing.md`, rule 1, and rule 12 of
+`apps/api/docs/rules.md`), so review
+no longer has to. The two layer lints (`universe-api/no-cross-module-import`,
+`universe-api/no-db-in-controller`) run with `bun run lint`; their test is
+`bun run test:scripts` from the repo root.
 
 To see the contract or run the app code, use these scripts, not `src/index.ts`:
 starting it runs the scheduler and prober against the configured database.

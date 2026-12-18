@@ -1,4 +1,3 @@
-import { readdirSync } from "node:fs";
 import path from "node:path";
 import { defineConfig, globalIgnores } from "eslint/config";
 import tseslint from "typescript-eslint";
@@ -6,6 +5,15 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 
+import apiLayers, {
+  LAYER_FILES,
+  LAYER_IGNORES,
+} from "./apps/api/eslint/module-boundaries.mjs";
+import { MODULE_CONTROLLERS } from "./apps/api/eslint/module-controllers.mjs";
+import {
+  LEGACY_CONTROLLER_DB_IMPORTS,
+  LEGACY_MODULE_IMPORTS,
+} from "./apps/api/eslint/legacy.mjs";
 import noColourLiteral from "./apps/web/eslint/no-colour-literal.mjs";
 
 // Absolute path to the web app. The Next plugin resolves `rootDir` against the
@@ -15,77 +23,35 @@ import noColourLiteral from "./apps/web/eslint/no-colour-literal.mjs";
 // would fail to find the App Router directory. An absolute path is stable.
 const WEB_ROOT = path.join(import.meta.dirname, "apps/web");
 
-// Every folder under src/modules, so a relative import between sibling modules
-// (`../master/index`) is caught without also catching `../db/index`.
-const MODULES = readdirSync(
-  path.join(import.meta.dirname, "apps/api/src/modules")
-).filter((name) => !name.includes("."));
-
-const MODULE_INTERNALS_MESSAGE =
-  "Import another module through its service.ts or model.ts, never its controller or internals (ADR-0011).";
-
-const MODULE_INTERNALS = [
-  {
-    group: ["**/modules/*/*", "!**/modules/*/service", "!**/modules/*/model"],
-    message: MODULE_INTERNALS_MESSAGE,
-  },
-  {
-    regex: `^(\\.\\./)+(${MODULES.join("|")})/(?!service$|model$)`,
-    message: MODULE_INTERNALS_MESSAGE,
-  },
-];
-
-// The controllers of each module (Elysia instances mounted by `app.ts`). Every
-// other file in a module is domain code, which must not import them.
-const MODULE_CONTROLLERS = {
-  allocation: ["index", "generate", "import", "priority", "actual"],
-  auth: ["index", "users", "roles", "me"],
-  "external-sources": [],
-  fingerprint: ["index", "monitoring-tap"],
-  fleet: ["index", "units", "unit-status"],
-  // `openapi` builds the document from the controllers, so it may import them.
-  integration: ["index", "clients", "openapi"],
-  master: ["index"],
-  mobile: ["index"],
-  muster: ["index", "devices", "display-content"],
-  notice: ["index", "photo-submissions"],
-  "operations-center": ["index"],
-  points: ["index"],
-  readiness: ["ingest-sync", "display", "scans"],
-  report: ["index", "dashboard"],
-  roster: ["index", "corrections", "employees"],
-  ticket: ["index", "printers", "id-card"],
-};
-
+// Layer rules of the API (ADR-0016, .claude/rules/). The two custom rules live in
+// apps/api/eslint/module-boundaries.mjs; the offenders that predate them sit on
+// the lists in apps/api/eslint/legacy.mjs, which only shrink.
 function apiModuleBoundaries() {
   const restrict = (patterns) => ({
     rules: { "no-restricted-imports": ["error", { patterns }] },
   });
   return [
+    // No module imports another module, and a controller does not import the
+    // database client. `app.ts` composes the controllers, and tests (the
+    // cross-feature ones under `src/test`, and any `test/` folder) mount what
+    // they drive, so those are exempt.
     {
-      files: ["apps/api/src/**/*.ts"],
-      ignores: [
-        "apps/api/src/app.ts",
-        "apps/api/src/test/**",
-        "apps/api/src/**/*.test.ts",
-      ],
-      ...restrict(MODULE_INTERNALS),
-    },
-    // `plugins/` is covered by the block above: a module's service.ts or
-    // model.ts, never a controller or internal file. `libs/` is stricter:
-    // every file loads `libs/schemas.ts`, so a service.ts barrel (the module's
-    // whole logic) can close a load-order cycle through it. model.ts only.
-    {
-      files: ["apps/api/src/libs/**/*.ts"],
-      ignores: ["apps/api/src/libs/**/*.test.ts"],
-      ...restrict([
-        ...MODULE_INTERNALS,
-        {
-          group: ["**/modules/*/service"],
-          message:
-            "libs/ imports a module's model.ts only: a service.ts barrel can close a load-order cycle (ADR-0011).",
-        },
-      ]),
+      files: LAYER_FILES,
+      ignores: LAYER_IGNORES,
+      plugins: { "universe-api": apiLayers },
+      rules: {
+        "universe-api/no-cross-module-import": [
+          "error",
+          { legacy: LEGACY_MODULE_IMPORTS },
+        ],
+        "universe-api/no-db-in-controller": [
+          "error",
+          {
+            controllers: MODULE_CONTROLLERS,
+            legacy: LEGACY_CONTROLLER_DB_IMPORTS,
+          },
+        ],
+      },
     },
     // Domain code of a module does not import the module's controllers.
     ...Object.entries(MODULE_CONTROLLERS)
@@ -96,11 +62,10 @@ function apiModuleBoundaries() {
           (name) => `apps/api/src/modules/${module}/${name}.ts`
         ),
         ...restrict([
-          ...MODULE_INTERNALS,
           {
             regex: `^\\./(${names.join("|")})$`,
             message:
-              "Domain code does not import a controller of its own module; move what it needs into the module's service.ts or model.ts (ADR-0011).",
+              "Domain code does not import a controller of its own module; move what it needs into the module's service.ts (ADR-0011, ADR-0016).",
           },
         ]),
       })),
@@ -291,20 +256,22 @@ export default defineConfig([
     extends: [tseslint.configs.recommended],
   },
 
-  // Feature-module boundaries in the API (ADR-0011). `no-restricted-imports`
-  // keeps only the *last* matching block's options, so each block below lists
-  // every pattern that applies to its files.
+  // Layer rules of the API (ADR-0016, .claude/rules/).
   //
-  //  1. A module is imported through its `service.ts` or `model.ts`, never its
-  //     controller (`index.ts`, or a second controller such as
-  //     `integration/clients.ts`) and never a file deeper in it. `app.ts`
-  //     composes the controllers, and cross-feature tests under `src/test`
-  //     build the whole app and any test may mount a controller to drive it,
-  //     so those are exempt.
-  //  2. Domain code (a module file that is not a controller) does not import
+  //  1. No module imports another module, through any of its files
+  //     (`universe-api/no-cross-module-import`): what two modules share is
+  //     lifted into `libs/domain` or `libs/repositories`. `app.ts` composes the
+  //     controllers and tests mount what they drive, so those are exempt.
+  //  2. A controller does not import the database client
+  //     (`universe-api/no-db-in-controller`). `MODULE_CONTROLLERS` lists the
+  //     controllers beside each module's `index.ts`; add a new one there when
+  //     a module gets another.
+  //  3. Domain code (a module file that is not a controller) does not import
   //     a controller of its own module, so dependencies run from the
-  //     controller to the logic and never back. `MODULE_CONTROLLERS` lists the
-  //     controllers; add a new one there when a module gets another.
+  //     controller to the logic and never back (`no-restricted-imports`).
+  //
+  // The files that predate 1 and 2 sit on the lists in
+  // `apps/api/eslint/legacy.mjs`, which only shrink.
   ...apiModuleBoundaries(),
 
   // Next.js web app.

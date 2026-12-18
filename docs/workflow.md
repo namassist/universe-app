@@ -29,7 +29,8 @@ These override the skills' generic defaults.
 
 1. **Research this repo first.** Read `GLOSSARY.md`, the ADRs in `docs/adr/`, the
    relevant `docs/prd.md` section, and the relevant
-   `apps/*/docs/` (architecture, design, rules, schema). Explore the code
+   `apps/*/docs/` (architecture, design, rules, schema) and, for the API,
+   `.claude/rules/`. Explore the code
    through codebase-memory. Search GitHub, docs or package registries only when
    the plan needs a new dependency.
 2. **The requirement record is part of the plan.** Agreed changes to behavior

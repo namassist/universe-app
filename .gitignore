@@ -17,9 +17,12 @@ build/
 *:Zone.Identifier
 
 # AI workflow: the mattpocock/skills plugin is installed per machine (see
-# README.md), so nothing under .claude/ is tracked. The elysiajs skill lives
-# under .agents/skills/ (pinned in skills-lock.json). Personal settings stay out.
+# README.md), but the agent rules in .claude/rules/ and the vendored elysiajs
+# skill (.agents/skills/, pinned in skills-lock.json, linked from
+# .claude/skills/) are tracked, so every worktree and clone carries them.
+# Personal settings and the tool-managed worktrees stay out.
 .claude/settings.local.json
+.claude/worktrees/
 CLAUDE.local.md
 
 # codebase-memory-mcp index, when CBM_CACHE_DIR points into the repo
@@ -30,7 +33,5 @@ CLAUDE.local.md
 apps/api/storage/
 apps/api/storage.bak*/
 
-.claude/
-.agents/
 .impeccable/
 PRODUCT.md

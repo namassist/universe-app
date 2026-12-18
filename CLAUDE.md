@@ -6,7 +6,10 @@ stops for the user).
 UNIVERSE is fleet automation for a mining company: a qualified, fit operator on
 every unit the moment a shift starts. Read `README.md` for the domain model and
 "Conventions worth keeping"; per-app rules live in `apps/api/AGENTS.md` (Elysia
-on Bun) and `apps/web/AGENTS.md` (Next.js, vendored compound components).
+on Bun) and `apps/web/AGENTS.md` (Next.js, vendored compound components). The rules for the API are
+the files of `.claude/rules/` (index: its `README.md`); each binds the work its
+scope names. `security.md` and `database.md` are the two carried verbatim from
+the old `apps/api/docs/rules.md`.
 
 Before touching allocation, the walls (`/display/*`) or tickets, read
 `GLOSSARY.md` and the ADRs in `docs/adr/`: the terms and the decisions that must
