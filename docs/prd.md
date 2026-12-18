@@ -2558,7 +2558,8 @@ its name-based `?position=` and its list of position names.
   changes. A department-scoped caller's Company and Department are read from
   their own record, not from the read-only fields.
 - **The API's refusals land on the field too:** a 422 `validation_failed` shows
-  each `issues[].field` the form renders on that field, a 409 `employee_exists`
+  each field it names (`errors[].field`, or `issues[].field` on a route still in
+  the older shape) that the form renders on that field, a 409 `employee_exists`
   shows "NIK sudah terdaftar" on NIK, and the rest of the form is kept. What
   belongs to no field is a toast: an issue on a field the form does not render,
   403, 5xx and a request that never reached the API.
@@ -5842,7 +5843,7 @@ API's own words.
   (`leaderUnitId`, `unitIds` or `transports`); a `transports` refusal also
   carries `unitId`, the unit whose ride it is. They used to be
   `validation_failed` with no field. The messages are unchanged. The bounds are
-  the body schema's refusal, whose `issues` name `unitIds`.
+  the body schema's refusal, whose `errors` name `unitIds`.
 - **Anything else** is a toast. Everything typed is kept either way.
 - **The fleet import** runs the same composition check and keeps reading its
   message: its preview is unchanged.

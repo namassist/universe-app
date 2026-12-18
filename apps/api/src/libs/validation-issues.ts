@@ -3,7 +3,9 @@
  * `error.message` is a giant TypeBox dump no client can use; the issues name
  * each field at fault so a form can mark the right input.
  */
-export type ValidationIssue = { field: string; message: string };
+import type { FieldError } from "@errors";
+
+export type ValidationIssue = FieldError;
 
 type Failure = {
   all: readonly {

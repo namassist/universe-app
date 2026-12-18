@@ -1,9 +1,9 @@
 /**
- * The error handler's 500 path (`app.ts`, onError), driven through the whole
+ * The error handler's 500 path (`error-handler.ts`), driven through the whole
  * composed API. `GET /v1/monitoring-tap/export?date=...` hands its `date`
  * straight to Postgres, so a date no calendar has is an unexpected failure a
  * client can cause without any test-only route. What is pinned is what the
- * client sees (the envelope, unchanged) and the one line an operator reads.
+ * client sees (the error envelope) and the one line an operator reads.
  *
  * Needs the test Postgres and Redis:
  *   bun test src/test/app.test.ts
@@ -105,13 +105,18 @@ const lines = () =>
     .map((line) => JSON.parse(line) as Record<string, unknown>);
 
 describe("an unexpected failure", () => {
-  test("answers the unchanged 500 envelope without the stack", async () => {
+  test("answers the 500 envelope without the stack", async () => {
     const response = await exportOn(`date=${BAD_DATE}`);
 
     expect(response.status).toBe(500);
     const body = (await response.json()) as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["code", "message"]);
-    expect(body.code).toBe("internal_error");
+    expect(body).toEqual({
+      status: 500,
+      success: false,
+      code: "internal_error",
+      message: expect.any(String),
+      data: null,
+    });
     expect(String(body.message)).not.toContain("\n    at ");
   });
 

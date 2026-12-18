@@ -40,11 +40,11 @@ const DESCRIPTION = [
   "Kalau lebih, server membalas 429. Tunggu sesuai header `Retry-After`,",
   "lalu coba lagi.",
   "",
-  '**Error.** Isi balasan error selalu `{ "code": "...", "message": "..." }`.',
-  "Lihat bagian respons tiap endpoint untuk arti setiap `code`. Parameter yang",
-  "tidak sesuai aturan dibalas 422 `validation_failed`, dengan `issues` yang",
-  "menyebut setiap parameter yang salah. Kesalahan di server dibalas 500",
-  "`internal_error`; coba lagi nanti.",
+  "**Error.** Isi balasan error selalu punya `code` dan `message`. Lihat bagian",
+  "respons tiap endpoint untuk arti setiap `code`. Parameter yang tidak sesuai",
+  "aturan dibalas 422 `validation_failed`, dengan `errors` yang menyebut setiap",
+  "parameter yang salah. Kesalahan di server dibalas 500 `internal_error`; coba",
+  "lagi nanti. Kedua balasan ini juga membawa `status` dan `success`.",
 ].join("\n");
 
 type Json = Record<string, unknown>;

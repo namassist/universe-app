@@ -2,7 +2,7 @@
  * The committed OpenAPI document describes every answer an operation can
  * give: its success, the refusals its route returns, and the two that come
  * from the app around every route — 422 `validation_failed` when the request
- * does not match its schema, and 500 `internal_error` (`app.ts`, onError).
+ * does not match its schema, and 500 `internal_error` (`error-handler.ts`).
  *
  * A client generated from the document, or a reader of it, should never
  * meet a status the document does not mention.
@@ -62,7 +62,7 @@ describe("the integration document", () => {
       const internal = schemaOf(operation.responses["500"]);
       expect({ name, required: internal?.required }).toEqual({
         name,
-        required: ["code", "message"],
+        required: ["status", "success", "code", "message", "data"],
       });
     }
   });
@@ -76,7 +76,10 @@ describe("the integration document", () => {
       expect({
         name,
         fields: Object.keys(invalid?.properties ?? {}),
-      }).toEqual({ name, fields: ["code", "message", "issues"] });
+      }).toEqual({
+        name,
+        fields: ["status", "success", "code", "message", "errors"],
+      });
       expect(operation.responses["422"]!.description).toContain(
         "validation_failed"
       );

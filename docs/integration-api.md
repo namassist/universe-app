@@ -97,9 +97,11 @@ same way. `photo: null` means no photo is on file.
 | 429    | over the per-minute budget (120 by default) — wait `Retry-After` s                              |
 | 500    | something failed on the server (`internal_error`) — try again later                             |
 
-Every error body is `{ "code": "...", "message": "..." }`. A 422
-`validation_failed` also carries `issues`, one `{ "field", "message" }` per
-parameter at fault. A successful read is 200 (or 304 for an unchanged photo).
+Every error body carries `code` and `message`; read those and ignore fields you
+do not know. A 422 `validation_failed` also carries `errors`, one
+`{ "field", "message" }` per parameter at fault (named `issues` before
+2026-12-18), and it and the 500 carry `"status"` and `"success": false`. A
+successful read is 200 (or 304 for an unchanged photo).
 `docs/openapi/integration-api.openapi.json` describes every status per
 endpoint.
 

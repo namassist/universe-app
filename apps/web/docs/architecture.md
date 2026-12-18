@@ -292,7 +292,8 @@ Helpers beside the dictionaries, each with a `bun test`:
 
 Create and edit forms share the behaviour rules of ADR-0015 through one core,
 `lib/form-rules.ts` (pure, with a `bun test`): `apiFieldErrorsFor` maps an API
-refusal to a form's fields (a 422's `issues[].field` the form renders, a 409
+refusal to a form's fields (a 422's `errors[].field` the form renders, or
+`issues[].field` on a route still in the older shape, a 409
 code the form names, a route's own 422 code the form names (`refusals`, shown
 with the API's words); everything else is a toast message), `firstInvalidFieldIn`
 picks the first wrong field in the form's declared order, and `safeReturnPath`

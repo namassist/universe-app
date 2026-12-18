@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Universe Integration API",
-    "description": "API ini dipakai layanan lain di jaringan site untuk membaca data karyawan\nUniverse: NIK, nama, perusahaan, departemen, posisi, status, tanggal masuk,\nkode SIMPER, dan foto. Semua endpoint hanya untuk membaca.\n\n**Token.** Setiap permintaan wajib membawa header\n`Authorization: Bearer <token>`. Token dibuat oleh admin Universe di menu\nIntegrasi API dan hanya ditampilkan sekali, jadi simpan baik-baik. Token\nberlaku dari tanggal mulai sampai tanggal akhir yang ditentukan admin\n(waktu site, WITA).\n\n**Batas pemakaian.** Satu token boleh mengirim 120 permintaan per menit.\nKalau lebih, server membalas 429. Tunggu sesuai header `Retry-After`,\nlalu coba lagi.\n\n**Error.** Isi balasan error selalu `{ \"code\": \"...\", \"message\": \"...\" }`.\nLihat bagian respons tiap endpoint untuk arti setiap `code`. Parameter yang\ntidak sesuai aturan dibalas 422 `validation_failed`, dengan `issues` yang\nmenyebut setiap parameter yang salah. Kesalahan di server dibalas 500\n`internal_error`; coba lagi nanti.",
+    "description": "API ini dipakai layanan lain di jaringan site untuk membaca data karyawan\nUniverse: NIK, nama, perusahaan, departemen, posisi, status, tanggal masuk,\nkode SIMPER, dan foto. Semua endpoint hanya untuk membaca.\n\n**Token.** Setiap permintaan wajib membawa header\n`Authorization: Bearer <token>`. Token dibuat oleh admin Universe di menu\nIntegrasi API dan hanya ditampilkan sekali, jadi simpan baik-baik. Token\nberlaku dari tanggal mulai sampai tanggal akhir yang ditentukan admin\n(waktu site, WITA).\n\n**Batas pemakaian.** Satu token boleh mengirim 120 permintaan per menit.\nKalau lebih, server membalas 429. Tunggu sesuai header `Retry-After`,\nlalu coba lagi.\n\n**Error.** Isi balasan error selalu punya `code` dan `message`. Lihat bagian\nrespons tiap endpoint untuk arti setiap `code`. Parameter yang tidak sesuai\naturan dibalas 422 `validation_failed`, dengan `errors` yang menyebut setiap\nparameter yang salah. Kesalahan di server dibalas 500 `internal_error`; coba\nlagi nanti. Kedua balasan ini juga membawa `status` dan `success`.",
     "version": "1.0.0"
   },
   "servers": [
@@ -242,20 +242,26 @@
             }
           },
           "422": {
-            "description": "Parameter tidak sesuai aturan (misalnya `limit` lebih dari 500). `issues` menyebut setiap parameter yang salah. Kode: `validation_failed`.",
+            "description": "Parameter tidak sesuai aturan (misalnya `limit` lebih dari 500). `errors` menyebut setiap parameter yang salah. Kode: `validation_failed`.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "required": ["code", "message"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
                     },
-                    "issues": {
+                    "errors": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -273,9 +279,11 @@
                   }
                 },
                 "example": {
+                  "status": 422,
+                  "success": false,
                   "code": "validation_failed",
                   "message": "Request failed validation",
-                  "issues": [
+                  "errors": [
                     {
                       "field": "limit",
                       "message": "Expected number to be less or equal to 500"
@@ -322,19 +330,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 500,
+                  "success": false,
                   "code": "internal_error",
-                  "message": "Something went wrong"
+                  "message": "Something went wrong",
+                  "data": null
                 }
               }
             }
@@ -520,20 +541,26 @@
             }
           },
           "422": {
-            "description": "Parameter tidak sesuai aturan (misalnya `limit` lebih dari 500). `issues` menyebut setiap parameter yang salah. Kode: `validation_failed`.",
+            "description": "Parameter tidak sesuai aturan (misalnya `limit` lebih dari 500). `errors` menyebut setiap parameter yang salah. Kode: `validation_failed`.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "required": ["code", "message"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
                     },
-                    "issues": {
+                    "errors": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -551,9 +578,11 @@
                   }
                 },
                 "example": {
+                  "status": 422,
+                  "success": false,
                   "code": "validation_failed",
                   "message": "Request failed validation",
-                  "issues": [
+                  "errors": [
                     {
                       "field": "limit",
                       "message": "Expected number to be less or equal to 500"
@@ -600,19 +629,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 500,
+                  "success": false,
                   "code": "internal_error",
-                  "message": "Something went wrong"
+                  "message": "Something went wrong",
+                  "data": null
                 }
               }
             }
@@ -758,20 +800,26 @@
             }
           },
           "422": {
-            "description": "Parameter tidak sesuai aturan (misalnya `limit` lebih dari 500). `issues` menyebut setiap parameter yang salah. Kode: `validation_failed`.",
+            "description": "Parameter tidak sesuai aturan (misalnya `limit` lebih dari 500). `errors` menyebut setiap parameter yang salah. Kode: `validation_failed`.",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "required": ["code", "message"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
                     },
-                    "issues": {
+                    "errors": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -789,9 +837,11 @@
                   }
                 },
                 "example": {
+                  "status": 422,
+                  "success": false,
                   "code": "validation_failed",
                   "message": "Request failed validation",
-                  "issues": [
+                  "errors": [
                     {
                       "field": "limit",
                       "message": "Expected number to be less or equal to 500"
@@ -838,19 +888,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 500,
+                  "success": false,
                   "code": "internal_error",
-                  "message": "Something went wrong"
+                  "message": "Something went wrong",
+                  "data": null
                 }
               }
             }
