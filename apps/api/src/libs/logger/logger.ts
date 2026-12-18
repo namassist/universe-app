@@ -4,6 +4,7 @@ import { Writable } from "node:stream";
 import pino, { type DestinationStream, type Logger } from "pino";
 
 import { env, type LogLevel } from "../../env";
+import { messageOfError, serializeError } from "./logged-error";
 
 export type LoggerOptions = {
   level: LogLevel;
@@ -36,6 +37,11 @@ const stdout: DestinationStream = {
  * call is one JSON object on one line. The redaction is a safety net behind the
  * rule never to log a secret, not a replacement for it: it covers the listed
  * names at the top level and one level down.
+ *
+ * An error is logged under `err` (or as the only argument), where the values
+ * bound to a failed query are dropped from it, except one that Postgres quotes
+ * in its own message (ADR-0017). `redact` cannot do that: it censors a field by
+ * name, and those values are part of the message's text.
  */
 export function createLogger(
   { level, pretty }: LoggerOptions,
@@ -45,6 +51,16 @@ export function createLogger(
     {
       level,
       redact: SECRET_FIELDS.flatMap((name) => [name, `*.${name}`]),
+      serializers: { err: serializeError },
+      hooks: {
+        logMethod(args, method) {
+          const [fields, message] = args as unknown[];
+          const own =
+            message === undefined ? messageOfError(fields) : undefined;
+          if (own === undefined) method.apply(this, args);
+          else method.apply(this, [fields, own]);
+        },
+      },
     },
     pretty ? prettyStream(destination) : destination
   );
