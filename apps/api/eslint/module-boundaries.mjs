@@ -1,26 +1,31 @@
 /**
- * Two ESLint rules that keep the API's layers honest (spec #248, ADR-0016):
+ * Three ESLint rules that keep the API's layers honest (spec #248, ADR-0016):
  *
  *  - `no-cross-module-import`: a module does not import another module, through
  *    any of its files. What two modules both need is lifted into `libs/`
  *    (`libs/domain` for business logic, `libs/repositories` for queries).
  *  - `no-db-in-controller`: a controller does not import the database client; it
  *    calls a service, which calls a repository.
+ *  - `no-repository-in-controller`: nor does it import a repository, through the
+ *    `@repositories` alias or a relative path (spec #274). No file predates this
+ *    one, so it has no legacy list, and the controllers excused for the database
+ *    client are not excused here.
  *
- * Both take the offenders that predate them as options (`apps/api/eslint/legacy.mjs`).
+ * The first two take the offenders that predate them as options (`apps/api/eslint/legacy.mjs`).
  * A listed entry is allowed to keep its import, and the list only shrinks: the
  * script test fails when an entry no longer violates the rule.
  *
  * The rules read paths, not the import graph: a specifier is resolved against the
  * linted file's folder, so only relative imports are seen, which is how the API
- * imports its own code.
+ * imports its own code outside the buckets of `libs/`. The one alias a rule reads
+ * is `@repositories`.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 
 /**
- * The files the two rules apply to. `app.ts` composes the controllers, and tests
+ * The files the three rules apply to. `app.ts` composes the controllers, and tests
  * (the cross-feature ones under `src/test`, and any module's `test/` folder)
  * mount what they drive, so those are exempt.
  */
@@ -87,7 +92,7 @@ function resolveRelative(specifier, filename) {
   return path.resolve(path.dirname(filename), specifier);
 }
 
-/** JSON schema of a list of strings, shared by the options of both rules. */
+/** JSON schema of a list of strings, shared by the options of the rules. */
 const stringList = { type: "array", items: { type: "string" } };
 
 /** Every static place a file names another file: import, re-export, import(). */
@@ -162,6 +167,22 @@ export const noCrossModuleImport = {
   },
 };
 
+/**
+ * Is this file a controller? A module's `index.ts` is one; a module with more
+ * lists the others (`MODULE_CONTROLLERS` in the root config).
+ */
+function isController(filename, src, controllers) {
+  const modulesDir = path.join(src, "modules") + path.sep;
+  if (!filename.startsWith(modulesDir)) return false;
+  const relative = filename.slice(modulesDir.length);
+  if (path.basename(relative) === "index.ts") return true;
+  const [top, ...rest] = relative.split(path.sep);
+  return Boolean(
+    controllers[top]?.includes(path.basename(relative, ".ts")) &&
+    rest.length === 1
+  );
+}
+
 export const noDbInController = {
   meta: {
     type: "problem",
@@ -188,16 +209,7 @@ export const noDbInController = {
     const src = sourceRoot(filename);
     if (!src) return {};
     const { controllers = {}, legacy = [] } = context.options[0] ?? {};
-    const modulesDir = path.join(src, "modules") + path.sep;
-    if (!filename.startsWith(modulesDir)) return {};
-
-    // A module's `index.ts` is its controller; a module with more than one lists
-    // the others (`MODULE_CONTROLLERS` in the root config).
-    const relative = filename.slice(modulesDir.length);
-    const [top, ...rest] = relative.split(path.sep);
-    const stem = path.basename(relative, ".ts");
-    const listed = controllers[top]?.includes(stem) && rest.length === 1;
-    if (path.basename(relative) !== "index.ts" && !listed) return {};
+    if (!isController(filename, src, controllers)) return {};
     if (legacy.includes(keyOf(filename, src))) return {};
 
     const dbDir = path.join(src, "db");
@@ -209,6 +221,63 @@ export const noDbInController = {
     });
   },
 };
+
+/** The alias of `libs/repositories`, as `apps/api/tsconfig.json` names it. */
+const REPOSITORIES = "@repositories";
+
+export const noRepositoryInController = {
+  meta: {
+    type: "problem",
+    schema: [
+      {
+        type: "object",
+        properties: {
+          controllers: {
+            type: "object",
+            additionalProperties: stringList,
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
+    messages: {
+      repository:
+        "A controller does not import a repository: call a service, which calls the repository. Rule: .claude/rules/handlers.md, ADR-0016.",
+    },
+  },
+  create(context) {
+    const filename = context.filename;
+    const src = sourceRoot(filename);
+    if (!src) return {};
+    const { controllers = {} } = context.options[0] ?? {};
+    if (!isController(filename, src, controllers)) return {};
+
+    const folder = path.join(src, "libs", "repositories");
+    return onEachSource((node, source) => {
+      const specifier = String(source.value);
+      const resolved = resolveRelative(specifier, filename);
+      const named = resolved
+        ? resolved === folder || resolved.startsWith(folder + path.sep)
+        : specifier === REPOSITORIES ||
+          specifier.startsWith(`${REPOSITORIES}/`);
+      if (named && !isTypeOnly(node))
+        context.report({ node, messageId: "repository" });
+    });
+  },
+};
+
+/** Does this import or re-export carry types alone, so nothing of it runs? */
+function isTypeOnly(node) {
+  if (node.importKind === "type" || node.exportKind === "type") return true;
+  const named = node.specifiers ?? [];
+  return (
+    named.length > 0 &&
+    named.every(
+      (specifier) =>
+        specifier.importKind === "type" || specifier.exportKind === "type"
+    )
+  );
+}
 
 /** The name of an import or export specifier side: an identifier or a string literal. */
 function nameOf(node) {
@@ -246,5 +315,6 @@ export default {
   rules: {
     "no-cross-module-import": noCrossModuleImport,
     "no-db-in-controller": noDbInController,
+    "no-repository-in-controller": noRepositoryInController,
   },
 };

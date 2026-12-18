@@ -24,9 +24,12 @@ export function testNameViolations(
     if (testFolder === "test") return false;
     if (basename(testFolder) !== "test") return true;
     const folder = dirname(testFolder);
-    // `<stem>.test.ts` or `<stem>.<aspect>.test.ts`
-    const stem = basename(test, ".test.ts").split(".")[0];
-    return !exists(join(folder, `${stem}.ts`));
+    // `<stem>.test.ts` or `<stem>.<aspect>.test.ts`. A stem may hold dots of
+    // its own (`employee.repository`), so every leading part is tried.
+    const parts = basename(test, ".test.ts").split(".");
+    return !parts.some((_, i) =>
+      exists(join(folder, `${parts.slice(0, i + 1).join(".")}.ts`))
+    );
   });
 }
 

@@ -16,7 +16,7 @@
 
 import { createHash } from "node:crypto";
 
-import { verifyPassword } from "../auth/service";
+import { verifyPassword } from "@utils";
 import { env, opsPasswordHash } from "../../env";
 import { redis } from "../../libs/redis";
 import { opsKey } from "./keys";
@@ -86,7 +86,7 @@ export async function opsLogin(
 
   let valid = false;
   try {
-    // Shares the person login's verification queue (`modules/auth/password`).
+    // Shares the person login's verification queue (`libs/utils/password`).
     valid = await verifyPassword(password, hash);
   } catch {
     // A malformed hash in the environment is a configuration error, not a

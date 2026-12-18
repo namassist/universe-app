@@ -89,7 +89,8 @@ filter keys) and throws `BadRequestError` for those ([repositories.md](./reposit
 
 `slugify` belongs to the module's service. The
 unique column is `roles.slug`, so the lookup is by slug, not by name. `invalidateRoleHolders` is the cache drop of
-[services.md](./services.md); it is the auth module's own helper (`auth/principal.ts`).
+[services.md](./services.md); it is the auth module's own helper (`auth/principal.ts`), because it needs a
+query. Dropping one account's entry is `invalidateUser` from `@utils`.
 
 Four rules follow:
 
@@ -160,8 +161,8 @@ findOne: async (id: string) => {
 
 Hash, derive, and transform in the service; let the write happen in one place. Password hashing
 belongs here, never in the repository or the handler. It is `hashPassword` in
-`auth/password.ts` (`Bun.password`, argon2id); a module other than auth cannot import it, so a second
-user of it is lifted to a bucket by function (`shared-code.md`).
+`@utils` (`Bun.password`, argon2id), with `verifyPassword`. The password policy stays in
+`auth/password.ts` (`validation.md`).
 
 ```ts
 create: async (data: {
@@ -297,6 +298,7 @@ import { db, isForeignKeyViolation } from "../../db/index";
 import { NotFoundError, UnprocessableEntityError } from "@errors";
 import { RoleRepository, UserRepository } from "@repositories";
 import type { DatatableType, PaginationResponse, RoleList } from "@types";
+import { hashPassword, invalidateUser } from "@utils";
 ```
 
 Import only what the service actually uses. `src/db/index.ts` is imported by relative path, and a service never imports `schema` tables

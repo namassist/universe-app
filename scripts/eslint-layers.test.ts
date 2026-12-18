@@ -38,6 +38,7 @@ async function lint(filePath: string, code: string, linter = eslint) {
 
 const CROSS_MODULE = "universe-api/no-cross-module-import";
 const DB_IN_CONTROLLER = "universe-api/no-db-in-controller";
+const REPOSITORY_IN_CONTROLLER = "universe-api/no-repository-in-controller";
 const only = (messages: { ruleId: string | null }[], ruleId: string) =>
   messages.filter((m) => m.ruleId === ruleId);
 
@@ -311,6 +312,61 @@ describe("a controller cannot reach the database client another way", () => {
     expect(only(await lint(controller, code), DB_IN_CONTROLLER)).toHaveLength(
       0
     );
+  });
+});
+
+describe("controllers do not import a repository", () => {
+  const controller = `${API}/modules/zz-new/index.ts`;
+  const byAlias = `import { EmployeeRepository } from "@repositories";\nexport const used = EmployeeRepository;\n`;
+  const refusals = async (file: string, code: string) =>
+    only(await lint(file, code), REPOSITORY_IN_CONTROLLER);
+
+  test("an import through the alias is an error that names its rule file", async () => {
+    const found = await refusals(controller, byAlias);
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain(".claude/rules/handlers.md");
+  });
+
+  test("so is reaching it by path, by re-export or with import()", async () => {
+    for (const code of [
+      `import { x } from "@repositories/employee.repository";\nexport const used = x;\n`,
+      `import { x } from "../../libs/repositories/index";\nexport const used = x;\n`,
+      `import * as all from "../../libs/repositories";\nexport const used = all;\n`,
+      `export { EmployeeRepository } from "@repositories";\n`,
+      `export * from "@repositories";\n`,
+      `export const used = await import("@repositories");\n`,
+      `import { type A, b } from "@repositories";\nexport const used: A = b;\n`,
+    ]) {
+      expect(await refusals(controller, code), code).toHaveLength(1);
+    }
+  });
+
+  test("a type-only import passes", async () => {
+    for (const code of [
+      `import type { ScopeColumns } from "@repositories";\nexport type Used = ScopeColumns;\n`,
+      `import { type ScopeColumns } from "@repositories";\nexport type Used = ScopeColumns;\n`,
+      `export type { ScopeColumns } from "@repositories";\n`,
+    ]) {
+      expect(await refusals(controller, code), code).toHaveLength(0);
+    }
+  });
+
+  test("a controller excused for the database client is not excused here", async () => {
+    expect(LEGACY_CONTROLLER_DB_IMPORTS).toContain("modules/roster/index.ts");
+    expect(LEGACY_CONTROLLER_DB_IMPORTS).toContain("modules/ticket/id-card.ts");
+    for (const file of ["roster/index.ts", "ticket/id-card.ts"]) {
+      expect(
+        await refusals(`${API}/modules/${file}`, byAlias),
+        file
+      ).toHaveLength(1);
+    }
+  });
+
+  test("a service, a module's other files and another bucket pass", async () => {
+    for (const file of ["modules/zz-new/service.ts", "modules/ticket/issue.ts"])
+      expect(await refusals(`${API}/${file}`, byAlias), file).toHaveLength(0);
+    const utils = `import { hashPassword } from "@utils";\nexport const used = hashPassword;\n`;
+    expect(await refusals(controller, utils)).toHaveLength(0);
   });
 });
 

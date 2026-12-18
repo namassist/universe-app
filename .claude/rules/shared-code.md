@@ -13,14 +13,14 @@ A bucket is created only when a shared thing needs it (see the decision flow). T
 
 ## The buckets (and what belongs in each)
 
-| Bucket               | Alias           | Belongs here                                                                                                |
-| -------------------- | --------------- | ----------------------------------------------------------------------------------------------------------- |
-| `libs/repositories/` | `@repositories` | Data-access factories, the only code that writes Drizzle queries (see `repositories.md`)                    |
-| `libs/domain/`       | `@domain`       | Business logic that two or more modules need (rules, derivations)                                           |
-| `libs/errors/`       | `@errors`       | The six error classes (see `errors-and-responses.md`)                                                       |
-| `libs/utils/`        | `@utils`        | `ResponseToolkit`, `commonResponse`, `commonPaginatedResponse`, `DatatableToolkit` and other shared helpers |
-| `libs/types/`        | `@types`        | `DatatableType`, `PaginationResponse` and row types shared across modules                                   |
-| `libs/logger/`       | `@logger`       | The structured logger: `logger`, `createLogger` (ADR-0017)                                                  |
+| Bucket               | Alias           | Belongs here                                                                                                                                       |
+| -------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `libs/repositories/` | `@repositories` | Data-access factories, the only code that writes Drizzle queries (see `repositories.md`)                                                           |
+| `libs/domain/`       | `@domain`       | Business logic that two or more modules need (rules, derivations)                                                                                  |
+| `libs/errors/`       | `@errors`       | The six error classes (see `errors-and-responses.md`)                                                                                              |
+| `libs/utils/`        | `@utils`        | `ResponseToolkit`, `commonResponse`, `commonPaginatedResponse`, `DatatableToolkit`, password hashing, the principal cache and other shared helpers |
+| `libs/types/`        | `@types`        | `DatatableType`, `PaginationResponse` and row types shared across modules                                                                          |
+| `libs/logger/`       | `@logger`       | The structured logger: `logger`, `createLogger` (ADR-0017)                                                                                         |
 
 Constants sit beside the code that owns them, or in `@universe/contracts`. Redis is `src/libs/redis.ts`; configuration is `src/env.ts`; the database client is `src/db/`.
 
@@ -38,7 +38,7 @@ Constants sit beside the code that owns them, or in `@universe/contracts`. Redis
 
 1. Will exactly **one** module use it, ever? Put it in that module's folder.
 2. Will two or more modules use it, **or** is it a cross-cutting concern (errors, persistence, queries)? Put it in the appropriate `libs/<bucket>/` and re-export it from that bucket's `index.ts`. A query goes to `@repositories`; a business rule goes to `@domain`.
-3. Doesn't fit any existing bucket but is genuinely shared? Think twice before adding a new bucket. A new bucket means a new `paths` entry in `apps/api/tsconfig.json`, an `index.ts` barrel, and a new mental category for everyone reading the code. Prefer fitting it into an existing bucket unless it is a clear cross-cutting concern.
+3. Doesn't fit any existing bucket but is genuinely shared? Think twice before adding a new bucket. A new bucket means a new `paths` entry in `apps/api/tsconfig.json` and the same one in `apps/web/tsconfig.json` (the web reads the API's types), an `index.ts` barrel, and a new mental category for everyone reading the code. Prefer fitting it into an existing bucket unless it is a clear cross-cutting concern.
 
 ## Within the flat files of `src/libs/`
 

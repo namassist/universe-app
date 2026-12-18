@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -11,7 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { rulesProblems } from "./rules-consistency";
+import { aliasProblems, rulesProblems } from "./rules-consistency";
 
 /**
  * The rules folder `.claude/rules/` must stay internally consistent (spec #248):
@@ -145,3 +146,135 @@ function realIndexLinks(): string {
     .map((f) => `[${f}](./${f})`)
     .join("\n");
 }
+
+/**
+ * The path aliases have three places that must agree (spec #274): the `paths` of
+ * the API's tsconfig, the bucket folders under `libs/`, and the rules, which
+ * tell an agent what to import.
+ */
+describe("path aliases", () => {
+  const repo = join(import.meta.dir, "..");
+
+  /** A throwaway copy of the parts of the repo the check reads. */
+  function copyOfRepo(): string {
+    const root = mkdtempSync(join(tmpdir(), "aliases-"));
+    temps.push(root);
+    for (const part of [
+      "apps/api/tsconfig.json",
+      "apps/web/tsconfig.json",
+      "apps/api/src/libs",
+      ".claude/rules",
+    ])
+      cpSync(join(repo, part), join(root, part), { recursive: true });
+    return root;
+  }
+
+  /** Rewrite one file of a copy; the text replaced must be there. */
+  function edit(root: string, file: string, from: string | RegExp, to: string) {
+    const path = join(root, file);
+    const before = readFileSync(path, "utf8");
+    const after = before.replace(from, to);
+    expect(after, `${file} has nothing matching ${from}`).not.toBe(before);
+    writeFileSync(path, after);
+  }
+
+  test("the real repository agrees with itself", () => {
+    expect(aliasProblems(repo)).toEqual([]);
+  });
+
+  test("an alias whose barrel is gone is reported", () => {
+    const root = copyOfRepo();
+    edit(
+      root,
+      "apps/api/tsconfig.json",
+      "./src/libs/utils/index.ts",
+      "./src/libs/utils/main.ts"
+    );
+    expect(aliasProblems(root)).toContain(
+      "@utils points at ./src/libs/utils/main.ts, which does not exist"
+    );
+  });
+
+  test("a bucket folder without a barrel or an alias is reported for both", () => {
+    const root = copyOfRepo();
+    mkdirSync(join(root, "apps/api/src/libs/mailer"));
+    expect(aliasProblems(root)).toEqual([
+      "libs/mailer has no index.ts barrel",
+      "libs/mailer has no alias in apps/api/tsconfig.json",
+    ]);
+  });
+
+  test("an alias the web's tsconfig lacks, or points elsewhere, is reported", () => {
+    // The web checks the API's sources for their types, under its own `paths`.
+    const root = copyOfRepo();
+    edit(root, "apps/web/tsconfig.json", /^.*"@utils".*\n/m, "");
+    edit(root, "apps/web/tsconfig.json", "libs/errors/", "libs/types/");
+    expect(aliasProblems(root)).toEqual([
+      "@errors is not the same file in apps/web/tsconfig.json",
+      "@utils is not the same file in apps/web/tsconfig.json",
+    ]);
+  });
+
+  test("so is one the web still has after the API dropped it", () => {
+    const root = copyOfRepo();
+    edit(
+      root,
+      "apps/web/tsconfig.json",
+      '"@logger":',
+      '"@mailer": ["../api/src/libs/logger/index.ts"],\n      "@logger":'
+    );
+    expect(aliasProblems(root)).toEqual([
+      "@mailer is not the same file in apps/web/tsconfig.json",
+    ]);
+  });
+
+  test("a table row for an alias that does not exist is reported", () => {
+    for (const file of ["imports-and-naming.md", "shared-code.md"]) {
+      const root = copyOfRepo();
+      edit(
+        root,
+        `.claude/rules/${file}`,
+        /^(\|.*`@errors`.*\n)/m,
+        "$1| `@mailer` | `src/libs/mailer/index.ts` |\n"
+      );
+      expect(aliasProblems(root)).toEqual([
+        `${file} names @mailer, which is not an alias`,
+      ]);
+    }
+  });
+
+  test("an alias missing from one of the two tables is reported with the file", () => {
+    for (const file of ["imports-and-naming.md", "shared-code.md"]) {
+      const root = copyOfRepo();
+      edit(root, `.claude/rules/${file}`, /^\|.*`@errors`.*\n/m, "");
+      expect(aliasProblems(root)).toEqual([
+        `the table of ${file} does not list @errors`,
+      ]);
+    }
+  });
+
+  test("an alias a rule names in prose or in an example but that does not exist is reported", () => {
+    for (const text of [
+      "Sort by `defaultSort` (from `@default`).",
+      '```ts\nimport { defaultSort } from "@default";\n```',
+    ]) {
+      const root = copyOfRepo();
+      writeFileSync(
+        join(root, ".claude/rules/testing.md"),
+        `${scoped}${text}\n`
+      );
+      expect(aliasProblems(root)).toEqual([
+        "testing.md names @default, which is not an alias",
+      ]);
+    }
+  });
+
+  test("packages, e-mail addresses and plain prose are not aliases", () => {
+    const root = copyOfRepo();
+    writeFileSync(
+      join(root, ".claude/rules/testing.md"),
+      `${scoped}Use \`@elysiajs/openapi\`, \`@universe/contracts\` and \`zz@uji.local\`; ask @someone.\n`
+    );
+    expect(aliasProblems(root)).toEqual([]);
+  });
+});

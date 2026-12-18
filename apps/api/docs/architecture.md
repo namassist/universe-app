@@ -14,10 +14,13 @@ src/
     schema.ts     # Drizzle schema — source of truth for the database
     index.ts      # client + isUniqueViolation
     seed.ts, seed-master.ts
-  libs/           # shared infrastructure (see ADR-0011); tests in libs/test/
+  libs/           # shared infrastructure (see ADR-0011); tests in a test/ beside the file
                   # New shared code goes in function buckets with an alias and an index.ts
                   # barrel (ADR-0016): repositories/ (@repositories, every Drizzle query of
-                  # new code), domain/ (@domain, business logic two modules need) and
+                  # new code; EmployeeRepository answers scope, all / dept / self),
+                  # domain/ (@domain, business logic two modules need), utils/ (@utils:
+                  # password hashing, four verifications at once; the principal cache),
+                  # errors/ (@errors) and types/ (@types), both still empty, and
                   # logger/ (@logger, the structured logger, ADR-0017)
     redis.ts      # ioredis client
     storage.ts    # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
@@ -72,8 +75,8 @@ src/
                   # export workbooks), roles.ts, user-roles.ts, me.ts (the signed-in
                   # user's own endpoints); service.ts is what the API takes: session.ts
                   # (Redis sessions, httpOnly cookie), principal.ts (user or kiosk device),
-                  # scope.ts (all / dept / self), password.ts (hashing; four verifications
-                  # at once), login-throttle.ts (D11), site-network.ts (D11), provision.ts
+                  # scope.ts (hands on to EmployeeRepository), password.ts (the policy),
+                  # login-throttle.ts (D11), site-network.ts (D11), provision.ts
     notice/       # index.ts (/v1/notifications), photo-submissions.ts; service.ts is what
                   # the rest of the API takes; one file per person-notice kind, all written
                   # through announce.ts (D14); person-notify.ts holds a person's seat notices

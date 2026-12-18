@@ -5,6 +5,9 @@
     "paths": {
       "@repositories": ["./src/libs/repositories/index.ts"],
       "@domain": ["./src/libs/domain/index.ts"],
+      "@errors": ["./src/libs/errors/index.ts"],
+      "@utils": ["./src/libs/utils/index.ts"],
+      "@types": ["./src/libs/types/index.ts"],
       "@logger": ["./src/libs/logger/index.ts"]
     }
   },

@@ -33,7 +33,7 @@ Queries are not in the module: they live in `src/libs/repositories/` (see `repos
 - Group routes with comment banners (`// === LOGIN ===`) as the existing modules do. No inline JSDoc on each handler.
 - After defining a new module, **register it** in its parent: top-level modules in `src/app.ts` (`api.use(<Name>Module)`, inside the `/v1` prefix), nested ones in their group parent's `index.ts`.
 - A module imports **no other module**, through any of its files. If two modules need the same thing, it moves to `src/libs/` (see `shared-code.md`). `universe-api/no-cross-module-import` fails the lint on it. Do not add an entry to `apps/api/eslint/legacy.mjs`.
-- A controller does not import the database client (`universe-api/no-db-in-controller`): it calls a service.
+- A controller does not import the database client (`universe-api/no-db-in-controller`) or a repository (`universe-api/no-repository-in-controller`): it calls a service.
 
 ## `schema.ts`: validation
 

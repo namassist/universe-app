@@ -11,13 +11,13 @@ An agent imitates the code around it, and the code around it mixed routes, Drizz
 **Where we differ from the reference.**
 
 - Repositories live in `libs/repositories`, as in the reference, but nothing in `libs/` imports a module.
-- The reference enforces layers in prose only. We keep a linter, because the point is that an agent does not cross a boundary unnoticed: `universe-api/no-cross-module-import` and `universe-api/no-db-in-controller` (`apps/api/eslint/`). The one other machine-checked layer rule is ADR-0011's `no-restricted-imports` block in `eslint.config.mjs` (domain code of a module does not import its own controllers); the rest of the layering is prose, and there is no file-size gate (the reference has none).
+- The reference enforces layers in prose only. We keep a linter, because the point is that an agent does not cross a boundary unnoticed: `universe-api/no-cross-module-import` and `universe-api/no-db-in-controller` (`apps/api/eslint/`), joined by `universe-api/no-repository-in-controller` in spec #274. The one other machine-checked layer rule is ADR-0011's `no-restricted-imports` block in `eslint.config.mjs` (domain code of a module does not import its own controllers); the rest of the layering is prose, and there is no file-size gate (the reference has none).
 - The response and error shape were first kept as the API had them (data returned unwrapped, refusals as `{ code, message }`); the reference wraps every response in an envelope. Superseded by the 2026-12-18 section below.
 - A service first reported a refusal by throwing a `Refusal` of its module (status and body), which the handler mapped. The reference has shared error classes and a global handler. Superseded by the 2026-12-18 section below.
 
 **Legacy.** Nothing was moved. The code that predates this record is a known exception, and new code follows the rules whatever its neighbours do. The exceptions:
 
-- Imports between modules, and a handful from `libs/`, `plugins/`, `db/seed.ts` and `index.ts` into a module: 152 import statements, pinned as 150 file-to-specifier pairs in `apps/api/eslint/legacy.mjs`. An entry names the specifier, so a legacy file cannot add a new import from a module it already imports.
+- Imports between modules, and a handful from `libs/`, `plugins/`, `db/seed.ts` and `index.ts` into a module: 148 import statements, pinned as 146 file-to-specifier pairs in `apps/api/eslint/legacy.mjs` (152 and 150 when this was written; spec #274 moved four files off the auth module). An entry names the specifier, so a legacy file cannot add a new import from a module it already imports.
 - 32 controllers that import the database client, pinned in the same file.
 - Controllers that hold queries and business rules; `service.ts` as a barrel other modules import.
 - The single-use schemas in `libs/schemas.ts`, and the flat files of `libs/` (`page.ts`, `nik.ts`, ...), which are not in buckets.

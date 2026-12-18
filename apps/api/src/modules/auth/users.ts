@@ -3,9 +3,8 @@ import { Elysia, t } from "elysia";
 
 import { DEFAULT_PAGE_SIZE } from "@universe/contracts";
 
+import { hashPassword, invalidateUser } from "@utils";
 import { requireAuth } from "../../plugins/auth";
-import { hashPassword } from "./password";
-import { invalidateUser } from "./principal";
 import {
   db,
   isForeignKeyViolation,

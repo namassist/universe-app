@@ -1,10 +1,7 @@
 /**
- * Permission snapshots cached in Redis, invalidated on write (design D3).
- *
- * Resolving a request must not cost two Postgres queries, but caching
- * permissions is only safe if every write path drops the affected key — which
- * is why invalidation lives beside each write in the routes, and why the caches
- * carry a short backstop TTL so a missed DEL self-heals rather than persisting.
+ * Who a session resolves to, read from Postgres through the principal cache
+ * (design D3). The cache itself, its keys and the dropping of one entry are in
+ * `@utils`; what stays here is what needs a query.
  */
 
 import { asc, eq } from "drizzle-orm";
@@ -16,11 +13,15 @@ import type {
   Scope,
 } from "@universe/contracts";
 
+import {
+  cachedOr,
+  deviceCacheKey,
+  invalidatePermissions,
+  invalidateUser,
+  permissionsCacheKey,
+  userCacheKey,
+} from "@utils";
 import { db, schema } from "../../db/index";
-import { redis } from "../../libs/redis";
-
-/** Backstop only. Correctness comes from the explicit DELs, not from expiry. */
-const CACHE_TTL_SECONDS = 300;
 
 /**
  * The account as stored. `roleId` / `roleName` / `scope` are its **default**
@@ -47,33 +48,8 @@ export type CachedDevice = {
   active: boolean;
 };
 
-/* `v2` since multi-role accounts: an entry cached by the previous build has no
-   `roles`, and reading one would hand a request an account with no roles at
-   all. A new key simply misses, and the old entries age out on the backstop. */
-const userKey = (id: string) => `princ:user:v2:${id}`;
-const deviceKey = (id: string) => `princ:device:${id}`;
-const permsKey = (roleId: string) => `perms:${roleId}`;
-
-async function cached<T>(
-  key: string,
-  load: () => Promise<T | null>
-): Promise<T | null> {
-  const hit = await redis.get(key);
-  if (hit) {
-    try {
-      return JSON.parse(hit) as T;
-    } catch {
-      await redis.del(key);
-    }
-  }
-  const value = await load();
-  if (value === null) return null;
-  await redis.set(key, JSON.stringify(value), "EX", CACHE_TTL_SECONDS);
-  return value;
-}
-
 export function loadUser(id: string): Promise<CachedUser | null> {
-  return cached(userKey(id), async () => {
+  return cachedOr(userCacheKey(id), async () => {
     const [[row], extras] = await Promise.all([
       db
         .select({
@@ -145,7 +121,7 @@ export function actingAs(
 }
 
 export function loadDevice(id: string): Promise<CachedDevice | null> {
-  return cached(deviceKey(id), async () => {
+  return cachedOr(deviceCacheKey(id), async () => {
     const [row] = await db
       .select({
         id: schema.devices.id,
@@ -163,8 +139,8 @@ export function loadDevice(id: string): Promise<CachedDevice | null> {
 export async function loadPermissions(
   roleId: string
 ): Promise<EffectivePermissions> {
-  const value = await cached<EffectivePermissions>(
-    permsKey(roleId),
+  const value = await cachedOr<EffectivePermissions>(
+    permissionsCacheKey(roleId),
     async () => {
       const rows = await db
         .select({
@@ -182,15 +158,6 @@ export async function loadPermissions(
   );
   return value ?? {};
 }
-
-export const invalidateUser = (id: string): Promise<number> =>
-  redis.del(userKey(id));
-
-export const invalidateDevice = (id: string): Promise<number> =>
-  redis.del(deviceKey(id));
-
-export const invalidatePermissions = (roleId: string): Promise<number> =>
-  redis.del(permsKey(roleId));
 
 /** Every account holding a role — as its default or as an extra one. */
 export async function roleHolderIds(roleId: string): Promise<string[]> {
