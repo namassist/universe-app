@@ -11,10 +11,6 @@
  * a decision made once, on the way in, and unrecoverable afterwards — it
  * becomes something that can be run again when the rule is refined, or found
  * wrong, without asking anybody else's database for the morning back.
- *
- * **Written to `derived_readings`, not to `finger_readings`.** Both sources are
- * running; the board still reads what Nakula gives it, and will until a week of
- * the two side by side has said whether they agree.
  */
 
 import { and, eq, gte, inArray, lt, sql } from "drizzle-orm";

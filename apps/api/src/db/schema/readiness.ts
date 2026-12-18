@@ -207,27 +207,6 @@ export const deviceTaps = pgTable(
 );
 
 /**
- * The same reading as `finger_readings`, worked out from our own taps.
- *
- * Deliberately a second table rather than the same one. Both sources are
- * running: Nakula still writes `finger_readings` and the board still reads it,
- * and will until a week of the two side by side has said whether they agree.
- * Sharing a table would have them overwrite each other, and would quietly make
- * the board depend on a source nobody had checked — which is the cutover, not
- * the preparation for it.
- *
- * Identical columns on purpose. Comparing two sources is then a join rather
- * than an argument about shape, and the cutover is a change to which table is
- * read rather than a migration of what is in it.
- *
- * **Derived, never authored.** Every row here can be thrown away and rebuilt
- * from `device_taps`. That is the point of keeping the taps at all: the
- * reduction — first IN before noon, first IN after it, first OUT — stops being
- * a decision made once inside a source adapter and becomes something that can
- * be re-run when the rule is refined or found wrong.
- */
-
-/**
  * Taps as they arrive, while somebody is listening.
  *
  * The periodic pull answers "who tapped this morning" a minute and a half
