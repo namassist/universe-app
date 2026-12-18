@@ -1,7 +1,11 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["bun"]
+    "types": ["bun"],
+    "paths": {
+      "@repositories": ["./src/libs/repositories/index.ts"],
+      "@domain": ["./src/libs/domain/index.ts"]
+    }
   },
   "include": ["src/**/*.ts"]
 }

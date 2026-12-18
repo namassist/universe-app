@@ -15,6 +15,9 @@ src/
     index.ts      # client + isUniqueViolation
     seed.ts, seed-master.ts
   libs/           # shared infrastructure (see ADR-0011); tests in libs/test/
+                  # New shared code goes in function buckets with an alias and an index.ts
+                  # barrel (ADR-0016): repositories/ (@repositories, every Drizzle query of
+                  # new code) and domain/ (@domain, business logic two modules need)
     redis.ts      # ioredis client
     storage.ts    # SOUND_DIR / PHOTO_DIR / IMPORT_DIR / APK_DIR, health-checked at boot
     http-cache.ts, netcheck.ts, ipv4.ts, client-ip.ts
@@ -29,6 +32,9 @@ src/
   modules/        # one folder per feature (ADR-0011). Each has controllers (Elysia instances
                   # `app.ts` mounts), logic files, `service.ts` (what other modules import),
                   # sometimes a pure `model.ts`, and `test/`. Lint enforces the import rules.
+                  # The listing below is the legacy layout. A new module is index.ts,
+                  # schema.ts, service.ts and test/, imports no other module, and queries
+                  # through @repositories (ADR-0016).
     points/       # index.ts controller (/v1/leaderboard); service.ts settles a shift
                   # (used by the scheduler); rules, leaderboard, breakdown: pure logic
                   # operator-breakdown.ts: the breakdown reads + schema; test/
@@ -329,7 +335,7 @@ it, so the file follows the list.
 ## Related docs
 
 - `schema.md` — database entities and relationships
-- `rules.md` — mandatory conventions (read before writing a route)
+- `.claude/rules/` — mandatory security and database rules (read before writing a route)
 - `design.md` — why it is built this way
 
 ## #170 Monitoring FTW: the remaining filters
