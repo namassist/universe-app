@@ -3029,10 +3029,13 @@ catalogues (ADR-0012, ADR-0013); its add and edit are pages of their own
   last clamps to the last page, so deleting the last role of the last page does
   not strand the admin on an empty page. Back and a refresh return to the same
   view.
-- **`GET /v1/roles`** (`roles:view`) answers `{ rows, total, page, pageSize }`,
-  with no unbounded mode; a page past the end answers no rows and the true
-  total. Rows keep their shape: permissions, user count, locked. The footer
-  reads "x–y dari N role".
+- **`GET /v1/roles`** (`roles:view`) takes `page`, `perPage` (10 by default),
+  `search`, `filter[scope]` and `filter[inUse]` (`filter[scope]=in.dept`,
+  `filter[inUse]=in.yes`), `sort` and `sortDirection`, and answers
+  `{ data, meta: { page, limit, totalCount } }` in the envelope, with no
+  unbounded mode; a page past the end answers no `data` and the true
+  `totalCount`. Rows keep their shape: permissions, user count, locked. The
+  footer reads "x–y dari N role".
 - **Search** is a case-insensitive substring of the name or the description.
 - **Filters** are the shared pills, each at most once, combined with AND:
   **Lingkup** (any of / none of Lintas divisi, Divisi sendiri, Diri sendiri;
