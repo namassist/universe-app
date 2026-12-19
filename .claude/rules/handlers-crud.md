@@ -132,7 +132,7 @@ body the schema refuses (`validation_failed`).
       description: "... An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
     },
     response: commonResponse(RoleDetailSchema, {
-      include: [200, 400, 401, 403, 404, 422, 500],
+      include: [200, 401, 403, 404, 422, 500],
     }),
   },
 )
@@ -141,6 +141,9 @@ body the schema refuses (`validation_failed`).
 `404` enters the `include` from here on: every `:id` route can miss. The service throws it when the
 repository returns `null` ([services-crud.md](./services-crud.md)). So does `422`: the `:id` is a
 uuid, and an id that is not one is a 422 `validation_failed` before the handler runs.
+
+No `400`: Elysia never reads a `GET`'s body, and a detail route has no list query for the
+repository to refuse.
 
 ## Update
 
@@ -194,9 +197,15 @@ Same shape as create, plus the `:id` and `404`, and status 200.
 )
 ```
 
-Delete returns 200 with a message, not 204 — the envelope always has a body. A row that is still in
-use is a refusal: the service catches the foreign-key violation with `isForeignKeyViolation` (from
-`src/db`) and throws `UnprocessableEntityError` with a word `code`.
+Delete returns 200 with a message, not 204 — the envelope always has a body.
+
+The `400` is there although the route declares no `body`. The global error handler takes the whole
+context, so Elysia reads a JSON or multipart body on every route but a `GET`, and one it cannot read
+is a 400 `invalid_body` (the error handler's `PARSE`), answered before the `auth` macro runs. Create
+and update answer the same 400.
+
+A row that is still in use is a refusal: the service catches the foreign-key violation with
+`isForeignKeyViolation` (from `src/db`) and throws `UnprocessableEntityError` with a word `code`.
 
 ## Status codes by route
 
@@ -204,7 +213,7 @@ use is a refusal: the service catches the foreign-key violation with `isForeignK
 | ------ | ------------------------------------- |
 | list   | `[200, 400, 401, 403, 422, 500]`      |
 | create | `[201, 400, 401, 403, 422, 500]`      |
-| detail | `[200, 400, 401, 403, 404, 422, 500]` |
+| detail | `[200, 401, 403, 404, 422, 500]`      |
 | update | `[200, 400, 401, 403, 404, 422, 500]` |
 | delete | `[200, 400, 401, 403, 404, 422, 500]` |
 
@@ -230,7 +239,7 @@ There is no role guard: the `auth` macro is the one gate. The route list is the 
 - [ ] Collection paths are `"/"`; item paths are `"/:id"`; fixed paths come before `/:id`.
 - [ ] Every route has `auth: { menu, mode }` naming the module's menu; reads `view`, writes `manage`.
 - [ ] Create returns 201 in `set.status`, the toolkit call and the `include`.
-- [ ] `:id` routes list `404` and `422`; list routes list `400`.
+- [ ] `:id` routes list `404` and `422`; every CRUD route but detail lists `400`.
 - [ ] Every route that can refuse for a business reason lists `422`, and throws it; nothing returns
       `status(4xx, …)` or answers 409.
 - [ ] Every route has `detail.summary` and `detail.description`, the latter naming the menu and mode.

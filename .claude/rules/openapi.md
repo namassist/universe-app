@@ -66,7 +66,10 @@ Every `.get / .post / .patch / .delete` MUST declare:
    ([handlers.md](./handlers.md), "A file response"). The `include` array enumerates every status code this route can
    legitimately return:
    - `200` for successful GET/PATCH, `201` for POST that creates
-   - `400` if input validation can fail in the service layer
+   - `400` if the service or repository can throw `BadRequestError` (a list query's filters), and on
+     every `POST`, `PATCH` and `DELETE`, with or without a `body` schema: a body Elysia cannot read
+     is a 400 `invalid_body` (see [handlers-crud.md](./handlers-crud.md), "Delete"; the mobile routes
+     are the exception in [errors-and-responses.md](./errors-and-responses.md))
    - `401` and `403` if the route declares `auth` (see [rbac.md](./rbac.md))
    - `404` if any path param resolves to a row that may not exist
    - `422` if business-rule validation can fail (a business conflict is a 422, see
