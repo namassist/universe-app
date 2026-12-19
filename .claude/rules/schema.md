@@ -105,8 +105,9 @@ roleId: uuid("role_id")
   .references(() => roles.id, { onDelete: "restrict" }),
 ```
 
-**State the cascade behaviour deliberately on every foreign key** — state why in the comment. `cascade` when the child has no meaning without the parent (`role_permissions` and
-`user_roles` die with their user or role row, `device_fleets` with its device); `restrict` when
+**State the cascade behaviour deliberately on every foreign key** — state why in the comment. `cascade` when the child has no meaning without the parent (`role_permissions` die
+with their role row, `user_roles` with their user row, `device_fleets` with its device; the
+`role_id` of `user_roles` is `restrict`); `restrict` when
 deleting the parent must be refused because something still uses it (a role somebody holds, a unit
 with history); `set null` when the child is a record that should survive its author
 (`fleet_plan_history.actor_user_id`). A route that refuses a delete in that case reads the database's

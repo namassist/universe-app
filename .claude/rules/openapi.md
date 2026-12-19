@@ -109,7 +109,9 @@ The `include` arrays above list 422 and 500; which form applies to a route follo
   the baseline (a contract change, said in the PR).
 - Reuse the domain enums from `@universe/contracts` with `t.UnionEnum(...)`, as `ScopeSchema` does
   (`t.UnionEnum(SCOPES)`), not a fresh `t.Union([t.Literal("all"), ...])`. `t.UnionEnum` keeps the
-  literal union intact and puts the real members in the spec.
+  literal union intact and puts the real members in the spec. The one exception, a field a caller
+  may omit and any privilege field, is in [validation.md](./validation.md) ("The one case where a
+  literal union is right").
 - Password length and default-password refusals are service rules
   (`password_too_short`, `password_is_default`), not a schema pattern.
 - TypeBox schemas stay in `apps/api` and are never put in `@universe/contracts`: they are runtime
