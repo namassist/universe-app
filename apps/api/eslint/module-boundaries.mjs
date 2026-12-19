@@ -26,8 +26,8 @@ import path from "node:path";
 
 /**
  * The files the three rules apply to. `app.ts` composes the controllers, and so
- * does `openapi-integration.ts`, which mounts the integration module alone to
- * build the document handed to other teams; tests (the cross-feature ones under
+ * does `openapi-integration.ts`, which mounts the integration `employees` module
+ * alone to build the document handed to other teams; tests (the cross-feature ones under
  * `src/test`, and any module's `test/` folder) mount what they drive. Those are
  * exempt.
  */

@@ -102,10 +102,17 @@ src/
     mobile/       # index.ts controller (/v1/mobile); service.ts is "Unit saya": holder or
                   # spare and why, from plan or board (D13); apk-manifest.ts reads the
                   # package / versionCode / versionName from an APK; test/
-    integration/  # employees/ (/v1/integrations: the `integration` macro, schema.ts,
-                  # service.ts, test/), clients.ts (/v1/integration-clients);
-                  # the `uvk_` token and IP allow-list helpers live in @utils;
-                  # the document handed to other services is src/openapi-integration.ts; test/
+    integration/  # a group: index.ts only mounts its two nested modules (no service,
+                  # no route); app.ts mounts the group.
+                  # clients/ (/v1/integration-clients): the admin of Integration
+                  # clients: index.ts, schema.ts, service.ts, test/;
+                  # employees/ (/v1/integrations): the public integration API and the
+                  # `integration` macro: index.ts, schema.ts, service.ts, test/.
+                  # They share nothing directly: the `uvk_` token helpers and
+                  # `normalizeIp` are in @utils, the queries in
+                  # IntegrationClientRepository (@repositories), the register reads in
+                  # EmployeeRepository; the document handed to other services is
+                  # src/openapi-integration.ts
     master/       # index.ts controller (/v1/master); schema.ts; service.ts:
                   # CatalogueService (list, options, detail, the writes, the
                   # position scope, and the sheets: export, template and the
@@ -171,6 +178,35 @@ Every read and refusal is logged through `@logger` with the client's name,
 method, path and address — never the token or the query string.
 What a route returns is chosen field by field — see `modules/integration/employees/service.ts`.
 
+## The integration module's split
+
+`modules/integration/` is a group (`.claude/rules/modules.md`):
+its `index.ts` only `.use`s the two nested modules and `app.ts` mounts the
+group, so the lint reads the folder as a group (no `service.ts` of its own, two
+children that have one) and lets that `index.ts` import its children and no
+other file. The two halves read different callers and share nothing directly:
+
+- **`clients/`** is the admin of Integration clients, `/v1/integration-clients`,
+  under the **Integrasi API** menu (`integrations`): list, create, detail,
+  update, rotate and revoke, in the envelope, with thrown refusals. Create and
+  rotate answer the client and its token in `data`, `no-store`.
+- **`employees/`** is the public integration API, `/v1/integrations`, which
+  another service reads with a token. It keeps its bare success bodies and
+  its query, because the service that reads it is not deployed with us. The
+  `integration` macro lives in its `index.ts`, as `requireOps` does in
+  `operations-center`; a second read scope for another kind of data would make
+  a second module need it, and the macro would then move to `src/plugins/`.
+- **`@utils`** holds what both need: `normalizeIp` (`ip-address.ts`) and the
+  token helpers (`integration-token.ts`: minting, the sha256, the shown prefix,
+  reading a bearer, refusing a session id). `auth` imports `normalizeIp` from
+  there too.
+- **`@repositories`** holds the queries: `IntegrationClientRepository` for both
+  halves (the admin list and writes, and the token check with its last-use
+  stamp), and the public register reads on `EmployeeRepository`.
+- **`src/openapi-integration.ts`** builds the integration document beside the
+  whole-API export builder. It mounts the `employees` module alone, so no
+  internal route leaks into it.
+
 ## #313 The integration employees module
 
 `modules/integration/employees/` is the public half of the integration module,
@@ -188,8 +224,7 @@ The success shape stays exactly as FMS decodes it (the bare employee, the page
 that reads it is not deployed with us; the refusals are thrown error classes, so
 their body only gains `status`, `success` and `data: null`
 (`.claude/rules/errors-and-responses.md`, "The integration API"). The
-last-use stamp is detached and its failure logged. Until the group of #310
-lands, `app.ts` mounts this module directly. The builder of the integration
+last-use stamp is detached and its failure logged. The builder of the integration
 document sits beside the whole-API one, in `src/openapi-integration.ts`; it
 mounts this module alone, and `eslint/module-boundaries.mjs` lets it import it
 as it lets `app.ts`.

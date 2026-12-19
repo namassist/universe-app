@@ -2,14 +2,14 @@
  * The OpenAPI document for the integration API — the one handed to other
  * services' teams (owner, 2026-10-09).
  *
- * Built from an app that mounts the integration routes and nothing else,
- * rather than by filtering `/openapi/json`: the full document describes every
- * internal route, and a filter that misses one leaks it. What is not mounted
- * cannot appear. The routes' own schemas are the source; this adds what the
- * generator cannot see — the image body and 304 of the photo route, the
- * `Retry-After` of a 429, the servers — and the result is committed to
- * `docs/` (`bun run openapi:integration`), with a test that fails when the
- * two drift apart.
+ * Built from an app that mounts the public integration routes (the `employees`
+ * module) and nothing else, rather than by filtering `/openapi/json`: the full
+ * document describes every internal route, and a filter that misses one leaks
+ * it. What is not mounted cannot appear. The routes' own schemas are the
+ * source; this adds what the generator cannot see — the image body and 304 of
+ * the photo route, the `Retry-After` of a 429, the servers — and the result is
+ * committed to `docs/` (`bun run openapi:integration`), with a test that fails
+ * when the two drift apart.
  */
 
 import { openapi } from "@elysiajs/openapi";

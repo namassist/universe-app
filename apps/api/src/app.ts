@@ -30,8 +30,7 @@ import { planGenerateRoutes } from "./modules/allocation/generate";
 import { allocationPriorityRoutes } from "./modules/allocation/priority";
 import { notificationRoutes } from "./modules/notice/index";
 import { opsRoutes } from "./modules/operations-center/index";
-import { ClientsModule } from "./modules/integration/clients/index";
-import { IntegrationEmployeesModule } from "./modules/integration/employees/index";
+import { IntegrationModule } from "./modules/integration/index";
 import { monitoringTapRoutes } from "./modules/fingerprint/monitoring-tap";
 import { ticketRoutes } from "./modules/ticket/index";
 import { fleetsRoutes } from "./modules/fleet/index";
@@ -102,8 +101,7 @@ const api = new Elysia({ prefix: `/${API_VERSION}` })
   .use(reportRoutes)
   .use(leaderboardRoutes)
   .use(opsRoutes)
-  .use(ClientsModule)
-  .use(IntegrationEmployeesModule);
+  .use(IntegrationModule);
 
 export const app = new Elysia()
   /* First, so its clock starts before CORS, auth and validation run — their

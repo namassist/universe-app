@@ -14,7 +14,7 @@ export const MODULE_CONTROLLERS = {
   "external-sources": [],
   fingerprint: ["index", "monitoring-tap"],
   fleet: ["index", "units", "unit-status"],
-  integration: ["index", "clients"],
+  integration: ["index"],
   master: ["index"],
   mobile: ["index"],
   muster: ["index", "devices", "display-content"],

@@ -125,6 +125,67 @@ describe("modules do not import each other", () => {
   });
 });
 
+describe("a group mounts its nested modules and they do not import each other", () => {
+  const mounts =
+    `import { ClientsModule } from "./clients/index";\n` +
+    `import { IntegrationEmployeesModule } from "./employees/index";\n` +
+    `export const used = [ClientsModule, IntegrationEmployeesModule];\n`;
+
+  test("the group's own index.ts may import its nested modules", async () => {
+    expect(
+      only(
+        await lint(`${API}/modules/integration/index.ts`, mounts),
+        CROSS_MODULE
+      )
+    ).toHaveLength(0);
+  });
+
+  test("another file of the group may not", async () => {
+    expect(
+      only(
+        await lint(`${API}/modules/integration/zz-new.ts`, mounts),
+        CROSS_MODULE
+      )
+    ).toHaveLength(2);
+  });
+
+  test("a nested module importing its sibling is an error", async () => {
+    const code = `import { x } from "../employees/service";\nexport const used = x;\n`;
+    const found = only(
+      await lint(`${API}/modules/integration/clients/service.ts`, code),
+      CROSS_MODULE
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]!.message).toContain("integration/employees");
+  });
+
+  test("a nested module importing its own files passes", async () => {
+    const code = `import { x } from "./schema";\nexport const used = x;\n`;
+    expect(
+      only(
+        await lint(`${API}/modules/integration/clients/service.ts`, code),
+        CROSS_MODULE
+      )
+    ).toHaveLength(0);
+  });
+
+  test("a module outside the group may not import a nested module", async () => {
+    const code = `import { x } from "../integration/clients/service";\nexport const used = x;\n`;
+    expect(
+      only(await lint(`${API}/modules/fleet/zz-new.ts`, code), CROSS_MODULE)
+    ).toHaveLength(1);
+  });
+
+  test("no integration file is on a legacy list", () => {
+    const listed = [
+      ...Object.keys(LEGACY_MODULE_IMPORTS),
+      ...LEGACY_CONTROLLER_DB_IMPORTS,
+      ...LEGACY_CONSOLE_CALLERS,
+    ];
+    expect(listed.filter((file) => file.includes("integration"))).toEqual([]);
+  });
+});
+
 describe("controllers do not import the database client", () => {
   const client = `import { db } from "../../db/index";\nexport const used = db;\n`;
 
