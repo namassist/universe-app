@@ -174,7 +174,7 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
           "Serves the edit page's prefetch. A locked role is answered too: the page shows it read-only. An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
       },
       response: commonResponse(RoleDetailSchema, {
-        include: [200, 400, 401, 403, 404, 422, 500],
+        include: [200, 401, 403, 404, 422, 500],
       }),
     }
   )

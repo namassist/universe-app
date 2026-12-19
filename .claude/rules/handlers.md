@@ -32,7 +32,7 @@ No conditionals on domain state, no data transformation, no `db` access.
       description: "... An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
     },
     response: commonResponse(RoleDetailSchema, {
-      include: [200, 400, 401, 403, 404, 422, 500],
+      include: [200, 401, 403, 404, 422, 500],
     }),
   },
 )

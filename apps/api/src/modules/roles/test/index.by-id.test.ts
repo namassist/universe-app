@@ -99,6 +99,20 @@ const send = (
     })
   );
 
+/** A JSON request whose body does not parse. */
+const sendUnreadable = (
+  method: string,
+  path: string,
+  cookie: string
+): Promise<Response> =>
+  app.handle(
+    new Request(`http://localhost/roles${path}`, {
+      method,
+      headers: { cookie, "content-type": "application/json" },
+      body: "{not json",
+    })
+  );
+
 const codeOf = async (res: Response): Promise<string> =>
   ((await res.json()) as { code: string }).code;
 
@@ -197,6 +211,11 @@ describe("GET /roles/:id", () => {
   test("is refused (403) without view on roles, 401 without a session", async () => {
     expect((await send("GET", `/${target}`, neither)).status).toBe(403);
     expect((await send("GET", `/${target}`)).status).toBe(401);
+  });
+
+  test("never reads a body, so an unreadable one is still 200", async () => {
+    const res = await sendUnreadable("GET", `/${target}`, viewer);
+    expect(res.status).toBe(200);
   });
 });
 
@@ -506,5 +525,14 @@ describe("DELETE /roles/:id", () => {
 
   test("needs manage on roles: view is 403", async () => {
     expect((await send("DELETE", `/${target}`, viewer)).status).toBe(403);
+  });
+
+  // The error handler takes the whole context, so Elysia reads a DELETE's body
+  // although the route declares none (#293).
+  test("an unreadable JSON body is 400 invalid_body, and the role stays", async () => {
+    const res = await sendUnreadable("DELETE", `/${target}`, manager);
+    expect(res.status).toBe(400);
+    expect(await codeOf(res)).toBe("invalid_body");
+    expect((await send("GET", `/${target}`, viewer)).status).toBe(200);
   });
 });
