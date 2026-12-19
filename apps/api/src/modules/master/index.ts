@@ -17,7 +17,6 @@ import {
   type MasterKind,
   type MenuSlug,
 } from "@universe/contracts";
-import { requireAuth, type RouteParams } from "../../plugins/auth";
 import { MENU_OF_KIND } from "@domain";
 import {
   commonPaginatedResponse,
@@ -26,25 +25,28 @@ import {
   fileResponse,
   ResponseToolkit,
 } from "@utils";
+
 import {
   MasterImportPreviewSchema,
   MasterImportResultSchema,
-  MasterKindSchema,
 } from "../../libs/schemas";
+import { XLSX_TYPE } from "../../libs/mime";
+import { requireAuth, type RouteParams } from "../../plugins/auth";
 import {
-  CatalogueBulkDeleteResultSchema,
+  CatalogueBulkDeleteResponseSchema,
   CatalogueBulkDeleteSchema,
   CatalogueCreateSchema,
-  CatalogueUpdateSchema,
   CatalogueDetailSchema,
+  CatalogueEntryParamsSchema,
   CatalogueExportQuerySchema,
   CatalogueImportSchema,
   CatalogueListSchema,
   CatalogueOptionSchema,
+  CatalogueParamsSchema,
   CatalogueQuerySchema,
+  CatalogueUpdateSchema,
 } from "./schema";
 import { CatalogueService } from "./service";
-import { XLSX_TYPE } from "../../libs/mime";
 
 /**
  * The other menus that may read a catalogue's options, because a filter on
@@ -102,7 +104,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "view" },
-      params: t.Object({ kind: MasterKindSchema }),
+      params: CatalogueParamsSchema,
       query: CatalogueQuerySchema,
       detail: {
         summary: "List catalogue entries",
@@ -130,7 +132,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: optionsMenus, mode: "view" },
-      params: t.Object({ kind: MasterKindSchema }),
+      params: CatalogueParamsSchema,
       detail: {
         summary: "Catalogue options",
         description:
@@ -156,7 +158,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
-      params: t.Object({ kind: MasterKindSchema }),
+      params: CatalogueParamsSchema,
       body: CatalogueCreateSchema,
       detail: {
         summary: "Create catalogue entry",
@@ -184,7 +186,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "view" },
-      params: t.Object({ kind: MasterKindSchema }),
+      params: CatalogueParamsSchema,
       query: CatalogueExportQuerySchema,
       detail: {
         summary: "Export catalogue entries",
@@ -213,7 +215,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
-      params: t.Object({ kind: MasterKindSchema }),
+      params: CatalogueParamsSchema,
       detail: {
         summary: "Download a catalogue's import template",
         description:
@@ -240,7 +242,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
-      params: t.Object({ kind: MasterKindSchema }),
+      params: CatalogueParamsSchema,
       body: CatalogueImportSchema,
       detail: {
         summary: "Preview a catalogue import",
@@ -266,7 +268,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
-      params: t.Object({ kind: MasterKindSchema }),
+      params: CatalogueParamsSchema,
       body: CatalogueImportSchema,
       detail: {
         summary: "Import catalogue entries",
@@ -295,14 +297,14 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
-      params: t.Object({ kind: MasterKindSchema }),
+      params: CatalogueParamsSchema,
       body: CatalogueBulkDeleteSchema,
       detail: {
         summary: "Delete several catalogue entries",
         description:
           "Deletes each entry that nothing holds and names, in `blocked`, each one still in use with how many rows hold it; an id already gone counts as deleted. Not all-or-nothing, but a `dept` caller naming one position of another department is refused whole with a 403 `position_other_department`, and a caller whose NIK matches no employee with a 403 `own_department_unknown`, before anything is deleted. Requires 'manage' access to the menu of the catalogue in the path.",
       },
-      response: commonResponse(CatalogueBulkDeleteResultSchema, {
+      response: commonResponse(CatalogueBulkDeleteResponseSchema, {
         include: [200, 400, 401, 403, 422, 500],
       }),
     }
@@ -321,10 +323,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "view" },
-      params: t.Object({
-        kind: MasterKindSchema,
-        id: t.String({ format: "uuid" }),
-      }),
+      params: CatalogueEntryParamsSchema,
       detail: {
         summary: "Get catalogue entry",
         description:
@@ -349,10 +348,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
-      params: t.Object({
-        kind: MasterKindSchema,
-        id: t.String({ format: "uuid" }),
-      }),
+      params: CatalogueEntryParamsSchema,
       body: CatalogueUpdateSchema,
       detail: {
         summary: "Update catalogue entry",
@@ -378,10 +374,7 @@ export const MasterModule = new Elysia({
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
-      params: t.Object({
-        kind: MasterKindSchema,
-        id: t.String({ format: "uuid" }),
-      }),
+      params: CatalogueEntryParamsSchema,
       detail: {
         summary: "Delete catalogue entry",
         description:

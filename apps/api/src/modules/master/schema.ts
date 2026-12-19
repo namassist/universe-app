@@ -10,7 +10,20 @@ import {
 import { datatableQueryParams } from "@types";
 import { MAX_IMPORT_BYTES } from "@utils";
 
-import { type Assert, type IsExact } from "../../libs/schemas";
+import {
+  MasterKindSchema,
+  type Assert,
+  type IsExact,
+} from "../../libs/schemas";
+
+/** The catalogue a route acts on, named in its path. */
+export const CatalogueParamsSchema = t.Object({ kind: MasterKindSchema });
+
+/** One entry of the catalogue a route acts on. */
+export const CatalogueEntryParamsSchema = t.Object({
+  kind: MasterKindSchema,
+  id: t.String({ format: "uuid" }),
+});
 
 /**
  * The list's query: paging, search, sort and every filter any catalogue has,
@@ -289,7 +302,7 @@ export const CatalogueBulkDeleteSchema = t.Object({
  * What a bulk delete did. `deleted` and `blocked` together count every
  * distinct id asked for; an id already gone counts as deleted.
  */
-export const CatalogueBulkDeleteResultSchema = t.Object({
+export const CatalogueBulkDeleteResponseSchema = t.Object({
   deleted: t.Integer({
     description: "The entries deleted, those already gone included",
     examples: [9],
