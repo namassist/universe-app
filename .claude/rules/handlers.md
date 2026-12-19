@@ -176,4 +176,7 @@ CORS, OpenAPI and the error handler sit on the root app in `src/app.ts`; the onl
   envelope, so a bare data schema will fail validation at runtime.
 - Don't omit `detail` because the route "is obvious". It is what the API document shows
   (`apps/api/docs/openapi-baseline.json`, kept true by `bun run openapi:check`).
-- Don't declare a privilege field in a body schema. See `.claude/rules/security.md`.
+- Don't declare a privilege field (a role, a scope, a mode) in a body schema, except in the body
+  of a `manage`-gated privilege-granting route ([rbac.md](./rbac.md), "Privilege-granting routes
+  sit behind `manage`"), as a hand-written literal union; never on a public or self-service body.
+  See `.claude/rules/security.md`.

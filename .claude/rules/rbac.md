@@ -153,7 +153,8 @@ gated route missing `403` under-documents a real outcome. The baseline lists `40
       `scopeWhere` / `nikInScope`.
 - [ ] `allowDevice` is set only on a read of display data.
 - [ ] Privilege-granting or account-takeover routes require `manage` on `roles`, `users` or
-      `integrations`, and no body schema carries a privilege field.
+      `integrations`. A privilege field (role, scope, mode) appears only in the body of such a
+      `manage`-gated route, as a hand-written literal union; never on a public or self-service body.
 - [ ] `401` and `403` are in the `include` array.
 - [ ] The `detail.description` states the requirement in words, e.g. "Requires 'view' access to the
       roles menu."
