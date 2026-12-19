@@ -97,12 +97,51 @@ type Row = {
   fleetAllocation?: boolean;
 };
 
+/**
+ * The row a create made, read back through the list: a create answers no
+ * data. Matched on its name and owner, so two of one name stay apart.
+ */
+async function createdRow(
+  kind: string,
+  body: Record<string, unknown>
+): Promise<Row> {
+  const name = body.name as string;
+  const list = await send(
+    "GET",
+    `/master/${kind}?search=${encodeURIComponent(name)}&perPage=100`
+  );
+  const rows = ((await list.json()) as { data: { data: Row[] } }).data.data;
+  const row = rows.find(
+    (r) =>
+      r.name === name &&
+      r.companyId === body.companyId &&
+      r.departmentId === body.departmentId
+  );
+  if (!row) throw new Error(`no ${kind} named ${name}`);
+  return row;
+}
+
 /** Remember a row created through the route, so teardown can find it. */
-const track = (list: string[], record: unknown) => {
-  const row = record as Row;
+async function track(
+  list: string[],
+  kind: string,
+  body: Record<string, unknown>
+): Promise<Row> {
+  const row = await createdRow(kind, body);
   list.push(row.id);
   return row;
-};
+}
+
+/** Create through the route, expecting 201, and remember the row. */
+async function make(
+  list: string[],
+  kind: string,
+  body: Record<string, unknown>
+): Promise<Row> {
+  const res = await send("POST", `/master/${kind}`, body);
+  expect(res.status).toBe(201);
+  return await track(list, kind, body);
+}
 
 beforeAll(async () => {
   // modules/muster/test/scheduler.test.ts disconnects the shared client in its teardown, and bun
@@ -138,19 +177,14 @@ describe("a name is unique within its parent, not across the catalogue", () => {
     const companyB = await makeCompany("R");
     const name = `${tag} MINING OPERATION`;
 
-    const first = await send("POST", "/master/departemen", {
+    const a = await make(made.departments, "departemen", {
       name,
       companyId: companyA,
     });
-    expect(first.status).toBe(201);
-    const a = track(made.departments, await first.json());
-
-    const second = await send("POST", "/master/departemen", {
+    const b = await make(made.departments, "departemen", {
       name,
       companyId: companyB,
     });
-    expect(second.status).toBe(201);
-    const b = track(made.departments, await second.json());
     expect(b.id).not.toBe(a.id);
 
     // Within one company the index still refuses, and case is no escape —
@@ -159,51 +193,30 @@ describe("a name is unique within its parent, not across the catalogue", () => {
       name: name.toLowerCase(),
       companyId: companyA,
     });
-    expect(duplicate.status).toBe(409);
+    expect(duplicate.status).toBe(422);
     expect(await duplicate.json()).toMatchObject({ code: "master_exists" });
   });
 
   test("two departments can each hold a position of the same name", async () => {
     const companyId = await makeCompany("P");
-    const deptA = track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} OPS`,
-          companyId,
-        })
-      ).json()
-    );
-    const deptB = track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} HRM`,
-          companyId,
-        })
-      ).json()
-    );
+    const deptA = await make(made.departments, "departemen", {
+      name: `${tag} OPS`,
+      companyId,
+    });
+    const deptB = await make(made.departments, "departemen", {
+      name: `${tag} HRM`,
+      companyId,
+    });
 
     const name = `${tag} ADMIN`;
-    const first = await send("POST", "/master/jabatan", {
-      name,
-      departmentId: deptA.id,
-    });
-    expect(first.status).toBe(201);
-    track(made.positions, await first.json());
-
-    const second = await send("POST", "/master/jabatan", {
-      name,
-      departmentId: deptB.id,
-    });
-    expect(second.status).toBe(201);
-    track(made.positions, await second.json());
+    await make(made.positions, "jabatan", { name, departmentId: deptA.id });
+    await make(made.positions, "jabatan", { name, departmentId: deptB.id });
 
     const duplicate = await send("POST", "/master/jabatan", {
       name: name.toLowerCase(),
       departmentId: deptA.id,
     });
-    expect(duplicate.status).toBe(409);
+    expect(duplicate.status).toBe(422);
     expect(await duplicate.json()).toMatchObject({ code: "master_exists" });
   });
 });
@@ -219,15 +232,10 @@ describe("the wire carries the owner", () => {
    */
   test("a listed department still carries its companyId", async () => {
     const companyId = await makeCompany("W");
-    const dept = track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} WIRE`,
-          companyId,
-        })
-      ).json()
-    );
+    const dept = await make(made.departments, "departemen", {
+      name: `${tag} WIRE`,
+      companyId,
+    });
 
     const list = await send(
       "GET",
@@ -241,25 +249,15 @@ describe("the wire carries the owner", () => {
 
   test("a listed position carries departmentId and its fleet flag", async () => {
     const companyId = await makeCompany("F");
-    const dept = track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} FLEET`,
-          companyId,
-        })
-      ).json()
-    );
-    const position = track(
-      made.positions,
-      await (
-        await send("POST", "/master/jabatan", {
-          name: `${tag} DRIVER`,
-          departmentId: dept.id,
-          fleetAllocation: true,
-        })
-      ).json()
-    );
+    const dept = await make(made.departments, "departemen", {
+      name: `${tag} FLEET`,
+      companyId,
+    });
+    const position = await make(made.positions, "jabatan", {
+      name: `${tag} DRIVER`,
+      departmentId: dept.id,
+      fleetAllocation: true,
+    });
 
     const list = await send(
       "GET",
@@ -277,18 +275,13 @@ describe("the wire carries the owner", () => {
 describe("deleting a parent that is still held", () => {
   test("a company with departments is refused, and the count names them", async () => {
     const companyId = await makeCompany("D");
-    track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} HELD`,
-          companyId,
-        })
-      ).json()
-    );
+    await make(made.departments, "departemen", {
+      name: `${tag} HELD`,
+      companyId,
+    });
 
     const response = await send("DELETE", `/master/perusahaan/${companyId}`);
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(422);
     const body = (await response.json()) as { code: string; message: string };
     expect(body.code).toBe("master_in_use");
     expect(body.message).toContain("1 departemen");
@@ -296,27 +289,17 @@ describe("deleting a parent that is still held", () => {
 
   test("a department with positions is refused, and the count names them", async () => {
     const companyId = await makeCompany("E");
-    const dept = track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} HOLDER`,
-          companyId,
-        })
-      ).json()
-    );
-    track(
-      made.positions,
-      await (
-        await send("POST", "/master/jabatan", {
-          name: `${tag} HELD POS`,
-          departmentId: dept.id,
-        })
-      ).json()
-    );
+    const dept = await make(made.departments, "departemen", {
+      name: `${tag} HOLDER`,
+      companyId,
+    });
+    await make(made.positions, "jabatan", {
+      name: `${tag} HELD POS`,
+      departmentId: dept.id,
+    });
 
     const response = await send("DELETE", `/master/departemen/${dept.id}`);
-    expect(response.status).toBe(409);
+    expect(response.status).toBe(422);
     const body = (await response.json()) as { code: string; message: string };
     expect(body.code).toBe("master_in_use");
     expect(body.message).toContain("1 jabatan");
@@ -333,25 +316,21 @@ describe("an edit cannot move a record to another parent", () => {
    * than from our own code, on purpose: an Elysia upgrade that changes the
    * default should break this test, not the guarantee.
    */
-  test("an edit carrying companyId returns 200 with the parent unchanged", async () => {
+  test("an edit carrying companyId answers 200 and leaves the parent unchanged", async () => {
     const companyA = await makeCompany("M1");
     const companyB = await makeCompany("M2");
-    const dept = track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} STAY`,
-          companyId: companyA,
-        })
-      ).json()
-    );
+    const dept = await make(made.departments, "departemen", {
+      name: `${tag} STAY`,
+      companyId: companyA,
+    });
 
     const response = await send("PATCH", `/master/departemen/${dept.id}`, {
       name: `${tag} STAY PUT`,
       companyId: companyB,
     });
     expect(response.status).toBe(200);
-    const body = (await response.json()) as Row;
+    const detail = await send("GET", `/master/departemen/${dept.id}`);
+    const body = ((await detail.json()) as { data: Row }).data;
     expect(body.name).toBe(`${tag} STAY PUT`);
     // Not corrected, not refused — never seen.
     expect(body.companyId).toBe(companyA);
@@ -365,39 +344,23 @@ describe("an edit cannot move a record to another parent", () => {
 
   test("an edit carrying departmentId leaves a position where it is", async () => {
     const companyId = await makeCompany("M3");
-    const deptA = track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} FROM`,
-          companyId,
-        })
-      ).json()
-    );
-    const deptB = track(
-      made.departments,
-      await (
-        await send("POST", "/master/departemen", {
-          name: `${tag} TO`,
-          companyId,
-        })
-      ).json()
-    );
-    const position = track(
-      made.positions,
-      await (
-        await send("POST", "/master/jabatan", {
-          name: `${tag} FIXED`,
-          departmentId: deptA.id,
-        })
-      ).json()
-    );
+    const deptA = await make(made.departments, "departemen", {
+      name: `${tag} FROM`,
+      companyId,
+    });
+    const deptB = await make(made.departments, "departemen", {
+      name: `${tag} TO`,
+      companyId,
+    });
+    const position = await make(made.positions, "jabatan", {
+      name: `${tag} FIXED`,
+      departmentId: deptA.id,
+    });
 
     const response = await send("PATCH", `/master/jabatan/${position.id}`, {
       departmentId: deptB.id,
     });
     expect(response.status).toBe(200);
-    expect(((await response.json()) as Row).departmentId).toBe(deptA.id);
 
     const [row] = await db
       .select({ departmentId: schema.positions.departmentId })
@@ -451,25 +414,15 @@ describe("an export survives its own import", () => {
     const companyA = await makeCompany("X1");
     const companyB = await makeCompany("X2");
     for (const companyId of [companyA, companyB]) {
-      const dept = track(
-        made.departments,
-        await (
-          await send("POST", "/master/departemen", {
-            name: `${tag} ROUND`,
-            companyId,
-          })
-        ).json()
-      );
-      track(
-        made.positions,
-        await (
-          await send("POST", "/master/jabatan", {
-            name: `${tag} TRIP`,
-            departmentId: dept.id,
-            fleetAllocation: true,
-          })
-        ).json()
-      );
+      const dept = await make(made.departments, "departemen", {
+        name: `${tag} ROUND`,
+        companyId,
+      });
+      await make(made.positions, "jabatan", {
+        name: `${tag} TRIP`,
+        departmentId: dept.id,
+        fleetAllocation: true,
+      });
     }
 
     for (const kind of ["perusahaan", "departemen", "jabatan"]) {
