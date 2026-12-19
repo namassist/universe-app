@@ -270,16 +270,15 @@ export const RoleService = {
     if (!role) throw roleNotFound();
     refuseLocked(role, "dihapus");
 
-    const holders = (await RoleRepository().holderIds(id)).length;
-    if (holders > 0)
-      throw roleInUse(`Role "${role.name}" masih dipakai ${holders} user`);
-
+    // The foreign key decides, so a role given away mid-delete is refused too;
+    // the holders are counted only for the message, after it refused.
     try {
       await RoleRepository().delete(id);
     } catch (error) {
-      // Somebody was given the role between the count above and the delete.
-      if (isForeignKeyViolation(error))
-        throw roleInUse(`Role "${role.name}" baru saja diberikan ke user`);
+      if (isForeignKeyViolation(error)) {
+        const holders = (await RoleRepository().holderIds(id)).length;
+        throw roleInUse(`Role "${role.name}" masih dipakai ${holders} user`);
+      }
       throw error;
     }
     await dropRoleCaches(id);

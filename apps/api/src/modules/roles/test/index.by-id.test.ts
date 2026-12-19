@@ -471,12 +471,12 @@ describe("DELETE /roles/:id", () => {
     expect((await send("GET", `/${id}`, viewer)).status).toBe(200);
   });
 
-  test("a role given away after the check is refused by the foreign key, the same way", async () => {
+  test("a role given away while the delete waits is refused by the foreign key, the same way", async () => {
     const id = await makeRole(`${tag} Raced`);
     let pending: Promise<Response> | undefined;
     await db.transaction(async (tx) => {
-      // Not yet committed, so the request's holder check misses it and its
-      // delete waits on this account's lock on the role until this commits.
+      // Not yet committed, so the request's delete waits on this account's
+      // lock on the role until this commits, and the foreign key refuses it.
       const [user] = await tx
         .insert(schema.users)
         .values({
@@ -495,9 +495,7 @@ describe("DELETE /roles/:id", () => {
     expect(res.status).toBe(422);
     const refusal = (await res.json()) as { code: string; message: string };
     expect(refusal.code).toBe("role_in_use");
-    expect(refusal.message).toBe(
-      `Role "${tag} Raced" baru saja diberikan ke user`
-    );
+    expect(refusal.message).toBe(`Role "${tag} Raced" masih dipakai 1 user`);
   });
 
   test("an unknown id is 404 role_not_found", async () => {
