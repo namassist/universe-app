@@ -20,11 +20,11 @@ Plugins live in `src/plugins/`: `auth.ts` and `error-handler.ts`, imported by re
 | `src/plugins/auth.ts`          | `requireSelf`    | `self`    | `"auth/self"`         |
 | `src/plugins/error-handler.ts` | `errorHandler`   | none      | `"app/error-handler"` |
 
-`src/plugins/auth.ts` also exports the helper types and functions its macros share: `AuthOptions`, `toUserPrincipal`, `toPrincipal` and `sessionUser`; and `ROUTE_GUARD`, `RouteGuard` and `marksGuard`, with which a guard macro records the credential its routes take for the OpenAPI export ([openapi.md](./openapi.md)).
+`src/plugins/auth.ts` also exports the helper types and functions its macros share: `AuthOptions`, `MenuResolver`, `RouteParams`, `toUserPrincipal`, `toPrincipal` and `sessionUser`; and `ROUTE_GUARD`, `RouteGuard` and `marksGuard`, with which a guard macro records the credential its routes take for the OpenAPI export ([openapi.md](./openapi.md)).
 
 What each macro is for:
 
-- `auth: { menu, mode, allowDevice? }` is the permission gate. 401 without a session, 403 without the grant (never the other way round), and it injects `principal` and `permissions`. `menu` is a `MenuSlug` or a list of them, `mode` is `view` or `manage` (`manage` satisfies a `view` requirement, not the reverse). `allowDevice` widens reads for a paired display screen; a device session is still refused on any non-read method.
+- `auth: { menu, mode, allowDevice? }` is the permission gate. 401 without a session, 403 without the grant (never the other way round), and it injects `principal` and `permissions`. `menu` is a `MenuSlug`, a list of them, or a function of the route's validated params that returns either (a resolver that returns no menu opens the route to nobody), `mode` is `view` or `manage` (`manage` satisfies a `view` requirement, not the reverse). `allowDevice` widens reads for a paired display screen; a device session is still refused on any non-read method.
 - `session: true` resolves whichever session is presented, without checking permissions. It is for logout, the session read and change-password, the three routes that must stay reachable while `mustChangePassword` holds.
 - `self: true` is for a person asking about themselves (`/me`, the mobile app): no menu, a user session only, refused until the issued password has been changed.
 

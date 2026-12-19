@@ -114,8 +114,10 @@ src/
    A route module that is not mounted there does not exist.
 2. Every protected route declares the auth macro from `plugins/auth.ts`. The
    macro resolves the session cookie → principal → effective permissions
-   (menu × mode × scope) and rejects before the handler runs. The web proxy
-   and shell are user experience; **this macro is the boundary**.
+   (menu × mode × scope) and rejects before the handler runs. Where one path
+   serves several menus (`/v1/master/:kind`), the route's `menu` is a function
+   of its validated params. The web proxy and shell are user experience;
+   **this macro is the boundary**.
 3. Handlers validate with TypeBox (`body`, `params`, `response` — all three,
    always) and talk to Postgres through Drizzle.
 4. Non-2xx responses use the shared `ApiError` shape
@@ -362,7 +364,7 @@ uuid are dropped, and a pill left with none is ignored. "None of" is
 register person) stays. `late` reads `sent_at is not null and not late` for
 "on time", so an unfiled FTW is neither. `mess` empty reads the shown column.
 Catalogue choices use the existing `fit-to-work` carve-out on
-`GET /v1/master/:kind/options` (`FTW_OPTION_KINDS`); no grant was widened.
+`GET /v1/master/:kind/options` (`OPTION_READERS` in `modules/master/index.ts`); no grant was widened.
 
 ## #175 to #181 Roster screens
 
@@ -461,4 +463,4 @@ reads `attendanceRows` (`rows.ts`).
   latest `unit_status_history.created_at`, `nulls last`, then code and id. The
   correlated `max` is answered by `unit_status_history_unit_created_idx`.
 - `GET /v1/master/:kind/options` also opens `jenis-unit` and `kelas-unit` with
-  `unit-status` view (`UNIT_STATUS_OPTION_KINDS`); no grant was widened.
+  `unit-status` view (`OPTION_READERS`); no grant was widened.
