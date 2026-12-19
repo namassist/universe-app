@@ -46,11 +46,21 @@ async function order() {
   return data.data.map((r) => r.id).filter((id) => madeMess.includes(id));
 }
 
+/** Creates an entry through the route and answers its id, read back by name. */
 async function make(name: string) {
-  const res = await send("POST", "/master/mess", { name: `${tag} ${name}` });
-  const row = (await res.json()) as { id: string };
-  madeMess.push(row.id);
-  return row.id;
+  const full = `${tag} ${name}`;
+  const res = await send("POST", "/master/mess", { name: full });
+  expect(res.status).toBe(201);
+  const list = await send(
+    "GET",
+    `/master/mess?search=${encodeURIComponent(full)}&perPage=100`
+  );
+  const { data } = (await list.json()) as {
+    data: { data: { id: string; name: string }[] };
+  };
+  const id = data.data.find((r) => r.name === full)!.id;
+  madeMess.push(id);
+  return id;
 }
 
 const pause = () => new Promise((r) => setTimeout(r, 15));

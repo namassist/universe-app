@@ -3,10 +3,10 @@
  *
  * D1 gives each catalogue its own table, so a foreign key into it constrains
  * something real. D3 is the compromise that keeps that from multiplying
- * upwards: the tables are ten, the handlers are one. The reads are built to the
- * rules on `CatalogueService`. The writes (#302) and the sheets (#303) still
- * answer as before: for them `KIND_TABLES` resolves a `:kind` to its table, its
- * column projection, and how a reference to it is counted.
+ * upwards: the tables are ten, the handlers are one. The reads and the writes
+ * are built to the rules on `CatalogueService`. The sheets (#303) still answer
+ * as before: for them `KIND_TABLES` resolves a `:kind` to its table and its
+ * column projection.
  *
  * `perusahaan` and `jabatan` are what that bought: two catalogues landed with
  * entries in the maps below and no handler of their own.
@@ -16,7 +16,7 @@
  * `kelas-unit` never creates a department. No handler checks a grant.
  */
 
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
   isMasterKind,
@@ -24,7 +24,7 @@ import {
   type MenuSlug,
 } from "@universe/contracts";
 import { requireAuth, type RouteParams } from "../../plugins/auth";
-import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
+import { db } from "../../db/index";
 import { MENU_OF_KIND } from "@domain";
 import {
   commonPaginatedResponse,
@@ -36,13 +36,15 @@ import {
 import { catalogueTemplate, catalogueWorkbook } from "./import";
 import {
   ErrorSchema,
-  MasterBulkDeleteResultSchema,
   MasterImportPreviewSchema,
   MasterImportResultSchema,
   MasterKindSchema,
-  MasterRecordSchema,
 } from "../../libs/schemas";
 import {
+  CatalogueBulkDeleteResultSchema,
+  CatalogueBulkDeleteSchema,
+  CatalogueCreateSchema,
+  CatalogueUpdateSchema,
   CatalogueDetailSchema,
   CatalogueListSchema,
   CatalogueOptionSchema,
@@ -50,20 +52,11 @@ import {
 } from "./schema";
 import {
   CatalogueService,
-  UnitKindInput,
   KIND_TABLES,
-  totalOf,
-  describeReferences,
-  projection,
-  type CatalogueRow,
-  toRecord,
-  parentExists,
   catalogueRows,
   catalogueWhere,
-  updateCatalogueRow,
   previewCatalogue,
-  positionDepartments,
-  positionScopeRefusal,
+  refuseForeignPositions,
 } from "./service";
 import { XLSX_TYPE } from "../../libs/mime";
 
@@ -112,13 +105,6 @@ const optionsMenus = (params: RouteParams): MenuSlug[] => {
   const kind = kindOf(params);
   return kind ? [MENU_OF_KIND[kind], ...(OPTION_READERS[kind] ?? [])] : [];
 };
-
-const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
-
-const duplicate = (name: string) => ({
-  code: "master_exists",
-  message: `"${name}" sudah ada di master ini`,
-});
 
 export const MasterModule = new Elysia({
   prefix: "/master",
@@ -181,95 +167,30 @@ export const MasterModule = new Elysia({
     }
   )
 
+  // === CREATE ===
   .post(
     "/:kind",
-    async ({ params, body, principal, status }) => {
-      const refusal = await positionScopeRefusal(params.kind, principal, [
-        body.departmentId,
-      ]);
-      if (refusal) return status(403, refusal);
-
-      const config = KIND_TABLES[params.kind];
-      const name = body.name.trim();
-      if (!name)
-        return status(422, {
-          code: "validation_failed",
-          message: "Nama tidak boleh kosong",
-        });
-      const code = body.code?.trim();
-      if (config.hasCode && !code)
-        return status(422, {
-          code: "validation_failed",
-          message: "Kode wajib diisi",
-        });
-
-      // Refused here as well as by the foreign key, because the two answers are
-      // different: the constraint says a write failed, this says which field
-      // the operator has to fix.
-      const parentId = config.parent
-        ? body[config.parent.field]?.trim()
-        : undefined;
-      if (config.parent) {
-        if (!parentId)
-          return status(422, {
-            code: "validation_failed",
-            message: `${config.parent.label} wajib dipilih`,
-          });
-        if (!(await parentExists(config.parent, parentId)))
-          return status(422, {
-            code: "validation_failed",
-            message: `${config.parent.label} yang dipilih tidak ada di master`,
-          });
-      }
-
-      try {
-        const [row] = (await db
-          .insert(config.table)
-          .values({
-            name,
-            active: body.active ?? true,
-            ...(config.extra === "description"
-              ? { description: body.description?.trim() ?? "" }
-              : {}),
-            ...(config.hasCode ? { code } : {}),
-            ...(config.hasFleetFlag
-              ? { fleetAllocation: body.fleetAllocation ?? false }
-              : {}),
-            ...(config.hasUnitKind ? { kind: body.unitKind ?? "other" } : {}),
-            ...(config.parent ? { [config.parent.field]: parentId } : {}),
-          })
-          .returning(projection(config))) as CatalogueRow[];
-        return status(201, toRecord(row!));
-      } catch (error) {
-        // The unique index is over lower(name), so this is exactly the
-        // case-insensitive duplicate the catalogue refuses (design D11) — now
-        // scoped to the parent where there is one, so two companies may each
-        // have an `HRM` and neither may have two.
-        if (isUniqueViolation(error)) return status(409, duplicate(name));
-        throw error;
-      }
+    async ({ params, body, principal, set }) => {
+      await CatalogueService.create(params.kind, body, principal);
+      set.status = 201;
+      return ResponseToolkit.success(
+        null,
+        "Catalogue entry created successfully",
+        201
+      );
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
-      body: t.Object({
-        name: t.String({ minLength: 1 }),
-        description: t.Optional(t.String()),
-        active: t.Optional(t.Boolean()),
-        code: t.Optional(t.String()),
-        fleetAllocation: t.Optional(t.Boolean()),
-        unitKind: t.Optional(UnitKindInput),
-        companyId: t.Optional(t.String({ format: "uuid" })),
-        departmentId: t.Optional(t.String({ format: "uuid" })),
-      }),
-      response: {
-        201: MasterRecordSchema,
-        401: ErrorSchema,
-        403: ErrorSchema,
-        409: ErrorSchema,
-        422: ErrorSchema,
+      body: CatalogueCreateSchema,
+      detail: {
+        summary: "Create catalogue entry",
+        description:
+          "A new entry; a field its catalogue does not have is ignored. A blank name or code is a 422 `validation_failed`. A name the catalogue already holds, ignoring case and within the owner on departemen and jabatan, is a 422 `master_exists`; a company code already held a 422 `master_code_exists`. A company without a code is a 400 `master_code_required`; a department or position without an owner a 400 `master_parent_required`, and one whose owner does not exist a 400 `master_parent_not_found`, each on the field. A `dept` caller may add positions to their own department only: another is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`. Requires 'manage' access to the menu of the catalogue in the path.",
       },
-      detail: { summary: "Create a master catalogue record" },
+      response: commonResponse(t.Null(), {
+        include: [201, 400, 401, 403, 422, 500],
+      }),
     }
   )
 
@@ -359,12 +280,11 @@ export const MasterModule = new Elysia({
     async ({ params, body, principal, status }) => {
       const result = await previewCatalogue(params.kind, body.file);
       if ("code" in result) return status(422, result);
-      const refusal = await positionScopeRefusal(
+      await refuseForeignPositions(
         params.kind,
         principal,
         result.accepted.map((row) => row.parsed.parentId)
       );
-      if (refusal) return status(403, refusal);
       return result.preview;
     },
     {
@@ -392,12 +312,11 @@ export const MasterModule = new Elysia({
       if ("code" in result) return status(422, result);
       // Every row the file would write, checked before the first one is: a
       // `dept` caller's sheet naming another department refuses the whole file.
-      const refusal = await positionScopeRefusal(
+      await refuseForeignPositions(
         params.kind,
         principal,
         result.accepted.map((row) => row.parsed.parentId)
       );
-      if (refusal) return status(403, refusal);
       if (result.preview.errorCount > 0)
         return status(422, {
           code: "validation_failed",
@@ -468,94 +387,32 @@ export const MasterModule = new Elysia({
     }
   )
 
-  /**
-   * Delete a hand-picked selection — deliberately *not* all-or-nothing.
-   *
-   * The import above commits in one transaction because an operator cannot tell
-   * which half of a thousand-row file landed. That reasoning does not carry
-   * here: these rows were picked by hand, and the response names every one that
-   * was refused. Rolling the whole selection back because a single entry is
-   * still referenced would make deleting nine unused records depend on finding
-   * the tenth by trial.
-   *
-   * Hence one statement per id rather than a single `delete … in (…)`: in
-   * Postgres a foreign-key violation aborts the surrounding transaction, so a
-   * set delete can only ever be all-or-nothing. The per-id loop is what buys
-   * partial success, and the cost is bounded by `maxItems`.
-   *
-   * `POST /:kind/bulk-delete`, not `DELETE /:kind`: the latter reads as "delete
-   * this catalogue", and bodies on DELETE are poorly supported by proxies.
-   */
+  // === BULK DELETE ===
+  // `POST /:kind/bulk-delete`, not `DELETE /:kind`: the latter reads as
+  // "delete this catalogue", and bodies on DELETE are poorly supported by
+  // proxies.
   .post(
     "/:kind/bulk-delete",
-    async ({ params, body, principal, status }) => {
-      const config = KIND_TABLES[params.kind];
-      // Distinct, so a client that sends the same id twice cannot inflate the
-      // count it gets back.
-      const ids = [...new Set(body.ids)];
-      // One foreign id refuses the whole selection, before anything is deleted.
-      const refusal =
-        params.kind === "jabatan"
-          ? await positionScopeRefusal(
-              params.kind,
-              principal,
-              await positionDepartments(ids)
-            )
-          : null;
-      if (refusal) return status(403, refusal);
-
-      const existing = (await db
-        .select({ id: config.table.id, name: config.table.name })
-        .from(config.table)
-        .where(inArray(config.table.id, ids))) as {
-        id: string;
-        name: string;
-      }[];
-      const nameById = new Map(existing.map((r) => [r.id, r.name]));
-
-      let deleted = 0;
-      const blocked: { id: string; name: string; references: number }[] = [];
-
-      for (const id of ids) {
-        const name = nameById.get(id);
-        // Already gone — a concurrent delete, or a list the caller had open for
-        // a while. The end state asked for holds, so it counts as deleted
-        // rather than as a 404 that would make the whole call look failed.
-        if (name === undefined) {
-          deleted++;
-          continue;
-        }
-        try {
-          await db.delete(config.table).where(eq(config.table.id, id));
-          deleted++;
-        } catch (error) {
-          if (!isForeignKeyViolation(error)) throw error;
-          blocked.push({
-            id,
-            name,
-            references: totalOf((await config.countReferences?.(id)) ?? []),
-          });
-        }
-      }
-
-      return { deleted, blocked };
+    async ({ params, body, principal }) => {
+      const result = await CatalogueService.bulkDelete(
+        params.kind,
+        body.ids,
+        principal
+      );
+      return ResponseToolkit.success(result, "Catalogue entries deleted", 200);
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
-      body: t.Object({
-        ids: t.Array(t.String({ format: "uuid" }), {
-          minItems: 1,
-          maxItems: 200,
-        }),
-      }),
-      response: {
-        200: MasterBulkDeleteResultSchema,
-        401: ErrorSchema,
-        403: ErrorSchema,
-        422: ErrorSchema,
+      body: CatalogueBulkDeleteSchema,
+      detail: {
+        summary: "Delete several catalogue entries",
+        description:
+          "Deletes each entry that nothing holds and names, in `blocked`, each one still in use with how many rows hold it; an id already gone counts as deleted. Not all-or-nothing, but a `dept` caller naming one position of another department is refused whole with a 403 `position_other_department`, and a caller whose NIK matches no employee with a 403 `own_department_unknown`, before anything is deleted. Requires 'manage' access to the menu of the catalogue in the path.",
       },
-      detail: { summary: "Delete several master catalogue records at once" },
+      response: commonResponse(CatalogueBulkDeleteResultSchema, {
+        include: [200, 400, 401, 403, 422, 500],
+      }),
     }
   )
 
@@ -587,60 +444,16 @@ export const MasterModule = new Elysia({
     }
   )
 
+  // === UPDATE ===
   .patch(
     "/:kind/:id",
-    async ({ params, body, principal, status }) => {
-      const refusal =
-        params.kind === "jabatan"
-          ? await positionScopeRefusal(
-              params.kind,
-              principal,
-              await positionDepartments([params.id])
-            )
-          : null;
-      if (refusal) return status(403, refusal);
-
-      const config = KIND_TABLES[params.kind];
-      const name = body.name?.trim();
-      if (body.name !== undefined && !name)
-        return status(422, {
-          code: "validation_failed",
-          message: "Nama tidak boleh kosong",
-        });
-
-      const changes = {
-        ...(name !== undefined ? { name } : {}),
-        ...(body.active !== undefined ? { active: body.active } : {}),
-        ...(config.extra === "description" && body.description !== undefined
-          ? { description: body.description.trim() }
-          : {}),
-        ...(config.hasCode && body.code !== undefined
-          ? { code: body.code.trim() }
-          : {}),
-        ...(config.hasFleetFlag && body.fleetAllocation !== undefined
-          ? { fleetAllocation: body.fleetAllocation }
-          : {}),
-        ...(config.hasUnitKind && body.unitKind !== undefined
-          ? { kind: body.unitKind }
-          : {}),
-        // The parent is deliberately absent: see `ParentConfig`. A
-        // department that landed under the wrong company is corrected by
-        // creating the right one and deleting the wrong one, which the
-        // reference check will refuse if anyone is already in it — and
-        // that refusal is the point.
-      };
-
-      // An edit that named only fields this kind does not hold has nothing
-      // to write: a 200 with the record as it stands, not a 500. The same
-      // goes for an edit that sets what is already stored.
-      try {
-        const row = await updateCatalogueRow(config, params.id, changes);
-        if (!row) return status(404, notFound);
-        return toRecord(row);
-      } catch (error) {
-        if (isUniqueViolation(error)) return status(409, duplicate(name ?? ""));
-        throw error;
-      }
+    async ({ params, body, principal }) => {
+      await CatalogueService.update(params.kind, params.id, body, principal);
+      return ResponseToolkit.success(
+        null,
+        "Catalogue entry updated successfully",
+        200
+      );
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
@@ -648,59 +461,28 @@ export const MasterModule = new Elysia({
         kind: MasterKindSchema,
         id: t.String({ format: "uuid" }),
       }),
-      body: t.Object({
-        name: t.Optional(t.String()),
-        description: t.Optional(t.String()),
-        active: t.Optional(t.Boolean()),
-        code: t.Optional(t.String()),
-        fleetAllocation: t.Optional(t.Boolean()),
-        unitKind: t.Optional(UnitKindInput),
-      }),
-      response: {
-        200: MasterRecordSchema,
-        401: ErrorSchema,
-        403: ErrorSchema,
-        404: ErrorSchema,
-        409: ErrorSchema,
-        422: ErrorSchema,
+      body: CatalogueUpdateSchema,
+      detail: {
+        summary: "Update catalogue entry",
+        description:
+          "Only the fields sent change; the owner never does, and an edit that changes nothing leaves the entry's place in the list alone. An id the catalogue does not hold is a 404 `master_not_found`. A blank name or code is a 422 `validation_failed`; a name the catalogue already holds is a 422 `master_exists`, a company code a 422 `master_code_exists`. A `dept` caller may edit positions of their own department only: another is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`. Requires 'manage' access to the menu of the catalogue in the path.",
       },
-      detail: { summary: "Edit a master catalogue record" },
+      response: commonResponse(t.Null(), {
+        include: [200, 400, 401, 403, 404, 422, 500],
+      }),
     }
   )
 
+  // === DELETE ===
   .delete(
     "/:kind/:id",
-    async ({ params, principal, status }) => {
-      const refusal =
-        params.kind === "jabatan"
-          ? await positionScopeRefusal(
-              params.kind,
-              principal,
-              await positionDepartments([params.id])
-            )
-          : null;
-      if (refusal) return status(403, refusal);
-
-      const config = KIND_TABLES[params.kind];
-      try {
-        const [row] = await db
-          .delete(config.table)
-          .where(eq(config.table.id, params.id))
-          .returning({ id: config.table.id });
-        if (!row) return status(404, notFound);
-        return { ok: true };
-      } catch (error) {
-        if (!isForeignKeyViolation(error)) throw error;
-        // The database already refused it; the counts are read only to say by
-        // what, which is the difference between "cannot delete" and a message
-        // an operator can act on. A department can now be held by units and by
-        // employees at once, so the message names both rather than a total.
-        const counts = (await config.countReferences?.(params.id)) ?? [];
-        return status(409, {
-          code: "master_in_use",
-          message: `Masih dipakai oleh ${describeReferences(counts)} — nonaktifkan saja bila sudah tidak terpakai`,
-        });
-      }
+    async ({ params, principal }) => {
+      await CatalogueService.delete(params.kind, params.id, principal);
+      return ResponseToolkit.success(
+        null,
+        "Catalogue entry deleted successfully",
+        200
+      );
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
@@ -708,13 +490,13 @@ export const MasterModule = new Elysia({
         kind: MasterKindSchema,
         id: t.String({ format: "uuid" }),
       }),
-      response: {
-        200: t.Object({ ok: t.Boolean() }),
-        401: ErrorSchema,
-        403: ErrorSchema,
-        404: ErrorSchema,
-        409: ErrorSchema,
+      detail: {
+        summary: "Delete catalogue entry",
+        description:
+          "An id the catalogue does not hold is a 404 `master_not_found`. An entry still in use is a 422 `master_in_use` that names what holds it. A `dept` caller may delete positions of their own department only: another is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`. Requires 'manage' access to the menu of the catalogue in the path.",
       },
-      detail: { summary: "Delete a master catalogue record" },
+      response: commonResponse(t.Null(), {
+        include: [200, 400, 401, 403, 404, 422, 500],
+      }),
     }
   );

@@ -129,10 +129,38 @@ beforeAll(async () => {
         .slice(0, 2)
         .map((e) => ({ employeeId: e.id, simperCodeId: held.simperCode }))
     );
+  // Four uploaded months of the department, and one settled shift credited to
+  // the unit type.
+  await db.insert(schema.rosterDocuments).values(
+    ["01", "02", "03", "04"].map((month) => ({
+      departmentId: held.department,
+      month: `1998-${month}-01`,
+      fileName: nameOf(month),
+    }))
+  );
+  await db.insert(schema.operatorPoints).values({
+    date: "1998-01-01",
+    shift: "day",
+    employeeId: employees[0]!.id,
+    nik: codeOf("1"),
+    name: nameOf("1"),
+    unitTypeId: held.unitType,
+    outcome: "operated",
+    base: 0,
+    onTime: 0,
+    sleep: 0,
+    streakBonus: 0,
+    total: 0,
+    streak: 0,
+  });
 });
 
 afterAll(async () => {
-  // Codes go with their employees (cascade); the rest from the outside in.
+  // Codes and points go with their employees (cascade); the rest from the
+  // outside in.
+  await db
+    .delete(schema.rosterDocuments)
+    .where(like(schema.rosterDocuments.fileName, `${tag}%`));
   await db
     .delete(schema.employees)
     .where(like(schema.employees.name, `${tag}%`));
@@ -369,7 +397,10 @@ describe("referenceCounts", () => {
   test("counts each referrer of each catalogue", async () => {
     const counts = CatalogueRepository().referenceCounts;
 
-    expect(await counts("jenis-unit", held.unitType)).toEqual([units]);
+    expect(await counts("jenis-unit", held.unitType)).toEqual([
+      units,
+      { referrer: "operatorPoints", count: 1 },
+    ]);
     expect(await counts("model-unit", held.unitModel)).toEqual([units]);
     expect(await counts("merk-unit", held.unitBrand)).toEqual([units]);
     expect(await counts("kelas-unit", held.unitClass)).toEqual([units]);
@@ -388,6 +419,7 @@ describe("referenceCounts", () => {
       units,
       employees,
       { referrer: "positions", count: 1 },
+      { referrer: "rosterDocuments", count: 4 },
     ]);
   });
 

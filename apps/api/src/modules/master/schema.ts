@@ -9,6 +9,8 @@ import {
 } from "@repositories";
 import { datatableQueryParams } from "@types";
 
+import { type Assert, type IsExact } from "../../libs/schemas";
+
 /**
  * The list's query: paging, search, sort and every filter any catalogue has,
  * each naming the catalogues that take it. The repository refuses the others.
@@ -148,5 +150,149 @@ export const CatalogueOptionSchema = t.Object({
         "simper only: the picker labels an entry `NAME — description`",
       examples: ["Izin mengoperasikan unit tambang"],
     })
+  ),
+});
+
+/** Text a write keeps: at least one character that is not a space. */
+const filled = { minLength: 1, pattern: "\\S" };
+
+/**
+ * A unit type's kind as a write names it. Spelled out rather than
+ * `t.UnionEnum(UNIT_KINDS)`: an absent `t.UnionEnum` field is filled with its
+ * first value, so an edit of the name alone would redraw the type as a rear
+ * dump truck. The assertion below stops the build if the list drifts.
+ */
+const UnitKindUnion = t.Union(
+  [
+    t.Literal("rear-dump-truck"),
+    t.Literal("dump-truck"),
+    t.Literal("excavator"),
+    t.Literal("dozer"),
+    t.Literal("grader"),
+    t.Literal("manhaul"),
+    t.Literal("water-truck"),
+    t.Literal("other"),
+  ],
+  {
+    description: "jenis-unit only: how the phone draws the type's units",
+    examples: ["excavator"],
+  }
+);
+
+/* eslint-disable-next-line @typescript-eslint/no-unused-vars -- referenced by nothing on purpose: it only stops compiling on a drift */
+type _UnitKindInSync = Assert<
+  IsExact<(typeof UnitKindUnion)["static"], (typeof UNIT_KINDS)[number]>
+>;
+
+/** What a write may set on an entry; a field its catalogue lacks is ignored. */
+const writableFields = {
+  description: t.Optional(
+    t.String({
+      description:
+        "What the entry is for; only kelas-unit, simper, kode-simper, perusahaan, departemen and jabatan keep it",
+      examples: ["Produksi dan hauling"],
+    })
+  ),
+  active: t.Optional(
+    t.Boolean({
+      description:
+        "Offered for new choices; true when a new entry leaves it out",
+      examples: [true],
+    })
+  ),
+  code: t.Optional(
+    t.String({
+      ...filled,
+      description:
+        "perusahaan only, where a new entry needs it: the short code, unique ignoring case",
+      examples: ["UDU"],
+    })
+  ),
+  fleetAllocation: t.Optional(
+    t.Boolean({
+      description:
+        "jabatan only: whether someone in this position is allocated a unit; false when a new one leaves it out",
+      examples: [true],
+    })
+  ),
+  unitKind: t.Optional(UnitKindUnion),
+};
+
+/** A new entry: a name, and the owner on departemen and jabatan. */
+export const CatalogueCreateSchema = t.Object({
+  name: t.String({
+    ...filled,
+    description:
+      "The entry's name, unique ignoring case within its catalogue, or within its owner on departemen and jabatan",
+    examples: ["MINING OPERATION"],
+  }),
+  ...writableFields,
+  companyId: t.Optional(
+    t.String({
+      format: "uuid",
+      description: "departemen only, where it is required: the owning company",
+      examples: ["0b7e3c1a-4f2d-4c8e-9a51-2d6f0e9b7c43"],
+    })
+  ),
+  departmentId: t.Optional(
+    t.String({
+      format: "uuid",
+      description: "jabatan only, where it is required: the owning department",
+      examples: ["c1d7a2f4-93b0-4e6a-b5c8-6e0f1a2b3c4d"],
+    })
+  ),
+});
+
+/**
+ * A change to an entry: only what is sent changes. The owner is not a field
+ * here, so an edit never moves an entry to another one.
+ */
+export const CatalogueUpdateSchema = t.Object({
+  name: t.Optional(
+    t.String({
+      ...filled,
+      description:
+        "The entry's name, unique ignoring case within its catalogue, or within its owner on departemen and jabatan",
+      examples: ["MINING OPERATION"],
+    })
+  ),
+  ...writableFields,
+});
+
+/** The entries to delete at once. */
+export const CatalogueBulkDeleteSchema = t.Object({
+  ids: t.Array(
+    t.String({
+      format: "uuid",
+      description: "An entry's id",
+      examples: ["5f0c9a52-7d1e-4b36-8a44-1c2b9e7d3f60"],
+    }),
+    {
+      minItems: 1,
+      maxItems: 200,
+      description: "The entries to delete; one named twice counts once",
+    }
+  ),
+});
+
+/**
+ * What a bulk delete did. `deleted` and `blocked` together count every
+ * distinct id asked for; an id already gone counts as deleted.
+ */
+export const CatalogueBulkDeleteResultSchema = t.Object({
+  deleted: t.Integer({
+    description: "The entries deleted, those already gone included",
+    examples: [9],
+  }),
+  blocked: t.Array(
+    t.Object({
+      id: entryFields.id,
+      name: entryFields.name,
+      references: t.Integer({
+        description: "How many rows still point at the entry",
+        examples: [3],
+      }),
+    }),
+    { description: "The entries still in use, which were kept" }
   ),
 });

@@ -8,7 +8,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
   MASTER_KINDS,
   type AccessMode,
@@ -58,8 +58,8 @@ async function signIn(menuSlug: MenuSlug, mode: AccessMode): Promise<string> {
 type Probe = {
   name: string;
   mode: AccessMode;
-  /** What a caller let through gets. No probe writes a row. */
-  opens: number;
+  /** What a caller let through gets, per catalogue. No probe writes a row. */
+  opens: number | ((kind: string) => number);
   send: (kind: string, cookie?: string) => Promise<Response>;
 };
 
@@ -91,6 +91,18 @@ function junkFile(): FormData {
 }
 
 const nobody = crypto.randomUUID();
+const companyCode = `ZA${uid()}`;
+
+/** The catalogues an entry of this run's name is made in, for the create probe. */
+const HELD_NAME = [
+  schema.unitTypes,
+  schema.unitModels,
+  schema.unitBrands,
+  schema.unitClasses,
+  schema.simperTypes,
+  schema.simperCodes,
+  schema.mess,
+] as const;
 
 const LIST: Probe = {
   name: "list",
@@ -131,8 +143,11 @@ const PROBES: Probe[] = [
   {
     name: "create",
     mode: "manage",
-    opens: 422, // a blank name
-    send: (kind, cookie) => call("POST", kind, cookie, { name: " " }),
+    // A name (and a company code) this run already holds; departemen and
+    // jabatan are refused first for naming no owner.
+    opens: (kind) => (kind === "departemen" || kind === "jabatan" ? 400 : 422),
+    send: (kind, cookie) =>
+      call("POST", kind, cookie, { name: tag, code: companyCode }),
   },
   {
     name: "import preview",
@@ -181,9 +196,13 @@ const OPTION_READERS: [MenuSlug, MasterKind[]][] = [
 
 beforeAll(async () => {
   if (redis.status === "end") await redis.connect();
+  for (const table of HELD_NAME) await db.insert(table).values({ name: tag });
+  await db.insert(schema.companies).values({ name: tag, code: companyCode });
 });
 
 afterAll(async () => {
+  for (const table of [...HELD_NAME, schema.companies])
+    await db.delete(table).where(eq(table.name, tag));
   if (made.users.length)
     await db.delete(schema.users).where(inArray(schema.users.id, made.users));
   if (made.roles.length)
@@ -202,7 +221,11 @@ describe("a grant on one catalogue", () => {
             const opened =
               kind === held && (mode === "manage" || probe.mode === "view");
             if (opened) {
-              expect([at, res.status]).toEqual([at, probe.opens]);
+              const opens =
+                typeof probe.opens === "number"
+                  ? probe.opens
+                  : probe.opens(kind);
+              expect([at, res.status]).toEqual([at, opens]);
             } else {
               expect([at, res.status]).toEqual([at, 403]);
               expect(await res.json()).toEqual(FORBIDDEN);

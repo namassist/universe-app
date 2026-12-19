@@ -112,6 +112,15 @@ async function upload(
   );
 }
 
+/** The status and the word `code` of an answer. */
+const answer = async (res: Response) => ({
+  status: res.status,
+  code: ((await res.json()) as { code?: string }).code,
+});
+
+const FOREIGN = { status: 403, code: "position_other_department" };
+const UNKNOWN = { status: 403, code: "own_department_unknown" };
+
 const exists = async (id: string) =>
   (
     await db
@@ -237,7 +246,7 @@ describe("create", () => {
       name: `${tag} selundup`,
       departmentId: departmentB,
     });
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     const rows = await db
       .select({ id: schema.positions.id })
       .from(schema.positions)
@@ -250,7 +259,7 @@ describe("create", () => {
       name: `${tag} x`,
       departmentId: departmentA,
     });
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(UNKNOWN);
   });
 
   test("scope all may create anywhere", async () => {
@@ -266,7 +275,7 @@ describe("create", () => {
       name: `${tag} v`,
       departmentId: departmentA,
     });
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual({ status: 403, code: "forbidden" });
   });
 });
 
@@ -292,12 +301,34 @@ describe("update", () => {
         name: `${tag} diubah`,
       }
     );
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     const [row] = await db
       .select({ name: schema.positions.name })
       .from(schema.positions)
       .where(eq(schema.positions.id, positionB));
     expect(row!.name).toBe(`${tag} pb`);
+  });
+
+  test("a dept caller whose NIK has no department is refused", async () => {
+    const r = await send(
+      "PATCH",
+      `/master/jabatan/${positionA}`,
+      noNik.cookie,
+      {
+        description: "x",
+      }
+    );
+    expect(await answer(r)).toEqual(UNKNOWN);
+  });
+
+  test("an id that names no position is a 404, not another department's", async () => {
+    const r = await send(
+      "PATCH",
+      `/master/jabatan/${crypto.randomUUID()}`,
+      deptAdmin.cookie,
+      { description: "x" }
+    );
+    expect(await answer(r)).toEqual({ status: 404, code: "master_not_found" });
   });
 
   test("a department id in the body never moves a position", async () => {
@@ -332,8 +363,27 @@ describe("delete", () => {
       `/master/jabatan/${positionB}`,
       deptAdmin.cookie
     );
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     expect(await exists(positionB)).toBe(true);
+  });
+
+  test("an id that names no position is a 404, and a caller without a department a 403", async () => {
+    const missing = await send(
+      "DELETE",
+      `/master/jabatan/${crypto.randomUUID()}`,
+      deptAdmin.cookie
+    );
+    expect(await answer(missing)).toEqual({
+      status: 404,
+      code: "master_not_found",
+    });
+    const r = await send(
+      "DELETE",
+      `/master/jabatan/${positionA}`,
+      noNik.cookie
+    );
+    expect(await answer(r)).toEqual(UNKNOWN);
+    expect(await exists(positionA)).toBe(true);
   });
 
   test("own department's position may be deleted", async () => {
@@ -363,9 +413,17 @@ describe("delete", () => {
         ids: [p!.id, positionB],
       }
     );
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     expect(await exists(p!.id)).toBe(true);
     expect(await exists(positionB)).toBe(true);
+  });
+
+  test("bulk delete by a caller without a department refuses the whole call", async () => {
+    const r = await send("POST", "/master/jabatan/bulk-delete", noNik.cookie, {
+      ids: [positionA],
+    });
+    expect(await answer(r)).toEqual(UNKNOWN);
+    expect(await exists(positionA)).toBe(true);
   });
 
   test("bulk delete of own positions works", async () => {
@@ -393,7 +451,7 @@ describe("import", () => {
       { departemen: `${tag} B`, nama: `${tag} imp-b` },
     ];
     const r = await upload("/master/jabatan/import", deptAdmin.cookie, rows);
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     const written = await db
       .select({ id: schema.positions.id })
       .from(schema.positions)
@@ -404,7 +462,7 @@ describe("import", () => {
       deptAdmin.cookie,
       rows
     );
-    expect(p.status).toBe(403);
+    expect(await answer(p)).toEqual(FOREIGN);
   });
 
   test("a sheet within the own department imports", async () => {

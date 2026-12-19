@@ -91,7 +91,10 @@ type Catalogue = {
   own: Partial<Record<OwnField, AnyPgColumn>>;
   /** The owners' names its list shows, read through `withOwners`. */
   ownerNames?: Partial<Record<OwnerName, AnyPgColumn>>;
-  /** What points at an entry, in the order a refusal names them. */
+  /**
+   * What points at an entry and blocks its delete, in the order a refusal
+   * names them: every `restrict` foreign key into the table is listed here.
+   */
   referrers: Referrer[];
 };
 
@@ -100,7 +103,14 @@ const CATALOGUES: Record<MasterKind, Catalogue> = {
   "jenis-unit": {
     table: schema.unitTypes,
     own: { unitKind: schema.unitTypes.kind },
-    referrers: [byUnits(schema.units.typeId)],
+    referrers: [
+      byUnits(schema.units.typeId),
+      {
+        referrer: "operatorPoints",
+        table: schema.operatorPoints,
+        column: schema.operatorPoints.unitTypeId,
+      },
+    ],
   },
   "model-unit": {
     table: schema.unitModels,
@@ -149,6 +159,11 @@ const CATALOGUES: Record<MasterKind, Catalogue> = {
         referrer: "positions",
         table: schema.positions,
         column: schema.positions.departmentId,
+      },
+      {
+        referrer: "rosterDocuments",
+        table: schema.rosterDocuments,
+        column: schema.rosterDocuments.departmentId,
       },
     ],
   },
