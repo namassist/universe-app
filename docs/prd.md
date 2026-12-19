@@ -884,7 +884,7 @@ until someone pressed Sync at 07:07 — although they were on time.
   the timeline still calls current until 16:00. Noon is also the boundary the
   application already splits the day on everywhere else: `first_in_at` against
   `first_in_pm_at`, the FTW upload shift, and the plan board's crew table. The
-  two live side by side in `modules/muster/current-shift.ts` as `currentShift` and
+  two live side by side in `libs/domain/shift.ts` as `currentShift` and
   `deskShift`. Between 12:00 and the night `shift-start` they disagree on
   purpose, and the dashboard says which one it used.
 
