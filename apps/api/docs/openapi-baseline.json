@@ -38285,7 +38285,7 @@
     },
     "/v1/roles/": {
       "get": {
-        "description": "A page of the role list. `search` matches the name and the description; `filter[scope]` and `filter[inUse]` narrow it. Each row carries what the role grants and how many accounts hold it. A page past the end answers no rows with the true total. Requires 'view' access to the roles menu.",
+        "description": "A page of the role list, by default the latest change first. `search` matches the name and the description; `filter[scope]` and `filter[inUse]` narrow it. Each row carries what the role grants and how many accounts hold it. A page past the end answers no rows with the true total. Requires 'view' access to the roles menu.",
         "operationId": "getV1Roles",
         "parameters": [
           {
@@ -39276,7 +39276,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "List roles, the latest change first",
+        "summary": "List roles",
         "tags": [
           "roles"
         ]
@@ -39836,7 +39836,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Create a role",
+        "summary": "Create role",
         "tags": [
           "roles"
         ]
@@ -40256,7 +40256,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Export the roles the list selects, as a spreadsheet",
+        "summary": "Export roles",
         "tags": [
           "roles"
         ]
@@ -40859,7 +40859,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Every role with its scope and permissions, creation order",
+        "summary": "Role matrix",
         "tags": [
           "roles"
         ]
@@ -41121,7 +41121,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Selection list of roles",
+        "summary": "Role options",
         "tags": [
           "roles"
         ]
@@ -41580,7 +41580,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Delete a role",
+        "summary": "Delete role",
         "tags": [
           "roles"
         ]
@@ -42466,7 +42466,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "One role with its permissions",
+        "summary": "Get role",
         "tags": [
           "roles"
         ]
@@ -43078,7 +43078,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Edit a role's name, description, scope or permissions",
+        "summary": "Update role",
         "tags": [
           "roles"
         ]

@@ -75,9 +75,9 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       auth: { menu: "roles", mode: "view" },
       query: RoleQuerySchema,
       detail: {
-        summary: "List roles, the latest change first",
+        summary: "List roles",
         description:
-          "A page of the role list. ... Requires 'view' access to the roles menu.",
+          "A page of the role list, ... Requires 'view' access to the roles menu.",
       },
       response: commonPaginatedResponse(RoleListSchema, {
         include: [200, 400, 401, 403, 422, 500],

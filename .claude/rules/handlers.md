@@ -28,7 +28,7 @@ No conditionals on domain state, no data transformation, no `db` access.
     auth: { menu: "roles", mode: "view" },
     params: t.Object({ id: t.String({ format: "uuid" }) }),
     detail: {
-      summary: "One role with its permissions",
+      summary: "Get role",
       description: "... An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
     },
     response: commonResponse(RoleDetailSchema, {
@@ -101,7 +101,7 @@ and every refusal it can answer under `detail.responses` with `fileResponse` fro
     auth: { menu: "roles", mode: "view" },
     query: RoleExportQuerySchema,
     detail: {
-      summary: "Export the roles the list selects, as a spreadsheet",
+      summary: "Export roles",
       description: "... Requires 'view' access to the roles menu.",
       responses: fileResponse(XLSX_TYPE, "An .xlsx with ...", {
         include: [400, 401, 403, 422, 500],

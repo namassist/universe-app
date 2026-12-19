@@ -50,8 +50,8 @@ unchanged and declare `commonPaginatedResponse`.
     auth: { menu: "roles", mode: "view" },
     query: RoleQuerySchema,
     detail: {
-      summary: "List roles, the latest change first",
-      description: "A page of the role list. ... Requires 'view' access to the roles menu.",
+      summary: "List roles",
+      description: "A page of the role list, ... Requires 'view' access to the roles menu.",
     },
     response: commonPaginatedResponse(RoleListSchema, {
       include: [200, 400, 401, 403, 422, 500],
@@ -95,7 +95,7 @@ Returns `null` data with an explicit `201`.
     auth: { menu: "roles", mode: "manage" },
     body: RoleCreateSchema,
     detail: {
-      summary: "Create a role",
+      summary: "Create role",
       description: "A new role with its scope and what it grants per menu. ... Requires 'manage' access to the roles menu.",
     },
     response: commonResponse(t.Null(), {
@@ -128,7 +128,7 @@ body the schema refuses (`validation_failed`).
     auth: { menu: "roles", mode: "view" },
     params: t.Object({ id: t.String({ format: "uuid" }) }),
     detail: {
-      summary: "One role with its permissions",
+      summary: "Get role",
       description: "... An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
     },
     response: commonResponse(RoleDetailSchema, {
@@ -158,7 +158,7 @@ Same shape as create, plus the `:id` and `404`, and status 200.
     params: t.Object({ id: t.String({ format: "uuid" }) }),
     body: RoleUpdateSchema,
     detail: {
-      summary: "Edit a role's name, description, scope or permissions",
+      summary: "Update role",
       description: "... Requires 'manage' access to the roles menu.",
     },
     response: commonResponse(t.Null(), {
@@ -184,7 +184,7 @@ Same shape as create, plus the `:id` and `404`, and status 200.
     auth: { menu: "roles", mode: "manage" },
     params: t.Object({ id: t.String({ format: "uuid" }) }),
     detail: {
-      summary: "Delete a role",
+      summary: "Delete role",
       description: "... Requires 'manage' access to the roles menu.",
     },
     response: commonResponse(t.Null(), {

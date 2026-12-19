@@ -72,8 +72,10 @@ Every `.get / .post / .patch / .delete` MUST declare:
    - `422` if business-rule validation can fail (a business conflict is a 422, see
      [errors-and-responses.md](./errors-and-responses.md))
    - `500` for list/detail endpoints where unexpected errors matter to consumers
-3. **`detail`**: `{ summary, description }`. Summary is short (80 characters at most); description
-   explains the access requirement (the menu and mode) and the side effects.
+3. **`detail`**: `{ summary, description }`. Summary is a verb and its object, about 30 characters at most (`List roles`,
+   `Create role`, `Get role`, `Update role`, `Delete role`, `Export roles`): API tools name each request after
+   it. Everything else goes in the description: the order, the filters, the access requirement (the menu and
+   mode) and the side effects.
 
 Example (the route is `GET /v1/roles/`, `src/modules/roles/index.ts`):
 
@@ -85,8 +87,8 @@ Example (the route is `GET /v1/roles/`, `src/modules/roles/index.ts`):
     auth: { menu: "roles", mode: "view" },
     query: RoleQuerySchema,
     detail: {
-      summary: "List roles, the latest change first",
-      description: "A page of the role list. ... Requires 'view' access to the roles menu.",
+      summary: "List roles",
+      description: "A page of the role list, ... Requires 'view' access to the roles menu.",
     },
     response: commonPaginatedResponse(RoleListSchema, {
       include: [200, 400, 401, 403, 422, 500],
