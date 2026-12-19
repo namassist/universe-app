@@ -68,6 +68,8 @@ type SheetEntry = {
    * `["PT UDU", "HRM"]` for a position. Absent where the catalogue owns itself.
    */
   path?: string[];
+  /** Positions only — the department it belongs to, for the scope check. */
+  departmentId?: string;
   active: boolean;
 };
 
@@ -86,6 +88,20 @@ type ParsedCatalogue = {
 };
 
 /**
+ * Names joined into one key, `company|department|name`, so a sheet row finds
+ * its entry and its owner. A `|` or `\` inside a name is escaped first:
+ * joined bare, `HR|OPS` / `Driver` and `HR` / `OPS|Driver` would be one key,
+ * and a row of one department would update another's position. A lone name
+ * is its own key, as the engine reads it when the catalogue has no owner:
+ * every key of one catalogue has the same number of names, so it is still
+ * unambiguous.
+ */
+function pathKey(names: readonly string[]): string {
+  if (names.length === 1) return names[0]!;
+  return names.map((n) => n.replace(/[\\|]/g, "\\$&")).join("|");
+}
+
+/**
  * What a kind needs beyond a name, for the three that need something.
  *
  * `byPath` is keyed on the joined lowercased owner names because that is what
@@ -101,7 +117,7 @@ type CatalogueShape = {
   parent?: {
     /** Import columns naming the owner, outermost first. */
     columns: readonly string[];
-    /** `company` or `company|department`, lowercased → the owner's id. */
+    /** `company` or `company|department` (`pathKey`), lowercased → the owner's id. */
     byPath: Map<string, string>;
     label: string;
   };
@@ -136,7 +152,7 @@ function catalogueTarget(
     required: ["nama"],
     existing,
     existingKeyOf: parent
-      ? (read) => [...pathOf(read), read("nama")].join("|")
+      ? (read) => pathKey([...pathOf(read), read("nama")])
       : undefined,
     parse: (read, current) => {
       const name = read("nama");
@@ -151,7 +167,7 @@ function catalogueTarget(
             key: name,
             label: "",
           };
-        parentId = parent.byPath.get(path.join("|").toLowerCase());
+        parentId = parent.byPath.get(pathKey(path).toLowerCase());
         if (!parentId)
           return {
             issue: `${parent.label} "${path[path.length - 1]}" tidak ada di master${
@@ -217,7 +233,7 @@ function catalogueTarget(
           : undefined,
         kind,
         parentId,
-        key: [...path, name].join("|"),
+        key: pathKey([...path, name]),
         active: boolCell(read("aktif"), current?.active ?? true),
       };
     },
@@ -538,6 +554,7 @@ function sheetRowOf(kind: MasterKind, row: CatalogueList): SheetEntry {
     fleetAllocation: row.fleetAllocation,
     kind: row.unitKind,
     path,
+    departmentId: row.departmentId,
     active: row.active,
   };
 }
@@ -566,7 +583,7 @@ async function sheetShape(kind: MasterKind): Promise<CatalogueShape> {
       parent: {
         columns: ownerColumns,
         byPath: new Map(
-          owners.map((owner) => [owner.path.join("|").toLowerCase(), owner.id])
+          owners.map((owner) => [pathKey(owner.path).toLowerCase(), owner.id])
         ),
         label: OWNER_SHEET_LABELS[kind] ?? "",
       },
@@ -592,7 +609,7 @@ async function sheetEntries(
     rows.map((row) => {
       const entry = sheetRowOf(kind, row);
       return [
-        [...(entry.path ?? []), entry.name].join("|").toLowerCase(),
+        pathKey([...(entry.path ?? []), entry.name]).toLowerCase(),
         entry,
       ];
     })
@@ -659,10 +676,14 @@ async function readImport(
     workbook
   );
   if ("code" in result) throw unreadableFile(result);
+  // The department a row names and, for a row that updates, the department of
+  // the entry it matched: the two agree, and the scope holds on both anyway.
   await refuseForeignPositions(
     kind,
     principal,
-    result.accepted.map((row) => row.parsed.parentId)
+    result.accepted.flatMap(({ parsed, current }) =>
+      current ? [parsed.parentId, current.departmentId] : [parsed.parentId]
+    )
   );
   return result;
 }

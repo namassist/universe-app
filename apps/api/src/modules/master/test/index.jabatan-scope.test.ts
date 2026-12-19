@@ -472,6 +472,62 @@ describe("import", () => {
     expect(r.status).toBe(200);
   });
 
+  test("a path that joins to a foreign position's never reaches it", async () => {
+    // Own department "<tag> HR|OPS" and a foreign "<tag> HR" holding
+    // "OPS|<tag> sopir": joined with "|", both rows read
+    // `PT|<tag> HR|OPS|<tag> sopir`, and the row once updated the foreign one.
+    const [own, foreign] = await db
+      .insert(schema.departments)
+      .values([
+        { name: `${tag} HR|OPS`, companyId },
+        { name: `${tag} HR`, companyId },
+      ])
+      .returning({ id: schema.departments.id });
+    made.departments.push(own!.id, foreign!.id);
+    const [victim] = await db
+      .insert(schema.positions)
+      .values({ name: `OPS|${tag} sopir`, departmentId: foreign!.id })
+      .returning({ id: schema.positions.id });
+    const nik = `ZZJ${uid()}`;
+    const [emp] = await db
+      .insert(schema.employees)
+      .values({
+        nik,
+        name: tag,
+        companyId,
+        positionId: positionA,
+        departmentId: own!.id,
+      })
+      .returning({ id: schema.employees.id });
+    made.employees.push(emp!.id);
+    const caller = await makeUser(
+      await makeRole("dept", [["jabatan", "manage"]]),
+      nik
+    );
+
+    const r = await upload("/master/jabatan/import", caller.cookie, [
+      { departemen: `${tag} HR|OPS`, nama: `${tag} sopir` },
+    ]);
+
+    // A new position of the caller's own department, not an edit of the other.
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { data: unknown }).data).toEqual({
+      created: 1,
+      updated: 0,
+      mastersCreated: 0,
+    });
+    const [untouched] = await db
+      .select({ name: schema.positions.name })
+      .from(schema.positions)
+      .where(eq(schema.positions.id, victim!.id));
+    expect(untouched!.name).toBe(`OPS|${tag} sopir`);
+    const mine = await db
+      .select({ departmentId: schema.positions.departmentId })
+      .from(schema.positions)
+      .where(eq(schema.positions.name, `${tag} sopir`));
+    expect(mine).toEqual([{ departmentId: own!.id }]);
+  });
+
   test("scope all imports into any department", async () => {
     const r = await upload("/master/jabatan/import", superAdmin.cookie, [
       { departemen: `${tag} B`, nama: `${tag} imp-all` },

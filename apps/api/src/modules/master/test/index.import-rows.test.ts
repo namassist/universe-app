@@ -304,6 +304,18 @@ describe("a company row's code", () => {
     expect(result.errorCount).toBe(0);
   });
 
+  test("a name holding | or \\ still finds its own entry, code and all", async () => {
+    const name = `${T} PT A|B\\C`;
+    await db.insert(schema.companies).values({ name, code: `${T}KP` });
+    const result = await preview("perusahaan", HEADERS, [
+      [name, "", "", "TRUE"],
+    ]);
+    expect(result.errors).toEqual([]);
+    expect(result.rows.map((r) => [r.kind, r.key])).toEqual([
+      ["unchanged", name],
+    ]);
+  });
+
   test("two rows with one code, in any case, fail the second, naming the company that claimed it", async () => {
     const result = await preview("perusahaan", HEADERS, [
       [`${T} PT SATU`, `${T}KG`, "", "TRUE"],
