@@ -2,7 +2,7 @@
  * The engine every preview-then-commit spreadsheet import shares: reading a
  * workbook, validating it against a target, and spotting near-matches. What a
  * sheet is read *into* belongs to the module that owns it: the catalogues
- * (`modules/master/import.ts`), the unit registry
+ * (`modules/master/service.ts`), the unit registry
  * (`modules/fleet/units-import.ts`, design D10) and the employee register
  * (`modules/roster/employees-import.ts`, employee D11).
  *

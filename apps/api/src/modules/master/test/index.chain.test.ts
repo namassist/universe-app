@@ -400,12 +400,16 @@ describe("an export survives its own import", () => {
       })
     );
     expect(preview.status).toBe(200);
-    return (await preview.json()) as {
-      newCount: number;
-      updatedCount: number;
-      unchangedCount: number;
-      errorCount: number;
-    };
+    return (
+      (await preview.json()) as {
+        data: {
+          newCount: number;
+          updatedCount: number;
+          unchangedCount: number;
+          errorCount: number;
+        };
+      }
+    ).data;
   };
 
   test("perusahaan, departemen, and jabatan each round-trip unchanged", async () => {

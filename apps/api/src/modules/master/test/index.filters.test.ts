@@ -296,7 +296,7 @@ describe("Jenis Alat on Jenis Unit", () => {
 describe("export follows every field", () => {
   test("Departemen filtered by Perusahaan and Deskripsi", async () => {
     const res = await get(
-      `/master/departemen/export?q=${q}&company=in.${c.a}&description=contains.log`
+      `/master/departemen/export?search=${q}&filter[company]=in.${c.a}&filter[description]=contains.log`
     );
     expect(res.status).toBe(200);
     const wb = new ExcelJS.Workbook();

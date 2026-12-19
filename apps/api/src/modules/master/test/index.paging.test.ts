@@ -302,8 +302,12 @@ describe("export follows the search and Status", () => {
   }
 
   test("only the matching set", async () => {
-    expect(await exported(`q=${tag}`)).toHaveLength(12);
-    expect(await exported(`q=${tag}&status=in.inactive`)).toHaveLength(2);
-    expect(await exported(`q=${tag}&status=in.active&page=2`)).toHaveLength(10);
+    expect(await exported(`search=${tag}`)).toHaveLength(12);
+    expect(
+      await exported(`search=${tag}&filter[status]=in.inactive`)
+    ).toHaveLength(2);
+    expect(
+      await exported(`search=${tag}&filter[status]=in.active&page=2`)
+    ).toHaveLength(10);
   });
 });

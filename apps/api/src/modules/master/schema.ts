@@ -8,6 +8,7 @@ import {
   catalogueSortableFields,
 } from "@repositories";
 import { datatableQueryParams } from "@types";
+import { MAX_IMPORT_BYTES } from "@utils";
 
 import { type Assert, type IsExact } from "../../libs/schemas";
 
@@ -22,6 +23,15 @@ export const CatalogueQuerySchema = datatableQueryParams({
   filterExample: catalogueFilterExample,
   filterNote: catalogueFilterNote,
 });
+
+/**
+ * The export's query: the list's own, without its paging, so the file holds
+ * every entry the search, the filters and the sort select.
+ */
+export const CatalogueExportQuerySchema = t.Omit(CatalogueQuerySchema, [
+  "page",
+  "perPage",
+]);
 
 /** What an entry of every catalogue has. */
 const entryFields = {
@@ -295,4 +305,13 @@ export const CatalogueBulkDeleteResultSchema = t.Object({
     }),
     { description: "The entries still in use, which were kept" }
   ),
+});
+
+/** A spreadsheet to import, at most `MAX_IMPORT_BYTES`. */
+export const CatalogueImportSchema = t.Object({
+  file: t.File({
+    maxSize: MAX_IMPORT_BYTES,
+    description:
+      "An .xlsx whose first sheet has the catalogue's import columns, as its template and export do",
+  }),
 });
