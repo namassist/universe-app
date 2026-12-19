@@ -63,24 +63,24 @@ The macro refuses by throwing; a handler never builds that refusal.
 In the route's contract (the third argument), never inside the handler body:
 
 ```ts
-export const RoleModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
+export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
   .use(requireAuth)
 
   .get(
     "/",
-    async ({ query, principal }) => {
+    async ({ query, request }) => {
       /* ... */
     },
     {
       auth: { menu: "roles", mode: "view" },
       query: RoleQuerySchema,
       detail: {
-        summary: "List roles",
+        summary: "List roles, the latest change first",
         description:
-          "Retrieve a page of roles. Requires 'view' access to the roles menu.",
+          "A page of the role list. ... Requires 'view' access to the roles menu.",
       },
       response: commonPaginatedResponse(RoleListSchema, {
-        include: [200, 401, 403, 422, 500],
+        include: [200, 400, 401, 403, 422, 500],
       }),
     }
   );

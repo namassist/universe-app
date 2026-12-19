@@ -99,17 +99,18 @@ new UnprocessableEntityError(code, message, errors); // errors required
 ```
 
 `BadRequestError` and `UnprocessableEntityError` require `errors`, so pass `[{ field, message }]`
-even for a single field:
+even for a single field (`src/modules/roles/service.ts`):
 
 ```ts
-throw new UnprocessableEntityError("role_exists", "Role already exists", [
-  { field: "name", message: "Role already exists" },
+const message = "Nama role tidak boleh mengandung koma";
+throw new UnprocessableEntityError("role_name_comma", message, [
+  { field: "name", message },
 ]);
 throw new UnauthorizedError(
   "invalid_credentials",
   "Identifier atau password salah"
 );
-throw new NotFoundError("role_not_found", "Role not found");
+throw new NotFoundError("role_not_found", "Role tidak ditemukan");
 ```
 
 A `RateLimitError` that knows how long the caller must wait says so in seconds, and the error
@@ -121,14 +122,15 @@ If you add an error class, add its branch to the error handler in the same chang
 ### A business conflict is a 422
 
 There is no 409 outside the mobile exception: a well-formed request that fails a business rule is a **422**. So a duplicate, a row still in use, and a state that does not allow the action
-all throw `UnprocessableEntityError` with a word `code`:
+all throw `UnprocessableEntityError` with a word `code`. The roles create throws the same
+`role_exists` from its lookup and from the unique index (`roleExists` in
+`src/modules/roles/service.ts` builds it):
 
 ```ts
-catch (error) {
+} catch (error) {
+  // Two creates can both pass the lookup; the index refuses the second.
   if (isUniqueViolation(error, "roles_slug_unique"))
-    throw new UnprocessableEntityError("role_exists", `Role "${name}" already exists`, [
-      { field: "name", message: `Role "${name}" already exists` },
-    ]);
+    throw roleExists(data.name);
   throw error;
 }
 ```

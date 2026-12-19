@@ -87,7 +87,8 @@ array, which changes the `pgEnum` and the TypeBox schema together, followed by `
 **The one case where a literal union is right.** `t.Optional(t.UnionEnum(XS))` injects the _first_
 value when the field is absent, so an omitted field on a PATCH silently becomes the first option. For
 a field a caller may omit on an update, and above all for any privilege field, use a union of
-literals written out by hand (as `CardLayoutSchema` and `ScopeUnion` in `src/libs/schemas.ts` do),
+literals written out by hand (as `CardLayoutSchema` in `src/libs/schemas.ts` and `ScopeUnion` in `src/modules/roles/schema.ts`
+do),
 with an assertion that fails the build when it drifts from the contracts constant. The security side
 of this is in `security.md`. Don't spell it as `XS.map(t.Literal)`: that widens the tuple and infers
 every downstream value as `never`.

@@ -10,7 +10,7 @@ paths:
 Every route lives under `/v1`. A route's full path is the concatenation of the `prefix` on each
 Elysia instance it passes through: the `api` group in `src/app.ts` carries `/v1`
 (`API_VERSION` from `@universe/contracts`), the module carries its own prefix, and the route adds its
-segment. `RoleModule` (`prefix: "/roles"`) mounted in `api` answers `GET /v1/roles/`.
+segment. `RolesModule` (`prefix: "/roles"`) mounted in `api` answers `GET /v1/roles/`.
 
 The prefix exists because web deploys in lockstep with the API but a shipped mobile build does
 not: users sit on an old version for weeks, and adding the prefix later means touching every route and

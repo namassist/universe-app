@@ -75,21 +75,21 @@ Every `.get / .post / .patch / .delete` MUST declare:
 3. **`detail`**: `{ summary, description }`. Summary is short (80 characters at most); description
    explains the access requirement (the menu and mode) and the side effects.
 
-Example (the route is `GET /v1/roles/`):
+Example (the route is `GET /v1/roles/`, `src/modules/roles/index.ts`):
 
 ```ts
 .get(
   "/",
-  async ({ query }) => { /* ... */ },
+  async ({ query, request }) => { /* ... */ },
   {
     auth: { menu: "roles", mode: "view" },
     query: RoleQuerySchema,
     detail: {
-      summary: "List roles",
-      description: "Retrieve a page of roles. Requires 'view' access to the roles menu.",
+      summary: "List roles, the latest change first",
+      description: "A page of the role list. ... Requires 'view' access to the roles menu.",
     },
     response: commonPaginatedResponse(RoleListSchema, {
-      include: [200, 401, 403, 422, 500],
+      include: [200, 400, 401, 403, 422, 500],
     }),
   },
 )
