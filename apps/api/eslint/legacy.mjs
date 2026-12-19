@@ -41,7 +41,6 @@ export const LEGACY_MODULE_IMPORTS = {
     "../notice/service",
     "../readiness/service",
   ],
-  "modules/auth/site-network.ts": ["../integration/service"],
   "modules/external-sources/fingerprint-live.ts": ["../fingerprint/service"],
   "modules/external-sources/fingerprint.ts": ["../fingerprint/service"],
   "modules/external-sources/savera.ts": ["../readiness/service"],
