@@ -81,13 +81,14 @@ per module that matches its prefix (`auth`, `roles`, `users`, `devices`, `fleet-
 whose tag is missing there still appears in the document, with the tag and no description. Add the
 description when you add a module. The document declares no global security requirement, so a public route needs no `security: []`;
 the one scheme it declares is `integrationToken`, set per route on the integration routes
-(`src/modules/integration/index.ts`).
+(`src/modules/integration/employees/index.ts`).
 
 ## Registering a route
 
 1. Define it in the module's `index.ts` (see [handlers.md](./handlers.md)).
 2. Make sure the module is mounted: `.use(<Name>Module)` in the `api` group of `src/app.ts`.
-   There is no `src/modules/index.ts` and no nested parent to compose into (see
+   There is no `src/modules/index.ts`. A nested module is mounted by its group parent's
+   `index.ts` and `src/app.ts` mounts the group (`src/modules/integration/index.ts`; see
    [modules.md](./modules.md)).
 3. Run `bun run openapi:dump --write` and review the baseline diff: it should be exactly the route you
    added. The PR says the contract changed.

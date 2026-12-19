@@ -56,3 +56,10 @@ export {
   type PendingRef,
   type Resolution,
 } from "./workbook-import";
+export {
+  hashToken,
+  mintToken,
+  presentedToken,
+  type MintedToken,
+} from "./integration-token";
+export { ipAllowed, normalizeIp } from "./ip-address";

@@ -10,7 +10,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { buildIntegrationSpec } from "../modules/integration/openapi";
+import { buildIntegrationSpec } from "../openapi-integration";
 
 type Response = {
   description: string;

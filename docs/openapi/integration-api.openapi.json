@@ -2,7 +2,7 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Universe Integration API",
-    "description": "API ini dipakai layanan lain di jaringan site untuk membaca data karyawan\nUniverse: NIK, nama, perusahaan, departemen, posisi, status, tanggal masuk,\nkode SIMPER, dan foto. Semua endpoint hanya untuk membaca.\n\n**Token.** Setiap permintaan wajib membawa header\n`Authorization: Bearer <token>`. Token dibuat oleh admin Universe di menu\nIntegrasi API dan hanya ditampilkan sekali, jadi simpan baik-baik. Token\nberlaku dari tanggal mulai sampai tanggal akhir yang ditentukan admin\n(waktu site, WITA).\n\n**Batas pemakaian.** Satu token boleh mengirim 120 permintaan per menit.\nKalau lebih, server membalas 429. Tunggu sesuai header `Retry-After`,\nlalu coba lagi.\n\n**Error.** Isi balasan error selalu punya `code` dan `message`. Lihat bagian\nrespons tiap endpoint untuk arti setiap `code`. Parameter yang tidak sesuai\naturan dibalas 422 `validation_failed`, dengan `errors` yang menyebut setiap\nparameter yang salah. Kesalahan di server dibalas 500 `internal_error`; coba\nlagi nanti. Kedua balasan ini juga membawa `status` dan `success`.",
+    "description": "API ini dipakai layanan lain di jaringan site untuk membaca data karyawan\nUniverse: NIK, nama, perusahaan, departemen, posisi, status, tanggal masuk,\nkode SIMPER, dan foto. Semua endpoint hanya untuk membaca.\n\n**Token.** Setiap permintaan wajib membawa header\n`Authorization: Bearer <token>`. Token dibuat oleh admin Universe di menu\nIntegrasi API dan hanya ditampilkan sekali, jadi simpan baik-baik. Token\nberlaku dari tanggal mulai sampai tanggal akhir yang ditentukan admin\n(waktu site, WITA).\n\n**Batas pemakaian.** Satu token boleh mengirim 120 permintaan per menit.\nKalau lebih, server membalas 429. Tunggu sesuai header `Retry-After`,\nlalu coba lagi.\n\n**Error.** Isi balasan error selalu punya `status` (sama dengan status HTTP),\n`success` (selalu `false`), `code`, dan `message`. Lihat bagian respons tiap\nendpoint untuk arti setiap `code`. Balasan error berisi `data: null`, kecuali\n422, yang berisi `errors`. Parameter yang tidak sesuai aturan dibalas 422\n`validation_failed`, dengan `errors` yang menyebut setiap parameter yang\nsalah. Kesalahan di server dibalas 500 `internal_error`; coba lagi nanti.\nBalasan sukses tidak berubah: data karyawan dikirim apa adanya.",
     "version": "1.0.0"
   },
   "servers": [
@@ -118,18 +118,22 @@
                             "example": "12345678"
                           },
                           "name": {
+                            "description": "Nama karyawan, sesuai data kepegawaian.",
                             "type": "string",
                             "example": "BUDI SANTOSO"
                           },
                           "company": {
+                            "description": "Perusahaan tempat karyawan terdaftar.",
                             "type": "string",
                             "example": "PT UDU"
                           },
                           "department": {
+                            "description": "Departemen karyawan.",
                             "type": "string",
                             "example": "MINING OPERATION"
                           },
                           "position": {
+                            "description": "Jabatan karyawan.",
                             "type": "string",
                             "example": "OPERATOR HD"
                           },
@@ -201,19 +205,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 401,
+                  "success": false,
                   "code": "unauthenticated",
-                  "message": "Token integrasi tidak valid"
+                  "message": "Token integrasi tidak valid",
+                  "data": null
                 }
               }
             }
@@ -224,19 +241,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 403,
+                  "success": false,
                   "code": "forbidden",
-                  "message": "Token ini tidak diberi akses ke data ini"
+                  "message": "Token ini tidak diberi akses ke data ini",
+                  "data": null
                 }
               }
             }
@@ -299,19 +329,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 429,
+                  "success": false,
                   "code": "rate_limited",
-                  "message": "Terlalu banyak permintaan — coba lagi sebentar"
+                  "message": "Terlalu banyak permintaan — coba lagi sebentar",
+                  "data": null
                 }
               }
             },
@@ -412,18 +455,22 @@
                       "example": "12345678"
                     },
                     "name": {
+                      "description": "Nama karyawan, sesuai data kepegawaian.",
                       "type": "string",
                       "example": "BUDI SANTOSO"
                     },
                     "company": {
+                      "description": "Perusahaan tempat karyawan terdaftar.",
                       "type": "string",
                       "example": "PT UDU"
                     },
                     "department": {
+                      "description": "Departemen karyawan.",
                       "type": "string",
                       "example": "MINING OPERATION"
                     },
                     "position": {
+                      "description": "Jabatan karyawan.",
                       "type": "string",
                       "example": "OPERATOR HD"
                     },
@@ -477,19 +524,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 401,
+                  "success": false,
                   "code": "unauthenticated",
-                  "message": "Token integrasi tidak valid"
+                  "message": "Token integrasi tidak valid",
+                  "data": null
                 }
               }
             }
@@ -500,19 +560,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 403,
+                  "success": false,
                   "code": "forbidden",
-                  "message": "Token ini tidak diberi akses ke data ini"
+                  "message": "Token ini tidak diberi akses ke data ini",
+                  "data": null
                 }
               }
             }
@@ -523,19 +596,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 404,
+                  "success": false,
                   "code": "not_found",
-                  "message": "Karyawan tidak ditemukan"
+                  "message": "Karyawan tidak ditemukan",
+                  "data": null
                 }
               }
             }
@@ -598,19 +684,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 429,
+                  "success": false,
                   "code": "rate_limited",
-                  "message": "Terlalu banyak permintaan — coba lagi sebentar"
+                  "message": "Terlalu banyak permintaan — coba lagi sebentar",
+                  "data": null
                 }
               }
             },
@@ -667,34 +766,6 @@
       "get": {
         "tags": ["integrations"],
         "summary": "Ambil foto karyawan",
-        "security": [
-          {
-            "integrationToken": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "nik",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "description": "NIK karyawan yang dicari.",
-            "example": "12345678"
-          },
-          {
-            "name": "If-None-Match",
-            "in": "header",
-            "required": false,
-            "description": "Isi dengan `photo.version` yang Anda simpan, diapit tanda kutip. Kalau fotonya belum berubah, server membalas 304 tanpa mengirim gambar.",
-            "schema": {
-              "type": "string",
-              "example": "\"3f9a1c0b2d4e5f61\""
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "File foto karyawan.",
@@ -736,19 +807,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 401,
+                  "success": false,
                   "code": "unauthenticated",
-                  "message": "Token integrasi tidak valid"
+                  "message": "Token integrasi tidak valid",
+                  "data": null
                 }
               }
             }
@@ -759,19 +843,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 403,
+                  "success": false,
                   "code": "forbidden",
-                  "message": "Token ini tidak diberi akses ke data ini"
+                  "message": "Token ini tidak diberi akses ke data ini",
+                  "data": null
                 }
               }
             }
@@ -782,19 +879,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 404,
+                  "success": false,
                   "code": "not_found",
-                  "message": "Karyawan tidak ditemukan"
+                  "message": "Karyawan tidak ditemukan",
+                  "data": null
                 }
               }
             }
@@ -857,19 +967,32 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["code", "message"],
+                  "required": ["status", "success", "code", "message", "data"],
                   "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "success": {
+                      "type": "boolean"
+                    },
                     "code": {
                       "type": "string"
                     },
                     "message": {
                       "type": "string"
+                    },
+                    "data": {
+                      "type": "object",
+                      "nullable": true
                     }
                   }
                 },
                 "example": {
+                  "status": 429,
+                  "success": false,
                   "code": "rate_limited",
-                  "message": "Terlalu banyak permintaan — coba lagi sebentar"
+                  "message": "Terlalu banyak permintaan — coba lagi sebentar",
+                  "data": null
                 }
               }
             },
@@ -919,6 +1042,34 @@
             }
           }
         },
+        "security": [
+          {
+            "integrationToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nik",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "NIK karyawan yang dicari.",
+            "example": "12345678"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Isi dengan `photo.version` yang Anda simpan, diapit tanda kutip. Kalau fotonya belum berubah, server membalas 304 tanpa mengirim gambar.",
+            "schema": {
+              "type": "string",
+              "example": "\"3f9a1c0b2d4e5f61\""
+            }
+          }
+        ],
         "operationId": "getV1IntegrationsEmployeesByNikPhoto",
         "description": "Simpan nilai `photo.version` dari data karyawan. Saat meminta foto lagi, kirim nilai itu di header `If-None-Match`. Kalau fotonya belum diganti, server membalas 304 tanpa mengirim ulang gambarnya."
       }

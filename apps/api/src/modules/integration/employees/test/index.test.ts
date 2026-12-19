@@ -6,7 +6,7 @@
  * the employee record the service asked for — nothing personal beyond it.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/modules/integration/test/index.test.ts
+ *   bun --env-file=.env test src/modules/integration/employees/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -14,20 +14,20 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 import type { IntegrationScope } from "@universe/contracts";
 
-import { localDate } from "@utils";
-import { createSession } from "../../auth/service";
-import { db, schema } from "../../../db/index";
-import { env } from "../../../env";
-import { mintToken } from "../service";
-import { redis } from "../../../libs/redis";
+import { createSession } from "../../../auth/service";
+import { db, schema } from "../../../../db/index";
+import { env } from "../../../../env";
+import { localDate, mintToken } from "@utils";
+import { redis } from "../../../../libs/redis";
 import {
   deletePhoto,
   storedPhotoName,
   writePhoto,
-} from "../../../libs/storage";
-import { integrationRoutes } from "../index";
+} from "../../../../libs/storage";
+import { errorHandler } from "../../../../plugins/error-handler";
+import { IntegrationEmployeesModule } from "../index";
 
-const app = new Elysia().use(integrationRoutes);
+const app = new Elysia().use(errorHandler).use(IntegrationEmployeesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Integrasi ${uid()}`;
@@ -310,13 +310,18 @@ describe("who gets in", () => {
     const response = await get(listPath(), bearer(client.token));
     expect(response.status).toBe(200);
 
-    // Detached, so give it a moment to land.
-    await Bun.sleep(50);
-    const [row] = await db
-      .select({ lastUsedAt: schema.integrationClients.lastUsedAt })
-      .from(schema.integrationClients)
-      .where(eq(schema.integrationClients.id, client.id));
-    expect(row!.lastUsedAt).not.toBeNull();
+    // Detached: poll for the stamp rather than wait a fixed time.
+    const lastUsedAt = async () => {
+      const [row] = await db
+        .select({ lastUsedAt: schema.integrationClients.lastUsedAt })
+        .from(schema.integrationClients)
+        .where(eq(schema.integrationClients.id, client.id));
+      return row!.lastUsedAt;
+    };
+    const deadline = Date.now() + 2000;
+    while ((await lastUsedAt()) === null && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(await lastUsedAt()).not.toBeNull();
   });
 });
 

@@ -32,7 +32,7 @@ context. `requireSession` and `requireSelf` inject `sessionId` and `principal`.
 
 Two more macros exist outside `src/plugins/` because they belong to one module and are not about a
 role: `requireOps` (`ops: true`, the Operations Center's own password, `src/modules/operations-center/index.ts`)
-and `requireIntegration` (`integration: "<scope>"`, a per-service token, `src/modules/integration/auth.ts`).
+and `requireIntegration` (`integration: "<scope>"`, a per-service token, defined in `src/modules/integration/employees/index.ts` and judged by its service).
 They guard those two subtrees only; do not reuse them for a route that belongs to a menu.
 
 ## The `auth` option
@@ -137,7 +137,7 @@ that is merely close.
 Routes that can escalate privilege or take over an account (change what a role grants, assign a role
 to an account, reset a password, issue an integration token) are gated on `mode: "manage"` of the menu
 that owns them: `roles`, `users`, `integrations` (`src/modules/roles/index.ts`, `auth/users.ts`,
-`src/modules/integration/clients.ts`). Never on a `view`. The caller's own account is refused where
+`src/modules/integration/clients/index.ts`). Never on a `view`. The caller's own account is refused where
 resetting it would lock them out (the `own_account` refusal in `users.ts`).
 
 **A privilege field appears only in the body of a `manage`-gated privilege-granting route.** A

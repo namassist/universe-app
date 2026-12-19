@@ -174,6 +174,8 @@ CORS, OpenAPI and the error handler sit on the root app in `src/app.ts`; the onl
 - Don't import `db` or a repository into `index.ts`. Handlers go through the service.
 - Don't declare `response` without wrapping in `commonResponse(...)` — `ResponseToolkit` adds the
   envelope, so a bare data schema will fail validation at runtime.
+  The one exception is the integration API, whose success schemas are bare by design
+  ([errors-and-responses.md](./errors-and-responses.md), "The integration API").
 - Don't omit `detail` because the route "is obvious". It is what the API document shows
   (`apps/api/docs/openapi-baseline.json`, kept true by `bun run openapi:check`).
 - Don't declare a privilege field (a role, a scope, a mode) in a body schema, except in the body

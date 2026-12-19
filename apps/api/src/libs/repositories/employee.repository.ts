@@ -26,6 +26,7 @@ import type { AnyPgColumn, PgSelect } from "drizzle-orm/pg-core";
 import {
   EMPLOYEE_FILTER_SPEC,
   EMPLOYEE_STATUSES,
+  type EmployeeStatus,
   type Filter,
   type SessionPrincipal,
 } from "@universe/contracts";
@@ -33,6 +34,7 @@ import type {
   DatatableType,
   DefaultSort,
   EmployeeList,
+  EmployeeRegisterEntry,
   PaginationResponse,
 } from "@types";
 import { DatatableToolkit, localDate } from "@utils";
@@ -178,6 +180,31 @@ function simperCodeWhere(filter: Filter | undefined): SQL | undefined {
     case "all":
       return sql`(select count(*) from ${skills} where ${skills.employeeId} = ${emp.id} and ${listed}) = ${filter.values.length}`;
   }
+}
+
+/**
+ * The register as the public integration API reads it, field by field: what
+ * is not listed here never leaves (the mess, phone, emergency contact,
+ * medical notes, blood type, the SIMPER card's number).
+ */
+const registerColumns = {
+  id: emp.id,
+  nik: emp.nik,
+  name: emp.name,
+  company: cmp.name,
+  department: dpt.name,
+  position: pos.name,
+  status: emp.status,
+  joinDate: emp.joinDate,
+  photoFileName: emp.photoFileName,
+};
+
+/** A register read's row with the codes of its person, the id left behind. */
+function toRegisterEntry(
+  { id, ...row }: Omit<EmployeeRegisterEntry, "skills"> & { id: string },
+  codes: Map<string, string[]>
+): EmployeeRegisterEntry {
+  return { ...row, skills: codes.get(id) ?? [] };
 }
 
 /** The names of the codes each person on a page holds, in one query. */
@@ -365,5 +392,73 @@ export const EmployeeRepository = () => {
     };
   }
 
-  return { departmentIdOfNik, findAll, nikInScope, scopeWhere };
+  /**
+   * A page of the register for the public integration API, by NIK, with the
+   * total of the whole set it is cut from. `status` narrows it and `q` matches
+   * the NIK or the name, partially; both apply to the page and its count. The
+   * SIMPER codes of the whole page are read in one query.
+   */
+  async function findRegisterPage(request: {
+    page: number;
+    limit: number;
+    status?: EmployeeStatus;
+    q?: string;
+  }): Promise<{ rows: EmployeeRegisterEntry[]; total: number }> {
+    const needle = request.q?.trim();
+    const pattern: string | undefined = needle
+      ? literalPattern(needle)
+      : undefined;
+    const where = and(
+      request.status ? eq(emp.status, request.status) : undefined,
+      pattern
+        ? or(ilike(emp.nik, pattern), ilike(emp.name, pattern))
+        : undefined
+    );
+    const [rows, total] = await Promise.all([
+      registerSource(db.select(registerColumns).from(emp).$dynamic())
+        .where(where)
+        .orderBy(asc(emp.nik))
+        .limit(request.limit)
+        .offset((request.page - 1) * request.limit),
+      db.$count(emp, where),
+    ]);
+    const codes = await simperCodesOf(rows.map((row) => row.id));
+    return { rows: rows.map((row) => toRegisterEntry(row, codes)), total };
+  }
+
+  /** One person by NIK, as the public integration API reads them; `null` when none. */
+  async function findRegisterByNik(
+    nik: string
+  ): Promise<EmployeeRegisterEntry | null> {
+    const [row] = await registerSource(
+      db.select(registerColumns).from(emp).$dynamic()
+    )
+      .where(eq(emp.nik, nik))
+      .limit(1);
+    if (!row) return null;
+    return toRegisterEntry(row, await simperCodesOf([row.id]));
+  }
+
+  /**
+   * The stored file name of a person's photo; `null` when they have none and
+   * when no one holds the NIK.
+   */
+  async function findPhotoFileName(nik: string): Promise<string | null> {
+    const [row] = await db
+      .select({ photoFileName: emp.photoFileName })
+      .from(emp)
+      .where(eq(emp.nik, nik))
+      .limit(1);
+    return row?.photoFileName ?? null;
+  }
+
+  return {
+    departmentIdOfNik,
+    findAll,
+    findPhotoFileName,
+    findRegisterByNik,
+    findRegisterPage,
+    nikInScope,
+    scopeWhere,
+  };
 };

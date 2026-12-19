@@ -110,6 +110,8 @@ without it the HTTP status stays 200), the third argument to `ResponseToolkit.su
 `include` array, and the route's documented status. `ResponseToolkit.created(data, message)` is an
 equivalent shorthand — pick one style per module and stay with it.
 
+Create may return `data` instead of `null` when the answer carries a secret that is shown only once: the integration token (`src/modules/integration/clients/index.ts`) answers the client and its `token` in `data`, and sets `cache-control: no-store`. Any other create answers `null`.
+
 No `404` on create. A duplicate is a refusal, and so a **422** with a word `code`
 (`UnprocessableEntityError`); see
 [errors-and-responses.md](./errors-and-responses.md). The `422` above covers both that refusal and a

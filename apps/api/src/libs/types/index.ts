@@ -28,5 +28,12 @@ export type {
   CatalogueReference,
   CatalogueUpdate,
 } from "./catalogue";
-export type { EmployeeList } from "./employee";
+export type { EmployeeList, EmployeeRegisterEntry } from "./employee";
 export type { RoleDetail, RoleList, RoleMatrix } from "./role";
+export type {
+  IntegrationClientChange,
+  IntegrationClientDetail,
+  IntegrationClientForToken,
+  IntegrationClientList,
+  IntegrationClientRecord,
+} from "./integration-client";

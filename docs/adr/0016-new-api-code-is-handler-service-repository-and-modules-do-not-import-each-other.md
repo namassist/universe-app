@@ -17,8 +17,8 @@ An agent imitates the code around it, and the code around it mixed routes, Drizz
 
 **Legacy.** Nothing was moved. The code that predates this record is a known exception, and new code follows the rules whatever its neighbours do. The exceptions:
 
-- Imports between modules, and a handful from `libs/`, `plugins/`, `db/seed.ts` and `index.ts` into a module: 139 import statements, pinned as 139 file-to-specifier pairs in `apps/api/eslint/legacy.mjs` (152 and 150 when this was written; spec #274 moved four files off the auth module, spec #297 seven off the master module). An entry names the specifier, so a legacy file cannot add a new import from a module it already imports.
-- 30 controllers that import the database client, pinned in the same file (32 when this was written; the roles routes left it in #289, the master controller in spec #297).
+- Imports between modules, and a handful from `libs/`, `plugins/`, `db/seed.ts` and `index.ts` into a module: 117 import statements, pinned as 117 file-to-specifier pairs in `apps/api/eslint/legacy.mjs` (152 and 150 when this was written; spec #274 moved four files off the auth module, spec #297 seven off the master module, spec #310 one off the integration module, #308 twenty-one off the muster service). An entry names the specifier, so a legacy file cannot add a new import from a module it already imports.
+- 28 controllers that import the database client, pinned in the same file (32 when this was written; the roles routes left it in #289, the master controller in spec #297, the public integration routes in #313 and the integration client routes in #314).
 - Controllers that hold queries and business rules; `service.ts` as a barrel other modules import.
 - The single-use schemas in `libs/schemas.ts`, and the flat files of `libs/` (`page.ts`, `nik.ts`, ...), which are not in buckets.
 - `plugins/auth.ts`, which imports the auth module.
@@ -36,3 +36,7 @@ Spec #248 (re-grill of the rules, decisions on #245) reverses the two bullets ab
 - **Business conflict is 422**, not 409 (the reference's reasoning: the request is well-formed but the state refuses it).
 - **`/v1/mobile/*` is the named exception.** It keeps `{ code, message }` and 409, because shipped phone builds cannot follow in lockstep.
 - **Reconciled.** The "Rejected" note above that copying the reference whole, envelope and error classes included, was rejected is overtaken for the envelope and error classes; what stays ours is the linter, `libs/domain`, no imports between modules, and the other deviations listed above.
+
+## Amendment 2026-12-19: the integration module
+
+Spec #310 builds the integration module to these rules. "The integration clients" in the amendment above means the admin screen (`/v1/integration-clients/*`), which takes the envelope, `{ data, meta }` and thrown refusals like every other route. The public integration API (`/v1/integrations/*`) keeps its bare success bodies, its page `{ data, page, limit, total }` and its query, as ADR-0012 says ("Integration API unchanged"), because the services that read it are not deployed with us. Its refusals are thrown like every other route's, which only adds `status`, `success` and `data: null` to the error body: the `code`, `message` and HTTP status do not change. `errors-and-responses.md` names this beside the mobile exception.

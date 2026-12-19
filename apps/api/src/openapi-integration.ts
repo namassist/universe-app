@@ -2,24 +2,24 @@
  * The OpenAPI document for the integration API — the one handed to other
  * services' teams (owner, 2026-10-09).
  *
- * Built from an app that mounts the integration routes and nothing else,
- * rather than by filtering `/openapi/json`: the full document describes every
- * internal route, and a filter that misses one leaks it. What is not mounted
- * cannot appear. The routes' own schemas are the source; this adds what the
- * generator cannot see — the image body and 304 of the photo route, the
- * `Retry-After` of a 429, the servers — and the result is committed to
- * `docs/` (`bun run openapi:integration`), with a test that fails when the
- * two drift apart.
+ * Built from an app that mounts the public integration routes (the `employees`
+ * module) and nothing else, rather than by filtering `/openapi/json`: the full
+ * document describes every internal route, and a filter that misses one leaks
+ * it. What is not mounted cannot appear. The routes' own schemas are the
+ * source; this adds what the generator cannot see — the image body and 304 of
+ * the photo route, the `Retry-After` of a 429, the servers — and the result is
+ * committed to `docs/` (`bun run openapi:integration`), with a test that fails
+ * when the two drift apart.
  */
 
 import { openapi } from "@elysiajs/openapi";
 import { Elysia } from "elysia";
 import { API_VERSION } from "@universe/contracts";
 
-import { as30, sortedResponses } from "../../libs/openapi-30";
-import { withExamples } from "../../libs/openapi-examples";
-import { documentResponses, INDONESIAN } from "../../libs/openapi-responses";
-import { integrationRoutes } from "./index";
+import { as30, sortedResponses } from "./libs/openapi-30";
+import { withExamples } from "./libs/openapi-examples";
+import { documentResponses, INDONESIAN } from "./libs/openapi-responses";
+import { IntegrationEmployeesModule } from "./modules/integration/employees/index";
 
 /** Repo-relative, where the generated document is committed. */
 export const INTEGRATION_SPEC_PATH =
@@ -40,11 +40,13 @@ const DESCRIPTION = [
   "Kalau lebih, server membalas 429. Tunggu sesuai header `Retry-After`,",
   "lalu coba lagi.",
   "",
-  "**Error.** Isi balasan error selalu punya `code` dan `message`. Lihat bagian",
-  "respons tiap endpoint untuk arti setiap `code`. Parameter yang tidak sesuai",
-  "aturan dibalas 422 `validation_failed`, dengan `errors` yang menyebut setiap",
-  "parameter yang salah. Kesalahan di server dibalas 500 `internal_error`; coba",
-  "lagi nanti. Kedua balasan ini juga membawa `status` dan `success`.",
+  "**Error.** Isi balasan error selalu punya `status` (sama dengan status HTTP),",
+  "`success` (selalu `false`), `code`, dan `message`. Lihat bagian respons tiap",
+  "endpoint untuk arti setiap `code`. Balasan error berisi `data: null`, kecuali",
+  "422, yang berisi `errors`. Parameter yang tidak sesuai aturan dibalas 422",
+  "`validation_failed`, dengan `errors` yang menyebut setiap parameter yang",
+  "salah. Kesalahan di server dibalas 500 `internal_error`; coba lagi nanti.",
+  "Balasan sukses tidak berubah: data karyawan dikirim apa adanya.",
 ].join("\n");
 
 type Json = Record<string, unknown>;
@@ -233,7 +235,9 @@ export async function buildIntegrationSpec(): Promise<Json> {
         },
       })
     )
-    .use(new Elysia({ prefix: `/${API_VERSION}` }).use(integrationRoutes));
+    .use(
+      new Elysia({ prefix: `/${API_VERSION}` }).use(IntegrationEmployeesModule)
+    );
 
   const response = await app.handle(
     new Request("http://localhost/openapi/json")
