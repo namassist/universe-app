@@ -23,6 +23,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
+import { localDate } from "@utils";
 import { arrivalWindows, ftwObliged, outIsArrival } from "../readiness/service";
 import { db, schema } from "../../db/index";
 import { env } from "../../env";
@@ -37,7 +38,7 @@ import {
 import { rosterDayInForce } from "../roster/service";
 // Circular on paper (scheduler → live-listener → here), harmless for the
 // same reason `modules/allocation/allocation.ts` gives: only reached inside a function body.
-import { localDate, stageTimeOf } from "../muster/service";
+import { stageTimeOf } from "../muster/service";
 import {
   fingerInDeadline,
   ftwDeadline,

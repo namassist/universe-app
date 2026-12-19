@@ -11,8 +11,8 @@
 
 import type { RosterChange } from "@universe/contracts";
 
+import { localDate } from "@utils";
 import type { PushSender } from "./person-notify";
-import { localDate } from "../muster/service";
 import { announce, type Announced } from "./announce";
 
 export type PersonRosterChanges = {

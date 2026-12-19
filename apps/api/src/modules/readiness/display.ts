@@ -23,8 +23,9 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Elysia } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
+import { currentShift } from "@domain";
 import { requireAuth } from "../../plugins/auth";
-import { currentShift, shiftGates } from "../muster/service";
+import { shiftGates } from "../muster/service";
 import { db, schema } from "../../db/index";
 import { ftwObliged } from "./ftw-obliged";
 import { rosterDayInForce } from "../roster/service";

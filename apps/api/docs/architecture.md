@@ -22,8 +22,8 @@ src/
                   # barrel (ADR-0016): repositories/ (@repositories, every Drizzle query of
                   # new code; EmployeeRepository answers scope, all / dept / self),
                   # domain/ (@domain, business logic two modules need: a caller's access to one
-                  # catalogue), utils/ (@utils:
-                  # the response envelope and its schemas; password hashing, four
+                  # catalogue, the shift rules shift.ts), utils/ (@utils:
+                  # the clock, clock.ts; the response envelope and its schemas; password hashing, four
                   # verifications at once; the principal cache; the spreadsheet import engine,
                   # workbook-import.ts and import-columns.ts), errors/ (@errors, the
                   # six error classes), types/ (@types, the page shape) and
@@ -55,8 +55,7 @@ src/
                   # not-allocated reasons); plan-generate.ts, board-card-facts.ts; test/
     muster/       # index.ts (/v1/timeline), devices.ts (walls: /v1/devices, /v1/display),
                   # display-content.ts (run texts, sounds); service.ts: scheduler.ts (in-process
-                  # scheduled jobs: timeline stages → hooks), stage-time.ts, current-shift.ts,
-                  # sound-cue.ts; test/
+                  # scheduled jobs: timeline stages → hooks), stage-time.ts, sound-cue.ts; test/
     operations-center/ # index.ts (/v1/ops): its own shared-password sessions (session.ts), request
                   # metrics (metrics.ts), the overview, the scheduler's stage log and the
                   # running muster's stages (D14); service.ts is what the rest takes; test/

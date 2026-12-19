@@ -13,12 +13,13 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia, getSchemaValidator } from "elysia";
 import { and, eq, inArray, ne } from "drizzle-orm";
 
+import { currentShift, type ShiftNow } from "@domain";
 import {
   createSession,
   DEVICE_COOKIE,
   SESSION_COOKIE,
 } from "../../auth/service";
-import { type ShiftNow, currentShift, shiftGates } from "../../muster/service";
+import { shiftGates } from "../../muster/service";
 import { db, schema } from "../../../db/index";
 import { deletePhoto, writePhoto } from "../../../libs/storage";
 import { idCardRoutes } from "../id-card";

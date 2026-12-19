@@ -23,16 +23,12 @@
 
 import { and, eq, gt, gte, inArray, isNull, lt, lte, sql } from "drizzle-orm";
 import { SEAT_NOTIFICATION_KINDS, type ShiftKind } from "@universe/contracts";
+import { localDate } from "@utils";
 
 import { db, schema } from "../../db/index";
 import { pushText, type PushTextRow } from "./push-text";
 import { pushSender } from "./fcm";
 import { stageTimeOf } from "../muster/service";
-
-/** As `localDate` in `modules/muster/scheduler.ts`, which imports this module: restated
- *  rather than imported, so the two do not import each other. */
-const localDate = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 /** As long as the shared notifications are kept. */
 const KEEP_DAYS = 90;

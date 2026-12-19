@@ -22,9 +22,9 @@ import {
   type TimelineAction,
 } from "@universe/contracts";
 
+import { currentShift } from "@domain";
 import { requireAuth } from "../../plugins/auth";
 import { db, schema, type TimelineStageRow } from "../../db/index";
-import { currentShift } from "./current-shift";
 import { rearmShift } from "./scheduler";
 import { shiftGates } from "./stage-time";
 import { editRefused, type RunningMuster } from "../roster/service";

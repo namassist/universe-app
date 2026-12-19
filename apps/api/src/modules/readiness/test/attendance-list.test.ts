@@ -14,9 +14,9 @@ import { inArray } from "drizzle-orm";
 import ExcelJS from "exceljs";
 import { attendanceStatusOf, type Scope } from "@universe/contracts";
 
+import { deskShift } from "@domain";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
-import { deskShift } from "../../muster/service";
 import { attendanceSyncRoutes } from "../ingest-sync";
 
 const app = new Elysia().use(attendanceSyncRoutes);

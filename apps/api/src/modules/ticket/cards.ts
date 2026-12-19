@@ -17,12 +17,8 @@ import { and, eq, inArray, type SQL } from "drizzle-orm";
 import type { Static } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
-import {
-  type Deadlines,
-  type ShiftNow,
-  currentShift,
-  shiftGates,
-} from "../muster/service";
+import { currentShift, type Deadlines, type ShiftNow } from "@domain";
+import { shiftGates } from "../muster/service";
 import { db, schema } from "../../db/index";
 import {
   cardSeat,

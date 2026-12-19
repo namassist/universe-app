@@ -23,16 +23,16 @@ import {
   type UnitKind,
 } from "@universe/contracts";
 
+import { localDate } from "@utils";
+import { currentShift } from "@domain";
 import { buildBoard, storeBoard } from "./allocation";
 import { boardAudit } from "./board-audit";
 import { deriveDate } from "../readiness/service";
 import { spareRideOf } from "./spare-ride";
 import {
-  type ShiftGateTimes,
-  currentShift,
-  localDate,
-  shiftGateTimes,
   shiftGates,
+  shiftGateTimes,
+  type ShiftGateTimes,
 } from "../muster/service";
 import { requireAuth } from "../../plugins/auth";
 import { db, schema } from "../../db/index";

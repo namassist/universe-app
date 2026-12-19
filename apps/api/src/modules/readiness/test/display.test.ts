@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import { and, inArray, isNotNull, ne } from "drizzle-orm";
 
+import { localDate } from "@utils";
 import {
   createSession,
   DEVICE_COOKIE,
@@ -22,7 +23,6 @@ import {
 } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { ftwObliged } from "../ftw-obliged";
-import { localDate } from "../../muster/service";
 import {
   deletePhoto,
   PHOTO_CACHE_CONTROL,

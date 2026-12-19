@@ -50,6 +50,7 @@ import {
   type RosterFilterField,
   type SessionPrincipal,
 } from "@universe/contracts";
+import { localDate } from "@utils";
 import { literalPattern } from "../../libs/like";
 
 import { requireAuth } from "../../plugins/auth";
@@ -61,7 +62,6 @@ import { monthDays, monthToFirstDay } from "./month";
 import { rosterWorkbook } from "./export";
 import { syncRoster } from "./sync";
 import { reconcileInductionHolds } from "../allocation/service";
-import { localDate } from "../muster/service";
 
 /** Same wording as the readiness sync routes: one failure, one sentence. */
 const sourceUnreachable = {

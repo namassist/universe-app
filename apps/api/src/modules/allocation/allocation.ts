@@ -32,13 +32,13 @@ import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { ShiftKind } from "@universe/contracts";
 
+import { localDate } from "@utils";
 import { db, schema } from "../../db/index";
 import { normalizeNik } from "../../libs/nik";
 import { rosterDayInForce } from "../roster/service";
 import { takesPartInAllocation } from "./fleet-scope";
 import { judge, shiftIn, type Readiness } from "../readiness/model";
 import { pairingRefusal, type AllocPerson, type AllocUnit } from "./lookups";
-import { localDate } from "../muster/service";
 import { classIn, simperClasses } from "./spare-class";
 
 export type BoardSlot = {

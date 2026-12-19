@@ -22,8 +22,7 @@
  */
 
 import type { ShiftKind } from "@universe/contracts";
-
-import { localDate, minutesOfDay, stageMinutes } from "./scheduler";
+import { localDate, minutesOfDay, stageMinutes } from "@utils";
 
 export type ShiftNow = { date: string; shift: ShiftKind };
 

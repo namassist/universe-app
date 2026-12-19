@@ -10,3 +10,14 @@ export function localDate(now: Date): string {
   const day = String(now.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
+
+/** Minutes since local midnight, which is what a `time` column compares to. */
+export function minutesOfDay(now: Date): number {
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+/** "HH:MM:SS" → minutes since midnight. */
+export function stageMinutes(at: string): number {
+  const [hours = "0", minutes = "0"] = at.split(":");
+  return Number(hours) * 60 + Number(minutes);
+}
