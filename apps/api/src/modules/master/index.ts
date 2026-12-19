@@ -10,17 +10,19 @@
  * `perusahaan` and `jabatan` are what that bought: two catalogues landed with
  * entries in the maps below and no handler of their own.
  *
- * Authorization is per catalogue, not per group. The macro can only gate on a
- * statically declared menu list, so the route declares all eleven and the
- * handler then narrows to the *requested* one — the same shape `modules/muster/devices.ts`
- * uses to stop a fleet-board grant revoking an attendance TV. Declaring the
- * union alone would let `manage` on `kelas-unit` create a department.
+ * Authorization is per catalogue, not per group: each route gives the macro a
+ * function that resolves the menu of the catalogue in the path, so `manage` on
+ * `kelas-unit` never creates a department. No handler checks a grant.
  */
 
 import { eq, inArray, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
-import { type MasterKind } from "@universe/contracts";
-import { requireAuth } from "../../plugins/auth";
+import {
+  isMasterKind,
+  type MasterKind,
+  type MenuSlug,
+} from "@universe/contracts";
+import { requireAuth, type RouteParams } from "../../plugins/auth";
 import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
 import {
   catalogueTemplate,
@@ -39,7 +41,6 @@ import {
 } from "../../libs/schemas";
 import {
   MENU_OF_KIND,
-  MASTER_MENUS,
   UnitKindInput,
   KIND_TABLES,
   totalOf,
@@ -48,7 +49,6 @@ import {
   type CatalogueRow,
   toRecord,
   parentExists,
-  holds,
   catalogueRows,
   catalogueWhere,
   cataloguePage,
@@ -59,11 +59,6 @@ import {
   positionScopeRefusal,
 } from "./service";
 import { XLSX_TYPE } from "../../libs/mime";
-
-const forbidden = (kind: MasterKind) => ({
-  code: "forbidden",
-  message: `Tidak punya akses ke master ${MENU_OF_KIND[kind]}`,
-});
 
 /**
  * What narrows a catalogue list: the search and the filter fields, nothing
@@ -79,36 +74,40 @@ const listQuery = {
   unitKind: t.Optional(t.String()),
 };
 
-/** The catalogues Monitoring FTW's filters choose from, readable with `fit-to-work` view. */
-const FTW_OPTION_KINDS: readonly MasterKind[] = [
-  "departemen",
-  "jabatan",
-  "mess",
-];
+/**
+ * The other menus that may read a catalogue's options, because a filter on
+ * their page chooses from it. They open `/options` and nothing else.
+ */
+const OPTION_READERS: Partial<Record<MasterKind, MenuSlug[]>> = {
+  departemen: [
+    "fit-to-work",
+    "roster-correction",
+    "roster-data",
+    "attendance",
+    "tiket",
+  ],
+  jabatan: ["fit-to-work", "roster-data", "attendance"],
+  mess: ["fit-to-work"],
+  perusahaan: ["attendance"],
+  "jenis-unit": ["unit-status"],
+  "kelas-unit": ["unit-status"],
+};
 
-/** The one catalogue Koreksi Roster's Departemen filter chooses from, readable with `roster-correction` view. */
-const ROSTER_CORRECTION_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
+/** The catalogue in the path, or null: no catalogue, no menu, no access. */
+const kindOf = ({ kind }: RouteParams): MasterKind | null =>
+  typeof kind === "string" && isMasterKind(kind) ? kind : null;
 
-/** Roster Data's Departemen and Roster Detail's Jabatan filters, readable with `roster-data` view. */
-const ROSTER_DATA_OPTION_KINDS: readonly MasterKind[] = [
-  "departemen",
-  "jabatan",
-];
+/** The menu of the catalogue being opened. */
+const catalogueMenu = (params: RouteParams): MenuSlug[] => {
+  const kind = kindOf(params);
+  return kind ? [MENU_OF_KIND[kind]] : [];
+};
 
-/** Attendance's Departemen, Jabatan and Perusahaan filters, readable with `attendance` view. */
-const ATTENDANCE_OPTION_KINDS: readonly MasterKind[] = [
-  "departemen",
-  "jabatan",
-  "perusahaan",
-];
-/** Tiket's Departemen filter, readable with `tiket` view. */
-const TIKET_OPTION_KINDS: readonly MasterKind[] = ["departemen"];
-
-/** Status Unit's Jenis and Kelas filters, readable with `unit-status` view. */
-const UNIT_STATUS_OPTION_KINDS: readonly MasterKind[] = [
-  "jenis-unit",
-  "kelas-unit",
-];
+/** The same, plus the menus whose filters choose from that catalogue. */
+const optionsMenus = (params: RouteParams): MenuSlug[] => {
+  const kind = kindOf(params);
+  return kind ? [MENU_OF_KIND[kind], ...(OPTION_READERS[kind] ?? [])] : [];
+};
 
 const notFound = { code: "master_not_found", message: "Data tidak ditemukan" };
 
@@ -125,13 +124,11 @@ export const masterRoutes = new Elysia({
 
   .get(
     "/:kind",
-    async ({ params, query, permissions, status }) => {
-      if (!holds(permissions, params.kind, "view"))
-        return status(403, forbidden(params.kind));
+    async ({ params, query }) => {
       return cataloguePage(params.kind, query);
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "view" },
+      auth: { menu: catalogueMenu, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
       query: t.Object({
         ...listQuery,
@@ -154,61 +151,12 @@ export const masterRoutes = new Elysia({
   /* The selection list, beside the list read. Declared before /:kind/:id. */
   .get(
     "/:kind/options",
-    async ({ params, permissions, status }) => {
-      /* Monitoring FTW's Departemen, Jabatan and Mess filters (spec #166): the
-         `fit-to-work` view grant opens those three choices without widening a
-         catalogue grant. */
-      const forFtwFilter =
-        FTW_OPTION_KINDS.includes(params.kind) &&
-        permissions["fit-to-work"] !== undefined;
-      /* Koreksi Roster's Departemen filter (spec #174): the same, for one
-         catalogue. */
-      const forCorrectionFilter =
-        ROSTER_CORRECTION_OPTION_KINDS.includes(params.kind) &&
-        permissions["roster-correction"] !== undefined;
-      /* Roster Data's Departemen filter and Roster Detail's Jabatan filter
-         (spec #174): `roster-data` view opens those choices, nothing else. */
-      const forRosterDataFilter =
-        ROSTER_DATA_OPTION_KINDS.includes(params.kind) &&
-        permissions["roster-data"] !== undefined;
-      /* Attendance's Departemen, Jabatan and Perusahaan filters (spec #183):
-         `attendance` view opens those three choices, nothing else. */
-      const forAttendanceFilter =
-        ATTENDANCE_OPTION_KINDS.includes(params.kind) &&
-        permissions.attendance !== undefined;
-      /* Tiket's Departemen filter (spec #183): `tiket` view opens that one
-         choice, nothing else. */
-      const forTiketFilter =
-        TIKET_OPTION_KINDS.includes(params.kind) &&
-        permissions["tiket"] !== undefined;
-      /* Status Unit's Jenis and Kelas filters (spec #191): `unit-status` view
-         opens those two choices, nothing else. */
-      const forUnitStatusFilter =
-        UNIT_STATUS_OPTION_KINDS.includes(params.kind) &&
-        permissions["unit-status"] !== undefined;
-      if (
-        !forFtwFilter &&
-        !forCorrectionFilter &&
-        !forRosterDataFilter &&
-        !forAttendanceFilter &&
-        !forTiketFilter &&
-        !forUnitStatusFilter &&
-        !holds(permissions, params.kind, "view")
-      )
-        return status(403, forbidden(params.kind));
+    async ({ params }) => {
       return catalogueOptions(params.kind);
     },
     {
       auth: {
-        menu: [
-          ...MASTER_MENUS,
-          "fit-to-work",
-          "roster-correction",
-          "roster-data",
-          "attendance",
-          "tiket",
-          "unit-status",
-        ],
+        menu: optionsMenus,
         mode: "view",
       },
       params: t.Object({ kind: MasterKindSchema }),
@@ -227,9 +175,7 @@ export const masterRoutes = new Elysia({
 
   .post(
     "/:kind",
-    async ({ params, body, permissions, principal, status }) => {
-      if (!holds(permissions, params.kind, "manage"))
-        return status(403, forbidden(params.kind));
+    async ({ params, body, principal, status }) => {
       const refusal = await positionScopeRefusal(params.kind, principal, [
         body.departmentId,
       ]);
@@ -296,7 +242,7 @@ export const masterRoutes = new Elysia({
       }
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "manage" },
+      auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
       body: t.Object({
         name: t.String({ minLength: 1 }),
@@ -324,10 +270,7 @@ export const masterRoutes = new Elysia({
 
   .get(
     "/:kind/export",
-    async ({ params, query, permissions, set, status }) => {
-      if (!holds(permissions, params.kind, "view"))
-        return status(403, forbidden(params.kind));
-
+    async ({ params, query, set }) => {
       const config = KIND_TABLES[params.kind];
       // The list's where clause, so the sheet is the list without its paging.
       const rows = await catalogueRows(
@@ -343,7 +286,7 @@ export const masterRoutes = new Elysia({
       );
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "view" },
+      auth: { menu: catalogueMenu, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
       query: t.Object(listQuery),
       // Described by hand rather than with a `response` schema: the body is a
@@ -375,16 +318,14 @@ export const masterRoutes = new Elysia({
    */
   .get(
     "/:kind/import/template",
-    async ({ params, permissions, set, status }) => {
-      if (!holds(permissions, params.kind, "manage"))
-        return status(403, forbidden(params.kind));
+    async ({ params, set }) => {
       set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         `attachment; filename="template_${params.kind}.xlsx"`;
       return new Response(new Uint8Array(await catalogueTemplate(params.kind)));
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "manage" },
+      auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
       // Described by hand: the body is a binary workbook, and a TypeBox
       // `response` schema would try to validate it as an object.
@@ -407,9 +348,7 @@ export const masterRoutes = new Elysia({
 
   .post(
     "/:kind/import/preview",
-    async ({ params, body, permissions, principal, status }) => {
-      if (!holds(permissions, params.kind, "manage"))
-        return status(403, forbidden(params.kind));
+    async ({ params, body, principal, status }) => {
       const result = await previewCatalogue(params.kind, body.file);
       if ("code" in result) return status(422, result);
       const refusal = await positionScopeRefusal(
@@ -421,7 +360,7 @@ export const masterRoutes = new Elysia({
       return result.preview;
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "manage" },
+      auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
       body: t.Object({ file: t.File({ maxSize: MAX_IMPORT_BYTES }) }),
       response: {
@@ -438,10 +377,7 @@ export const masterRoutes = new Elysia({
 
   .post(
     "/:kind/import",
-    async ({ params, body, permissions, principal, status }) => {
-      if (!holds(permissions, params.kind, "manage"))
-        return status(403, forbidden(params.kind));
-
+    async ({ params, body, principal, status }) => {
       // Re-parsed rather than trusting a preview handed back by the client: the
       // preview the caller saw is advisory, this parse is what gets written.
       const result = await previewCatalogue(params.kind, body.file);
@@ -511,7 +447,7 @@ export const masterRoutes = new Elysia({
       return { created, updated, mastersCreated: 0 };
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "manage" },
+      auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
       body: t.Object({ file: t.File({ maxSize: MAX_IMPORT_BYTES }) }),
       response: {
@@ -544,10 +480,7 @@ export const masterRoutes = new Elysia({
    */
   .post(
     "/:kind/bulk-delete",
-    async ({ params, body, permissions, principal, status }) => {
-      if (!holds(permissions, params.kind, "manage"))
-        return status(403, forbidden(params.kind));
-
+    async ({ params, body, principal, status }) => {
       const config = KIND_TABLES[params.kind];
       // Distinct, so a client that sends the same id twice cannot inflate the
       // count it gets back.
@@ -600,7 +533,7 @@ export const masterRoutes = new Elysia({
       return { deleted, blocked };
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "manage" },
+      auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
       body: t.Object({
         ids: t.Array(t.String({ format: "uuid" }), {
@@ -620,9 +553,7 @@ export const masterRoutes = new Elysia({
 
   .patch(
     "/:kind/:id",
-    async ({ params, body, permissions, principal, status }) => {
-      if (!holds(permissions, params.kind, "manage"))
-        return status(403, forbidden(params.kind));
+    async ({ params, body, principal, status }) => {
       const refusal =
         params.kind === "jabatan"
           ? await positionScopeRefusal(
@@ -676,7 +607,7 @@ export const masterRoutes = new Elysia({
       }
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "manage" },
+      auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({
         kind: MasterKindSchema,
         id: t.String({ format: "uuid" }),
@@ -703,9 +634,7 @@ export const masterRoutes = new Elysia({
 
   .delete(
     "/:kind/:id",
-    async ({ params, permissions, principal, status }) => {
-      if (!holds(permissions, params.kind, "manage"))
-        return status(403, forbidden(params.kind));
+    async ({ params, principal, status }) => {
       const refusal =
         params.kind === "jabatan"
           ? await positionScopeRefusal(
@@ -738,7 +667,7 @@ export const masterRoutes = new Elysia({
       }
     },
     {
-      auth: { menu: MASTER_MENUS, mode: "manage" },
+      auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({
         kind: MasterKindSchema,
         id: t.String({ format: "uuid" }),

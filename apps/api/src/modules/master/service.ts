@@ -31,7 +31,6 @@ import {
   parseFilters,
   type Filter,
   MASTER_IMPORT_PARENT_COLUMNS,
-  MASTER_KINDS,
   UNIT_KINDS,
   type AccessMode,
   type EffectivePermissions,
@@ -64,11 +63,6 @@ export const MENU_OF_KIND: Record<MasterKind, MenuSlug> = {
   perusahaan: "perusahaan",
   jabatan: "jabatan",
 };
-
-/** Any master grant opens the surface; the handler narrows to the kind asked for. */
-export const MASTER_MENUS: MenuSlug[] = MASTER_KINDS.map(
-  (k) => MENU_OF_KIND[k]
-);
 
 /** One referrer's contribution, so a refusal can say what is holding the row. */
 export type ReferenceCount = { label: string; count: number };
