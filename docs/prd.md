@@ -2951,6 +2951,13 @@ both carry. Now the account holds both, and **a session acts as exactly one**:
   rule.
 - **A role name may not contain a comma** (422 `role_name_comma`). The import
   separates roles with commas.
+- **No two roles share a name** (422 `role_exists`; capitals and punctuation do
+  not make a name different), on create and on rename alike. Renaming a role
+  frees its old name for another one, and an import file must then use the new
+  name: the old one is an unknown role.
+- **A seeded role stays itself when renamed** (#292). It carries a fixed key, so
+  a first login still gets the default role whatever "User" is called now, and
+  re-running the bootstrap makes no second role.
 - **Users screen:** the dialog ticks every role the person holds and, when
   there is more than one, picks the default. The list shows every role, the
   default highlighted. The export is an .xlsx in the import's own columns

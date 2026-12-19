@@ -404,4 +404,35 @@ describe("the import commit", () => {
     expect((await accountByNik()).roleId).toBe(roleA);
     expect(await extrasOf(account.id)).toEqual([]);
   });
+
+  test("a renamed role is found by its new name, and its old one is unknown", async () => {
+    const created = await send("POST", "/roles", {
+      name: `${tag} Lama`,
+      scope: "all",
+      permissions: {},
+    });
+    expect(created.status).toBe(201);
+    const [row] = await db
+      .select({ id: schema.roles.id, slug: schema.roles.slug })
+      .from(schema.roles)
+      .where(eq(schema.roles.name, `${tag} Lama`));
+    made.roles.push(row!.id);
+    const renamed = await send("PATCH", `/roles/${row!.id}`, {
+      name: `${tag} Baru`,
+    });
+    expect(renamed.status).toBe(200);
+
+    for (const old of [`${tag} Lama`, row!.slug]) {
+      const res = await commit(old);
+      expect(res.status).toBe(422);
+      expect(await codeOf(res)).toBe("validation_failed");
+    }
+    expect((await commit(`${tag} Baru`)).status).toBe(200);
+    expect((await accountByNik()).roleId).toBe(row!.id);
+
+    const slug = `${tag} Baru`.toLowerCase().replaceAll(" ", "-");
+    const again = await commit(slug);
+    expect(again.status).toBe(200);
+    expect((await accountByNik()).roleId).toBe(row!.id);
+  });
 });

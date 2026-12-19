@@ -36,6 +36,8 @@ const UNCLAIMED_NIK = N(4);
 const ACTIVATED_NIK = N(5);
 /** Holds the issued password still, e.g. after an administrator's reset. */
 const RESET_NIK = N(6);
+/** Employed, first logs in after the default role was renamed. */
+const AFTER_RENAME_NIK = N(7);
 const STRANGER_NIK = N(9);
 const OWN_PASSWORD = "password-sendiri-123";
 
@@ -113,6 +115,7 @@ beforeAll(async () => {
     [UNCLAIMED_NIK, "aktif"],
     [ACTIVATED_NIK, "aktif"],
     [RESET_NIK, "aktif"],
+    [AFTER_RENAME_NIK, "aktif"],
   ] as const) {
     const [row] = await db
       .insert(schema.employees)
@@ -176,6 +179,7 @@ afterAll(async () => {
         UNCLAIMED_NIK,
         ACTIVATED_NIK,
         RESET_NIK,
+        AFTER_RENAME_NIK,
       ])
     );
   if (employeeIds.length)
@@ -215,6 +219,28 @@ describe("first login provisions an account", () => {
     const res = await login(EMPLOYED_NIK, env.DEFAULT_USER_PASSWORD);
     expect(res.status).toBe(200);
     expect((await accountFor(EMPLOYED_NIK))?.id).toBe(first!.id);
+  });
+
+  test("a renamed default role is still the one a new account gets", async () => {
+    const [before] = await db
+      .select()
+      .from(schema.roles)
+      .where(eq(schema.roles.key, "user"));
+    const renamed = `zz-auth-${uid()}`;
+    await db
+      .update(schema.roles)
+      .set({ slug: renamed, name: renamed })
+      .where(eq(schema.roles.id, before!.id));
+    try {
+      const res = await login(AFTER_RENAME_NIK, env.DEFAULT_USER_PASSWORD);
+      expect(res.status).toBe(200);
+      expect((await accountFor(AFTER_RENAME_NIK))?.roleSlug).toBe(renamed);
+    } finally {
+      await db
+        .update(schema.roles)
+        .set({ slug: before!.slug, name: before!.name })
+        .where(eq(schema.roles.id, before!.id));
+    }
   });
 
   test("a wrong password provisions nothing", async () => {

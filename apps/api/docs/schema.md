@@ -15,7 +15,11 @@ may be added by hand to a generated migration is in
 
 - `roles`, `role_permissions` — the RBAC matrix as data: role × menu ×
   access_mode (`view`/`manage`) × scope (`all`/`dept`/`self`). Seeded, edited
-  from the UM menus.
+  from the UM menus. `roles.slug` is derived from the name and rewritten with it
+  on a rename, so its unique index keeps names unique (a role renamed before
+  migration 0081 keeps its old slug until its next rename). `roles.key` says which
+  seeded role a row is and never changes: the seed and account provisioning look
+  roles up by it, and a role an administrator made has none.
 - `users` — login accounts. Linked to an employee by **NIK** (string), not by
   FK id — see known-issues: renaming an employee's NIK orphans the account.
   `role_id` is the account's **default** role. `updated_at` is when an admin

@@ -136,8 +136,8 @@ const nikNotRegistered = (nik: string) => ({
 });
 
 /**
- * Roles by lowercase name, for the import. Slug is accepted too, so a file
- * written against the seed still loads.
+ * Roles by lowercase name, for the import. A role's current slug is accepted
+ * too; what it was called before a rename is not.
  */
 async function rolesByName(): Promise<
   Map<string, { id: string; name: string }>

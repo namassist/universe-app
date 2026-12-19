@@ -65,6 +65,7 @@ comment above the column.
 ```ts
 export const roles = pgTable("roles", {
   id: uuid("id").primaryKey().defaultRandom(),
+  key: text("key").unique(),
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   scope: scope("scope").notNull(),
