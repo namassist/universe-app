@@ -107,7 +107,7 @@ export const MasterModule = new Elysia({
       params: CatalogueParamsSchema,
       query: CatalogueQuerySchema,
       detail: {
-        summary: "List catalogue entries",
+        summary: "List entries",
         description:
           "A page of one catalogue, by default the active entries first, then the latest change. `search` matches the name, and on perusahaan the code too. Each `filter[...]` names the catalogues that take it; on any other it is a 400 `filter_unknown`. A department row carries its company's name, a position row its department's name and company's code. A page past the end answers no rows with the true total. Not limited by the caller's department. Requires 'view' access to the menu of the catalogue in the path.",
       },
@@ -134,7 +134,7 @@ export const MasterModule = new Elysia({
       auth: { menu: optionsMenus, mode: "view" },
       params: CatalogueParamsSchema,
       detail: {
-        summary: "Catalogue options",
+        summary: "Entry options",
         description:
           "Every active entry of one catalogue, slim and unbounded, ordered by name (ADR-0012). Not limited by the caller's department. Requires 'view' access to the menu of the catalogue in the path, or to a menu whose filters choose from it: fit-to-work (departemen, jabatan, mess), roster-correction (departemen), roster-data (departemen, jabatan), attendance (departemen, jabatan, perusahaan), tiket (departemen) or unit-status (jenis-unit, kelas-unit).",
       },
@@ -161,7 +161,7 @@ export const MasterModule = new Elysia({
       params: CatalogueParamsSchema,
       body: CatalogueCreateSchema,
       detail: {
-        summary: "Create catalogue entry",
+        summary: "Create entry",
         description:
           "A new entry; a field its catalogue does not have is ignored. A blank name or code is a 422 `validation_failed`. A name the catalogue already holds, ignoring case and within the owner on departemen and jabatan, is a 422 `master_exists`; a company code already held a 422 `master_code_exists`. A company without a code is a 400 `master_code_required`; a department or position without an owner a 400 `master_parent_required`, and one whose owner does not exist a 400 `master_parent_not_found`, each on the field. A `dept` caller may add positions to their own department only: another is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`. Requires 'manage' access to the menu of the catalogue in the path.",
       },
@@ -189,7 +189,7 @@ export const MasterModule = new Elysia({
       params: CatalogueParamsSchema,
       query: CatalogueExportQuerySchema,
       detail: {
-        summary: "Export catalogue entries",
+        summary: "Export entries",
         description:
           "Every entry of one catalogue the list's `search`, `filter[...]` and sort select, unpaged and in the list's order, as an .xlsx file its import takes back unchanged. A filter that catalogue does not have is a 400 `filter_unknown`, an unknown sort a 422. Requires 'view' access to the menu of the catalogue in the path.",
         responses: fileResponse(
@@ -217,7 +217,7 @@ export const MasterModule = new Elysia({
       auth: { menu: catalogueMenu, mode: "manage" },
       params: CatalogueParamsSchema,
       detail: {
-        summary: "Download a catalogue's import template",
+        summary: "Import template",
         description:
           "A blank sheet with one catalogue's import columns and one example row, distinct from the export. Requires 'manage' access to the menu of the catalogue in the path.",
         responses: fileResponse(
@@ -245,7 +245,7 @@ export const MasterModule = new Elysia({
       params: CatalogueParamsSchema,
       body: CatalogueImportSchema,
       detail: {
-        summary: "Preview a catalogue import",
+        summary: "Preview import",
         description:
           "Reads the file and lists its new, changed, unchanged and wrong rows, near-duplicate names among the warnings; writes nothing. A file that is not a readable workbook, has no sheet, or has unknown or missing columns is a 400 on `file` with the code `unreadable_file`, `empty_file`, `unknown_columns` or `missing_columns`. A `dept` caller's file naming a position of another department is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`. Requires 'manage' access to the menu of the catalogue in the path.",
       },
@@ -271,7 +271,7 @@ export const MasterModule = new Elysia({
       params: CatalogueParamsSchema,
       body: CatalogueImportSchema,
       detail: {
-        summary: "Import catalogue entries",
+        summary: "Import entries",
         description:
           "Writes every row of the file or none, re-reading it rather than trusting a preview; a row that changes nothing is skipped, so an untouched export imports with zero changes, and an owner is set on a new entry only. A file with a wrong row is a 422 `import_has_errors` on `file`. A file that is not a readable workbook, has no sheet, or has unknown or missing columns is a 400 on `file` with the code `unreadable_file`, `empty_file`, `unknown_columns` or `missing_columns`. A `dept` caller's file naming a position of another department is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`, before anything is written. Requires 'manage' access to the menu of the catalogue in the path.",
       },
@@ -300,7 +300,7 @@ export const MasterModule = new Elysia({
       params: CatalogueParamsSchema,
       body: CatalogueBulkDeleteSchema,
       detail: {
-        summary: "Delete several catalogue entries",
+        summary: "Bulk delete entries",
         description:
           "Deletes each entry that nothing holds and names, in `blocked`, each one still in use with how many rows hold it; an id already gone counts as deleted. Not all-or-nothing, but a `dept` caller naming one position of another department is refused whole with a 403 `position_other_department`, and a caller whose NIK matches no employee with a 403 `own_department_unknown`, before anything is deleted. Requires 'manage' access to the menu of the catalogue in the path.",
       },
@@ -325,7 +325,7 @@ export const MasterModule = new Elysia({
       auth: { menu: catalogueMenu, mode: "view" },
       params: CatalogueEntryParamsSchema,
       detail: {
-        summary: "Get catalogue entry",
+        summary: "Get entry",
         description:
           "One entry, active or not, with the fields its list row carries. An id the catalogue does not hold is a 404 `master_not_found`. Not limited by the caller's department. Requires 'view' access to the menu of the catalogue in the path.",
       },
@@ -351,7 +351,7 @@ export const MasterModule = new Elysia({
       params: CatalogueEntryParamsSchema,
       body: CatalogueUpdateSchema,
       detail: {
-        summary: "Update catalogue entry",
+        summary: "Update entry",
         description:
           "Only the fields sent change; the owner never does, and an edit that changes nothing leaves the entry's place in the list alone. An id the catalogue does not hold is a 404 `master_not_found`. A blank name or code is a 422 `validation_failed`; a name the catalogue already holds is a 422 `master_exists`, a company code a 422 `master_code_exists`. A `dept` caller may edit positions of their own department only: another is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`. Requires 'manage' access to the menu of the catalogue in the path.",
       },
@@ -376,7 +376,7 @@ export const MasterModule = new Elysia({
       auth: { menu: catalogueMenu, mode: "manage" },
       params: CatalogueEntryParamsSchema,
       detail: {
-        summary: "Delete catalogue entry",
+        summary: "Delete entry",
         description:
           "An id the catalogue does not hold is a 404 `master_not_found`. An entry still in use is a 422 `master_in_use` that names what holds it. A `dept` caller may delete positions of their own department only: another is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`. Requires 'manage' access to the menu of the catalogue in the path.",
       },

@@ -28498,7 +28498,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "List catalogue entries",
+        "summary": "List entries",
         "tags": [
           "master"
         ]
@@ -29150,7 +29150,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Create catalogue entry",
+        "summary": "Create entry",
         "tags": [
           "master"
         ]
@@ -29717,7 +29717,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Delete several catalogue entries",
+        "summary": "Bulk delete entries",
         "tags": [
           "master"
         ]
@@ -30186,7 +30186,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Export catalogue entries",
+        "summary": "Export entries",
         "tags": [
           "master"
         ]
@@ -30700,7 +30700,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Import catalogue entries",
+        "summary": "Import entries",
         "tags": [
           "master"
         ]
@@ -31441,7 +31441,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Preview a catalogue import",
+        "summary": "Preview import",
         "tags": [
           "master"
         ]
@@ -31739,7 +31739,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Download a catalogue's import template",
+        "summary": "Import template",
         "tags": [
           "master"
         ]
@@ -32117,7 +32117,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Catalogue options",
+        "summary": "Entry options",
         "tags": [
           "master"
         ]
@@ -32597,7 +32597,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Delete catalogue entry",
+        "summary": "Delete entry",
         "tags": [
           "master"
         ]
@@ -33342,7 +33342,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Get catalogue entry",
+        "summary": "Get entry",
         "tags": [
           "master"
         ]
@@ -34002,7 +34002,7 @@
             "description": "Response for status 500"
           }
         },
-        "summary": "Update catalogue entry",
+        "summary": "Update entry",
         "tags": [
           "master"
         ]
