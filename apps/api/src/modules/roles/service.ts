@@ -4,6 +4,7 @@ import {
   MENU_SLUGS,
   type AccessMode,
   type EffectivePermissions,
+  type RoleOption,
   type Scope,
 } from "@universe/contracts";
 import { scopeNeedsNik } from "@domain";
@@ -15,7 +16,6 @@ import type {
   RoleDetail,
   RoleList,
   RoleMatrix,
-  RoleOption,
 } from "@types";
 import { invalidatePermissions, invalidateUser } from "@utils";
 

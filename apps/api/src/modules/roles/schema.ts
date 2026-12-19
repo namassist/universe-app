@@ -8,7 +8,12 @@ import {
 } from "@repositories";
 import { datatableQueryParams } from "@types";
 
-import { AccessModeSchema, PermissionsSchema } from "../../libs/schemas";
+import {
+  AccessModeSchema,
+  PermissionsSchema,
+  type Assert,
+  type IsExact,
+} from "../../libs/schemas";
 
 /** The role list's query: paging, search, sort and filters. */
 export const RoleQuerySchema = datatableQueryParams({
@@ -75,8 +80,11 @@ const roleFields = {
 /** One row of the role list. */
 export const RoleListSchema = t.Object(roleFields);
 
-/** One role, as its edit page reads it; a locked role is answered too. */
-export const RoleDetailSchema = t.Object(roleFields);
+/**
+ * One role, as its edit page reads it; a locked role is answered too. The
+ * list's row, read by id.
+ */
+export const RoleDetailSchema = RoleListSchema;
 
 /**
  * A role's scope as a request names it. Spelled out rather than
@@ -94,8 +102,6 @@ const ScopeUnion = t.Union(
   }
 );
 
-type IsExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type Assert<T extends true> = T;
 /* eslint-disable-next-line @typescript-eslint/no-unused-vars -- referenced by nothing on purpose: it only stops compiling on a drift */
 type _ScopeInSync = Assert<
   IsExact<(typeof ScopeUnion)["static"], (typeof SCOPES)[number]>

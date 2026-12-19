@@ -24,6 +24,7 @@ import {
   ROLE_IN_USE_VALUES,
   SCOPES,
   type EffectivePermissions,
+  type RoleOption,
   type Scope,
 } from "@universe/contracts";
 import type {
@@ -33,7 +34,6 @@ import type {
   RoleDetail,
   RoleList,
   RoleMatrix,
-  RoleOption,
 } from "@types";
 import { DatatableToolkit } from "@utils";
 
