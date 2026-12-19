@@ -4,21 +4,37 @@
  * which table that is.
  */
 
-import { asc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
 import type { AnyPgColumn, PgSelect } from "drizzle-orm/pg-core";
-import type { MasterKind } from "@universe/contracts";
+import {
+  CATALOGUE_FILTER_SPEC,
+  CATALOGUE_FILTER_SPECS,
+  CATALOGUE_STATUSES,
+  FLEET_FLAGS,
+  isCatalogueStatus,
+  isFleetFlag,
+  isUnitKind,
+  MASTER_KINDS,
+  UNIT_KINDS,
+  type CatalogueFilterField,
+  type Filter,
+  type MasterKind,
+} from "@universe/contracts";
 import type {
   CatalogueEntry,
   CatalogueList,
   DatatableType,
   DefaultSort,
+  FilterField,
   OrderableColumns,
   PaginationResponse,
 } from "@types";
 import { DatatableToolkit } from "@utils";
 
 import { db, schema, type NamedCatalogue } from "../../db/index";
+import { choiceWhere, flagWhere, textWhere } from "../filter-where";
 import { literalPattern } from "../like";
+import { isUuid } from "../uuid";
 
 /** The fields only some catalogues have, by the name the API gives them. */
 type OwnField = Exclude<
@@ -113,6 +129,36 @@ const tieBreakers = (table: NamedCatalogue): SQL[] => [
   asc(table.id),
 ];
 
+/** What the API checks of a filter's values beyond the grammar. */
+const filterChecks = {
+  company: { kind: "id" },
+  department: { kind: "id" },
+  unitKind: { enum: UNIT_KINDS },
+  fleet: { enum: FLEET_FLAGS },
+  status: { enum: CATALOGUE_STATUSES },
+} as const;
+
+/** Every filter any catalogue has: what the one list route documents. */
+export const catalogueFilterableFields: FilterField[] =
+  DatatableToolkit.fieldsOf(CATALOGUE_FILTER_SPEC, filterChecks);
+
+/** The filters each catalogue takes; any other key is refused on it. */
+export const catalogueFilterableFieldsByKind = Object.fromEntries(
+  MASTER_KINDS.map((kind) => [
+    kind,
+    DatatableToolkit.fieldsOf(CATALOGUE_FILTER_SPECS[kind], filterChecks),
+  ])
+) as Record<MasterKind, FilterField[]>;
+
+export const catalogueFilterExample: Record<CatalogueFilterField, string> = {
+  company: "in.<company id>,<company id>",
+  department: "notin.<department id>",
+  unitKind: "in.excavator,dozer",
+  description: "contains.produksi",
+  fleet: "in.yes",
+  status: "in.active",
+};
+
 /** A row as the driver answers it, its columns chosen by catalogue. */
 type RowOf<T> = Omit<T, "createdAt"> & { createdAt: Date };
 
@@ -142,6 +188,20 @@ function withOwners<T extends PgSelect>(kind: MasterKind, query: T) {
   return query;
 }
 
+/** A position's company is its department's: in or out of those listed. */
+function companyOfDepartment(
+  departmentId: AnyPgColumn,
+  filter: Filter | undefined
+): SQL | undefined {
+  const { departments } = schema;
+  const listed = choiceWhere(departments.companyId, filter, isUuid);
+  if (!listed) return undefined;
+  return inArray(
+    departmentId,
+    db.select({ id: departments.id }).from(departments).where(listed)
+  );
+}
+
 /** A row with its timestamp as ISO. */
 const toIso = <T extends { createdAt: Date }>(row: T) => ({
   ...row,
@@ -163,12 +223,23 @@ export const CatalogueRepository = () => {
     );
   }
 
-  /** Which entries and in what order a list request means. */
+  /**
+   * Which entries and in what order a list request means: the search over the
+   * name (and a company's code), the catalogue's own filters, and the sort. A
+   * filter the catalogue does not have, an unreadable value or an unknown sort
+   * is a `BadRequestError`.
+   */
   function listQuery(
     kind: MasterKind,
     queryParam: DatatableType
   ): { where: SQL | undefined; orderBy: SQL[] } {
     const { table, own } = CATALOGUES[kind];
+    // Only the catalogue's own fields are read, so a filter below that reaches
+    // its column is one the catalogue declares.
+    const filters = DatatableToolkit.readFilters(
+      queryParam.filter,
+      catalogueFilterableFieldsByKind[kind]
+    );
     const orderBy = DatatableToolkit.parseSort(
       orderableColumns(table),
       queryParam,
@@ -178,17 +249,36 @@ export const CatalogueRepository = () => {
     const pattern: string | undefined = queryParam.search
       ? literalPattern(queryParam.search)
       : undefined;
-    const where = pattern
-      ? or(
-          ilike(table.name, pattern),
-          own.code ? ilike(own.code, pattern) : undefined
-        )
-      : undefined;
+    const where = and(
+      flagWhere(
+        table.active,
+        filters.status,
+        isCatalogueStatus,
+        (status) => status === "active"
+      ),
+      own.description && textWhere(own.description, filters.description),
+      own.companyId && choiceWhere(own.companyId, filters.company, isUuid),
+      own.departmentId &&
+        companyOfDepartment(own.departmentId, filters.company),
+      own.departmentId &&
+        choiceWhere(own.departmentId, filters.department, isUuid),
+      own.fleetAllocation &&
+        flagWhere(
+          own.fleetAllocation,
+          filters.fleet,
+          isFleetFlag,
+          (flag) => flag === "yes"
+        ),
+      own.unitKind && choiceWhere(own.unitKind, filters.unitKind, isUnitKind),
+      pattern
+        ? or(ilike(table.name, pattern), own.code && ilike(own.code, pattern))
+        : undefined
+    );
     return { where, orderBy };
   }
 
   /**
-   * A page of a catalogue, the search and sort of `listQuery` on the page and
+   * A page of a catalogue, the search, filters and sort of `listQuery` on the page and
    * on its count alike.
    */
   async function findAll(

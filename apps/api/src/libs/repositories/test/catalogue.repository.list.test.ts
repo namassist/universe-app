@@ -10,7 +10,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { inArray } from "drizzle-orm";
 import type { MasterKind } from "@universe/contracts";
 import { BadRequestError } from "@errors";
-import { CatalogueRepository } from "@repositories";
+import {
+  catalogueFilterableFields,
+  catalogueFilterableFieldsByKind,
+  CatalogueRepository,
+} from "@repositories";
 import type { DatatableType } from "@types";
 
 import { db, schema } from "../../../db/index";
@@ -309,5 +313,209 @@ describe("CatalogueRepository().findAll: search", () => {
   test("means % and _ literally", async () => {
     expect(await seen("mess", { search: `${tag}%` })).toEqual([]);
     expect(await seen("mess", { search: `${tag}_alfa` })).toEqual([]);
+  });
+});
+
+describe("CatalogueRepository().findAll: filters", () => {
+  // Read inside the test: the ids exist only once the fixtures do.
+  const cases: [string, MasterKind, () => Record<string, string>, string[]][] =
+    [
+      [
+        "status any of",
+        "mess",
+        () => ({ status: "in.active" }),
+        ["alfa", "bravo", "delta", "echo", "foxtrot"],
+      ],
+      [
+        "status none of",
+        "mess",
+        () => ({ status: "notin.active" }),
+        ["charlie"],
+      ],
+      [
+        "both statuses narrow nothing",
+        "mess",
+        () => ({ status: "in.active,inactive" }),
+        ["alfa", "bravo", "charlie", "delta", "echo", "foxtrot"],
+      ],
+      [
+        "neither status matches nothing",
+        "mess",
+        () => ({ status: "notin.active,inactive" }),
+        [],
+      ],
+      [
+        "description contains, ignoring case",
+        "departemen",
+        () => ({ description: "contains.PRODUK" }),
+        ["a1", "b1"],
+      ],
+      [
+        "description does not contain",
+        "departemen",
+        () => ({ description: "notcontains.produk" }),
+        ["a2"],
+      ],
+      [
+        "description equals the whole text",
+        "departemen",
+        () => ({ description: "eq.LOGISTIK" }),
+        ["a2"],
+      ],
+      [
+        "description equals does not match a part",
+        "departemen",
+        () => ({ description: "eq.logis" }),
+        [],
+      ],
+      [
+        "a department's company, any of",
+        "departemen",
+        () => ({ company: `in.${idOf("PT A")}` }),
+        ["a1", "a2"],
+      ],
+      [
+        "a department's company, none of",
+        "departemen",
+        () => ({ company: `notin.${idOf("PT A")}` }),
+        ["b1"],
+      ],
+      [
+        "a position's company through its department, any of",
+        "jabatan",
+        () => ({ company: `in.${idOf("PT A")}` }),
+        ["p1", "p2"],
+      ],
+      [
+        "a position's company through its department, none of",
+        "jabatan",
+        () => ({ company: `notin.${idOf("PT A")}` }),
+        ["p3"],
+      ],
+      [
+        "a position's department, any of several",
+        "jabatan",
+        () => ({ department: `in.${idOf("a1")},${idOf("b1")}` }),
+        ["p1", "p3"],
+      ],
+      [
+        "a position's department, none of",
+        "jabatan",
+        () => ({ department: `notin.${idOf("a1")}` }),
+        ["p2", "p3"],
+      ],
+      ["fleet, yes", "jabatan", () => ({ fleet: "in.yes" }), ["p1", "p3"]],
+      ["fleet, no", "jabatan", () => ({ fleet: "in.no" }), ["p2"]],
+      ["fleet, by negation", "jabatan", () => ({ fleet: "notin.yes" }), ["p2"]],
+      [
+        "unit kind any of",
+        "jenis-unit",
+        () => ({ unitKind: "in.excavator" }),
+        ["t1", "t3"],
+      ],
+      [
+        "unit kind none of",
+        "jenis-unit",
+        () => ({ unitKind: "notin.excavator" }),
+        ["t2"],
+      ],
+      [
+        "two filters combine with AND",
+        "jabatan",
+        () => ({ company: `in.${idOf("PT A")}`, fleet: "in.yes" }),
+        ["p1"],
+      ],
+    ];
+
+  test.each(cases)("%s", async (_, kind, filter, expected) => {
+    expect(await seen(kind, { ...byName, filter: filter() })).toEqual(expected);
+  });
+
+  test("count what they let through, not the whole catalogue", async () => {
+    const page = await CatalogueRepository().findAll(
+      "jabatan",
+      request({ perPage: 1, filter: { company: `in.${idOf("PT A")}` } })
+    );
+
+    expect(page.data).toHaveLength(1);
+    expect(page.meta.totalCount).toBe(2);
+  });
+
+  const refused: [string, MasterKind, Record<string, string>, string][] = [
+    ["an unknown key", "mess", { colour: "in.red" }, "filter_unknown"],
+    [
+      "a filter of another catalogue",
+      "mess",
+      { description: "contains.x" },
+      "filter_unknown",
+    ],
+    [
+      "a position's filter on a department",
+      "departemen",
+      { fleet: "in.yes" },
+      "filter_unknown",
+    ],
+    [
+      "a value with no operator",
+      "mess",
+      { status: "active" },
+      "filter_invalid",
+    ],
+    [
+      "a status that does not exist",
+      "mess",
+      { status: "in.maybe" },
+      "filter_invalid",
+    ],
+    ["a fleet flag", "jabatan", { fleet: "in.maybe" }, "filter_invalid"],
+    [
+      "a unit kind",
+      "jenis-unit",
+      { unitKind: "in.submarine" },
+      "filter_invalid",
+    ],
+    [
+      "a company that is not an id",
+      "jabatan",
+      { company: "in.UDU" },
+      "filter_invalid",
+    ],
+    [
+      "a department that is not an id",
+      "jabatan",
+      { department: "in.HRM" },
+      "filter_invalid",
+    ],
+  ];
+
+  test.each(refused)("refuses %s", async (_, kind, filter, code) => {
+    const error = await seen(kind, { filter }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(BadRequestError);
+    expect((error as BadRequestError).code).toBe(code);
+  });
+});
+
+describe("the exported filter lists", () => {
+  test("name each catalogue's own filters, and all of them once", () => {
+    const keys = (fields: { field: string }[]) =>
+      fields.map((f) => f.field).sort();
+
+    expect(keys(catalogueFilterableFieldsByKind.mess)).toEqual(["status"]);
+    expect(keys(catalogueFilterableFieldsByKind.jabatan)).toEqual([
+      "company",
+      "department",
+      "description",
+      "fleet",
+      "status",
+    ]);
+    expect(keys(catalogueFilterableFields)).toEqual([
+      "company",
+      "department",
+      "description",
+      "fleet",
+      "status",
+      "unitKind",
+    ]);
   });
 });

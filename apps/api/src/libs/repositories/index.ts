@@ -6,6 +6,9 @@
 export {
   CatalogueRepository,
   catalogueDefaultSort,
+  catalogueFilterableFields,
+  catalogueFilterableFieldsByKind,
+  catalogueFilterExample,
   catalogueSortableFields,
 } from "./catalogue.repository";
 export {
