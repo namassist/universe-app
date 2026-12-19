@@ -41,9 +41,9 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       auth: { menu: "roles", mode: "view" },
       query: RoleQuerySchema,
       detail: {
-        summary: "List roles, the latest change first",
+        summary: "List roles",
         description:
-          "A page of the role list. `search` matches the name and the description; `filter[scope]` and `filter[inUse]` narrow it. Each row carries what the role grants and how many accounts hold it. A page past the end answers no rows with the true total. Requires 'view' access to the roles menu.",
+          "A page of the role list, by default the latest change first. `search` matches the name and the description; `filter[scope]` and `filter[inUse]` narrow it. Each row carries what the role grants and how many accounts hold it. A page past the end answers no rows with the true total. Requires 'view' access to the roles menu.",
       },
       response: commonPaginatedResponse(RoleListSchema, {
         include: [200, 400, 401, 403, 422, 500],
@@ -68,7 +68,7 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       auth: { menu: "roles", mode: "view" },
       query: RoleExportQuerySchema,
       detail: {
-        summary: "Export the roles the list selects, as a spreadsheet",
+        summary: "Export roles",
         description:
           "Every role the list's `search`, `filter[scope]`, `filter[inUse]` and sort select, unpaged, as an .xlsx file. Requires 'view' access to the roles menu.",
         responses: fileResponse(
@@ -96,7 +96,7 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
     {
       auth: { menu: "roles", mode: "view" },
       detail: {
-        summary: "Every role with its scope and permissions, creation order",
+        summary: "Role matrix",
         description:
           "Every role, unbounded, in the order it was created, with its scope and what it grants per menu. Requires 'view' access to the roles menu.",
       },
@@ -122,7 +122,7 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       // and an admin who manages accounts may hold no `roles` grant.
       auth: { menu: ["users", "roles"], mode: "view" },
       detail: {
-        summary: "Selection list of roles",
+        summary: "Role options",
         description:
           "Every role, slim and unbounded, ordered by name (ADR-0012). Requires 'view' access to the users menu or the roles menu.",
       },
@@ -144,7 +144,7 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       auth: { menu: "roles", mode: "manage" },
       body: RoleCreateSchema,
       detail: {
-        summary: "Create a role",
+        summary: "Create role",
         description:
           "A new role with its scope and what it grants per menu. A name another role already holds is a 422 `role_exists`, a name with a comma a 422 `role_name_comma`, and a menu that does not exist a 422 `unknown_menu_slug`. Requires 'manage' access to the roles menu.",
       },
@@ -169,7 +169,7 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       auth: { menu: "roles", mode: "view" },
       params: t.Object({ id: t.String({ format: "uuid" }) }),
       detail: {
-        summary: "One role with its permissions",
+        summary: "Get role",
         description:
           "Serves the edit page's prefetch. A locked role is answered too: the page shows it read-only. An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
       },
@@ -191,7 +191,7 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       params: t.Object({ id: t.String({ format: "uuid" }) }),
       body: RoleUpdateSchema,
       detail: {
-        summary: "Edit a role's name, description, scope or permissions",
+        summary: "Update role",
         description:
           "Only the fields sent change, and a save that changes nothing does not move the role to the top of the list. A holder's next request is answered with the new grants. A locked role (the bootstrap superadmin) is a 422 `role_locked`; a name another role holds a 422 `role_exists`; a scope that needs a NIK some holder lacks a 422 `scope_unsatisfiable`. Requires 'manage' access to the roles menu.",
       },
@@ -212,7 +212,7 @@ export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       auth: { menu: "roles", mode: "manage" },
       params: t.Object({ id: t.String({ format: "uuid" }) }),
       detail: {
-        summary: "Delete a role",
+        summary: "Delete role",
         description:
           "Deletes the role and what it grants. A role an account still holds, as its default or an extra one, is a 422 `role_in_use`; the locked role (the bootstrap superadmin) a 422 `role_locked`. Requires 'manage' access to the roles menu.",
       },

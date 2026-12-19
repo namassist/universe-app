@@ -18,7 +18,9 @@ delete:  (id: string) => Promise<void>
 
 Every method has an explicit parameter type; `findAll` has an explicit return type.
 
-The examples below use the name `Role` (and `User`). Entities follow our schema: `roles` is unique on `slug` (derived from
+The reference module is `src/modules/roles/`: the `Role` examples below are excerpts of its
+`service.ts` (`RoleService`). The `User` examples show what roles has no use for: hashing and a
+password reset. Entities follow our schema: `roles` is unique on `slug` (derived from
 the name), has a `locked` flag and a `scope`, and its grants are rows of `role_permissions`
 (`menu_slug`, `mode`). `users` is unique on `email` and on `nik`, switched off with `active`, and
 stores `passwordHash`. Neither has a `deleted_at`, so there are no soft-delete lookups and `delete` is a real `DELETE`.
@@ -36,6 +38,17 @@ The classes, statuses and the word `code` are in
 `(code, message, errors?)` from that file.
 
 ```ts
+function roleExists(name: string): UnprocessableEntityError {
+  const message = `Role "${name}" sudah ada`;
+  return new UnprocessableEntityError("role_exists", message, [
+    { field: "name", message },
+  ]);
+}
+
+function roleNotFound(): NotFoundError {
+  return new NotFoundError("role_not_found", "Role tidak ditemukan");
+}
+
 export const RoleService = {
   findAll: async (
     queryParam: DatatableType
@@ -43,10 +56,10 @@ export const RoleService = {
     return await RoleRepository().findAll(queryParam);
   },
 
-  findOne: async (id: string) => {
+  findOne: async (id: string): Promise<RoleDetail> => {
     const role = await RoleRepository().getDetail(id);
     if (!role) {
-      throw new NotFoundError("role_not_found", "Role not found");
+      throw roleNotFound();
     }
 
     return role;
@@ -55,29 +68,34 @@ export const RoleService = {
   update: async (
     id: string,
     data: {
-      name: string;
+      name?: string;
       description?: string;
-      scope: Scope;
-      permissions: Record<string, AccessMode>;
+      scope?: Scope;
+      permissions?: Record<string, AccessMode>;
     }
-  ) => {
+  ): Promise<void> => {
     const role = await RoleRepository().findById(id);
-    if (!role) {
-      throw new NotFoundError("role_not_found", "Role not found");
+    if (!role) throw roleNotFound();
+    refuseLocked(role, "diubah");
+
+    // ... the comma and menu checks
+
+    const name = data.name?.trim();
+    if (name !== undefined && name !== role.name) {
+      const existing = await RoleRepository().findBySlug(slugify(name), id);
+      if (existing) throw roleExists(name);
     }
 
-    const existing = await RoleRepository().findBySlug(slugify(data.name), id);
-    if (existing) {
-      throw new UnprocessableEntityError("role_exists", "Role already exists", [
-        { field: "name", message: `Role "${data.name}" already exists` },
-      ]);
-    }
+    // ... the scope check, and only the fields that really change
 
-    const updated = await db.transaction(async (tx) => {
-      return await RoleRepository().update(id, data, tx);
-    });
+    if (Object.keys(changes).length || newGrants) {
+      await db.transaction(async (tx) => {
+        await RoleRepository().update(id, changes, tx);
+        if (newGrants)
+          await RoleRepository().replacePermissions(id, newGrants, tx);
+      });
+    }
     await dropRoleCaches(id);
-    return updated;
   },
 };
 ```
@@ -244,22 +262,29 @@ or a switched-off account takes effect on the next request (`services.md`).
 
 `delete` removes the row, and the interesting case is the one the database refuses: a role still held by an account, a unit still
 referenced. Let the foreign key say so and translate it, instead of counting referrers first, which
-races (`isForeignKeyViolation` in `src/db/index.ts`):
+races (`isForeignKeyViolation` in `src/db/index.ts`). What the refusal's message reports, such as how
+many accounts hold the role, is read after the foreign key refused:
 
 ```ts
-delete: async (id: string) => {
-  const role = await RoleRepository().findById(id);
-  if (!role) {
-    throw new NotFoundError("role_not_found", "Role not found");
-  }
+function roleInUse(message: string): UnprocessableEntityError {
+  return new UnprocessableEntityError("role_in_use", message, [
+    { field: "id", message },
+  ]);
+}
 
+delete: async (id: string): Promise<void> => {
+  const role = await RoleRepository().findById(id);
+  if (!role) throw roleNotFound();
+  refuseLocked(role, "dihapus");
+
+  // The foreign key decides, so a role given away mid-delete is refused too;
+  // the holders are counted only for the message, after it refused.
   try {
     await RoleRepository().delete(id);
   } catch (error) {
     if (isForeignKeyViolation(error)) {
-      throw new UnprocessableEntityError("role_in_use", "Role is still in use", [
-        { field: "id", message: "Role is still held by an account" },
-      ]);
+      const holders = (await RoleRepository().holderIds(id)).length;
+      throw roleInUse(`Role "${role.name}" masih dipakai ${holders} user`);
     }
     throw error;
   }

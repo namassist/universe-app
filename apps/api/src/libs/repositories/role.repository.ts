@@ -24,6 +24,7 @@ import {
   ROLE_IN_USE_VALUES,
   SCOPES,
   type EffectivePermissions,
+  type RoleOption,
   type Scope,
 } from "@universe/contracts";
 import type {
@@ -33,7 +34,6 @@ import type {
   RoleDetail,
   RoleList,
   RoleMatrix,
-  RoleOption,
 } from "@types";
 import { DatatableToolkit } from "@utils";
 
@@ -78,20 +78,34 @@ export const roleFilterExample: Record<keyof typeof ROLE_FILTER_SPEC, string> =
     inUse: "in.yes",
   };
 
+/**
+ * The accounts holding a role, by its id or by the outer query's `roles.id`:
+ * those holding it as their default role, and those holding it as an extra
+ * one. An account may sit in both.
+ */
+function holdersOf(
+  roleId: string | typeof role.id,
+  database: typeof db | Transaction = db
+) {
+  return {
+    byDefault: database
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.roleId, roleId)),
+    byExtra: database
+      .select({ id: schema.userRoles.userId })
+      .from(schema.userRoles)
+      .where(eq(schema.userRoles.roleId, roleId)),
+  };
+}
+
+/** The holders of the role the outer query reads. */
+const holdersOfRow = holdersOf(role.id);
+
 /** Held by an account, as its default role or as an extra one. */
 const heldByAnAccount = or(
-  exists(
-    db
-      .select({ one: sql`1` })
-      .from(schema.users)
-      .where(eq(schema.users.roleId, role.id))
-  ),
-  exists(
-    db
-      .select({ one: sql`1` })
-      .from(schema.userRoles)
-      .where(eq(schema.userRoles.roleId, role.id))
-  )
+  exists(holdersOfRow.byDefault),
+  exists(holdersOfRow.byExtra)
 )!;
 
 /**
@@ -99,14 +113,8 @@ const heldByAnAccount = or(
  * as an extra too, but a hand-written row must not count one person twice.
  */
 const holderCount = sql<number>`(select count(*)::int from (${union(
-  db
-    .select({ userId: schema.users.id })
-    .from(schema.users)
-    .where(eq(schema.users.roleId, role.id)),
-  db
-    .select({ userId: schema.userRoles.userId })
-    .from(schema.userRoles)
-    .where(eq(schema.userRoles.roleId, role.id))
+  holdersOfRow.byDefault,
+  holdersOfRow.byExtra
 )}) as holders)`;
 
 const listColumns = {
@@ -125,13 +133,15 @@ export const RoleRepository = () => {
 
   /** What each role grants, by role id; a role with no grant maps to `{}`. */
   async function permissionsOf(
-    roleIds: string[]
+    roleIds: string[],
+    tx?: Transaction
   ): Promise<Map<string, EffectivePermissions>> {
+    const database = tx || dbInstance;
     const held = new Map<string, EffectivePermissions>(
       roleIds.map((id) => [id, {}])
     );
     if (!roleIds.length) return held;
-    const rows = await db
+    const rows = await database
       .select()
       .from(schema.rolePermissions)
       .where(inArray(schema.rolePermissions.roleId, roleIds));
@@ -183,9 +193,13 @@ export const RoleRepository = () => {
 
   /** List rows with what each role grants, and the timestamp as ISO. */
   async function withPermissions(
-    rows: (Omit<RoleList, "permissions" | "createdAt"> & { createdAt: Date })[]
+    rows: (Omit<RoleList, "permissions" | "createdAt"> & { createdAt: Date })[],
+    tx?: Transaction
   ): Promise<RoleList[]> {
-    const permissions = await permissionsOf(rows.map((row) => row.id));
+    const permissions = await permissionsOf(
+      rows.map((row) => row.id),
+      tx
+    );
     return rows.map((row) => ({
       ...row,
       permissions: permissions.get(row.id) ?? {},
@@ -285,12 +299,8 @@ export const RoleRepository = () => {
       .where(eq(role.id, id))
       .limit(1);
     if (!row) return null;
-    const permissions = await permissionsOf([row.id]);
-    return {
-      ...row,
-      permissions: permissions.get(row.id) ?? {},
-      createdAt: row.createdAt.toISOString(),
-    };
+    const [detail] = await withPermissions([row], tx);
+    return detail ?? null;
   }
 
   /**
@@ -319,52 +329,31 @@ export const RoleRepository = () => {
     tx?: Transaction
   ): Promise<string[]> {
     const database = tx || dbInstance;
+    const holders = holdersOf(roleId, database);
     const [byDefault, byExtra] = await Promise.all([
-      database
-        .select({ id: schema.users.id })
-        .from(schema.users)
-        .where(eq(schema.users.roleId, roleId)),
-      database
-        .select({ id: schema.userRoles.userId })
-        .from(schema.userRoles)
-        .where(eq(schema.userRoles.roleId, roleId)),
+      holders.byDefault,
+      holders.byExtra,
     ]);
     return [...new Set([...byDefault, ...byExtra].map((h) => h.id))];
   }
 
   /**
-   * The role's holders, default or extra, that have no NIK: the accounts a
-   * scope needing one would leave unable to use it.
+   * How many of the role's holders, default or extra, have no NIK: the
+   * accounts a scope needing one would leave unable to use it.
    */
-  async function holdersWithoutNik(
+  async function countHoldersWithoutNik(
     roleId: string,
     tx?: Transaction
-  ): Promise<{ id: string; name: string }[]> {
+  ): Promise<number> {
     const database = tx || dbInstance;
-    const users = schema.users;
-    return await database
-      .select({ id: users.id, name: users.name })
-      .from(users)
-      .where(
-        and(
-          isNull(users.nik),
-          or(
-            eq(users.roleId, roleId),
-            exists(
-              database
-                .select({ one: sql`1` })
-                .from(schema.userRoles)
-                .where(
-                  and(
-                    eq(schema.userRoles.userId, users.id),
-                    eq(schema.userRoles.roleId, roleId)
-                  )
-                )
-            )
-          )
-        )
+    const holders = holdersOf(roleId, database);
+    return await database.$count(
+      schema.users,
+      and(
+        isNull(schema.users.nik),
+        inArray(schema.users.id, union(holders.byDefault, holders.byExtra))
       )
-      .orderBy(asc(users.name), asc(users.id));
+    );
   }
 
   /** Writes a new role, never locked: only the seed makes a locked one. */
@@ -432,8 +421,8 @@ export const RoleRepository = () => {
     findMatrix,
     findOptions,
     getDetail,
+    countHoldersWithoutNik,
     holderIds,
-    holdersWithoutNik,
     permissionsOf,
     replacePermissions,
     update,

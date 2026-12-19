@@ -10,6 +10,8 @@ Elysia has no controller class. The handler is the arrow function passed as the 
 `detail`, and `response`. Both halves matter; a handler with no contract is an undocumented,
 unvalidated, ungated route.
 
+The `Role` examples are excerpts of `src/modules/roles/index.ts`, the reference module.
+
 ## Responsibility
 
 A handler does HTTP only: destructure the context, call **one** service method, wrap the result.
@@ -24,12 +26,13 @@ No conditionals on domain state, no data transformation, no `db` access.
   },
   {
     auth: { menu: "roles", mode: "view" },
+    params: t.Object({ id: t.String({ format: "uuid" }) }),
     detail: {
-      summary: "Get role detail",
-      description: "Retrieve detailed information about a specific role. Requires 'view' access to the roles menu.",
+      summary: "Get role",
+      description: "... An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
     },
-    response: commonResponse(RoleSchema, {
-      include: [200, 400, 401, 403, 404, 500],
+    response: commonResponse(RoleDetailSchema, {
+      include: [200, 400, 401, 403, 404, 422, 500],
     }),
   },
 )
@@ -98,7 +101,7 @@ and every refusal it can answer under `detail.responses` with `fileResponse` fro
     auth: { menu: "roles", mode: "view" },
     query: RoleExportQuerySchema,
     detail: {
-      summary: "Export the roles the list selects, as a spreadsheet",
+      summary: "Export roles",
       description: "... Requires 'view' access to the roles menu.",
       responses: fileResponse(XLSX_TYPE, "An .xlsx with ...", {
         include: [400, 401, 403, 422, 500],
@@ -121,7 +124,7 @@ unknown filter key is a 400 and an unknown sort a 422, as on the list
 Handlers **throw**; they never build an error response and never set a 4xx status by hand.
 
 ```ts
-throw new NotFoundError("role_not_found", "Role not found");
+throw new NotFoundError("role_not_found", "Role tidak ditemukan");
 ```
 
 The error handler maps every error class from `@errors` to its status and envelope. There is no
@@ -173,4 +176,7 @@ CORS, OpenAPI and the error handler sit on the root app in `src/app.ts`; the onl
   envelope, so a bare data schema will fail validation at runtime.
 - Don't omit `detail` because the route "is obvious". It is what the API document shows
   (`apps/api/docs/openapi-baseline.json`, kept true by `bun run openapi:check`).
-- Don't declare a privilege field in a body schema. See `.claude/rules/security.md`.
+- Don't declare a privilege field (a role, a scope, a mode) in a body schema, except in the body
+  of a `manage`-gated privilege-granting route ([rbac.md](./rbac.md), "Privilege-granting routes
+  sit behind `manage`"), as a hand-written literal union; never on a public or self-service body.
+  See `.claude/rules/security.md`.

@@ -10,7 +10,8 @@ handlers never import `db` for queries (`universe-api/no-db-in-controller` fails
 new code; ADR-0016), and never import a repository
 (`universe-api/no-repository-in-controller`).
 
-Examples below use the name `Role`.
+The `Role` examples are excerpts of `src/libs/repositories/role.repository.ts`, the repository of
+the reference module (`src/modules/roles/`).
 
 The transaction type is `Transaction` from `src/db/index.ts`. There is no soft delete, so no `deleted_at` filter and no `findLive...`; reads join explicitly. A repository throws no refusal and imports no `@errors` for a business rule. The allow-lists are exported for `schema.ts` (`validation.md` points here for it).
 
@@ -162,18 +163,19 @@ A read that finds nothing resolves to `null`. The **service** turns that into `N
 caller and a silent skip in another.
 
 ```ts
-findById: async (id: string, tx?: Transaction) => {
+/** The role as stored; `null` when there is none. */
+async function findById(id: string, tx?: Transaction): Promise<RoleRow | null> {
   const database = tx || dbInstance;
-
-  const [role] = await database
+  const [row] = await database
     .select()
-    .from(schema.roles)
-    .where(eq(schema.roles.id, id))
+    .from(role)
+    .where(eq(role.id, id))
     .limit(1);
-
-  return role || null;
-},
+  return row ?? null;
+}
 ```
+
+`role` is `schema.roles`, aliased once at the top of the file.
 
 Each entity exposes the lookups its service needs to run those checks:
 

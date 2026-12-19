@@ -8,7 +8,8 @@ paths:
 Services hold the _what_ and _why_ of a feature. Repositories hold the _how_ of data access. Route
 handlers are the glue. A service is the only layer allowed to open a transaction.
 
-Examples use the name `Role`. [services-crud.md](./services-crud.md) is the CRUD form.
+The `Role` examples are excerpts of `src/modules/roles/service.ts`, the reference module.
+[services-crud.md](./services-crud.md) is the CRUD form.
 
 The six error classes take a word `code` first. A service never calls `db` for a query (only to open a transaction); the transaction handle is `Transaction` from `src/db/index.ts`. Cache invalidation is Redis `del`, not `Cache.set`. A service imports no other module's service (a lint, not only prose).
 
@@ -22,19 +23,19 @@ export const RoleService = {
     return await RoleRepository().findAll(queryParam);
   },
 
-  create: async (data: {
-    name: string;
-    description?: string;
-    scope: Scope;
-    permissions: Record<string, AccessMode>;
-  }) => {
-    return await RoleRepository().create(data);
+  findOne: async (id: string): Promise<RoleDetail> => {
+    const role = await RoleRepository().getDetail(id);
+    if (!role) {
+      throw roleNotFound();
+    }
+
+    return role;
   },
 };
 ```
 
-`DatatableType`, `PaginationResponse` and `RoleList` come from `@types` (see
-[validation.md](./validation.md)). `Scope` and `AccessMode` come from `@universe/contracts`.
+`DatatableType`, `PaginationResponse`, `RoleList` and `RoleDetail` come from `@types` (see
+[validation.md](./validation.md)).
 
 - Export name is `<Entity>Service` in PascalCase; properties are arrow functions.
 - No `this`, no constructor, no inheritance. Do not write a class-based service.
@@ -65,11 +66,19 @@ more tables in `db.transaction(async (tx) => { ... })` and thread `tx` into each
 they join the same transaction. `db` and the `Transaction` type both come from `src/db/index.ts`:
 
 ```ts
-import { db, type Transaction } from "../../db/index";
+import { db } from "../../db/index";
 
-await db.transaction(async (tx: Transaction) => {
-  const role = await RoleRepository().create(data, tx);
-  await RoleRepository().replacePermissions(role.id, data.permissions, tx);
+await db.transaction(async (tx) => {
+  const role = await RoleRepository().create(
+    {
+      slug,
+      name: data.name.trim(),
+      description: data.description ?? "",
+      scope: data.scope,
+    },
+    tx
+  );
+  await RoleRepository().replacePermissions(role.id, grants, tx);
 });
 ```
 

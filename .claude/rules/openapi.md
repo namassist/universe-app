@@ -72,24 +72,26 @@ Every `.get / .post / .patch / .delete` MUST declare:
    - `422` if business-rule validation can fail (a business conflict is a 422, see
      [errors-and-responses.md](./errors-and-responses.md))
    - `500` for list/detail endpoints where unexpected errors matter to consumers
-3. **`detail`**: `{ summary, description }`. Summary is short (80 characters at most); description
-   explains the access requirement (the menu and mode) and the side effects.
+3. **`detail`**: `{ summary, description }`. Summary is a verb and its object, about 30 characters at most (`List roles`,
+   `Create role`, `Get role`, `Update role`, `Delete role`, `Export roles`): API tools name each request after
+   it. Everything else goes in the description: the order, the filters, the access requirement (the menu and
+   mode) and the side effects.
 
-Example (the route is `GET /v1/roles/`):
+Example (the route is `GET /v1/roles/`, `src/modules/roles/index.ts`):
 
 ```ts
 .get(
   "/",
-  async ({ query }) => { /* ... */ },
+  async ({ query, request }) => { /* ... */ },
   {
     auth: { menu: "roles", mode: "view" },
     query: RoleQuerySchema,
     detail: {
       summary: "List roles",
-      description: "Retrieve a page of roles. Requires 'view' access to the roles menu.",
+      description: "A page of the role list, ... Requires 'view' access to the roles menu.",
     },
     response: commonPaginatedResponse(RoleListSchema, {
-      include: [200, 401, 403, 422, 500],
+      include: [200, 400, 401, 403, 422, 500],
     }),
   },
 )
@@ -109,7 +111,9 @@ The `include` arrays above list 422 and 500; which form applies to a route follo
   the baseline (a contract change, said in the PR).
 - Reuse the domain enums from `@universe/contracts` with `t.UnionEnum(...)`, as `ScopeSchema` does
   (`t.UnionEnum(SCOPES)`), not a fresh `t.Union([t.Literal("all"), ...])`. `t.UnionEnum` keeps the
-  literal union intact and puts the real members in the spec.
+  literal union intact and puts the real members in the spec. The one exception, a field a caller
+  may omit and any privilege field, is in [validation.md](./validation.md) ("The one case where a
+  literal union is right").
 - Password length and default-password refusals are service rules
   (`password_too_short`, `password_is_default`), not a schema pattern.
 - TypeBox schemas stay in `apps/api` and are never put in `@universe/contracts`: they are runtime

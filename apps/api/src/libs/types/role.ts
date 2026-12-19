@@ -1,4 +1,8 @@
-import type { EffectivePermissions, Scope } from "@universe/contracts";
+import type {
+  EffectivePermissions,
+  RoleOption,
+  Scope,
+} from "@universe/contracts";
 
 /**
  * One role as the role list shows it: `RoleRepository().findAll`'s row, with
@@ -22,14 +26,10 @@ export type RoleList = {
 /** One role as its edit page reads it: the list's row, read by id. */
 export type RoleDetail = RoleList;
 
-/** One role as the selection list offers it: enough to pick it by name. */
-export type RoleOption = {
-  id: string;
-  name: string;
-  scope: Scope;
-};
-
-/** One column of the RBAC matrix: a role's scope and what it grants. */
+/**
+ * One column of the RBAC matrix: a role's scope and what it grants. The role
+ * itself is the contracts' `RoleOption`, the selection list's row too.
+ */
 export type RoleMatrix = RoleOption & {
   permissions: EffectivePermissions;
 };

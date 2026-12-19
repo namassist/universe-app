@@ -34,7 +34,7 @@ Entity first, then the action, then `Schema`:
   `UserListSchema`, `UserDetailSchema`
 - Flow inputs with no entity keep their verb form — `LoginSchema`, `ChangePasswordSchema`
 
-Follow the entity-first form; don't use the page-first order of `RolePageSchema`.
+Follow the entity-first form: `RoleListSchema`, not `ListRoleSchema`.
 
 ## Field-level requirements
 
@@ -87,7 +87,8 @@ array, which changes the `pgEnum` and the TypeBox schema together, followed by `
 **The one case where a literal union is right.** `t.Optional(t.UnionEnum(XS))` injects the _first_
 value when the field is absent, so an omitted field on a PATCH silently becomes the first option. For
 a field a caller may omit on an update, and above all for any privilege field, use a union of
-literals written out by hand (as `CardLayoutSchema` and `ScopeUnion` in `src/libs/schemas.ts` do),
+literals written out by hand (as `CardLayoutSchema` in `src/libs/schemas.ts` and `ScopeUnion` in `src/modules/roles/schema.ts`
+do),
 with an assertion that fails the build when it drifts from the contracts constant. The security side
 of this is in `security.md`. Don't spell it as `XS.map(t.Literal)`: that widens the tuple and infers
 every downstream value as `never`.
@@ -172,7 +173,9 @@ ADR-0012 and ADR-0013 yield on the list shape and the `filter[key]` wire format 
 - Don't redeclare an enum as a literal union where a contracts constant exists (the PATCH case above
   is the one exception, and it is asserted against the constant).
 - Don't put a TypeBox schema in `@universe/contracts`.
-- Don't accept a privilege field (a role, a scope, a mode) in a request body; see `security.md`.
+- Don't accept a privilege field (a role, a scope, a mode) in a request body, except in the body of
+  a `manage`-gated admin route, as [rbac.md](./rbac.md) says; never on a public or self-service
+  body. See `security.md`.
 
 ## Checklist for a new schema
 

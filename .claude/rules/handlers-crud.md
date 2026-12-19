@@ -8,7 +8,8 @@ paths:
 A full CRUD resource is five routes in one `index.ts`, in this order, each with `auth`, schemas, a
 `response`, and a `detail`.
 
-The examples below use the name `Role`.
+The reference module is `src/modules/roles/` (`RolesModule`): the examples below are excerpts of
+its `index.ts`. Open the file when an excerpt is not enough.
 
 | Route  | Verb + path     | Service method        | Access (`auth`)                      | Success |
 | ------ | --------------- | --------------------- | ------------------------------------ | ------- |
@@ -27,7 +28,7 @@ Routes are gated by `auth: { menu, mode }`, not permission strings: a menu and a
 `bun run openapi:check` would fail. Item paths are `"/:id"`. The module `prefix` carries the segment
 and `/v1` comes from `src/app.ts`.
 
-Routes with a fixed path (`/export`, `/options`) are declared before any `/:id` route, so the word
+Routes with a fixed path (`/export`, `/matrix`, `/options`) are declared before any `/:id` route, so the word
 is never parsed as an id (`src/modules/roles/index.ts`).
 
 ## List
@@ -49,10 +50,10 @@ unchanged and declare `commonPaginatedResponse`.
     auth: { menu: "roles", mode: "view" },
     query: RoleQuerySchema,
     detail: {
-      summary: "List all roles",
-      description: "Retrieve a list of all roles. Requires 'view' access to the roles menu.",
+      summary: "List roles",
+      description: "A page of the role list, ... Requires 'view' access to the roles menu.",
     },
-    response: commonPaginatedResponse(RoleSchema, {
+    response: commonPaginatedResponse(RoleListSchema, {
       include: [200, 400, 401, 403, 422, 500],
     }),
   },
@@ -60,8 +61,9 @@ unchanged and declare `commonPaginatedResponse`.
 ```
 
 `RoleQuerySchema` is built in the module's own `schema.ts` from
-`datatableQueryParams({ sortFields, filterFields, defaultSort })`, passing the repository's exports —
-`roleSortableFields`, `roleFilterableFields` and `roleDefaultSort`. Do not redeclare page/perPage/search/sort/filter per
+`datatableQueryParams({ sortFields, filterFields, defaultSort, filterExample })`, passing the
+repository's exports — `roleSortableFields`, `roleFilterableFields`, `roleDefaultSort` and
+`roleFilterExample`. Do not redeclare page/perPage/search/sort/filter per
 module: a list route that advertises no allowed sort values or filter keys is an incomplete route.
 See [validation.md](./validation.md) and [repositories.md](./repositories.md).
 
@@ -91,10 +93,10 @@ Returns `null` data with an explicit `201`.
   },
   {
     auth: { menu: "roles", mode: "manage" },
-    body: CreateRoleSchema,
+    body: RoleCreateSchema,
     detail: {
-      summary: "Create a new role",
-      description: "Create a new role with the provided details. Requires 'manage' access to the roles menu.",
+      summary: "Create role",
+      description: "A new role with its scope and what it grants per menu. ... Requires 'manage' access to the roles menu.",
     },
     response: commonResponse(t.Null(), {
       include: [201, 400, 401, 403, 422, 500],
@@ -110,8 +112,8 @@ equivalent shorthand — pick one style per module and stay with it.
 
 No `404` on create. A duplicate is a refusal, and so a **422** with a word `code`
 (`UnprocessableEntityError`); see
-[errors-and-responses.md](./errors-and-responses.md). Its example above lists `422` because a
-create usually has a duplicate to refuse; drop it if the service throws none.
+[errors-and-responses.md](./errors-and-responses.md). The `422` above covers both that refusal and a
+body the schema refuses (`validation_failed`).
 
 ## Detail
 
@@ -124,16 +126,21 @@ create usually has a duplicate to refuse; drop it if the service throws none.
   },
   {
     auth: { menu: "roles", mode: "view" },
-    detail: { summary: "Get role detail", description: "... Requires 'view' access to the roles menu." },
-    response: commonResponse(RoleSchema, {
-      include: [200, 400, 401, 403, 404, 500],
+    params: t.Object({ id: t.String({ format: "uuid" }) }),
+    detail: {
+      summary: "Get role",
+      description: "... An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
+    },
+    response: commonResponse(RoleDetailSchema, {
+      include: [200, 400, 401, 403, 404, 422, 500],
     }),
   },
 )
 ```
 
 `404` enters the `include` from here on: every `:id` route can miss. The service throws it when the
-repository returns `null` ([services-crud.md](./services-crud.md)).
+repository returns `null` ([services-crud.md](./services-crud.md)). So does `422`: the `:id` is a
+uuid, and an id that is not one is a 422 `validation_failed` before the handler runs.
 
 ## Update
 
@@ -148,8 +155,12 @@ Same shape as create, plus the `:id` and `404`, and status 200.
   },
   {
     auth: { menu: "roles", mode: "manage" },
-    body: UpdateRoleSchema,
-    detail: { summary: "Update role", description: "... Requires 'manage' access to the roles menu." },
+    params: t.Object({ id: t.String({ format: "uuid" }) }),
+    body: RoleUpdateSchema,
+    detail: {
+      summary: "Update role",
+      description: "... Requires 'manage' access to the roles menu.",
+    },
     response: commonResponse(t.Null(), {
       include: [200, 400, 401, 403, 404, 422, 500],
     }),
@@ -157,7 +168,7 @@ Same shape as create, plus the `:id` and `404`, and status 200.
 )
 ```
 
-`UpdateRoleSchema` is a separate schema, not a reuse of `CreateRoleSchema` — see
+`RoleUpdateSchema` is a separate schema, not a reuse of `RoleCreateSchema` — see
 [validation.md](./validation.md).
 
 ## Delete
@@ -171,7 +182,11 @@ Same shape as create, plus the `:id` and `404`, and status 200.
   },
   {
     auth: { menu: "roles", mode: "manage" },
-    detail: { summary: "Delete role", description: "... Requires 'manage' access to the roles menu." },
+    params: t.Object({ id: t.String({ format: "uuid" }) }),
+    detail: {
+      summary: "Delete role",
+      description: "... Requires 'manage' access to the roles menu.",
+    },
     response: commonResponse(t.Null(), {
       include: [200, 400, 401, 403, 404, 422, 500],
     }),
@@ -189,15 +204,15 @@ use is a refusal: the service catches the foreign-key violation with `isForeignK
 | ------ | ------------------------------------- |
 | list   | `[200, 400, 401, 403, 422, 500]`      |
 | create | `[201, 400, 401, 403, 422, 500]`      |
-| detail | `[200, 400, 401, 403, 404, 500]`      |
+| detail | `[200, 400, 401, 403, 404, 422, 500]` |
 | update | `[200, 400, 401, 403, 404, 422, 500]` |
 | delete | `[200, 400, 401, 403, 404, 422, 500]` |
 
-Add `422` on any route whose service throws `UnprocessableEntityError`, and drop it where the
-service throws none. Drop `401` and `403` only on a route that is genuinely public. Never list a code
+Add `422` on any route whose service throws `UnprocessableEntityError` or whose `params`, `query` or
+`body` schema can refuse a value (`validation_failed`), and drop it where neither applies. Drop `401` and `403` only on a route that is genuinely public. Never list a code
 the route cannot produce, and never omit one it can.
 
-The `422` is in the create, update and delete rows by default, because a business conflict is a 422: a create that can hit a unique constraint, an update that can, and a delete that can hit a foreign key all produce it. Drop it where the service throws none.
+The `422` is in the create, update and delete rows by default, because a business conflict is a 422: a create that can hit a unique constraint, an update that can, and a delete that can hit a foreign key all produce it. It is in the detail row because the `:id` is a uuid: an id that is not one is a 422 `validation_failed`.
 
 ## Sub-resource actions
 
@@ -215,7 +230,7 @@ There is no role guard: the `auth` macro is the one gate. The route list is the 
 - [ ] Collection paths are `"/"`; item paths are `"/:id"`; fixed paths come before `/:id`.
 - [ ] Every route has `auth: { menu, mode }` naming the module's menu; reads `view`, writes `manage`.
 - [ ] Create returns 201 in `set.status`, the toolkit call and the `include`.
-- [ ] `:id` routes list `404`; list routes list `400`.
+- [ ] `:id` routes list `404` and `422`; list routes list `400`.
 - [ ] Every route that can refuse for a business reason lists `422`, and throws it; nothing returns
       `status(4xx, …)` or answers 409.
 - [ ] Every route has `detail.summary` and `detail.description`, the latter naming the menu and mode.

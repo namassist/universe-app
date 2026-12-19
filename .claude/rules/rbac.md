@@ -63,12 +63,12 @@ The macro refuses by throwing; a handler never builds that refusal.
 In the route's contract (the third argument), never inside the handler body:
 
 ```ts
-export const RoleModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
+export const RolesModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
   .use(requireAuth)
 
   .get(
     "/",
-    async ({ query, principal }) => {
+    async ({ query, request }) => {
       /* ... */
     },
     {
@@ -77,10 +77,10 @@ export const RoleModule = new Elysia({ prefix: "/roles", tags: ["roles"] })
       detail: {
         summary: "List roles",
         description:
-          "Retrieve a page of roles. Requires 'view' access to the roles menu.",
+          "A page of the role list, ... Requires 'view' access to the roles menu.",
       },
       response: commonPaginatedResponse(RoleListSchema, {
-        include: [200, 401, 403, 422, 500],
+        include: [200, 400, 401, 403, 422, 500],
       }),
     }
   );
@@ -130,11 +130,13 @@ that owns them: `roles`, `users`, `integrations` (`src/modules/roles/index.ts`, 
 `src/modules/integration/clients.ts`). Never on a `view`. The caller's own account is refused where
 resetting it would lock them out (the `own_account` refusal in `users.ts`).
 
-**A privilege field never appears in a request body.** A body that carries `role`, or an optional
-enum that defaults to its first member, turns a signup into an admin (`.claude/rules/security.md`,
-rule 1). A route that must assign a role takes it from a `manage`-gated admin route and validates the
-value against the roles the account may hold; it is never a free field on a public or self-service
-body.
+**A privilege field appears only in the body of a `manage`-gated privilege-granting route.** A
+body that carries `role`, or an optional enum that defaults to its first member, turns a signup into
+an admin (`.claude/rules/security.md`, rule 1). A privilege field (role, scope, mode) is therefore
+never a free field on a public or self-service body. A route above that must carry one (a role's
+scope and grants, the role assigned to an account) is a `manage`-gated admin route, writes the field
+as a hand-written literal union ([validation.md](./validation.md)), and validates the value against
+what the account may hold.
 
 ## `403` must be in the response schema
 
@@ -153,7 +155,8 @@ gated route missing `403` under-documents a real outcome. The baseline lists `40
       `scopeWhere` / `nikInScope`.
 - [ ] `allowDevice` is set only on a read of display data.
 - [ ] Privilege-granting or account-takeover routes require `manage` on `roles`, `users` or
-      `integrations`, and no body schema carries a privilege field.
+      `integrations`. A privilege field (role, scope, mode) appears only in the body of such a
+      `manage`-gated route, as a hand-written literal union; never on a public or self-service body.
 - [ ] `401` and `403` are in the `include` array.
 - [ ] The `detail.description` states the requirement in words, e.g. "Requires 'view' access to the
       roles menu."

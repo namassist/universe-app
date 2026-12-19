@@ -101,3 +101,24 @@ describe("holderIds", () => {
     expect(await RoleRepository().holderIds(role.free)).toEqual([]);
   });
 });
+
+describe("getDetail", () => {
+  test("inside a transaction, reads the grants written in it", async () => {
+    const rolledBack = new Error("roll back");
+    let seen: unknown;
+    await db
+      .transaction(async (tx) => {
+        await RoleRepository().replacePermissions(
+          role.free,
+          { roles: "view" },
+          tx
+        );
+        seen = (await RoleRepository().getDetail(role.free, tx))?.permissions;
+        throw rolledBack;
+      })
+      .catch((error: unknown) => {
+        if (error !== rolledBack) throw error;
+      });
+    expect(seen).toEqual({ roles: "view" });
+  });
+});

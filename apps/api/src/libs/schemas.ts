@@ -228,8 +228,14 @@ const RosterCodeUnion = t.Union([
   t.Literal("RSG"),
 ]);
 
-type IsExact<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
-type Assert<T extends true> = T;
+/** Both ways assignable: the literal list and the constant name the same values. */
+export type IsExact<A, B> = [A] extends [B]
+  ? [B] extends [A]
+    ? true
+    : false
+  : false;
+/** Stops compiling unless `T` is `true`. */
+export type Assert<T extends true> = T;
 
 /* Referenced by nothing on purpose: their only job is to stop compiling if a
    literal list above drifts from the contracts constant it mirrors. */

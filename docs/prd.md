@@ -3029,10 +3029,13 @@ catalogues (ADR-0012, ADR-0013); its add and edit are pages of their own
   last clamps to the last page, so deleting the last role of the last page does
   not strand the admin on an empty page. Back and a refresh return to the same
   view.
-- **`GET /v1/roles`** (`roles:view`) answers `{ rows, total, page, pageSize }`,
-  with no unbounded mode; a page past the end answers no rows and the true
-  total. Rows keep their shape: permissions, user count, locked. The footer
-  reads "x–y dari N role".
+- **`GET /v1/roles`** (`roles:view`) takes `page`, `perPage` (10 by default),
+  `search`, `filter[scope]` and `filter[inUse]` (`filter[scope]=in.dept`,
+  `filter[inUse]=in.yes`), `sort` and `sortDirection`, and answers
+  `{ data, meta: { page, limit, totalCount } }` in the envelope, with no
+  unbounded mode; a page past the end answers no `data` and the true
+  `totalCount`. Rows keep their shape: permissions, user count, locked. The
+  footer reads "x–y dari N role".
 - **Search** is a case-insensitive substring of the name or the description.
 - **Filters** are the shared pills, each at most once, combined with AND:
   **Lingkup** (any of / none of Lintas divisi, Divisi sendiri, Diri sendiri;
@@ -3060,9 +3063,9 @@ without scrolling (ADR-0015, amended 2026-12-12). The add/edit dialog is gone.
   sendiri with no menu granted.
 - **Errors land on their fields.** A missing name is marked on the name field
   and focused when Save is pressed; the error clears when the name changes. A
-  comma in the name (422 `role_name_comma`) and a name already in use (409
+  comma in the name (422 `role_name_comma`) and a name already in use (422
   `role_exists`) land on the name. Narrowing Lingkup past what a holder can meet
-  (409 `scope_unsatisfiable`, naming how many accounts lack a NIK) lands on
+  (422 `scope_unsatisfiable`, naming how many accounts lack a NIK) lands on
   Lingkup. Everything else (an unknown menu, 403, 5xx, a request that never
   arrived) is a toast, with every choice kept.
 - **Save never gets stuck.** It is disabled and reads "Menyimpan…" only while
@@ -3070,7 +3073,7 @@ without scrolling (ADR-0015, amended 2026-12-12). The add/edit dialog is gone.
 - **A locked role** (Superadmin) opens read-only: every field and the matrix
   disabled, the note that it is locked, no Save, and a **Kembali** button.
   It cannot be changed through the API either: `PATCH /v1/roles/:id` refuses
-  it with 409 `role_locked`, as the delete does, and writes nothing (#152).
+  it with 422 `role_locked`, as the delete does, and writes nothing (#152).
   Only the seed and the bootstrap reconcile it.
 - **Return and guard.** The list passes its own address as `returnTo`; Save,
   Cancel and Kembali go back to it (the filtered, paged list as it was), through

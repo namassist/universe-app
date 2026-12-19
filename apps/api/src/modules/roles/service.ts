@@ -4,6 +4,7 @@ import {
   MENU_SLUGS,
   type AccessMode,
   type EffectivePermissions,
+  type RoleOption,
   type Scope,
 } from "@universe/contracts";
 import { scopeNeedsNik } from "@domain";
@@ -15,7 +16,6 @@ import type {
   RoleDetail,
   RoleList,
   RoleMatrix,
-  RoleOption,
 } from "@types";
 import { invalidatePermissions, invalidateUser } from "@utils";
 
@@ -228,9 +228,9 @@ export const RoleService = {
     // Narrowing a scope can leave accounts already holding the role with a
     // scope they cannot use; a NIK is what both dept and self need.
     if (data.scope && data.scope !== role.scope && scopeNeedsNik(data.scope)) {
-      const lacking = await RoleRepository().holdersWithoutNik(id);
-      if (lacking.length) {
-        const message = `Lingkup "${data.scope}" memerlukan NIK; ${lacking.length} akun tidak memilikinya`;
+      const lacking = await RoleRepository().countHoldersWithoutNik(id);
+      if (lacking) {
+        const message = `Lingkup "${data.scope}" memerlukan NIK; ${lacking} akun tidak memilikinya`;
         throw new UnprocessableEntityError("scope_unsatisfiable", message, [
           { field: "scope", message },
         ]);
@@ -270,16 +270,15 @@ export const RoleService = {
     if (!role) throw roleNotFound();
     refuseLocked(role, "dihapus");
 
-    const holders = (await RoleRepository().holderIds(id)).length;
-    if (holders > 0)
-      throw roleInUse(`Role "${role.name}" masih dipakai ${holders} user`);
-
+    // The foreign key decides, so a role given away mid-delete is refused too;
+    // the holders are counted only for the message, after it refused.
     try {
       await RoleRepository().delete(id);
     } catch (error) {
-      // Somebody was given the role between the count above and the delete.
-      if (isForeignKeyViolation(error))
-        throw roleInUse(`Role "${role.name}" baru saja diberikan ke user`);
+      if (isForeignKeyViolation(error)) {
+        const holders = (await RoleRepository().holderIds(id)).length;
+        throw roleInUse(`Role "${role.name}" masih dipakai ${holders} user`);
+      }
       throw error;
     }
     await dropRoleCaches(id);
