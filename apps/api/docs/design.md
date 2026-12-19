@@ -466,7 +466,7 @@ An account holds a default role (`users.role_id`) plus extras
   installation that already has none is not frozen. The lock is what stops
   two administrators removing each other at once.
 - **A role deleted mid-write** fails the write on the foreign key. It is
-  answered 422 `role_not_found` on the account routes and import, and 409
+  answered 422 `role_not_found` on the account routes and import, and 422
   `role_in_use` on the role delete, never 500.
 - **Role names may not contain a comma** (422 `role_name_comma`). The import
   splits its `role` cell on commas, and the Users screen exports that way.
