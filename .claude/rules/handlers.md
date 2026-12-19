@@ -10,6 +10,8 @@ Elysia has no controller class. The handler is the arrow function passed as the 
 `detail`, and `response`. Both halves matter; a handler with no contract is an undocumented,
 unvalidated, ungated route.
 
+The `Role` examples are excerpts of `src/modules/roles/index.ts`, the reference module.
+
 ## Responsibility
 
 A handler does HTTP only: destructure the context, call **one** service method, wrap the result.
@@ -24,12 +26,13 @@ No conditionals on domain state, no data transformation, no `db` access.
   },
   {
     auth: { menu: "roles", mode: "view" },
+    params: t.Object({ id: t.String({ format: "uuid" }) }),
     detail: {
-      summary: "Get role detail",
-      description: "Retrieve detailed information about a specific role. Requires 'view' access to the roles menu.",
+      summary: "One role with its permissions",
+      description: "... An id that names no role is a 404 `role_not_found`. Requires 'view' access to the roles menu.",
     },
-    response: commonResponse(RoleSchema, {
-      include: [200, 400, 401, 403, 404, 500],
+    response: commonResponse(RoleDetailSchema, {
+      include: [200, 400, 401, 403, 404, 422, 500],
     }),
   },
 )
@@ -121,7 +124,7 @@ unknown filter key is a 400 and an unknown sort a 422, as on the list
 Handlers **throw**; they never build an error response and never set a 4xx status by hand.
 
 ```ts
-throw new NotFoundError("role_not_found", "Role not found");
+throw new NotFoundError("role_not_found", "Role tidak ditemukan");
 ```
 
 The error handler maps every error class from `@errors` to its status and envelope. There is no
