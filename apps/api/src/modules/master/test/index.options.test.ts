@@ -1,8 +1,8 @@
 /**
  * The selection lists: `GET /master/:kind/options`, active entries only, slim,
  * unbounded, under the catalogue's own `view` grant (ADR-0012).
- * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/modules/master/test/index.options.test.ts
+ * Needs the test Postgres and Redis:
+ *   bun test src/modules/master/test/index.options.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -13,9 +13,10 @@ import { MASTER_KINDS } from "@universe/contracts";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Opsi ${uid()}`;
@@ -78,6 +79,12 @@ const get = (path: string, cookie?: string) =>
       cookie ? { headers: { cookie } } : {}
     )
   );
+
+/** The choices of an options answer, out of its envelope. */
+const choices = async (res: Response): Promise<Record<string, unknown>[]> => {
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { data: Record<string, unknown>[] }).data;
+};
 
 beforeAll(async () => {
   if (redis.status === "end") await redis.connect();
@@ -181,22 +188,27 @@ describe("GET /master/:kind/options", () => {
     for (const kind of MASTER_KINDS) {
       const res = await get(`/master/${kind}/options`, superAdmin);
       expect(res.status).toBe(200);
-      expect(Array.isArray(await res.json())).toBe(true);
+      expect(await res.json()).toEqual({
+        status: 200,
+        success: true,
+        message: expect.any(String),
+        data: expect.any(Array),
+      });
     }
   });
 
   test("answers active entries only", async () => {
     const res = await get("/master/jabatan/options", superAdmin);
-    const rows = (await res.json()) as { id: string }[];
+    const rows = await choices(res);
     const ids = rows.map((r) => r.id);
     expect(ids).toContain(activePositionId);
     expect(ids).not.toContain(inactivePositionId);
   });
 
   test("is slim, with the parent's id for Departemen and Jabatan", async () => {
-    const positions = (await (
+    const positions = await choices(
       await get("/master/jabatan/options", superAdmin)
-    ).json()) as Record<string, unknown>[];
+    );
     const position = positions.find((r) => r.id === activePositionId)!;
     expect(position).toEqual({
       id: activePositionId,
@@ -204,44 +216,40 @@ describe("GET /master/:kind/options", () => {
       departmentId: activeDeptId,
     });
 
-    const departments = (await (
+    const departments = await choices(
       await get("/master/departemen/options", superAdmin)
-    ).json()) as Record<string, unknown>[];
+    );
     expect(departments.find((r) => r.id === activeDeptId)).toEqual({
       id: activeDeptId,
       name: `${tag} D`,
       companyId,
     });
 
-    const simper = (await (
+    const simper = await choices(
       await get("/master/simper/options", superAdmin)
-    ).json()) as Record<string, unknown>[];
+    );
     expect(Object.keys(simper[0]!).sort()).toEqual([
       "description",
       "id",
       "name",
     ]);
 
-    const slim = (await (
+    const slim = await choices(
       await get("/master/kode-simper/options", superAdmin)
-    ).json()) as Record<string, unknown>[];
+    );
     if (slim.length) expect("description" in slim[0]!).toBe(false);
   });
 
   test("simper options carry the description for the picker label", async () => {
-    const rows = (await (
-      await get("/master/simper/options", superAdmin)
-    ).json()) as { id: string; description?: string }[];
+    const rows = await choices(await get("/master/simper/options", superAdmin));
     expect(rows.find((r) => r.id === made.simper[0])?.description).toBe(
       "uraian simper"
     );
   });
 
   test("is complete beyond one page's worth of entries", async () => {
-    const rows = (await (
-      await get("/master/simper/options", superAdmin)
-    ).json()) as { id: string }[];
-    const mine = rows.filter((r) => made.simper.includes(r.id));
+    const rows = await choices(await get("/master/simper/options", superAdmin));
+    const mine = rows.filter((r) => made.simper.includes(r.id as string));
     expect(mine.length).toBe(120);
   });
 
@@ -262,16 +270,14 @@ describe("GET /master/:kind/options", () => {
       const res = await get(`/master/${kind}/options`, deptAdmin);
       expect(res.status).toBe(200);
     }
-    const rows = (await (
-      await get("/master/jabatan/options", deptAdmin)
-    ).json()) as { id: string }[];
+    const rows = await choices(await get("/master/jabatan/options", deptAdmin));
     expect(rows.map((r) => r.id)).toContain(activePositionId);
   });
 
   test("roster-data view alone opens Departemen and Jabatan, for the roster filters, and nothing else", async () => {
     const res = await get("/master/jabatan/options", rosterViewer);
     expect(res.status).toBe(200);
-    const rows = (await res.json()) as { id: string }[];
+    const rows = await choices(res);
     expect(rows.map((r) => r.id)).toContain(activePositionId);
     expect((await get("/master/departemen/options", rosterViewer)).status).toBe(
       200
@@ -284,18 +290,18 @@ describe("GET /master/:kind/options", () => {
       expect(
         (await get(`/master/${kind}/options`, attendanceViewer)).status
       ).toBe(200);
-    const rows = (await (
+    const rows = await choices(
       await get("/master/jabatan/options", attendanceViewer)
-    ).json()) as { id: string }[];
+    );
     expect(rows.map((r) => r.id)).toContain(activePositionId);
     // The choices are the catalogues' own rows, not just an open door.
     for (const [kind, id] of [
       ["departemen", activeDeptId],
       ["perusahaan", companyId],
     ] as const) {
-      const options = (await (
+      const options = await choices(
         await get(`/master/${kind}/options`, attendanceViewer)
-      ).json()) as { id: string }[];
+      );
       expect(options.map((o) => o.id)).toContain(id);
     }
     expect((await get("/master/mess/options", attendanceViewer)).status).toBe(

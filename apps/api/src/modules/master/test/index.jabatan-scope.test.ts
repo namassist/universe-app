@@ -13,10 +13,11 @@ import { eq, inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 import { XLSX_TYPE } from "../../../libs/mime";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Jabatan ${uid()}`;
@@ -207,13 +208,13 @@ describe("reads stay unscoped", () => {
   test("a dept caller lists every department's positions and catalogues", async () => {
     const r = await send(
       "GET",
-      `/master/jabatan?q=${encodeURIComponent(tag)}`,
+      `/master/jabatan?search=${encodeURIComponent(tag)}`,
       deptAdmin.cookie
     );
     expect(r.status).toBe(200);
-    const ids = ((await r.json()) as { rows: { id: string }[] }).rows.map(
-      (x) => x.id
-    );
+    const ids = (
+      (await r.json()) as { data: { data: { id: string }[] } }
+    ).data.data.map((x) => x.id);
     expect(ids).toContain(positionA);
     expect(ids).toContain(positionB);
     expect(

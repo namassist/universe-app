@@ -1,8 +1,8 @@
 /**
- * The catalogue list read: paged in the register's dialect, searched per
- * catalogue, filtered by Status, and exported as what the screen shows
- * (ADR-0012, ADR-0013). Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/modules/master/test/index.paging.test.ts
+ * The catalogue list read: paged, searched per catalogue, filtered by Status,
+ * sorted, and exported as what the screen shows (ADR-0012, ADR-0013). Needs the
+ * test Postgres and Redis:
+ *   bun test src/modules/master/test/index.paging.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -14,17 +14,16 @@ import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZPage${uid()}`;
 
 type Page = {
-  rows: Record<string, unknown>[];
-  total: number;
-  page: number;
-  pageSize: number;
+  data: Record<string, unknown>[];
+  meta: { page: number; limit: number; totalCount: number };
 };
 
 let cookie = "";
@@ -40,8 +39,13 @@ const made = {
 
 const get = (path: string) =>
   app.handle(new Request(`http://localhost${path}`, { headers: { cookie } }));
-const list = async (path: string) => (await (await get(path)).json()) as Page;
-const names = (page: Page) => page.rows.map((r) => r.name as string);
+/** A list read's page, out of its envelope. */
+const list = async (path: string): Promise<Page> => {
+  const res = await get(path);
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { data: Page }).data;
+};
+const names = (page: Page) => page.data.map((r) => r.name as string);
 
 beforeAll(async () => {
   if (redis.status === "end") await redis.connect();
@@ -124,108 +128,162 @@ afterAll(async () => {
 
 describe("the paging contract", () => {
   test("answers the first default page with the true total", async () => {
-    const page = await list(`/master/mess?q=${tag}`);
-    expect(page.page).toBe(1);
-    expect(page.pageSize).toBe(10);
-    expect(page.total).toBe(12);
-    expect(page.rows).toHaveLength(10);
+    const res = await get(`/master/mess?search=${tag}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { data: Page };
+    expect(body).toMatchObject({ status: 200, success: true });
+    const page = body.data;
+    expect(page.meta.page).toBe(1);
+    expect(page.meta.limit).toBe(10);
+    expect(page.meta.totalCount).toBe(12);
+    expect(page.data).toHaveLength(10);
   });
 
   test("a bare read is bounded: never the whole catalogue", async () => {
     const page = await list("/master/mess");
-    expect(page.rows.length).toBeLessThanOrEqual(10);
-    expect(page.pageSize).toBe(10);
+    expect(page.data.length).toBeLessThanOrEqual(10);
+    expect(page.meta.limit).toBe(10);
   });
 
-  test("honours page and pageSize, and the last page is short", async () => {
-    const second = await list(`/master/mess?q=${tag}&page=2`);
-    expect(second.rows).toHaveLength(2);
-    const small = await list(`/master/mess?q=${tag}&pageSize=5&page=3`);
-    expect(small.rows).toHaveLength(2);
-    expect(small.pageSize).toBe(5);
+  test("honours page and perPage, and the last page is short", async () => {
+    const second = await list(`/master/mess?search=${tag}&page=2`);
+    expect(second.data).toHaveLength(2);
+    const small = await list(`/master/mess?search=${tag}&perPage=5&page=3`);
+    expect(small.data).toHaveLength(2);
+    expect(small.meta.limit).toBe(5);
   });
 
   test("a page past the end is empty with the true total", async () => {
-    const page = await list(`/master/mess?q=${tag}&page=9`);
-    expect(page.rows).toEqual([]);
-    expect(page.total).toBe(12);
-    expect(page.page).toBe(9);
+    const page = await list(`/master/mess?search=${tag}&page=9`);
+    expect(page.data).toEqual([]);
+    expect(page.meta.totalCount).toBe(12);
+    expect(page.meta.page).toBe(9);
   });
 
   test("pages never overlap", async () => {
-    const a = await list(`/master/mess?q=${tag}&pageSize=5&page=1`);
-    const b = await list(`/master/mess?q=${tag}&pageSize=5&page=2`);
-    const c = await list(`/master/mess?q=${tag}&pageSize=5&page=3`);
+    const a = await list(`/master/mess?search=${tag}&perPage=5&page=1`);
+    const b = await list(`/master/mess?search=${tag}&perPage=5&page=2`);
+    const c = await list(`/master/mess?search=${tag}&perPage=5&page=3`);
     const all = [...names(a), ...names(b), ...names(c)];
     expect(new Set(all).size).toBe(12);
   });
 
   test("the removed active flag is ignored, not an unbounded mode", async () => {
-    const page = await list(`/master/mess?q=${tag}&active=false`);
-    expect(page.total).toBe(12);
-    expect(page.rows).toHaveLength(10);
+    const page = await list(`/master/mess?search=${tag}&active=false`);
+    expect(page.meta.totalCount).toBe(12);
+    expect(page.data).toHaveLength(10);
   });
 
   test("rows carry the parents' names", async () => {
-    const dept = await list(`/master/departemen?q=${tag}`);
-    expect(dept.rows[0]!.companyName).toBe(`${tag} Perkasa`);
-    const pos = await list(`/master/jabatan?q=${tag}`);
-    expect(pos.rows[0]!.departmentName).toBe(`${tag} Dept`);
-    expect(pos.rows[0]!.companyCode).toBe(`ZC${tag.slice(-5)}`);
+    const dept = await list(`/master/departemen?search=${tag}`);
+    expect(dept.data[0]!.companyName).toBe(`${tag} Perkasa`);
+    const pos = await list(`/master/jabatan?search=${tag}`);
+    expect(pos.data[0]!.departmentName).toBe(`${tag} Dept`);
+    expect(pos.data[0]!.companyCode).toBe(`ZC${tag.slice(-5)}`);
   });
 });
 
 describe("search reach", () => {
   test("Perusahaan matches name and code, not description", async () => {
     const code = `ZC${tag.slice(-5)}`;
-    expect((await list(`/master/perusahaan?q=${code}`)).total).toBe(1);
     expect(
-      (await list(`/master/perusahaan?q=${tag.toLowerCase()}`)).total
+      (await list(`/master/perusahaan?search=${code}`)).meta.totalCount
     ).toBe(1);
-    expect((await list(`/master/perusahaan?q=${tag}deskripsi`)).total).toBe(0);
+    expect(
+      (await list(`/master/perusahaan?search=${tag.toLowerCase()}`)).meta
+        .totalCount
+    ).toBe(1);
+    expect(
+      (await list(`/master/perusahaan?search=${tag}deskripsi`)).meta.totalCount
+    ).toBe(0);
   });
 
   test("Kelas Unit matches its code, not its description", async () => {
-    expect((await list(`/master/kelas-unit?q=${tag}-KLS`)).total).toBe(1);
-    expect((await list(`/master/kelas-unit?q=${tag}uraian`)).total).toBe(0);
+    expect(
+      (await list(`/master/kelas-unit?search=${tag}-KLS`)).meta.totalCount
+    ).toBe(1);
+    expect(
+      (await list(`/master/kelas-unit?search=${tag}uraian`)).meta.totalCount
+    ).toBe(0);
   });
 
   test("a name catalogue matches its name, and % means itself", async () => {
-    expect((await list(`/master/jabatan?q=${tag} Posisi`)).total).toBe(1);
-    expect((await list(`/master/mess?q=%25`)).rows.length).toBe(0);
+    expect(
+      (await list(`/master/jabatan?search=${tag} Posisi`)).meta.totalCount
+    ).toBe(1);
+    expect((await list(`/master/mess?search=%25`)).data.length).toBe(0);
   });
 });
 
 describe("the Status filter", () => {
   test("in.inactive and its negation", async () => {
-    const off = await list(`/master/mess?q=${tag}&status=in.inactive`);
-    expect(off.total).toBe(2);
-    expect(off.rows.every((r) => r.active === false)).toBe(true);
-    const notOff = await list(`/master/mess?q=${tag}&status=notin.inactive`);
-    expect(notOff.total).toBe(10);
-    const on = await list(`/master/mess?q=${tag}&status=in.active`);
-    expect(on.total).toBe(10);
+    const off = await list(
+      `/master/mess?search=${tag}&filter[status]=in.inactive`
+    );
+    expect(off.meta.totalCount).toBe(2);
+    expect(off.data.every((r) => r.active === false)).toBe(true);
+    const notOff = await list(
+      `/master/mess?search=${tag}&filter[status]=notin.inactive`
+    );
+    expect(notOff.meta.totalCount).toBe(10);
+    const on = await list(
+      `/master/mess?search=${tag}&filter[status]=in.active`
+    );
+    expect(on.meta.totalCount).toBe(10);
   });
 
   test("inactive entries are last in the unfiltered list", async () => {
-    const page = await list(`/master/mess?q=${tag}&pageSize=25`);
-    expect(page.rows.map((r) => r.active)).toEqual([
+    const page = await list(`/master/mess?search=${tag}&perPage=25`);
+    expect(page.data.map((r) => r.active)).toEqual([
       ...Array(10).fill(true),
       false,
       false,
     ]);
   });
 
-  test("malformed and unknown parameters are ignored", async () => {
-    for (const q of [
-      "status=bogus",
-      "status=in.nonsense",
-      "status=in.",
-      "status=",
-      "color=blue",
-      "department=in.x",
-    ])
-      expect((await list(`/master/mess?q=${tag}&${q}`)).total).toBe(12);
+  test("a filter the catalogue does not have is a 400 naming it", async () => {
+    for (const key of ["color", "department", "description"]) {
+      const res = await get(`/master/mess?filter[${key}]=in.x`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        success: false,
+        code: "filter_unknown",
+        errors: [{ field: `filter[${key}]` }],
+      });
+    }
+  });
+
+  test("a value that cannot be read is a 400", async () => {
+    for (const value of ["bogus", "in.nonsense", "in.", ""]) {
+      const res = await get(`/master/mess?filter[status]=${value}`);
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        code: "filter_invalid",
+        errors: [{ field: "filter[status]" }],
+      });
+    }
+  });
+});
+
+describe("the sort", () => {
+  test("by name, either way, whatever the status", async () => {
+    const path = `/master/mess?search=${tag}&perPage=25&sort=name`;
+    const up = names(await list(`${path}&sortDirection=asc`));
+    const sorted = Array.from(
+      { length: 12 },
+      (_, i) => `${tag} mess ${String(i).padStart(2, "0")}`
+    );
+    expect(up).toEqual(sorted);
+    const down = names(await list(`${path}&sortDirection=desc`));
+    expect(down).toEqual([...sorted].reverse());
+  });
+
+  test("one the list does not offer is a 422", async () => {
+    for (const query of ["sort=code", "sortDirection=up"]) {
+      const res = await get(`/master/mess?${query}`);
+      expect(res.status).toBe(422);
+      expect(await res.json()).toMatchObject({ code: "validation_failed" });
+    }
   });
 });
 

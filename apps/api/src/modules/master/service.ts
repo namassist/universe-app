@@ -1,15 +1,12 @@
 /**
- * What the master routes share: the catalogue table map (`KIND_TABLES`), the row
- * projection and the department scope on positions. The route surface is
- * `index.ts`; the spreadsheet template, export and import target are
- * `import.ts`.
+ * `CatalogueService`, at the end, is the module's service. The functions before
+ * it serve the routes that have not moved to it: the writes (#302) and the
+ * export and import (#303), whose sheets are `import.ts`.
  */
 
 import {
   and,
   asc,
-  count,
-  desc,
   eq,
   ilike,
   inArray,
@@ -22,7 +19,6 @@ import {
 import { t } from "elysia";
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
-  DEFAULT_PAGE_SIZE,
   CATALOGUE_FILTER_SPEC,
   CATALOGUE_FILTER_SPECS,
   isCatalogueStatus,
@@ -36,7 +32,15 @@ import {
   type SessionPrincipal,
   type UnitKind,
 } from "@universe/contracts";
-import { EmployeeRepository } from "@repositories";
+import { NotFoundError } from "@errors";
+import { CatalogueRepository, EmployeeRepository } from "@repositories";
+import type {
+  CatalogueDetail,
+  CatalogueList,
+  CatalogueOption,
+  DatatableType,
+  PaginationResponse,
+} from "@types";
 import { readWorkbook, validateWorkbook } from "@utils";
 import { db, schema, type NamedCatalogue } from "../../db/index";
 import {
@@ -333,11 +337,6 @@ export type CatalogueRow = {
   kind?: UnitKind;
   companyId?: string;
   departmentId?: string;
-  /** The parent's name, on the paged list only (Departemen). */
-  companyName?: string;
-  /** The parent's name and its company's code, on the paged list only (Jabatan). */
-  departmentName?: string;
-  companyCode?: string;
 };
 
 export type MasterRecord = (typeof MasterRecordSchema)["static"];
@@ -359,11 +358,6 @@ export function toRecord(row: CatalogueRow): MasterRecord {
     ...(row.departmentId !== undefined
       ? { departmentId: row.departmentId }
       : {}),
-    ...(row.companyName !== undefined ? { companyName: row.companyName } : {}),
-    ...(row.departmentName !== undefined
-      ? { departmentName: row.departmentName }
-      : {}),
-    ...(row.companyCode !== undefined ? { companyCode: row.companyCode } : {}),
   } as MasterRecord;
 }
 
@@ -576,35 +570,7 @@ export async function previewCatalogue(kind: MasterKind, file: File) {
   );
 }
 
-/**
- * The selection list of a catalogue: active entries, slim, unbounded.
- * Ordered by name, which is how a picker lists them.
- */
-export async function catalogueOptions(kind: MasterKind) {
-  const config = KIND_TABLES[kind];
-  const parent = config.parent;
-  const rows = (await db
-    .select({
-      id: config.table.id,
-      name: config.table.name,
-      ...(parent ? { [parent.field]: parent.column } : {}),
-      ...(kind === "simper"
-        ? { description: schema.simperTypes.description }
-        : {}),
-    })
-    .from(config.table)
-    .where(eq(config.table.active, true))
-    .orderBy(asc(config.table.name))) as {
-    id: string;
-    name: string;
-    companyId?: string;
-    departmentId?: string;
-    description?: string;
-  }[];
-  return rows;
-}
-
-/* ------------------------------------------------------------ paged list */
+/* ------------------------------------------------- what the export selects */
 
 /** The Status filter as a where clause; a malformed one is dropped. */
 function statusWhere(
@@ -670,7 +636,7 @@ function fleetWhere(
   return keep.length ? eq(column, keep[0]!) : sql`false`;
 }
 
-/** What the filters of `GET /v1/master/:kind` read, by query parameter. */
+/** What narrows the export, by query parameter. */
 export type CatalogueQuery = {
   q?: string;
   status?: string;
@@ -682,11 +648,10 @@ export type CatalogueQuery = {
 };
 
 /**
- * What the screen's search and filters mean: the one where clause the list,
- * its count and the export share, so none of them can describe another set.
- * Perusahaan's search reaches its name and code; the others match their name,
- * which is the code for Kelas Unit, SIMPER and Kode SIMPER. Each field applies
- * only to the catalogue that declares it (`CATALOGUE_FILTER_SPECS`).
+ * What the export's search and filters mean. Perusahaan's search reaches its
+ * name and code; the others match their name, which is the code for Kelas Unit,
+ * SIMPER and Kode SIMPER. Each field applies only to the catalogue that declares
+ * it (`CATALOGUE_FILTER_SPECS`).
  */
 export function catalogueWhere(
   kind: MasterKind,
@@ -748,66 +713,26 @@ function companyOfDepartment(
     : notInArray(departmentId, inCompanies);
 }
 
-/** A page of a catalogue, with the parents' names its table shows. */
-export async function cataloguePage(
-  kind: MasterKind,
-  query: CatalogueQuery & { page?: number; pageSize?: number }
-) {
-  const config = KIND_TABLES[kind];
-  const page = query.page ?? 1;
-  const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
-  const where = catalogueWhere(kind, query);
-  const table = config.table;
-
-  const columns = {
-    ...projection(config),
-    ...(kind === "departemen" ? { companyName: schema.companies.name } : {}),
-    ...(kind === "jabatan"
-      ? {
-          departmentName: schema.departments.name,
-          companyCode: schema.companies.code,
-        }
-      : {}),
-  };
-  const base = db.select(columns).from(table).$dynamic();
-  const joined =
-    kind === "departemen"
-      ? base.innerJoin(
-          schema.companies,
-          eq(schema.companies.id, schema.departments.companyId)
-        )
-      : kind === "jabatan"
-        ? base
-            .innerJoin(
-              schema.departments,
-              eq(schema.departments.id, schema.positions.departmentId)
-            )
-            .innerJoin(
-              schema.companies,
-              eq(schema.companies.id, schema.departments.companyId)
-            )
-        : base;
-
-  const [rows, [totals]] = await Promise.all([
-    joined
-      .where(where)
-      // Inactive last, then the latest change, the latest creation, name and
-      // id, so ties never reorder between reads and pages never overlap.
-      .orderBy(
-        desc(table.active),
-        desc(table.updatedAt),
-        desc(table.createdAt),
-        asc(table.name),
-        asc(table.id)
-      )
-      .limit(pageSize)
-      .offset((page - 1) * pageSize) as unknown as Promise<CatalogueRow[]>,
-    db.select({ total: count() }).from(table).where(where),
-  ]);
-  return {
-    rows: rows.map(toRecord),
-    total: totals?.total ?? 0,
-    page,
-    pageSize,
-  };
+function masterNotFound(): NotFoundError {
+  return new NotFoundError("master_not_found", "Data tidak ditemukan");
 }
+
+/** The ten catalogues' entries; `kind` names the catalogue. */
+export const CatalogueService = {
+  findAll: async (
+    kind: MasterKind,
+    queryParam: DatatableType
+  ): Promise<PaginationResponse<CatalogueList>> => {
+    return await CatalogueRepository().findAll(kind, queryParam);
+  },
+
+  findOne: async (kind: MasterKind, id: string): Promise<CatalogueDetail> => {
+    const entry = await CatalogueRepository().getDetail(kind, id);
+    if (!entry) throw masterNotFound();
+    return entry;
+  },
+
+  options: async (kind: MasterKind): Promise<CatalogueOption[]> => {
+    return await CatalogueRepository().findOptions(kind);
+  },
+};

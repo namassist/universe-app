@@ -943,8 +943,8 @@ describe("the remaining filters", () => {
 
 describe("the catalogue choices of the filters", () => {
   test("Departemen, Jabatan and Mess open with fit-to-work view alone; others do not", async () => {
-    const { masterRoutes } = await import("../../master/index");
-    const master = new Elysia().use(masterRoutes);
+    const { MasterModule } = await import("../../master/index");
+    const master = new Elysia().use(MasterModule);
     const cookie = await caller("all", null);
     const read = (kind: string) =>
       master.handle(

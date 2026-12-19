@@ -14,13 +14,17 @@ import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZFilt${uid()}`;
 
-type Page = { rows: Record<string, unknown>[]; total: number };
+type Page = {
+  data: Record<string, unknown>[];
+  meta: { totalCount: number };
+};
 
 let cookie = "";
 let userId = "";
@@ -36,8 +40,19 @@ const d = {} as Record<"a1" | "a2" | "b1", string>;
 
 const get = (path: string) =>
   app.handle(new Request(`http://localhost${path}`, { headers: { cookie } }));
-const list = async (path: string) => (await (await get(path)).json()) as Page;
-const names = (page: Page) => page.rows.map((r) => r.name as string).sort();
+/** A list read's page, out of its envelope. */
+const list = async (path: string): Promise<Page> => {
+  const res = await get(path);
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { data: Page }).data;
+};
+/** A read the list refuses with a 400 on that filter. */
+const refused = async (path: string, code: string, field: string) => {
+  const res = await get(path);
+  expect(res.status).toBe(400);
+  expect(await res.json()).toMatchObject({ code, errors: [{ field }] });
+};
+const names = (page: Page) => page.data.map((r) => r.name as string).sort();
 const q = encodeURIComponent(tag);
 
 beforeAll(async () => {
@@ -149,89 +164,109 @@ afterAll(async () => {
 
 describe("Deskripsi", () => {
   test("contains, does not contain and equals", async () => {
-    const base = `/master/departemen?q=${q}`;
-    expect(names(await list(`${base}&description=contains.PRODUK`))).toEqual([
-      `${tag} a1`,
-      `${tag} b1`,
-    ]);
-    expect(names(await list(`${base}&description=notcontains.produk`))).toEqual(
-      [`${tag} a2`]
-    );
-    expect(names(await list(`${base}&description=eq.LOGISTIK`))).toEqual([
-      `${tag} a2`,
-    ]);
-    expect((await list(`${base}&description=eq.logis`)).total).toBe(0);
+    const base = `/master/departemen?search=${q}`;
+    expect(
+      names(await list(`${base}&filter[description]=contains.PRODUK`))
+    ).toEqual([`${tag} a1`, `${tag} b1`]);
+    expect(
+      names(await list(`${base}&filter[description]=notcontains.produk`))
+    ).toEqual([`${tag} a2`]);
+    expect(
+      names(await list(`${base}&filter[description]=eq.LOGISTIK`))
+    ).toEqual([`${tag} a2`]);
+    expect(
+      (await list(`${base}&filter[description]=eq.logis`)).meta.totalCount
+    ).toBe(0);
   });
 
-  test("a catalogue without the field ignores it", async () => {
-    const page = await list(`/master/jenis-unit?q=${q}&description=eq.zzz`);
-    expect(page.total).toBe(3);
+  test("a catalogue without the field refuses it", async () => {
+    await refused(
+      "/master/jenis-unit?filter[description]=eq.zzz",
+      "filter_unknown",
+      "filter[description]"
+    );
   });
 
   test("Perusahaan and Jabatan read it too", async () => {
     expect(
-      names(await list(`/master/perusahaan?q=${q}&description=contains.batu`))
+      names(
+        await list(
+          `/master/perusahaan?search=${q}&filter[description]=contains.batu`
+        )
+      )
     ).toEqual([`${tag} A`]);
     expect(
-      names(await list(`/master/jabatan?q=${q}&description=notcontains.oper`))
+      names(
+        await list(
+          `/master/jabatan?search=${q}&filter[description]=notcontains.oper`
+        )
+      )
     ).toEqual([`${tag} p2`]);
   });
 });
 
 describe("Perusahaan on Departemen", () => {
   test("any of and none of", async () => {
-    const base = `/master/departemen?q=${q}`;
-    expect(names(await list(`${base}&company=in.${c.a}`))).toEqual([
+    const base = `/master/departemen?search=${q}`;
+    expect(names(await list(`${base}&filter[company]=in.${c.a}`))).toEqual([
       `${tag} a1`,
       `${tag} a2`,
     ]);
-    expect(names(await list(`${base}&company=notin.${c.a}`))).toEqual([
+    expect(names(await list(`${base}&filter[company]=notin.${c.a}`))).toEqual([
       `${tag} b1`,
     ]);
-    expect((await list(`${base}&company=in.${c.a},${c.b}`)).total).toBe(3);
+    expect(
+      (await list(`${base}&filter[company]=in.${c.a},${c.b}`)).meta.totalCount
+    ).toBe(3);
   });
 });
 
 describe("Jabatan filters", () => {
-  const base = `/master/jabatan?q=${q}`;
+  const base = `/master/jabatan?search=${q}`;
 
   test("Departemen, any of and none of", async () => {
-    expect(names(await list(`${base}&department=in.${d.a1},${d.b1}`))).toEqual([
-      `${tag} p1`,
-      `${tag} p3`,
-    ]);
-    expect(names(await list(`${base}&department=notin.${d.a1}`))).toEqual([
-      `${tag} p2`,
-      `${tag} p3`,
-    ]);
+    expect(
+      names(await list(`${base}&filter[department]=in.${d.a1},${d.b1}`))
+    ).toEqual([`${tag} p1`, `${tag} p3`]);
+    expect(
+      names(await list(`${base}&filter[department]=notin.${d.a1}`))
+    ).toEqual([`${tag} p2`, `${tag} p3`]);
   });
 
   test("Perusahaan through the department", async () => {
-    expect(names(await list(`${base}&company=in.${c.a}`))).toEqual([
+    expect(names(await list(`${base}&filter[company]=in.${c.a}`))).toEqual([
       `${tag} p1`,
       `${tag} p2`,
     ]);
-    expect(names(await list(`${base}&company=notin.${c.a}`))).toEqual([
+    expect(names(await list(`${base}&filter[company]=notin.${c.a}`))).toEqual([
       `${tag} p3`,
     ]);
   });
 
   test("Alokasi Fleet, yes and no", async () => {
-    expect(names(await list(`${base}&fleet=in.yes`))).toEqual([
+    expect(names(await list(`${base}&filter[fleet]=in.yes`))).toEqual([
       `${tag} p1`,
       `${tag} p3`,
     ]);
-    expect(names(await list(`${base}&fleet=in.no`))).toEqual([`${tag} p2`]);
-    expect(names(await list(`${base}&fleet=notin.yes`))).toEqual([`${tag} p2`]);
+    expect(names(await list(`${base}&filter[fleet]=in.no`))).toEqual([
+      `${tag} p2`,
+    ]);
+    expect(names(await list(`${base}&filter[fleet]=notin.yes`))).toEqual([
+      `${tag} p2`,
+    ]);
   });
 
   test("two fields combine with AND", async () => {
-    expect(names(await list(`${base}&company=in.${c.a}&fleet=in.yes`))).toEqual(
-      [`${tag} p1`]
-    );
     expect(
       names(
-        await list(`${base}&department=in.${d.a1}&description=notcontains.oper`)
+        await list(`${base}&filter[company]=in.${c.a}&filter[fleet]=in.yes`)
+      )
+    ).toEqual([`${tag} p1`]);
+    expect(
+      names(
+        await list(
+          `${base}&filter[department]=in.${d.a1}&filter[description]=notcontains.oper`
+        )
       )
     ).toEqual([]);
   });
@@ -239,20 +274,22 @@ describe("Jabatan filters", () => {
 
 describe("Jenis Alat on Jenis Unit", () => {
   test("any of and none of", async () => {
-    const base = `/master/jenis-unit?q=${q}`;
-    expect(names(await list(`${base}&unitKind=in.excavator`))).toEqual([
+    const base = `/master/jenis-unit?search=${q}`;
+    expect(names(await list(`${base}&filter[unitKind]=in.excavator`))).toEqual([
       `${tag} t1`,
       `${tag} t3`,
     ]);
-    expect(names(await list(`${base}&unitKind=notin.excavator`))).toEqual([
-      `${tag} t2`,
-    ]);
+    expect(
+      names(await list(`${base}&filter[unitKind]=notin.excavator`))
+    ).toEqual([`${tag} t2`]);
   });
 
-  test("an unknown kind is ignored", async () => {
-    expect(
-      (await list(`/master/jenis-unit?q=${q}&unitKind=in.nope`)).total
-    ).toBe(3);
+  test("an unknown kind is refused", async () => {
+    await refused(
+      "/master/jenis-unit?filter[unitKind]=in.nope",
+      "filter_invalid",
+      "filter[unitKind]"
+    );
   });
 });
 
