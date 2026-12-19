@@ -103,7 +103,7 @@ src/
                   # spare and why, from plan or board (D13); apk-manifest.ts reads the
                   # package / versionCode / versionName from an APK; test/
     integration/  # index.ts (/v1/integrations), clients.ts (/v1/integration-clients);
-                  # service.ts mints / hashes / reads `uvk_` tokens + IP allow-list check;
+                  # the `uvk_` token and IP allow-list helpers live in @utils;
                   # auth.ts is the `integration` macro, rate-limit.ts per-client limits,
                   # openapi.ts the document handed to other services; test/
     master/       # index.ts controller (/v1/master); schema.ts; service.ts:
