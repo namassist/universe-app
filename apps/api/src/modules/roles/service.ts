@@ -228,9 +228,9 @@ export const RoleService = {
     // Narrowing a scope can leave accounts already holding the role with a
     // scope they cannot use; a NIK is what both dept and self need.
     if (data.scope && data.scope !== role.scope && scopeNeedsNik(data.scope)) {
-      const lacking = await RoleRepository().holdersWithoutNik(id);
-      if (lacking.length) {
-        const message = `Lingkup "${data.scope}" memerlukan NIK; ${lacking.length} akun tidak memilikinya`;
+      const lacking = await RoleRepository().countHoldersWithoutNik(id);
+      if (lacking) {
+        const message = `Lingkup "${data.scope}" memerlukan NIK; ${lacking} akun tidak memilikinya`;
         throw new UnprocessableEntityError("scope_unsatisfiable", message, [
           { field: "scope", message },
         ]);
