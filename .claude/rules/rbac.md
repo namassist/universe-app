@@ -32,7 +32,7 @@ context. `requireSession` and `requireSelf` inject `sessionId` and `principal`.
 
 Two more macros exist outside `src/plugins/` because they belong to one module and are not about a
 role: `requireOps` (`ops: true`, the Operations Center's own password, `src/modules/operations-center/index.ts`)
-and `requireIntegration` (`integration: "<scope>"`, a per-service token, `src/modules/integration/auth.ts`).
+and `requireIntegration` (`integration: "<scope>"`, a per-service token, defined in `src/modules/integration/employees/index.ts` and judged by its service).
 They guard those two subtrees only; do not reuse them for a route that belongs to a menu.
 
 ## The `auth` option

@@ -26075,15 +26075,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -26097,15 +26131,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -26113,27 +26181,201 @@
             },
             "description": "Response for status 403"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 422"
+          },
           "429": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "rate_limited"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Terlalu banyak permintaan — coba lagi sebentar"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 429,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        429
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 429"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
         "security": [
@@ -26290,15 +26532,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -26312,15 +26588,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -26334,15 +26644,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -26350,27 +26694,201 @@
             },
             "description": "Response for status 404"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 422"
+          },
           "429": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "rate_limited"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Terlalu banyak permintaan — coba lagi sebentar"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 429,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        429
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 429"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
         "security": [
@@ -26405,15 +26923,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -26427,15 +26979,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -26449,15 +27035,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -26465,27 +27085,201 @@
             },
             "description": "Response for status 404"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 422"
+          },
           "429": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "rate_limited"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Terlalu banyak permintaan — coba lagi sebentar"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 429,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        429
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 429"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
         "security": [

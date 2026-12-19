@@ -25,13 +25,16 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * The files the three rules apply to. `app.ts` composes the controllers, and tests
- * (the cross-feature ones under `src/test`, and any module's `test/` folder)
- * mount what they drive, so those are exempt.
+ * The files the three rules apply to. `app.ts` composes the controllers, and so
+ * does `openapi-integration.ts`, which mounts the integration module alone to
+ * build the document handed to other teams; tests (the cross-feature ones under
+ * `src/test`, and any module's `test/` folder) mount what they drive. Those are
+ * exempt.
  */
 export const LAYER_FILES = ["apps/api/src/**/*.ts"];
 export const LAYER_IGNORES = [
   "apps/api/src/app.ts",
+  "apps/api/src/openapi-integration.ts",
   "apps/api/src/test/**",
   "apps/api/src/**/test/**",
   "apps/api/src/**/*.test.ts",

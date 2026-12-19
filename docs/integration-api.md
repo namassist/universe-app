@@ -97,11 +97,27 @@ same way. `photo: null` means no photo is on file.
 | 429    | over the per-minute budget (120 by default) — wait `Retry-After` s                              |
 | 500    | something failed on the server (`internal_error`) — try again later                             |
 
-Every error body carries `code` and `message`; read those and ignore fields you
-do not know. A 422 `validation_failed` also carries `errors`, one
+Every error body carries `status` (the HTTP status again), `success` (always
+`false`), `code` and `message`, and every error but the 422 carries
+`"data": null`:
+
+```json
+{
+  "status": 401,
+  "success": false,
+  "code": "unauthenticated",
+  "message": "Token integrasi tidak valid",
+  "data": null
+}
+```
+
+Read `code` and `message` and ignore fields you do not know. A 422
+`validation_failed` carries `errors` in place of `data`, one
 `{ "field", "message" }` per parameter at fault (named `issues` before
-2026-12-18), and it and the 500 carry `"status"` and `"success": false`. A
-successful read is 200 (or 304 for an unchanged photo).
+2026-12-18). `status` and `success` were added to the 401, 403, 404 and 429
+bodies as well on 2026-12-19; their `code`, `message` and HTTP status did not
+change, and neither did a successful read, which is 200 (or 304 for an
+unchanged photo) with the bare body shown above.
 `docs/openapi/integration-api.openapi.json` describes every status per
 endpoint.
 

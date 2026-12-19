@@ -10,10 +10,10 @@ The API document is generated from Elysia route metadata at runtime by `openapi(
 `/openapi/json` (`apps/api/scripts/openapi-dump.ts` reads it there). Two copies of it are committed,
 and a check holds each to the code:
 
-| File                                        | What it is                                      | How it is kept true                                                                  |
-| ------------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `apps/api/docs/openapi-baseline.json`       | The whole API, every route                      | `bun run openapi:check` (CI); `bun run openapi:dump --write` to refresh              |
-| `docs/openapi/integration-api.openapi.json` | The integration API only, handed to other teams | `modules/integration/test/openapi.test.ts`; `bun run openapi:integration` to refresh |
+| File                                        | What it is                                      | How it is kept true                                                              |
+| ------------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------- |
+| `apps/api/docs/openapi-baseline.json`       | The whole API, every route                      | `bun run openapi:check` (CI); `bun run openapi:dump --write` to refresh          |
+| `docs/openapi/integration-api.openapi.json` | The integration API only, handed to other teams | `src/test/openapi-integration.test.ts`; `bun run openapi:integration` to refresh |
 
 The first is the contract proof for a refactor (ADR-0011): it must not change unless the change is meant. You never edit either by hand; you regenerate it.
 
@@ -127,7 +127,7 @@ The `include` arrays above list 422 and 500; which form applies to a route follo
 
 The document declares no global security requirement, so a public route (login, health) needs no `security: []`. The only security scheme it declares is `integrationToken`, an HTTP bearer scheme for a `uvk_...`
 token, and it is set per route on the integration routes (`security: [{ integrationToken: [] }]`,
-`src/modules/integration/index.ts`). Sessions are a cookie or an opaque bearer id and are not
+`src/modules/integration/employees/index.ts`). Sessions are a cookie or an opaque bearer id and are not
 modelled in the document.
 
 The export (`bun run openapi:export`) adds what a tool needs to send: the `sessionCookie` scheme (the `universe_session` cookie) on every operation that declares `auth`, `session` or `self`, and `opsCookie` (`universe_ops`) on the Operations Center's `ops` routes. Each of those macros records its scheme and cookie on the route through `introspect: marksGuard(scheme, cookie)` (`src/plugins/auth.ts`); a new cookie guard macro does the same, or the export shows its routes as open. `src/test/openapi-export.test.ts` lists the open operations, so a new public route is added there on purpose.

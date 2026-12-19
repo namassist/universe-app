@@ -27,9 +27,13 @@ import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { integrationClientRoutes } from "../clients";
-import { integrationRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { IntegrationEmployeesModule } from "../employees/index";
 
-const app = new Elysia().use(integrationClientRoutes).use(integrationRoutes);
+const app = new Elysia()
+  .use(errorHandler)
+  .use(integrationClientRoutes)
+  .use(IntegrationEmployeesModule);
 const ic = schema.integrationClients;
 
 const uid = () => crypto.randomUUID().slice(0, 8);

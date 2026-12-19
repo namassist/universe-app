@@ -41,7 +41,7 @@ Follow the entity-first form: `RoleListSchema`, not `ListRoleSchema`.
 - **Every field gets a `description`**, and every non-obvious field gets at least one `examples`
   entry. Both surface as property docs in `/docs`.
 - **Prefer a semantic `format` over a hand-rolled regex**: `t.String({ format: "uuid" })`,
-  `t.String({ format: "date" })` (as `src/modules/integration/index.ts` and `src/modules/auth/me.ts`
+  `t.String({ format: "date" })` (as `src/modules/integration/employees/schema.ts` and `src/modules/auth/me.ts`
   do), `t.String({ format: "email" })`.
 - **Length, range, and pattern constraints belong in the schema**, not in the service.
   `t.String({ minLength: 1 })` is schema work; "this slug is already taken" is service work.

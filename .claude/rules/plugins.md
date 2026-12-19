@@ -28,7 +28,7 @@ What each macro is for:
 - `session: true` resolves whichever session is presented, without checking permissions. It is for logout, the session read and change-password, the three routes that must stay reachable while `mustChangePassword` holds.
 - `self: true` is for a person asking about themselves (`/me`, the mobile app): no menu, a user session only, refused until the issued password has been changed.
 
-Three more macros exist, owned by their modules and not by `src/plugins/`: `requireOps` (`"ops/guard"`, macro `ops`) in `modules/operations-center/index.ts`, `requireIntegration` (`"auth/integration"`, macro `integration`) in `modules/integration/auth.ts`, and the `opsMetrics()` plugin (`"ops/metrics"`) in `modules/operations-center/metrics.ts`, which `src/app.ts` mounts first on the root app. `integration/auth.ts` is deliberately separate from `plugins/auth.ts` so a service token and a user session are never confused.
+Three more macros exist, owned by their modules and not by `src/plugins/`: `requireOps` (`"ops/guard"`, macro `ops`) in `modules/operations-center/index.ts`, `requireIntegration` (`"auth/integration"`, macro `integration`) in `modules/integration/employees/index.ts`, and the `opsMetrics()` plugin (`"ops/metrics"`) in `modules/operations-center/metrics.ts`, which `src/app.ts` mounts first on the root app. `requireIntegration` is deliberately separate from `plugins/auth.ts` so a service token and a user session are never confused. It reads the bearer and calls the employees service, which throws the refusal; a second module that needs it moves it to `src/plugins/`.
 
 ### Where the other cross-cutting concerns live
 

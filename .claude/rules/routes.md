@@ -81,7 +81,7 @@ per module that matches its prefix (`auth`, `roles`, `users`, `devices`, `fleet-
 whose tag is missing there still appears in the document, with the tag and no description. Add the
 description when you add a module. The document declares no global security requirement, so a public route needs no `security: []`;
 the one scheme it declares is `integrationToken`, set per route on the integration routes
-(`src/modules/integration/index.ts`).
+(`src/modules/integration/employees/index.ts`).
 
 ## Registering a route
 

@@ -1,6 +1,6 @@
 /**
  * What a committed OpenAPI document says about each answer an operation can
- * give. Used by the integration document (`modules/integration/openapi.ts`).
+ * give. Used by the integration document (`src/openapi-integration.ts`).
  *
  * Elysia publishes the statuses a route declares, each described only as
  * "Response for status 401". Two answers come from the app around every
@@ -161,17 +161,34 @@ export function documentResponses(
   const exampleOf = (status: string) => {
     const code =
       refusals[status]?.[0] ?? gate[status]?.[0] ?? words.fallbackCode[status];
-    return code
-      ? { code, message: words.messages[code] ?? MESSAGES[code] ?? code }
-      : undefined;
+    if (!code) return undefined;
+    const refusal = {
+      status: Number(status),
+      success: false,
+      code,
+      message: words.messages[code] ?? MESSAGES[code] ?? code,
+    };
+    return status === "400" || status === "422"
+      ? { ...refusal, errors: [words.validationIssue] }
+      : { ...refusal, data: null };
   };
+  /* A refusal's body is the error envelope whatever route sent it, so the
+     schema is the one plain description of it, as the 500's is, and the
+     example is that route's own words. */
   const withExample = (response: Json, example: unknown) => {
     const content = response.content as Record<string, Json> | undefined;
     const media = content?.["application/json"];
     return media && example !== undefined
       ? {
           ...response,
-          content: { ...content, "application/json": { ...media, example } },
+          content: {
+            ...content,
+            "application/json": {
+              ...media,
+              schema: INTERNAL_ERROR_SCHEMA,
+              example,
+            },
+          },
         }
       : response;
   };
