@@ -137,7 +137,7 @@ that is merely close.
 Routes that can escalate privilege or take over an account (change what a role grants, assign a role
 to an account, reset a password, issue an integration token) are gated on `mode: "manage"` of the menu
 that owns them: `roles`, `users`, `integrations` (`src/modules/roles/index.ts`, `auth/users.ts`,
-`src/modules/integration/clients.ts`). Never on a `view`. The caller's own account is refused where
+`src/modules/integration/clients/index.ts`). Never on a `view`. The caller's own account is refused where
 resetting it would lock them out (the `own_account` refusal in `users.ts`).
 
 **A privilege field appears only in the body of a `manage`-gated privilege-granting route.** A

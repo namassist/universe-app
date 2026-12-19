@@ -24112,25 +24112,9 @@
     },
     "/v1/integration-clients/": {
       "get": {
-        "description": "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. `q` searches the name; `status` is `operator.value` over active, ending, scheduled, expired, revoked (ADR-0013), judged against the site date. Order: revoked last, then most recently updated, created, name, id.",
+        "description": "A page of the integration clients, never their tokens. `search` matches the name; `filter[status]` is `in` or `notin` over active, ending, scheduled, expired and revoked, judged against the site date. `sort` is `recent` (the default: revoked last, then the latest change, the latest creation, name, id) or `name`. An unknown filter key or an unreadable status is a 400; a page past the end answers no rows with the true total. Requires 'view' access to the integrations menu.",
         "operationId": "getV1Integration-clients",
         "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "status",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "in": "query",
             "name": "page",
@@ -24143,16 +24127,20 @@
                   "type": "string"
                 },
                 {
+                  "default": 1,
+                  "description": "The page, from 1; past 1000000 it reads as 1000000",
                   "minimum": 1,
                   "type": "integer"
                 }
               ],
+              "default": 1,
+              "description": "The page, from 1; past 1000000 it reads as 1000000",
               "minimum": 1
             }
           },
           {
             "in": "query",
-            "name": "pageSize",
+            "name": "perPage",
             "required": false,
             "schema": {
               "anyOf": [
@@ -24162,13 +24150,68 @@
                   "type": "string"
                 },
                 {
+                  "default": 10,
+                  "description": "Rows per page, at most 100; the screens offer 5, 10, 25",
                   "maximum": 100,
                   "minimum": 1,
                   "type": "integer"
                 }
               ],
+              "default": 10,
+              "description": "Rows per page, at most 100; the screens offer 5, 10, 25",
               "maximum": 100,
               "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "description": "Free text matched against the list's columns",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "recent",
+                "name"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sortDirection",
+            "required": false,
+            "schema": {
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "description": "Sent as filter[<key>]=<operator>.<value>; an unknown key or value is a 400",
+              "properties": {
+                "status": {
+                  "description": "A choice filter: in.<value> | notin.<value> | empty | notempty. Values: active, ending, scheduled, expired, revoked.",
+                  "examples": [
+                    "in.active,ending"
+                  ],
+                  "type": "string"
+                }
+              },
+              "type": "object"
             }
           }
         ],
@@ -24178,144 +24221,250 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "page": {
-                      "anyOf": [
+                    "data": {
+                      "description": "One page of the list.",
+                      "examples": [
                         {
-                          "default": 0,
-                          "format": "integer",
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
-                        }
-                      ]
-                    },
-                    "pageSize": {
-                      "anyOf": [
-                        {
-                          "default": 0,
-                          "format": "integer",
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
-                        }
-                      ]
-                    },
-                    "rows": {
-                      "items": {
-                        "properties": {
-                          "allowedIps": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "createdAt": {
-                            "type": "string"
-                          },
-                          "createdByName": {
-                            "type": "string"
-                          },
-                          "id": {
-                            "type": "string"
-                          },
-                          "lastUsedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "nullable": true
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "revokedAt": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "nullable": true
-                          },
-                          "revokedByName": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "nullable": true
-                          },
-                          "scopes": {
-                            "items": {
-                              "type": "string"
-                            },
-                            "type": "array"
-                          },
-                          "tokenPrefix": {
-                            "type": "string"
-                          },
-                          "validFrom": {
-                            "type": "string"
-                          },
-                          "validUntil": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ],
-                            "nullable": true
+                          "data": [],
+                          "meta": {
+                            "limit": 10,
+                            "page": 1,
+                            "totalCount": 0
                           }
-                        },
-                        "required": [
-                          "id",
-                          "name",
-                          "tokenPrefix",
-                          "scopes",
-                          "allowedIps",
-                          "createdByName",
-                          "createdAt",
-                          "lastUsedAt",
-                          "validFrom",
-                          "validUntil",
-                          "revokedAt",
-                          "revokedByName"
-                        ],
-                        "type": "object"
-                      },
-                      "type": "array"
-                    },
-                    "total": {
-                      "anyOf": [
-                        {
-                          "default": 0,
-                          "format": "integer",
-                          "type": "string"
-                        },
-                        {
-                          "type": "integer"
                         }
-                      ]
+                      ],
+                      "properties": {
+                        "data": {
+                          "description": "The rows of this page.",
+                          "examples": [
+                            []
+                          ],
+                          "items": {
+                            "properties": {
+                              "allowedIps": {
+                                "description": "The addresses the token may be used from; empty means any address on the site network",
+                                "examples": [
+                                  [
+                                    "192.168.151.40"
+                                  ]
+                                ],
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "createdAt": {
+                                "description": "When the client was registered, an ISO timestamp",
+                                "examples": [
+                                  "2026-12-18T01:30:00.000Z"
+                                ],
+                                "type": "string"
+                              },
+                              "createdByName": {
+                                "description": "Who registered the client",
+                                "examples": [
+                                  "Budi Santoso"
+                                ],
+                                "type": "string"
+                              },
+                              "id": {
+                                "description": "The client's id",
+                                "examples": [
+                                  "5d0c1b6e-8a47-4f0a-b2b4-3c7f6a1e9d20"
+                                ],
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "lastUsedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "When the token was last used, an ISO timestamp, kept to the minute; null when never",
+                                "examples": [
+                                  "2026-12-19T03:15:00.000Z"
+                                ],
+                                "nullable": true
+                              },
+                              "name": {
+                                "description": "The client's name; unique among clients not revoked",
+                                "examples": [
+                                  "FMS"
+                                ],
+                                "type": "string"
+                              },
+                              "revokedAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "When the client was revoked, an ISO timestamp; null while live",
+                                "examples": [
+                                  null
+                                ],
+                                "nullable": true
+                              },
+                              "revokedByName": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Who revoked the client; null while live",
+                                "examples": [
+                                  null
+                                ],
+                                "nullable": true
+                              },
+                              "scopes": {
+                                "description": "What the token may read",
+                                "examples": [
+                                  [
+                                    "employees:read"
+                                  ]
+                                ],
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "tokenPrefix": {
+                                "description": "The first characters of the token, enough to tell clients apart; never the token",
+                                "examples": [
+                                  "uvk_AbCd12"
+                                ],
+                                "type": "string"
+                              },
+                              "validFrom": {
+                                "description": "First day the token works, `YYYY-MM-DD`, site date",
+                                "examples": [
+                                  "2026-12-01"
+                                ],
+                                "type": "string"
+                              },
+                              "validUntil": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "Last day the token works, inclusive, `YYYY-MM-DD`; null means it never expires",
+                                "examples": [
+                                  "2027-12-31"
+                                ],
+                                "nullable": true
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "tokenPrefix",
+                              "scopes",
+                              "allowedIps",
+                              "createdByName",
+                              "createdAt",
+                              "lastUsedAt",
+                              "validFrom",
+                              "validUntil",
+                              "revokedAt",
+                              "revokedByName"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "meta": {
+                          "description": "Where this page sits in the whole list.",
+                          "examples": [
+                            {
+                              "limit": 10,
+                              "page": 1,
+                              "totalCount": 42
+                            }
+                          ],
+                          "properties": {
+                            "limit": {
+                              "description": "The most rows a page holds.",
+                              "examples": [
+                                10
+                              ],
+                              "multipleOf": 1,
+                              "type": "number"
+                            },
+                            "page": {
+                              "description": "This page's number, from 1.",
+                              "examples": [
+                                1
+                              ],
+                              "multipleOf": 1,
+                              "type": "number"
+                            },
+                            "totalCount": {
+                              "description": "The rows of the whole list, across every page.",
+                              "examples": [
+                                42
+                              ],
+                              "multipleOf": 1,
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "page",
+                            "limit",
+                            "totalCount"
+                          ],
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "data",
+                        "meta"
+                      ],
+                      "type": "object"
+                    },
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 200,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        200
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "rows",
-                    "total",
-                    "page",
-                    "pageSize"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -24323,21 +24472,139 @@
             },
             "description": "Response for status 200"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -24351,29 +24618,204 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 403"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
-        "summary": "A page of integration clients (never their tokens)",
+        "summary": "List integration clients",
         "tags": [
           "integrations"
         ]
       },
       "post": {
+        "description": "Registers a service and issues its token, which is in `data.token` of this answer and nowhere else: only its hash is kept, and the answer is sent `no-store`. A name a client not revoked already holds, whatever the case, is a 422 `name_taken`; an end date already past a 422 `already_ended`. A blank name is a 400 `invalid_name`, an address that is not an IP a 400 `invalid_ip`, a date that is no real day a 400 `invalid_date` and an end before the start a 400 `invalid_range`, each on the field at fault. Requires 'manage' access to the integrations menu.",
         "operationId": "postV1Integration-clients",
         "requestBody": {
           "content": {
@@ -24381,6 +24823,12 @@
               "schema": {
                 "properties": {
                   "allowedIps": {
+                    "description": "The addresses the token may be used from, at most 50; kept in one spelling, without repeats. Empty: any address on the site network",
+                    "examples": [
+                      [
+                        "192.168.151.40"
+                      ]
+                    ],
                     "items": {
                       "maxLength": 64,
                       "type": "string"
@@ -24389,14 +24837,25 @@
                     "type": "array"
                   },
                   "name": {
+                    "description": "The client's name; unique among clients not revoked, whatever the case",
+                    "examples": [
+                      "FMS"
+                    ],
                     "maxLength": 100,
                     "minLength": 1,
                     "type": "string"
                   },
                   "scopes": {
+                    "description": "What the token may read",
+                    "examples": [
+                      [
+                        "employees:read"
+                      ]
+                    ],
                     "items": {
-                      "default": "employees:read",
-                      "enum": [
+                      "const": "employees:read",
+                      "description": "A scope the token may read",
+                      "examples": [
                         "employees:read"
                       ],
                       "type": "string"
@@ -24405,12 +24864,20 @@
                     "type": "array"
                   },
                   "validFrom": {
+                    "description": "First day the token works, `YYYY-MM-DD`; absent: today",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the token works, inclusive, `YYYY-MM-DD`; absent or null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -24432,6 +24899,12 @@
               "schema": {
                 "properties": {
                   "allowedIps": {
+                    "description": "The addresses the token may be used from, at most 50; kept in one spelling, without repeats. Empty: any address on the site network",
+                    "examples": [
+                      [
+                        "192.168.151.40"
+                      ]
+                    ],
                     "items": {
                       "maxLength": 64,
                       "type": "string"
@@ -24440,14 +24913,25 @@
                     "type": "array"
                   },
                   "name": {
+                    "description": "The client's name; unique among clients not revoked, whatever the case",
+                    "examples": [
+                      "FMS"
+                    ],
                     "maxLength": 100,
                     "minLength": 1,
                     "type": "string"
                   },
                   "scopes": {
+                    "description": "What the token may read",
+                    "examples": [
+                      [
+                        "employees:read"
+                      ]
+                    ],
                     "items": {
-                      "default": "employees:read",
-                      "enum": [
+                      "const": "employees:read",
+                      "description": "A scope the token may read",
+                      "examples": [
                         "employees:read"
                       ],
                       "type": "string"
@@ -24456,12 +24940,20 @@
                     "type": "array"
                   },
                   "validFrom": {
+                    "description": "First day the token works, `YYYY-MM-DD`; absent: today",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the token works, inclusive, `YYYY-MM-DD`; absent or null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -24483,6 +24975,12 @@
               "schema": {
                 "properties": {
                   "allowedIps": {
+                    "description": "The addresses the token may be used from, at most 50; kept in one spelling, without repeats. Empty: any address on the site network",
+                    "examples": [
+                      [
+                        "192.168.151.40"
+                      ]
+                    ],
                     "items": {
                       "maxLength": 64,
                       "type": "string"
@@ -24491,14 +24989,25 @@
                     "type": "array"
                   },
                   "name": {
+                    "description": "The client's name; unique among clients not revoked, whatever the case",
+                    "examples": [
+                      "FMS"
+                    ],
                     "maxLength": 100,
                     "minLength": 1,
                     "type": "string"
                   },
                   "scopes": {
+                    "description": "What the token may read",
+                    "examples": [
+                      [
+                        "employees:read"
+                      ]
+                    ],
                     "items": {
-                      "default": "employees:read",
-                      "enum": [
+                      "const": "employees:read",
+                      "description": "A scope the token may read",
+                      "examples": [
                         "employees:read"
                       ],
                       "type": "string"
@@ -24507,12 +25016,20 @@
                     "type": "array"
                   },
                   "validFrom": {
+                    "description": "First day the token works, `YYYY-MM-DD`; absent: today",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the token works, inclusive, `YYYY-MM-DD`; absent or null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -24539,98 +25056,189 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "allowedIps": {
-                      "items": {
-                        "type": "string"
+                    "data": {
+                      "properties": {
+                        "allowedIps": {
+                          "description": "The addresses the token may be used from; empty means any address on the site network",
+                          "examples": [
+                            [
+                              "192.168.151.40"
+                            ]
+                          ],
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "createdAt": {
+                          "description": "When the client was registered, an ISO timestamp",
+                          "examples": [
+                            "2026-12-18T01:30:00.000Z"
+                          ],
+                          "type": "string"
+                        },
+                        "createdByName": {
+                          "description": "Who registered the client",
+                          "examples": [
+                            "Budi Santoso"
+                          ],
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "The client's id",
+                          "examples": [
+                            "5d0c1b6e-8a47-4f0a-b2b4-3c7f6a1e9d20"
+                          ],
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "lastUsedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the token was last used, an ISO timestamp, kept to the minute; null when never",
+                          "examples": [
+                            "2026-12-19T03:15:00.000Z"
+                          ],
+                          "nullable": true
+                        },
+                        "name": {
+                          "description": "The client's name; unique among clients not revoked",
+                          "examples": [
+                            "FMS"
+                          ],
+                          "type": "string"
+                        },
+                        "revokedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the client was revoked, an ISO timestamp; null while live",
+                          "examples": [
+                            null
+                          ],
+                          "nullable": true
+                        },
+                        "revokedByName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Who revoked the client; null while live",
+                          "examples": [
+                            null
+                          ],
+                          "nullable": true
+                        },
+                        "scopes": {
+                          "description": "What the token may read",
+                          "examples": [
+                            [
+                              "employees:read"
+                            ]
+                          ],
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "token": {
+                          "description": "The token, shown this once and never stored; lost means rotated",
+                          "examples": [
+                            "uvk_AbCd12Ef34Gh56Ij78Kl90Mn12Op34Qr56St78Uv90Wx"
+                          ],
+                          "type": "string"
+                        },
+                        "tokenPrefix": {
+                          "description": "The first characters of the token, enough to tell clients apart; never the token",
+                          "examples": [
+                            "uvk_AbCd12"
+                          ],
+                          "type": "string"
+                        },
+                        "validFrom": {
+                          "description": "First day the token works, `YYYY-MM-DD`, site date",
+                          "examples": [
+                            "2026-12-01"
+                          ],
+                          "type": "string"
+                        },
+                        "validUntil": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Last day the token works, inclusive, `YYYY-MM-DD`; null means it never expires",
+                          "examples": [
+                            "2027-12-31"
+                          ],
+                          "nullable": true
+                        }
                       },
-                      "type": "array"
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "createdByName": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "lastUsedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "required": [
+                        "id",
+                        "name",
+                        "tokenPrefix",
+                        "scopes",
+                        "allowedIps",
+                        "createdByName",
+                        "createdAt",
+                        "lastUsedAt",
+                        "validFrom",
+                        "validUntil",
+                        "revokedAt",
+                        "revokedByName",
+                        "token"
                       ],
-                      "nullable": true
+                      "type": "object"
                     },
-                    "name": {
-                      "type": "string"
-                    },
-                    "revokedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
                       ],
-                      "nullable": true
+                      "type": "string"
                     },
-                    "revokedByName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "status": {
+                      "const": 201,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        201
                       ],
-                      "nullable": true
+                      "type": "number"
                     },
-                    "scopes": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    },
-                    "token": {
-                      "type": "string"
-                    },
-                    "tokenPrefix": {
-                      "type": "string"
-                    },
-                    "validFrom": {
-                      "type": "string"
-                    },
-                    "validUntil": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
                       ],
-                      "nullable": true
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "id",
-                    "name",
-                    "tokenPrefix",
-                    "scopes",
-                    "allowedIps",
-                    "createdByName",
-                    "createdAt",
-                    "lastUsedAt",
-                    "validFrom",
-                    "validUntil",
-                    "revokedAt",
-                    "revokedByName",
-                    "token"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -24638,21 +25246,139 @@
             },
             "description": "Response for status 201"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -24666,15 +25392,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -24682,55 +25442,148 @@
             },
             "description": "Response for status 403"
           },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 409"
-          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
                       "type": "string"
                     },
-                    "field": {
-                      "type": "string"
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
-        "summary": "Register a service and issue its token (once)",
+        "summary": "Register an integration client",
         "tags": [
           "integrations"
         ]
@@ -24738,6 +25591,7 @@
     },
     "/v1/integration-clients/{id}": {
       "get": {
+        "description": "Serves the edit page's prefetch, never the token. A revoked client is answered too, as revoked. An id that names no client is a 404 `integration_client_not_found`. Requires 'view' access to the integrations menu.",
         "operationId": "getV1Integration-clientsById",
         "parameters": [
           {
@@ -24745,6 +25599,10 @@
             "name": "id",
             "required": true,
             "schema": {
+              "description": "The client's id",
+              "examples": [
+                "5d0c1b6e-8a47-4f0a-b2b4-3c7f6a1e9d20"
+              ],
               "format": "uuid",
               "type": "string"
             }
@@ -24756,94 +25614,181 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "allowedIps": {
-                      "items": {
-                        "type": "string"
+                    "data": {
+                      "properties": {
+                        "allowedIps": {
+                          "description": "The addresses the token may be used from; empty means any address on the site network",
+                          "examples": [
+                            [
+                              "192.168.151.40"
+                            ]
+                          ],
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "createdAt": {
+                          "description": "When the client was registered, an ISO timestamp",
+                          "examples": [
+                            "2026-12-18T01:30:00.000Z"
+                          ],
+                          "type": "string"
+                        },
+                        "createdByName": {
+                          "description": "Who registered the client",
+                          "examples": [
+                            "Budi Santoso"
+                          ],
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "The client's id",
+                          "examples": [
+                            "5d0c1b6e-8a47-4f0a-b2b4-3c7f6a1e9d20"
+                          ],
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "lastUsedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the token was last used, an ISO timestamp, kept to the minute; null when never",
+                          "examples": [
+                            "2026-12-19T03:15:00.000Z"
+                          ],
+                          "nullable": true
+                        },
+                        "name": {
+                          "description": "The client's name; unique among clients not revoked",
+                          "examples": [
+                            "FMS"
+                          ],
+                          "type": "string"
+                        },
+                        "revokedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the client was revoked, an ISO timestamp; null while live",
+                          "examples": [
+                            null
+                          ],
+                          "nullable": true
+                        },
+                        "revokedByName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Who revoked the client; null while live",
+                          "examples": [
+                            null
+                          ],
+                          "nullable": true
+                        },
+                        "scopes": {
+                          "description": "What the token may read",
+                          "examples": [
+                            [
+                              "employees:read"
+                            ]
+                          ],
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "tokenPrefix": {
+                          "description": "The first characters of the token, enough to tell clients apart; never the token",
+                          "examples": [
+                            "uvk_AbCd12"
+                          ],
+                          "type": "string"
+                        },
+                        "validFrom": {
+                          "description": "First day the token works, `YYYY-MM-DD`, site date",
+                          "examples": [
+                            "2026-12-01"
+                          ],
+                          "type": "string"
+                        },
+                        "validUntil": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Last day the token works, inclusive, `YYYY-MM-DD`; null means it never expires",
+                          "examples": [
+                            "2027-12-31"
+                          ],
+                          "nullable": true
+                        }
                       },
-                      "type": "array"
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "createdByName": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "lastUsedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "required": [
+                        "id",
+                        "name",
+                        "tokenPrefix",
+                        "scopes",
+                        "allowedIps",
+                        "createdByName",
+                        "createdAt",
+                        "lastUsedAt",
+                        "validFrom",
+                        "validUntil",
+                        "revokedAt",
+                        "revokedByName"
                       ],
-                      "nullable": true
+                      "type": "object"
                     },
-                    "name": {
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
+                      ],
                       "type": "string"
                     },
-                    "revokedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "status": {
+                      "const": 200,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        200
                       ],
-                      "nullable": true
+                      "type": "number"
                     },
-                    "revokedByName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
                       ],
-                      "nullable": true
-                    },
-                    "scopes": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    },
-                    "tokenPrefix": {
-                      "type": "string"
-                    },
-                    "validFrom": {
-                      "type": "string"
-                    },
-                    "validUntil": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "nullable": true
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "id",
-                    "name",
-                    "tokenPrefix",
-                    "scopes",
-                    "allowedIps",
-                    "createdByName",
-                    "createdAt",
-                    "lastUsedAt",
-                    "validFrom",
-                    "validUntil",
-                    "revokedAt",
-                    "revokedByName"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -24857,15 +25802,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -24879,15 +25858,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -24901,30 +25914,204 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 404"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
-        "summary": "One integration client (never its token)",
+        "summary": "Get integration client",
         "tags": [
           "integrations"
         ]
       },
       "patch": {
-        "description": "Every field is optional; send only what changes. A revoked client is 409 `already_revoked`; a name a live client holds is 409 `name_taken`; 422 `invalid_name`, `invalid_ip`, and the date refusals, which are judged only when a date is sent. A change to access or addresses applies on the service's next request. Every edit that changes something is one `[integration]` server log line (never the token).",
+        "description": "Only the fields sent change, and the token is kept; a change to access or addresses applies on the service's next request. An edit that changes nothing writes and stamps nothing. A revoked client is a 422 `already_revoked`; a name a client not revoked holds a 422 `name_taken`; an end date already past a 422 `already_ended`. Dates are judged only when one is sent, against the range as it will stand. A blank name is a 400 `invalid_name`, an address that is not an IP a 400 `invalid_ip`, a date that is no real day a 400 `invalid_date`, an end before the start a 400 `invalid_range`. An id that names no client is a 404 `integration_client_not_found`. Requires 'manage' access to the integrations menu.",
         "operationId": "patchV1Integration-clientsById",
         "parameters": [
           {
@@ -24932,6 +26119,10 @@
             "name": "id",
             "required": true,
             "schema": {
+              "description": "The client's id",
+              "examples": [
+                "5d0c1b6e-8a47-4f0a-b2b4-3c7f6a1e9d20"
+              ],
               "format": "uuid",
               "type": "string"
             }
@@ -24944,6 +26135,12 @@
                 "additionalProperties": false,
                 "properties": {
                   "allowedIps": {
+                    "description": "The addresses the token may be used from, at most 50; kept in one spelling, without repeats. Empty: any address on the site network",
+                    "examples": [
+                      [
+                        "192.168.151.40"
+                      ]
+                    ],
                     "items": {
                       "maxLength": 64,
                       "type": "string"
@@ -24952,14 +26149,25 @@
                     "type": "array"
                   },
                   "name": {
+                    "description": "The client's name; unique among clients not revoked, whatever the case",
+                    "examples": [
+                      "FMS"
+                    ],
                     "maxLength": 100,
                     "minLength": 1,
                     "type": "string"
                   },
                   "scopes": {
+                    "description": "What the token may read",
+                    "examples": [
+                      [
+                        "employees:read"
+                      ]
+                    ],
                     "items": {
-                      "default": "employees:read",
-                      "enum": [
+                      "const": "employees:read",
+                      "description": "A scope the token may read",
+                      "examples": [
                         "employees:read"
                       ],
                       "type": "string"
@@ -24968,12 +26176,20 @@
                     "type": "array"
                   },
                   "validFrom": {
+                    "description": "First day the token works, `YYYY-MM-DD`",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the token works, inclusive, `YYYY-MM-DD`; null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -24992,6 +26208,12 @@
                 "additionalProperties": false,
                 "properties": {
                   "allowedIps": {
+                    "description": "The addresses the token may be used from, at most 50; kept in one spelling, without repeats. Empty: any address on the site network",
+                    "examples": [
+                      [
+                        "192.168.151.40"
+                      ]
+                    ],
                     "items": {
                       "maxLength": 64,
                       "type": "string"
@@ -25000,14 +26222,25 @@
                     "type": "array"
                   },
                   "name": {
+                    "description": "The client's name; unique among clients not revoked, whatever the case",
+                    "examples": [
+                      "FMS"
+                    ],
                     "maxLength": 100,
                     "minLength": 1,
                     "type": "string"
                   },
                   "scopes": {
+                    "description": "What the token may read",
+                    "examples": [
+                      [
+                        "employees:read"
+                      ]
+                    ],
                     "items": {
-                      "default": "employees:read",
-                      "enum": [
+                      "const": "employees:read",
+                      "description": "A scope the token may read",
+                      "examples": [
                         "employees:read"
                       ],
                       "type": "string"
@@ -25016,12 +26249,20 @@
                     "type": "array"
                   },
                   "validFrom": {
+                    "description": "First day the token works, `YYYY-MM-DD`",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the token works, inclusive, `YYYY-MM-DD`; null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -25040,6 +26281,12 @@
                 "additionalProperties": false,
                 "properties": {
                   "allowedIps": {
+                    "description": "The addresses the token may be used from, at most 50; kept in one spelling, without repeats. Empty: any address on the site network",
+                    "examples": [
+                      [
+                        "192.168.151.40"
+                      ]
+                    ],
                     "items": {
                       "maxLength": 64,
                       "type": "string"
@@ -25048,14 +26295,25 @@
                     "type": "array"
                   },
                   "name": {
+                    "description": "The client's name; unique among clients not revoked, whatever the case",
+                    "examples": [
+                      "FMS"
+                    ],
                     "maxLength": 100,
                     "minLength": 1,
                     "type": "string"
                   },
                   "scopes": {
+                    "description": "What the token may read",
+                    "examples": [
+                      [
+                        "employees:read"
+                      ]
+                    ],
                     "items": {
-                      "default": "employees:read",
-                      "enum": [
+                      "const": "employees:read",
+                      "description": "A scope the token may read",
+                      "examples": [
                         "employees:read"
                       ],
                       "type": "string"
@@ -25064,12 +26322,20 @@
                     "type": "array"
                   },
                   "validFrom": {
+                    "description": "First day the token works, `YYYY-MM-DD`",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the token works, inclusive, `YYYY-MM-DD`; null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -25092,94 +26358,38 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "allowedIps": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
+                    "data": {
+                      "type": "null"
                     },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "createdByName": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "lastUsedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
                       ],
-                      "nullable": true
-                    },
-                    "name": {
                       "type": "string"
                     },
-                    "revokedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "status": {
+                      "const": 200,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        200
                       ],
-                      "nullable": true
+                      "type": "number"
                     },
-                    "revokedByName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
                       ],
-                      "nullable": true
-                    },
-                    "scopes": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    },
-                    "tokenPrefix": {
-                      "type": "string"
-                    },
-                    "validFrom": {
-                      "type": "string"
-                    },
-                    "validUntil": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "nullable": true
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "id",
-                    "name",
-                    "tokenPrefix",
-                    "scopes",
-                    "allowedIps",
-                    "createdByName",
-                    "createdAt",
-                    "lastUsedAt",
-                    "validFrom",
-                    "validUntil",
-                    "revokedAt",
-                    "revokedByName"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25187,21 +26397,139 @@
             },
             "description": "Response for status 200"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25215,15 +26543,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25237,15 +26599,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25253,55 +26649,148 @@
             },
             "description": "Response for status 404"
           },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 409"
-          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
                       "type": "string"
                     },
-                    "field": {
-                      "type": "string"
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
-        "summary": "Edit a client: name, access, addresses, dates (token kept)",
+        "summary": "Update integration client",
         "tags": [
           "integrations"
         ]
@@ -25309,6 +26798,7 @@
     },
     "/v1/integration-clients/{id}/revoke": {
       "post": {
+        "description": "Stamps who revoked the client and when, and its token stops on the next request. Nothing is deleted: the list still says who had access and until when, and the name is free for a replacement. A client already revoked is a 422 `already_revoked`, even when two admins revoke at once. An id that names no client is a 404 `integration_client_not_found`. Requires 'manage' access to the integrations menu.",
         "operationId": "postV1Integration-clientsByIdRevoke",
         "parameters": [
           {
@@ -25316,6 +26806,10 @@
             "name": "id",
             "required": true,
             "schema": {
+              "description": "The client's id",
+              "examples": [
+                "5d0c1b6e-8a47-4f0a-b2b4-3c7f6a1e9d20"
+              ],
               "format": "uuid",
               "type": "string"
             }
@@ -25327,94 +26821,38 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "allowedIps": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
+                    "data": {
+                      "type": "null"
                     },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "createdByName": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "lastUsedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
                       ],
-                      "nullable": true
-                    },
-                    "name": {
                       "type": "string"
                     },
-                    "revokedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "status": {
+                      "const": 200,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        200
                       ],
-                      "nullable": true
+                      "type": "number"
                     },
-                    "revokedByName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
                       ],
-                      "nullable": true
-                    },
-                    "scopes": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    },
-                    "tokenPrefix": {
-                      "type": "string"
-                    },
-                    "validFrom": {
-                      "type": "string"
-                    },
-                    "validUntil": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "nullable": true
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "id",
-                    "name",
-                    "tokenPrefix",
-                    "scopes",
-                    "allowedIps",
-                    "createdByName",
-                    "createdAt",
-                    "lastUsedAt",
-                    "validFrom",
-                    "validUntil",
-                    "revokedAt",
-                    "revokedByName"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25422,21 +26860,139 @@
             },
             "description": "Response for status 200"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25450,15 +27006,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25472,15 +27062,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25488,30 +27112,148 @@
             },
             "description": "Response for status 404"
           },
-          "409": {
+          "422": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
                       "type": "string"
                     },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
               }
             },
-            "description": "Response for status 409"
+            "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
-        "summary": "Revoke a service's token",
+        "summary": "Revoke integration client",
         "tags": [
           "integrations"
         ]
@@ -25519,6 +27261,7 @@
     },
     "/v1/integration-clients/{id}/rotate": {
       "post": {
+        "description": "Replaces the client's token and dates, and clears its last use. The old token stops on the next request; name, scopes and addresses stay. The new token is in `data.token`, shown this once, and the answer is sent `no-store`. A revoked client is a 422 `already_revoked`; an end date already past a 422 `already_ended`; a date that is no real day a 400 `invalid_date`; an end before the start a 400 `invalid_range`. An id that names no client is a 404 `integration_client_not_found`. Requires 'manage' access to the integrations menu.",
         "operationId": "postV1Integration-clientsByIdRotate",
         "parameters": [
           {
@@ -25526,6 +27269,10 @@
             "name": "id",
             "required": true,
             "schema": {
+              "description": "The client's id",
+              "examples": [
+                "5d0c1b6e-8a47-4f0a-b2b4-3c7f6a1e9d20"
+              ],
               "format": "uuid",
               "type": "string"
             }
@@ -25537,12 +27284,20 @@
               "schema": {
                 "properties": {
                   "validFrom": {
+                    "description": "First day the new token works, `YYYY-MM-DD`",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the new token works, inclusive, `YYYY-MM-DD`; null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -25564,12 +27319,20 @@
               "schema": {
                 "properties": {
                   "validFrom": {
+                    "description": "First day the new token works, `YYYY-MM-DD`",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the new token works, inclusive, `YYYY-MM-DD`; null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -25591,12 +27354,20 @@
               "schema": {
                 "properties": {
                   "validFrom": {
+                    "description": "First day the new token works, `YYYY-MM-DD`",
+                    "examples": [
+                      "2026-12-31"
+                    ],
                     "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                     "type": "string"
                   },
                   "validUntil": {
                     "anyOf": [
                       {
+                        "description": "Last day the new token works, inclusive, `YYYY-MM-DD`; null: it never expires",
+                        "examples": [
+                          "2026-12-31"
+                        ],
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
                         "type": "string"
                       },
@@ -25623,98 +27394,189 @@
               "application/json": {
                 "schema": {
                   "properties": {
-                    "allowedIps": {
-                      "items": {
-                        "type": "string"
+                    "data": {
+                      "properties": {
+                        "allowedIps": {
+                          "description": "The addresses the token may be used from; empty means any address on the site network",
+                          "examples": [
+                            [
+                              "192.168.151.40"
+                            ]
+                          ],
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "createdAt": {
+                          "description": "When the client was registered, an ISO timestamp",
+                          "examples": [
+                            "2026-12-18T01:30:00.000Z"
+                          ],
+                          "type": "string"
+                        },
+                        "createdByName": {
+                          "description": "Who registered the client",
+                          "examples": [
+                            "Budi Santoso"
+                          ],
+                          "type": "string"
+                        },
+                        "id": {
+                          "description": "The client's id",
+                          "examples": [
+                            "5d0c1b6e-8a47-4f0a-b2b4-3c7f6a1e9d20"
+                          ],
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "lastUsedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the token was last used, an ISO timestamp, kept to the minute; null when never",
+                          "examples": [
+                            "2026-12-19T03:15:00.000Z"
+                          ],
+                          "nullable": true
+                        },
+                        "name": {
+                          "description": "The client's name; unique among clients not revoked",
+                          "examples": [
+                            "FMS"
+                          ],
+                          "type": "string"
+                        },
+                        "revokedAt": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the client was revoked, an ISO timestamp; null while live",
+                          "examples": [
+                            null
+                          ],
+                          "nullable": true
+                        },
+                        "revokedByName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Who revoked the client; null while live",
+                          "examples": [
+                            null
+                          ],
+                          "nullable": true
+                        },
+                        "scopes": {
+                          "description": "What the token may read",
+                          "examples": [
+                            [
+                              "employees:read"
+                            ]
+                          ],
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "token": {
+                          "description": "The token, shown this once and never stored; lost means rotated",
+                          "examples": [
+                            "uvk_AbCd12Ef34Gh56Ij78Kl90Mn12Op34Qr56St78Uv90Wx"
+                          ],
+                          "type": "string"
+                        },
+                        "tokenPrefix": {
+                          "description": "The first characters of the token, enough to tell clients apart; never the token",
+                          "examples": [
+                            "uvk_AbCd12"
+                          ],
+                          "type": "string"
+                        },
+                        "validFrom": {
+                          "description": "First day the token works, `YYYY-MM-DD`, site date",
+                          "examples": [
+                            "2026-12-01"
+                          ],
+                          "type": "string"
+                        },
+                        "validUntil": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Last day the token works, inclusive, `YYYY-MM-DD`; null means it never expires",
+                          "examples": [
+                            "2027-12-31"
+                          ],
+                          "nullable": true
+                        }
                       },
-                      "type": "array"
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "createdByName": {
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "lastUsedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                      "required": [
+                        "id",
+                        "name",
+                        "tokenPrefix",
+                        "scopes",
+                        "allowedIps",
+                        "createdByName",
+                        "createdAt",
+                        "lastUsedAt",
+                        "validFrom",
+                        "validUntil",
+                        "revokedAt",
+                        "revokedByName",
+                        "token"
                       ],
-                      "nullable": true
+                      "type": "object"
                     },
-                    "name": {
-                      "type": "string"
-                    },
-                    "revokedAt": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "message": {
+                      "description": "What was done, in words a person can be shown.",
+                      "examples": [
+                        "Success"
                       ],
-                      "nullable": true
+                      "type": "string"
                     },
-                    "revokedByName": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "status": {
+                      "const": 200,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        200
                       ],
-                      "nullable": true
+                      "type": "number"
                     },
-                    "scopes": {
-                      "items": {
-                        "type": "string"
-                      },
-                      "type": "array"
-                    },
-                    "token": {
-                      "type": "string"
-                    },
-                    "tokenPrefix": {
-                      "type": "string"
-                    },
-                    "validFrom": {
-                      "type": "string"
-                    },
-                    "validUntil": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
+                    "success": {
+                      "const": true,
+                      "description": "Always `true` on a success.",
+                      "examples": [
+                        true
                       ],
-                      "nullable": true
+                      "type": "boolean"
                     }
                   },
                   "required": [
-                    "id",
-                    "name",
-                    "tokenPrefix",
-                    "scopes",
-                    "allowedIps",
-                    "createdByName",
-                    "createdAt",
-                    "lastUsedAt",
-                    "validFrom",
-                    "validUntil",
-                    "revokedAt",
-                    "revokedByName",
-                    "token"
+                    "status",
+                    "success",
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25722,21 +27584,139 @@
             },
             "description": "Response for status 200"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "invalid_body"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request body could not be read"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 400,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        400
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "errors"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 400"
+          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "unauthenticated"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Sesi tidak valid"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 401,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        401
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25750,15 +27730,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "forbidden"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Akses ditolak"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 403,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        403
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25772,15 +27786,49 @@
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "not_found"
+                      ],
                       "type": "string"
                     },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Route not found"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 404,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        404
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "data"
                   ],
                   "type": "object"
                 }
@@ -25788,55 +27836,148 @@
             },
             "description": "Response for status 404"
           },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "code": {
-                      "type": "string"
-                    },
-                    "message": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "code",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Response for status 409"
-          },
           "422": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "validation_failed"
+                      ],
                       "type": "string"
                     },
-                    "field": {
-                      "type": "string"
+                    "errors": {
+                      "description": "Each field at fault.",
+                      "examples": [
+                        [
+                          {
+                            "field": "name",
+                            "message": "Expected string"
+                          }
+                        ]
+                      ],
+                      "items": {
+                        "properties": {
+                          "field": {
+                            "description": "The field at fault, as a form names it.",
+                            "examples": [
+                              "name"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "description": "What is wrong with it.",
+                            "examples": [
+                              "Expected string"
+                            ],
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "field",
+                          "message"
+                        ],
+                        "type": "object"
+                      },
+                      "type": "array"
                     },
                     "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Request failed validation"
+                      ],
                       "type": "string"
+                    },
+                    "status": {
+                      "const": 422,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        422
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
                     }
                   },
                   "required": [
+                    "status",
+                    "success",
                     "code",
-                    "message"
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
               }
             },
             "description": "Response for status 422"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "code": {
+                      "description": "A word naming the refusal, to branch on. Not a closed list: a client keeps reading an answer whose code it does not know.",
+                      "examples": [
+                        "internal_error"
+                      ],
+                      "type": "string"
+                    },
+                    "data": {
+                      "description": "Always `null` on a refusal.",
+                      "examples": [
+                        null
+                      ],
+                      "type": "null"
+                    },
+                    "message": {
+                      "description": "Why, in words a person can be shown.",
+                      "examples": [
+                        "Something went wrong"
+                      ],
+                      "type": "string"
+                    },
+                    "status": {
+                      "const": 500,
+                      "description": "The HTTP status of the answer, repeated in the body.",
+                      "examples": [
+                        500
+                      ],
+                      "type": "number"
+                    },
+                    "success": {
+                      "const": false,
+                      "description": "Always `false` on a refusal.",
+                      "examples": [
+                        false
+                      ],
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "success",
+                    "code",
+                    "message",
+                    "data"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 500"
           }
         },
-        "summary": "Replace a client's token (shown once)",
+        "summary": "Rotate integration client token",
         "tags": [
           "integrations"
         ]

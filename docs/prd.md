@@ -4383,6 +4383,61 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
   pages and re-fetches photos only when `version` moves. Consumer guide:
   `docs/integration-api.md`.
 
+## #314 Integrasi API: the client admin in the envelope
+
+The admin routes of **Integrasi API** (`/v1/integration-clients/*`, menu
+`integrations`) take the shape of the other migrated modules (spec #310, #247).
+This section supersedes the list shape, the statuses and the answers stated
+for them above; the screens, the Status rules, the dates and the token's life
+are unchanged. The web follows in #247's web phase, so the screens are broken
+on `development` until then. The public API (`/v1/integrations/*`) is not
+touched here.
+
+- **Routes and access.** List and detail are `view` on `integrations`; create,
+  edit, **Ganti token** (`POST /:id/rotate`) and revoke (`POST /:id/revoke`)
+  are `manage`. A session that holds neither is a 403, no session a 401, and a
+  device session is refused by the access check. There is no delete route:
+  revoking stamps rather than deletes.
+- **The list.** `GET /v1/integration-clients/` answers `{ data, meta }` in the
+  envelope, `meta` being `{ page, limit, totalCount }`. Query: `page`,
+  `perPage` (at most 100, default 10), `search` (the name), `sort` (`recent`,
+  the default, or `name`), `sortDirection`, and `filter[status]` as
+  `in.<status,...>` or `notin.<status,...>` over `active`, `ending`,
+  `scheduled`, `expired`, `revoked`. The default order is unchanged (revoked
+  last, then the latest change, the latest creation, name, id). An unknown
+  filter key or an unreadable status is a 400, an unknown `sort` a 422; a page
+  past the end answers no rows and the true total.
+- **The detail.** `GET /v1/integration-clients/:id` answers the client, a
+  revoked one included, never its token or its hash; an id that matches no
+  client is a 404 `integration_client_not_found`, one that is no uuid a 422.
+- **What the answers carry.** Create answers 201 and rotate 200, each with the
+  client and its `token` in `data` and `Cache-Control: no-store`: the one time
+  a token is shown. Edit and revoke answer 200 with `data: null`, so the page
+  reads the client back through the detail route.
+- **The statuses that move.** A name a live client holds (`name_taken`) and a
+  client already revoked (`already_revoked`, on edit, rotate and revoke) are
+  422, no longer 409. A blank name (`invalid_name`), an address that is not an
+  IP (`invalid_ip`), a date that is no real day (`invalid_date`) and an end
+  before the start (`invalid_range`) are 400, no longer 422. An end already
+  past (`already_ended`) stays 422. Every refusal names the field at fault in
+  `errors[]` (`name`, `allowedIps`, the date's own field, `validUntil`, `id`),
+  where the date refusals carried a top-level `field` before. A body the
+  schema refuses (no scope, an unknown scope, a date that is not
+  `YYYY-MM-DD`, too long a name, more than 50 addresses) is a 422
+  `validation_failed`.
+- **Writes.** An edit runs in one transaction with the client's row locked and
+  writes and stamps only what changed, so an edit that changes nothing leaves
+  the client where it stands in the list. Each edit that changes something is
+  one structured log line (`integration client edited`) with the client, the
+  acting account and each changed field's old and new value, never the token or
+  its prefix; this replaces the `[integration]` console line described above.
+  Rotating sets the new dates and clears the last use; revoking stamps who and
+  when, and two revokes at once cannot both succeed.
+- **Scopes.** A request names its scopes through a written-out union with a
+  check against `INTEGRATION_SCOPES`, so an edit that leaves the scopes out
+  never hands the client the first one. Addresses are kept in one spelling and
+  without repeats.
+
 ## Mobile app — operator and Pengawas screens built
 
 **Goal:** the people a muster is about can see where they stand without

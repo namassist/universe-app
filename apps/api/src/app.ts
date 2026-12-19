@@ -30,7 +30,7 @@ import { planGenerateRoutes } from "./modules/allocation/generate";
 import { allocationPriorityRoutes } from "./modules/allocation/priority";
 import { notificationRoutes } from "./modules/notice/index";
 import { opsRoutes } from "./modules/operations-center/index";
-import { integrationClientRoutes } from "./modules/integration/clients";
+import { ClientsModule } from "./modules/integration/clients";
 import { integrationRoutes } from "./modules/integration/index";
 import { monitoringTapRoutes } from "./modules/fingerprint/monitoring-tap";
 import { ticketRoutes } from "./modules/ticket/index";
@@ -102,7 +102,7 @@ const api = new Elysia({ prefix: `/${API_VERSION}` })
   .use(reportRoutes)
   .use(leaderboardRoutes)
   .use(opsRoutes)
-  .use(integrationClientRoutes)
+  .use(ClientsModule)
   .use(integrationRoutes);
 
 export const app = new Elysia()
