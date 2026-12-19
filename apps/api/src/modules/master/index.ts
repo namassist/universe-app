@@ -24,11 +24,9 @@ import {
 } from "@universe/contracts";
 import { requireAuth, type RouteParams } from "../../plugins/auth";
 import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
-import {
-  catalogueTemplate,
-  catalogueWorkbook,
-  MAX_IMPORT_BYTES,
-} from "./import";
+import { MENU_OF_KIND } from "@domain";
+import { MAX_IMPORT_BYTES } from "@utils";
+import { catalogueTemplate, catalogueWorkbook } from "./import";
 import {
   ErrorSchema,
   MasterBulkDeleteResultSchema,
@@ -40,7 +38,6 @@ import {
   MasterRecordSchema,
 } from "../../libs/schemas";
 import {
-  MENU_OF_KIND,
   UnitKindInput,
   KIND_TABLES,
   totalOf,

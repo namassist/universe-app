@@ -46,7 +46,7 @@ import {
   missingColumnsFailure,
   unknownColumnsFailure,
   type ParseFailure,
-} from "../master/service";
+} from "@utils";
 
 const HEADER_ROW = 1;
 

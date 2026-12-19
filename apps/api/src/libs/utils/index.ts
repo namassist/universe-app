@@ -36,3 +36,23 @@ export {
   type DateRange,
 } from "./datatable-toolkit";
 export { localDate } from "./clock";
+export {
+  cellText,
+  MAX_IMPORT_BYTES,
+  missingColumnsFailure,
+  unknownColumnsFailure,
+  type ParseFailure,
+} from "./import-columns";
+export {
+  boolCell,
+  boolText,
+  HEADER_ROW,
+  nearestName,
+  readWorkbook,
+  similarity,
+  validateWorkbook,
+  type Accepted,
+  type ImportTarget,
+  type PendingRef,
+  type Resolution,
+} from "./workbook-import";

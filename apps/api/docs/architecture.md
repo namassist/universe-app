@@ -21,9 +21,11 @@ src/
                   # New shared code goes in function buckets with an alias and an index.ts
                   # barrel (ADR-0016): repositories/ (@repositories, every Drizzle query of
                   # new code; EmployeeRepository answers scope, all / dept / self),
-                  # domain/ (@domain, business logic two modules need), utils/ (@utils:
+                  # domain/ (@domain, business logic two modules need: a caller's access to one
+                  # catalogue), utils/ (@utils:
                   # the response envelope and its schemas; password hashing, four
-                  # verifications at once; the principal cache), errors/ (@errors, the
+                  # verifications at once; the principal cache; the spreadsheet import engine,
+                  # workbook-import.ts and import-columns.ts), errors/ (@errors, the
                   # six error classes), types/ (@types, the page shape) and
                   # logger/ (@logger, the structured logger, ADR-0017)
     redis.ts      # ioredis client
@@ -72,9 +74,11 @@ src/
                   # the public face
     roster/       # index.ts (/v1/roster: paged list, /periods, grid), corrections.ts, employees.ts (/v1/employees);
                   # service.ts: roster in force (in-force.ts), sync.ts, registered-niks.ts,
-                  # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook; test/
+                  # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook;
+                  # employees-import.ts: the employee template, export and import target; test/
     fleet/        # index.ts (/v1/fleets), units.ts (/v1/units, bus schedules), unit-status.ts;
-                  # service.ts: a unit's status reading, category, identity; fleets-import.ts; test/
+                  # service.ts: a unit's status reading, category, identity; fleets-import.ts;
+                  # units-import.ts: the unit template, export and import target; test/
     auth/         # index.ts (/v1/auth), users.ts, users-list.ts (the list's search and Status filter), users-import.ts (import and
                   # export workbooks), user-roles.ts, me.ts (the signed-in
                   # user's own endpoints); service.ts is what the API takes: session.ts
@@ -103,9 +107,9 @@ src/
                   # service.ts mints / hashes / reads `uvk_` tokens + IP allow-list check;
                   # auth.ts is the `integration` macro, rate-limit.ts per-client limits,
                   # openapi.ts the document handed to other services; test/
-    master/       # index.ts controller (/v1/master); service.ts: catalogue map, menus,
-                  # `holds`, and what units/employees/fleets take from import.ts
-                  # (spreadsheet engine) and import-columns.ts; test/
+    master/       # index.ts controller (/v1/master); service.ts: catalogue map,
+                  # paged list, position scope; import.ts: the catalogues' template, export
+                  # and import target (the engine is @utils); no module imports it; test/
 ```
 
 ## Request flow

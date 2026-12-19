@@ -31,10 +31,8 @@ export const LEGACY_MODULE_IMPORTS = {
     "../notice/service",
     "../roster/service",
   ],
-  "modules/allocation/import.ts": ["../master/service"],
   "modules/allocation/index.ts": [
     "../fleet/service",
-    "../master/service",
     "../muster/service",
     "../notice/service",
     "../roster/service",
@@ -50,7 +48,6 @@ export const LEGACY_MODULE_IMPORTS = {
     "../readiness/service",
   ],
   "modules/auth/site-network.ts": ["../integration/service"],
-  "modules/auth/users-import.ts": ["../master/service"],
   "modules/external-sources/fingerprint-live.ts": ["../fingerprint/service"],
   "modules/external-sources/fingerprint.ts": ["../fingerprint/service"],
   "modules/external-sources/savera.ts": ["../readiness/service"],
@@ -64,10 +61,8 @@ export const LEGACY_MODULE_IMPORTS = {
     "../readiness/service",
     "../ticket/service",
   ],
-  "modules/fleet/fleets-import.ts": ["../master/service"],
-  "modules/fleet/index.ts": ["../allocation/service", "../master/service"],
+  "modules/fleet/index.ts": ["../allocation/service"],
   "modules/fleet/unit-status.ts": ["../allocation/service"],
-  "modules/fleet/units.ts": ["../master/service"],
   "modules/integration/auth.ts": ["../muster/service"],
   "modules/integration/clients.ts": ["../muster/service"],
   "modules/mobile/service.ts": [
@@ -160,7 +155,6 @@ export const LEGACY_MODULE_IMPORTS = {
   ],
   "modules/roster/employees.ts": [
     "../auth/service",
-    "../master/service",
     "../muster/service",
     "../notice/service",
   ],

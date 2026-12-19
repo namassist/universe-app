@@ -4,3 +4,4 @@
  * will not see it.
  */
 export { scopeNeedsNik } from "./scope";
+export { holds, MENU_OF_KIND } from "./catalogue-access";
