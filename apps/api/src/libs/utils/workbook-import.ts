@@ -200,7 +200,7 @@ export function boolCell(raw: string, fallback: boolean): boolean {
   return fallback;
 }
 
-export const boolText = (value: boolean) => (value ? "TRUE" : "FALSE");
+export const boolText = (value: boolean): string => (value ? "TRUE" : "FALSE");
 
 /* -------------------------------------------------------------- the target */
 
