@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+
 import { currentShift, deskShift } from "@domain";
 
 /** Local time, since the boundary is a fact about the site's clock. */

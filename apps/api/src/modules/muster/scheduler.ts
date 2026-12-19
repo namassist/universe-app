@@ -32,9 +32,9 @@ import { localDate, minutesOfDay, stageMinutes } from "@utils";
 
 import { db, schema, type TimelineStageRow } from "../../db/index";
 import { env } from "../../env";
-// Circular on paper (readiness and allocation import stage helpers from here) — harmless in practice:
-// both sides only reach through the binding inside function bodies, never at
-// module init.
+// Circular on paper (readiness and allocation import stage helpers from
+// here) — harmless in practice: both sides only reach through the binding
+// inside function bodies, never at module init.
 import {
   buildBoard,
   reconcileInductionHolds,
