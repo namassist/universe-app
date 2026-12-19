@@ -59,6 +59,12 @@ export type CatalogueUpdate = Partial<
 
 /** How many rows of one register point at an entry. */
 export type CatalogueReference = {
-  referrer: "units" | "employees" | "departments" | "positions";
+  referrer:
+    | "units"
+    | "employees"
+    | "departments"
+    | "positions"
+    | "rosterDocuments"
+    | "operatorPoints";
   count: number;
 };
