@@ -1,7 +1,7 @@
 /**
  * `CatalogueService`, at the end, is the module's service. The functions before
- * it serve the routes that have not moved to it: the writes (#302) and the
- * export and import (#303), whose sheets are `import.ts`.
+ * it serve the routes that have not moved to it, the export and import
+ * (#303), whose sheets are `import.ts`.
  */
 
 import {
@@ -16,8 +16,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import { t } from "elysia";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   CATALOGUE_FILTER_SPEC,
   CATALOGUE_FILTER_SPECS,
@@ -27,33 +26,45 @@ import {
   parseFilters,
   type Filter,
   MASTER_IMPORT_PARENT_COLUMNS,
-  UNIT_KINDS,
   type MasterKind,
   type SessionPrincipal,
   type UnitKind,
 } from "@universe/contracts";
-import { NotFoundError } from "@errors";
-import { CatalogueRepository, EmployeeRepository } from "@repositories";
+import {
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+  UnprocessableEntityError,
+} from "@errors";
+import {
+  CatalogueRepository,
+  catalogueOwners,
+  EmployeeRepository,
+} from "@repositories";
 import type {
   CatalogueDetail,
+  CatalogueEntry,
   CatalogueList,
   CatalogueOption,
+  CatalogueReference,
   DatatableType,
   PaginationResponse,
 } from "@types";
 import { readWorkbook, validateWorkbook } from "@utils";
-import { db, schema, type NamedCatalogue } from "../../db/index";
+import {
+  db,
+  isForeignKeyViolation,
+  isUniqueViolation,
+  schema,
+  type NamedCatalogue,
+} from "../../db/index";
 import {
   catalogueTarget,
   type CatalogueExisting,
   type CatalogueShape,
 } from "./import";
-import { MasterRecordSchema } from "../../libs/schemas";
 import { literalExact, literalPattern } from "../../libs/like";
 import { isUuid } from "../../libs/uuid";
-
-/** One referrer's contribution, so a refusal can say what is holding the row. */
-export type ReferenceCount = { label: string; count: number };
 
 /**
  * What a catalogue hangs off, for the two that hang off something.
@@ -88,103 +99,35 @@ export type KindConfig = {
   hasUnitKind?: boolean;
   /** Set where this catalogue is owned by another one. */
   parent?: ParentConfig;
-  /**
-   * What points at this record, counted per referrer.
-   *
-   * `null` where nothing references the catalogue at all. Nothing sets it
-   * today — every remaining catalogue has at least one referrer since
-   * `employees` landed — and it stays for the next one that does not.
-   *
-   * A list rather than a single number because the two answers differ: "still
-   * used by 3 units and 12 employees" tells an operator where to look, and
-   * "still used by 15" does not.
-   */
-  countReferences: ((id: string) => Promise<ReferenceCount[]>) | null;
 };
-
-/** How many rows of one table point at this catalogue record. */
-export async function countRows(
-  table: PgTable,
-  column: AnyPgColumn,
-  id: string
-): Promise<number> {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(table)
-    .where(eq(column, id));
-  return row?.count ?? 0;
-}
-
-export type Referrer = { label: string; table: PgTable; column: AnyPgColumn };
-
-export const byUnits = (column: AnyPgColumn): Referrer => ({
-  label: "unit",
-  table: schema.units,
-  column,
-});
-
-export const byEmployees = (column: AnyPgColumn): Referrer => ({
-  label: "karyawan",
-  table: schema.employees,
-  column,
-});
-
-export const referencedBy =
-  (...referrers: Referrer[]) =>
-  (id: string): Promise<ReferenceCount[]> =>
-    Promise.all(
-      referrers.map(async (r) => ({
-        label: r.label,
-        count: await countRows(r.table, r.column, id),
-      }))
-    );
-
-/**
- * Not `t.UnionEnum`: an optional one injects its *first* value when the field
- * is absent (see `AGENTS.md`), which here would turn every unrelated edit of a
- * type into `rear-dump-truck`.
- */
-export const UnitKindInput = t.Unsafe<UnitKind>(
-  t.Union(UNIT_KINDS.map((kind) => t.Literal(kind)))
-);
 
 export const KIND_TABLES: Record<MasterKind, KindConfig> = {
   "jenis-unit": {
     table: schema.unitTypes,
     extra: "none",
     hasUnitKind: true,
-    countReferences: referencedBy(byUnits(schema.units.typeId)),
   },
   "model-unit": {
     table: schema.unitModels,
     extra: "none",
-    countReferences: referencedBy(byUnits(schema.units.modelId)),
   },
   "merk-unit": {
     table: schema.unitBrands,
     extra: "none",
-    countReferences: referencedBy(byUnits(schema.units.brandId)),
   },
   "kelas-unit": {
     table: schema.unitClasses,
     extra: "description",
-    countReferences: referencedBy(byUnits(schema.units.classId)),
   },
   simper: {
     table: schema.simperTypes,
     extra: "description",
-    countReferences: referencedBy(byEmployees(schema.employees.simperTypeId)),
   },
   "kode-simper": {
     table: schema.simperCodes,
     extra: "description",
     // Employees reach a qualification code through the join table, not through
     // a column of their own — one row per code a person holds (design D4).
-    countReferences: referencedBy(byUnits(schema.units.simperCodeId), {
-      label: "karyawan",
-      table: schema.employeeSkills,
-      column: schema.employeeSkills.simperCodeId,
-    }),
   },
   departemen: {
     table: schema.departments,
@@ -195,30 +138,15 @@ export const KIND_TABLES: Record<MasterKind, KindConfig> = {
       table: schema.companies,
       label: "Perusahaan",
     },
-    countReferences: referencedBy(
-      byUnits(schema.units.departmentId),
-      byEmployees(schema.employees.departmentId),
-      {
-        label: "jabatan",
-        table: schema.positions,
-        column: schema.positions.departmentId,
-      }
-    ),
   },
   mess: {
     table: schema.mess,
     extra: "none",
-    countReferences: referencedBy(byEmployees(schema.employees.messId)),
   },
   perusahaan: {
     table: schema.companies,
     extra: "description",
     hasCode: true,
-    countReferences: referencedBy(byEmployees(schema.employees.companyId), {
-      label: "departemen",
-      table: schema.departments,
-      column: schema.departments.companyId,
-    }),
   },
   jabatan: {
     table: schema.positions,
@@ -230,28 +158,8 @@ export const KIND_TABLES: Record<MasterKind, KindConfig> = {
       table: schema.departments,
       label: "Departemen",
     },
-    countReferences: referencedBy(byEmployees(schema.employees.positionId)),
   },
 };
-
-/** Every referrer folded into one number — what the bulk-delete result carries. */
-export const totalOf = (counts: ReferenceCount[]) =>
-  counts.reduce((sum, c) => sum + c.count, 0);
-
-/**
- * "3 unit dan 12 karyawan", or a bare fallback.
- *
- * The counts are read *after* the database refused the delete, so they can be a
- * moment stale — and if every one comes back zero the row was freed in between.
- * The refusal still stands, so the message says what it can rather than
- * claiming a number it no longer has.
- */
-export function describeReferences(counts: ReferenceCount[]): string {
-  const parts = counts
-    .filter((c) => c.count > 0)
-    .map((c) => `${c.count} ${c.label}`);
-  return parts.length ? parts.join(" dan ") : "data lain";
-}
 
 /**
  * The columns a kind projects — never `select *`, so a column added to a
@@ -294,37 +202,6 @@ export function projection(config: KindConfig): Record<string, AnyPgColumn> {
   };
 }
 
-/**
- * Apply an edit, but only when it changes a row: a PATCH that sets the values
- * already stored must not bump `updated_at` (it drives the list order). Returns
- * the row as it stands, or undefined when there is none.
- */
-export async function updateCatalogueRow(
-  config: KindConfig,
-  id: string,
-  values: Record<string, unknown>
-): Promise<CatalogueRow | undefined> {
-  const table = config.table as unknown as Record<string, AnyPgColumn>;
-  const differs = Object.entries(values).map(
-    ([key, value]) => sql`${table[key]} is distinct from ${value}`
-  );
-  const [updated] = (
-    differs.length
-      ? await db
-          .update(config.table)
-          .set({ ...values, updatedAt: sql`now()` })
-          .where(and(eq(config.table.id, id), or(...differs)))
-          .returning(projection(config))
-      : []
-  ) as CatalogueRow[];
-  if (updated) return updated;
-  const [row] = (await db
-    .select(projection(config))
-    .from(config.table)
-    .where(eq(config.table.id, id))) as CatalogueRow[];
-  return row;
-}
-
 export type CatalogueRow = {
   id: string;
   name: string;
@@ -338,87 +215,6 @@ export type CatalogueRow = {
   companyId?: string;
   departmentId?: string;
 };
-
-export type MasterRecord = (typeof MasterRecordSchema)["static"];
-
-export function toRecord(row: CatalogueRow): MasterRecord {
-  return {
-    id: row.id,
-    name: row.name,
-    active: row.active,
-    createdAt: row.createdAt.toISOString(),
-    ...(row.description !== undefined ? { description: row.description } : {}),
-    ...(row.type !== undefined ? { type: row.type } : {}),
-    ...(row.code !== undefined ? { code: row.code } : {}),
-    ...(row.fleetAllocation !== undefined
-      ? { fleetAllocation: row.fleetAllocation }
-      : {}),
-    ...(row.kind !== undefined ? { unitKind: row.kind } : {}),
-    ...(row.companyId !== undefined ? { companyId: row.companyId } : {}),
-    ...(row.departmentId !== undefined
-      ? { departmentId: row.departmentId }
-      : {}),
-  } as MasterRecord;
-}
-
-/** Whether the id a create names actually exists in the parent catalogue. */
-export async function parentExists(
-  parent: ParentConfig,
-  id: string
-): Promise<boolean> {
-  const [row] = await db
-    .select({ id: parent.table.id })
-    .from(parent.table)
-    .where(eq(parent.table.id, id))
-    .limit(1);
-  return Boolean(row);
-}
-
-/**
- * Department scope on the one catalogue that is a department's own: `jabatan`.
- *
- * Reads of every catalogue stay unscoped (names are not sensitive and the
- * employee form needs them), but a `dept`-scoped caller holding `manage` on
- * `jabatan` may only write positions of the department their NIK belongs to.
- * Returns the refusal to send, or `null` when every department named is the
- * caller's own (or the caller's scope is `all`, or the kind is not `jabatan`).
- * A 403 rather than a 404 or a silent swap: the caller is told the write is
- * not theirs to make.
- */
-export async function positionScopeRefusal(
-  kind: MasterKind,
-  principal: SessionPrincipal,
-  departmentIds: (string | null | undefined)[]
-): Promise<{ code: string; message: string } | null> {
-  if (kind !== "jabatan") return null;
-  if (principal.kind !== "user")
-    return { code: "forbidden", message: "Akses ditolak" };
-  if (principal.scope === "all") return null;
-
-  const own = principal.nik
-    ? await EmployeeRepository().departmentIdOfNik(principal.nik)
-    : null;
-  if (!own)
-    return {
-      code: "forbidden",
-      message: "Departemen akun ini tidak bisa ditentukan dari NIK-nya",
-    };
-  if (departmentIds.every((id) => id === own)) return null;
-  return {
-    code: "forbidden",
-    message: "Jabatan hanya bisa diubah untuk departemen sendiri",
-  };
-}
-
-/** The department each of these positions belongs to (absent ids omitted). */
-export async function positionDepartments(ids: string[]): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const rows = await db
-    .select({ d: schema.positions.departmentId })
-    .from(schema.positions)
-    .where(inArray(schema.positions.id, ids));
-  return rows.map((r) => r.d);
-}
 
 /* --------------------------------------------------------- import / export */
 
@@ -717,6 +513,143 @@ function masterNotFound(): NotFoundError {
   return new NotFoundError("master_not_found", "Data tidak ditemukan");
 }
 
+function masterExists(name: string): UnprocessableEntityError {
+  const message = `"${name}" sudah ada di master ini`;
+  return new UnprocessableEntityError("master_exists", message, [
+    { field: "name", message },
+  ]);
+}
+
+function masterCodeExists(code: string): UnprocessableEntityError {
+  const message = `Kode "${code}" sudah dipakai perusahaan lain`;
+  return new UnprocessableEntityError("master_code_exists", message, [
+    { field: "code", message },
+  ]);
+}
+
+function masterCodeRequired(): BadRequestError {
+  const message = "Kode wajib diisi";
+  return new BadRequestError("master_code_required", message, [
+    { field: "code", message },
+  ]);
+}
+
+/** The owner's name as the form labels it. */
+const OWNER_LABELS = { companyId: "Perusahaan", departmentId: "Departemen" };
+
+function masterParentRequired(
+  field: keyof typeof OWNER_LABELS
+): BadRequestError {
+  const message = `${OWNER_LABELS[field]} wajib dipilih`;
+  return new BadRequestError("master_parent_required", message, [
+    { field, message },
+  ]);
+}
+
+function masterParentNotFound(
+  field: keyof typeof OWNER_LABELS
+): BadRequestError {
+  const message = `${OWNER_LABELS[field]} yang dipilih tidak ada di master`;
+  return new BadRequestError("master_parent_not_found", message, [
+    { field, message },
+  ]);
+}
+
+/** What holds an entry, in the words of the delete's refusal. */
+const REFERRER_LABELS: Record<CatalogueReference["referrer"], string> = {
+  units: "unit",
+  employees: "karyawan",
+  departments: "departemen",
+  positions: "jabatan",
+  rosterDocuments: "dokumen roster",
+  operatorPoints: "catatan poin operator",
+};
+
+/**
+ * "3 unit dan 12 karyawan". The counts are read after the foreign key refused,
+ * so they can be a moment stale; when all are zero the refusal still stands
+ * and says what it can.
+ */
+function describeHolders(counts: CatalogueReference[]): string {
+  const parts = counts
+    .filter((c) => c.count > 0)
+    .map((c) => `${c.count} ${REFERRER_LABELS[c.referrer]}`);
+  return parts.length ? parts.join(" dan ") : "data lain";
+}
+
+function masterInUse(counts: CatalogueReference[]): UnprocessableEntityError {
+  const message = `Masih dipakai oleh ${describeHolders(counts)} — nonaktifkan saja bila sudah tidak terpakai`;
+  return new UnprocessableEntityError("master_in_use", message, [
+    { field: "id", message },
+  ]);
+}
+
+/** Every row that holds the entry, folded into one number. */
+const totalOf = (counts: CatalogueReference[]): number =>
+  counts.reduce((sum, c) => sum + c.count, 0);
+
+/**
+ * Department scope on the one catalogue that is a department's own: a `dept`
+ * caller writes positions of the department their NIK belongs to and no
+ * other. Every write of `jabatan` asks it with the departments it would touch,
+ * before anything is written, so one foreign department refuses the whole
+ * write. Callers with scope `all`, and the other catalogues, pass. Reads are
+ * not scoped: catalogue names are not sensitive.
+ */
+export async function refuseForeignPositions(
+  kind: MasterKind,
+  principal: SessionPrincipal,
+  departmentIds: (string | null | undefined)[]
+): Promise<void> {
+  if (kind !== "jabatan") return;
+  if (principal.kind === "user" && principal.scope === "all") return;
+
+  const own =
+    principal.kind === "user" && principal.nik
+      ? await EmployeeRepository().departmentIdOfNik(principal.nik)
+      : null;
+  if (!own)
+    throw new ForbiddenError(
+      "own_department_unknown",
+      "Departemen akun ini tidak bisa ditentukan dari NIK-nya"
+    );
+  if (departmentIds.some((id) => id !== own))
+    throw new ForbiddenError(
+      "position_other_department",
+      "Jabatan hanya bisa diubah untuk departemen sendiri"
+    );
+}
+
+/** The entry, or the 404; a position outside the caller's scope is a 403. */
+async function writableEntry(
+  kind: MasterKind,
+  id: string,
+  principal: SessionPrincipal
+): Promise<CatalogueEntry> {
+  const entry = await CatalogueRepository().findById(kind, id);
+  if (!entry) throw masterNotFound();
+  await refuseForeignPositions(kind, principal, [entry.departmentId]);
+  return entry;
+}
+
+/**
+ * The two refusals the unique indexes can give a write: the company code has
+ * an index of its own, and every other unique index of a catalogue is its
+ * name's, under the owner where there is one.
+ */
+function translateUniqueViolation(
+  error: unknown,
+  name: string | undefined,
+  code: string | undefined
+): void {
+  if (
+    code !== undefined &&
+    isUniqueViolation(error, "companies_code_lower_idx")
+  )
+    throw masterCodeExists(code);
+  if (name !== undefined && isUniqueViolation(error)) throw masterExists(name);
+}
+
 /** The ten catalogues' entries; `kind` names the catalogue. */
 export const CatalogueService = {
   findAll: async (
@@ -730,6 +663,162 @@ export const CatalogueService = {
     const entry = await CatalogueRepository().getDetail(kind, id);
     if (!entry) throw masterNotFound();
     return entry;
+  },
+
+  create: async (
+    kind: MasterKind,
+    data: {
+      name: string;
+      description?: string;
+      active?: boolean;
+      code?: string;
+      fleetAllocation?: boolean;
+      unitKind?: UnitKind;
+      companyId?: string;
+      departmentId?: string;
+    },
+    principal: SessionPrincipal
+  ): Promise<void> => {
+    const name = data.name.trim();
+    const code = kind === "perusahaan" ? data.code?.trim() : undefined;
+    if (kind === "perusahaan" && !code) throw masterCodeRequired();
+
+    // Refused here as well as by the foreign key, so the caller is told which
+    // field to fix rather than that a write failed.
+    const owner = catalogueOwners[kind];
+    const ownerId = owner ? data[owner.field] : undefined;
+    if (owner) {
+      if (!ownerId) throw masterParentRequired(owner.field);
+      if (!(await CatalogueRepository().findOwner(kind, ownerId)))
+        throw masterParentNotFound(owner.field);
+    }
+    await refuseForeignPositions(kind, principal, [data.departmentId]);
+
+    if (code && (await CatalogueRepository().findByCompanyCode(code)))
+      throw masterCodeExists(code);
+    if (await CatalogueRepository().findByName(kind, name, ownerId ?? null))
+      throw masterExists(name);
+
+    try {
+      await CatalogueRepository().create(kind, {
+        ...data,
+        name,
+        ...(code !== undefined && { code }),
+        ...(data.description !== undefined && {
+          description: data.description.trim(),
+        }),
+      });
+    } catch (error) {
+      // Two creates can both pass the lookups; the indexes refuse the second,
+      // and the foreign key an owner deleted in between.
+      translateUniqueViolation(error, name, code);
+      if (owner && isForeignKeyViolation(error))
+        throw masterParentNotFound(owner.field);
+      throw error;
+    }
+  },
+
+  update: async (
+    kind: MasterKind,
+    id: string,
+    data: {
+      name?: string;
+      description?: string;
+      active?: boolean;
+      code?: string;
+      fleetAllocation?: boolean;
+      unitKind?: UnitKind;
+    },
+    principal: SessionPrincipal
+  ): Promise<void> => {
+    const entry = await writableEntry(kind, id, principal);
+
+    const name = data.name?.trim();
+    const code = kind === "perusahaan" ? data.code?.trim() : undefined;
+    if (code !== undefined && code !== entry.code) {
+      if (await CatalogueRepository().findByCompanyCode(code, id))
+        throw masterCodeExists(code);
+    }
+    if (name !== undefined && name !== entry.name) {
+      const owner = catalogueOwners[kind];
+      const ownerId = owner ? (entry[owner.field] ?? null) : null;
+      if (await CatalogueRepository().findByName(kind, name, ownerId, id))
+        throw masterExists(name);
+    }
+
+    // The repository writes, and stamps the entry, only what really changes.
+    try {
+      await CatalogueRepository().update(kind, id, {
+        ...data,
+        ...(name !== undefined && { name }),
+        ...(code !== undefined && { code }),
+        ...(data.description !== undefined && {
+          description: data.description.trim(),
+        }),
+      });
+    } catch (error) {
+      translateUniqueViolation(error, name, code);
+      throw error;
+    }
+  },
+
+  delete: async (
+    kind: MasterKind,
+    id: string,
+    principal: SessionPrincipal
+  ): Promise<void> => {
+    await writableEntry(kind, id, principal);
+
+    // The foreign key decides, so an entry taken into use mid-delete is
+    // refused too; what holds it is counted only for the message.
+    try {
+      await CatalogueRepository().delete(kind, id);
+    } catch (error) {
+      if (isForeignKeyViolation(error))
+        throw masterInUse(
+          await CatalogueRepository().referenceCounts(kind, id)
+        );
+      throw error;
+    }
+  },
+
+  /**
+   * Deletes what it can and names what it could not: one entry in use does not
+   * keep nine unused ones. One statement per id, because in Postgres a refused
+   * delete aborts its transaction. An id already gone counts as deleted: the
+   * end state asked for holds. A `dept` caller naming one position of another
+   * department is refused whole, before anything is deleted.
+   */
+  bulkDelete: async (
+    kind: MasterKind,
+    ids: string[],
+    principal: SessionPrincipal
+  ): Promise<{
+    deleted: number;
+    blocked: { id: string; name: string; references: number }[];
+  }> => {
+    const distinct = [...new Set(ids)];
+    if (kind === "jabatan")
+      await refuseForeignPositions(
+        kind,
+        principal,
+        await CatalogueRepository().departmentsOfPositions(distinct)
+      );
+
+    let deleted = 0;
+    const blocked: { id: string; name: string; references: number }[] = [];
+    for (const id of distinct) {
+      const entry = await CatalogueRepository().findById(kind, id);
+      try {
+        if (entry) await CatalogueRepository().delete(kind, id);
+        deleted++;
+      } catch (error) {
+        if (!entry || !isForeignKeyViolation(error)) throw error;
+        const counts = await CatalogueRepository().referenceCounts(kind, id);
+        blocked.push({ id, name: entry.name, references: totalOf(counts) });
+      }
+    }
+    return { deleted, blocked };
   },
 
   options: async (kind: MasterKind): Promise<CatalogueOption[]> => {
