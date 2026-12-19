@@ -22,6 +22,18 @@ export {
 } from "./employee.repository";
 export type { ScopeColumns } from "./employee.repository";
 export {
+  IntegrationClientRepository,
+  integrationClientDefaultSort,
+  integrationClientFilterableFields,
+  integrationClientFilterExample,
+  integrationClientSortableFields,
+} from "./integration-client.repository";
+export type {
+  IntegrationClientCreate,
+  IntegrationClientRotation,
+  IntegrationClientUpdate,
+} from "./integration-client.repository";
+export {
   RoleRepository,
   roleDefaultSort,
   roleFilterableFields,

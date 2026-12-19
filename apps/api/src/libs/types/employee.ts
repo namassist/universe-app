@@ -19,3 +19,22 @@ export type EmployeeList = {
   photoFileName: string | null;
   simperCodes: string[];
 };
+
+/**
+ * One person as the public integration API reads the register: the fields
+ * chosen one by one, so what is not listed here never leaves. The photo is the
+ * stored file name; the caller turns it into the URL and version it publishes.
+ */
+export type EmployeeRegisterEntry = {
+  nik: string;
+  name: string;
+  company: string;
+  department: string;
+  position: string;
+  status: EmployeeStatus;
+  /** `YYYY-MM-DD`; `null` when not recorded. */
+  joinDate: string | null;
+  /** Names of the SIMPER codes held, in name order. */
+  skills: string[];
+  photoFileName: string | null;
+};
