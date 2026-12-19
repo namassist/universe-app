@@ -12,7 +12,8 @@ documents it is in [handlers.md](./handlers.md), "A file response".
 
 **This file is the single source of how a refusal is expressed.** Every other rule file points here
 instead of restating it. There is exactly one way: throw one of the six error classes. The one
-exception is named once, under "The mobile exception" below.
+exception to the refusal shape is named once, under "The mobile exception"
+below; "The integration API" below is the one exception to the success shape.
 
 - Envelope + toolkit: `ResponseToolkit`, exported via `@utils`
 - Error classes: exported via `@errors`
@@ -160,10 +161,17 @@ applies to every other route.
 
 Every other rule file that mentions this exception points here and does not restate it.
 
+## The integration API
+
+**Routes under `/v1/integrations/*` (`src/modules/integration/employees/`) keep their success shape and their query.** A success is the bare body, with no envelope: the employee, or the page `{ data, page, limit, total }`, and the query is `page`, `limit`, `status` and `q`. The services that read them are not deployed with us and decode these bodies as they are, so the one-envelope rule cannot reach them. ADR-0012 says the same ("Integration API unchanged").
+
+**Its refusals are thrown like every other route's**, with the six classes: `UnauthorizedError` (`unauthenticated`, `token_not_yet_valid`, `token_expired`), `ForbiddenError` (`forbidden`, `ip_not_allowed`), `RateLimitError` (`rate_limited`, with the wait as `Retry-After`) and `NotFoundError` (`not_found`). That only adds `status`, `success` and `data: null` to the error body; the `code`, the `message` and the HTTP status stay as the services read them. The `response` of each route keeps the bare success schema and declares the error envelope for every refusal it can answer. The admin routes (`/v1/integration-clients/*`) are not part of the exception: they take the envelope.
+
 ## Rules
 
 - **Never hand-build the envelope.** `{ status: 200, success: true, data }` written by hand is a
-  defect — use `ResponseToolkit`.
+  defect — use `ResponseToolkit`. The integration API's bare success body is not an envelope
+  written by hand: it is the contract above.
 - **Never `set.status = 4xx` and return a payload, and never return `status(4xx, …)`.** Throw
   instead. Status comes from the toolkit on success and the error handler on failure; two mechanisms
   competing ships mismatched bodies.

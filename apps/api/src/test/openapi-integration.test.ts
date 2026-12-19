@@ -12,8 +12,11 @@ import { join } from "node:path";
 
 import { Elysia } from "elysia";
 
-import { integrationRoutes } from "../index";
-import { buildIntegrationSpec, INTEGRATION_SPEC_PATH } from "../openapi";
+import { IntegrationEmployeesModule } from "../modules/integration/employees/index";
+import {
+  buildIntegrationSpec,
+  INTEGRATION_SPEC_PATH,
+} from "../openapi-integration";
 
 type Operation = {
   security?: unknown[];
@@ -133,7 +136,7 @@ describe("stability", () => {
     // must not depend on which test or request ran first.
     const before = await buildIntegrationSpec();
     await new Elysia()
-      .use(integrationRoutes)
+      .use(IntegrationEmployeesModule)
       .handle(new Request("http://localhost/integrations/employees"));
     expect(await buildIntegrationSpec()).toEqual(before);
   });
@@ -147,7 +150,7 @@ describe("stability", () => {
 describe("the copy in docs/", () => {
   test("is what the code generates — run `bun run openapi:integration`", async () => {
     const committed = readFileSync(
-      join(import.meta.dir, "../../../../../..", INTEGRATION_SPEC_PATH),
+      join(import.meta.dir, "../../../..", INTEGRATION_SPEC_PATH),
       "utf8"
     );
     expect(JSON.parse(committed)).toEqual(await buildIntegrationSpec());

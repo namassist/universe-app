@@ -6,7 +6,7 @@
  * the employee record the service asked for — nothing personal beyond it.
  *
  * Needs the dev Postgres and Redis:
- *   bun --env-file=.env test src/modules/integration/test/index.test.ts
+ *   bun --env-file=.env test src/modules/integration/employees/test/index.test.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -14,19 +14,20 @@ import { Elysia } from "elysia";
 import { eq, inArray } from "drizzle-orm";
 import type { IntegrationScope } from "@universe/contracts";
 
-import { createSession } from "../../auth/service";
-import { db, schema } from "../../../db/index";
-import { env } from "../../../env";
+import { createSession } from "../../../auth/service";
+import { db, schema } from "../../../../db/index";
+import { env } from "../../../../env";
 import { localDate, mintToken } from "@utils";
-import { redis } from "../../../libs/redis";
+import { redis } from "../../../../libs/redis";
 import {
   deletePhoto,
   storedPhotoName,
   writePhoto,
-} from "../../../libs/storage";
-import { integrationRoutes } from "../index";
+} from "../../../../libs/storage";
+import { errorHandler } from "../../../../plugins/error-handler";
+import { IntegrationEmployeesModule } from "../index";
 
-const app = new Elysia().use(integrationRoutes);
+const app = new Elysia().use(errorHandler).use(IntegrationEmployeesModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Integrasi ${uid()}`;

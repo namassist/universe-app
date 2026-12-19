@@ -14,8 +14,7 @@ export const MODULE_CONTROLLERS = {
   "external-sources": [],
   fingerprint: ["index", "monitoring-tap"],
   fleet: ["index", "units", "unit-status"],
-  // `openapi` builds the document from the controllers, so it may import them.
-  integration: ["index", "clients", "openapi"],
+  integration: ["index", "clients"],
   master: ["index"],
   mobile: ["index"],
   muster: ["index", "devices", "display-content"],

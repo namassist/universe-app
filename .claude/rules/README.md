@@ -50,7 +50,7 @@ Ordered outside-in, the way a request travels.
 | [security.md](./security.md)                         | Security invariants (no privilege field in a body, sessions and cookies, and the rest). Moved verbatim from `apps/api/docs/rules.md`; slated to move to docs (#246) |
 | [database.md](./database.md)                         | `isUniqueViolation`, migrations through drizzle-kit only, files never through Postgres. Moved verbatim from `apps/api/docs/rules.md`                                |
 | [routes.md](./routes.md)                             | Path composition, verb conventions, the `/v1` prefix, status codes. Points at `apps/api/docs/openapi-baseline.json` instead of a hand-kept route map                |
-| [errors-and-responses.md](./errors-and-responses.md) | The success envelope, the six error classes with a word `code`, a business conflict is 422, the mobile exception                                                    |
+| [errors-and-responses.md](./errors-and-responses.md) | The success envelope, the six error classes with a word `code`, a business conflict is 422, the mobile exception and the integration API's bare success shape       |
 | [openapi.md](./openapi.md)                           | What a route declares for the generated spec (`detail`, `response`), and `openapi:check` against the committed baseline                                             |
 | [imports-and-naming.md](./imports-and-naming.md)     | Path aliases, import order, file and symbol naming                                                                                                                  |
 | [testing.md](./testing.md)                           | `test/` beside the code, the test stores (`TEST_DATABASE_URL`, `TEST_REDIS_URL`), `bun test`, `check:test-names`                                                    |
@@ -89,6 +89,14 @@ Handlers and services throw one of six error classes (400, 401, 403, 404, 422, 4
 a word `code`. **Routes under `/v1/mobile/*` keep `{ code, message }` and 409**, because shipped
 phone builds lag and depend on it ([errors-and-responses.md](./errors-and-responses.md),
 [handlers.md](./handlers.md)).
+
+### The integration API keeps its success shape
+
+Routes under `/v1/integrations/*` answer the bare employee and the page `{ data, page, limit, total }`
+with the query `page`, `limit`, `status` and `q`, because the services that read them are not
+deployed with us. Their refusals are thrown like every other route's, so their error body only gains
+`status`, `success` and `data: null` ([errors-and-responses.md](./errors-and-responses.md), "The
+integration API"). The admin routes `/v1/integration-clients/*` follow the rules.
 
 ### ADR-0012 and ADR-0013 yield
 

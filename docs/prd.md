@@ -4438,6 +4438,30 @@ touched here.
   never hands the client the first one. Addresses are kept in one spelling and
   without repeats.
 
+## #313 Integration API: refusals thrown, success unchanged
+
+**Goal:** the public integration API is built to the API rules without FMS
+noticing (spec #310). A success answer is byte for byte what it was: the bare
+employee, the page `{ data, page, limit, total }`, the query `page`, `limit`,
+`status` and `q` with its bounds and defaults, the photo's ETag, 304 and cache
+headers.
+
+- **What changes** is the body of an error: every refusal now also carries
+  `status` (the HTTP status) and `success: false`, and `data: null` (a 422 keeps
+  its `errors`). The `code`, the `message` and the HTTP status of 401
+  (`unauthenticated`, `token_not_yet_valid`, `token_expired`), 403 (`forbidden`,
+  `ip_not_allowed`), 404 (`not_found`) and 429 (`rate_limited`, with
+  `Retry-After`) do not change, nor does their order: identity, then
+  permission, then the budget.
+- **Logging.** Each read and each refusal is a structured log line with a fixed
+  message and the client, method, path and address as fields: never the token
+  and never the query string.
+- **The document** handed to other teams
+  (`docs/openapi/integration-api.openapi.json`, `docs/integration-api.md`) is
+  regenerated and says every error carries `status` and `success`.
+- **Phone contract:** none of these routes is called by the phone. **External
+  contract:** FMS sees only the added error fields.
+
 ## Mobile app — operator and Pengawas screens built
 
 **Goal:** the people a muster is about can see where they stand without
