@@ -519,3 +519,39 @@ describe("the exported filter lists", () => {
     ]);
   });
 });
+
+describe("CatalogueRepository().findAllUnpaged", () => {
+  test("holds every row the list shows for the same request, in its order", async () => {
+    const asked = request({
+      perPage: 1,
+      sort: "name",
+      sortDirection: "desc",
+      filter: { status: "in.active" },
+    });
+
+    expect(
+      short(await CatalogueRepository().findAllUnpaged("mess", asked))
+    ).toEqual(["foxtrot", "echo", "delta", "bravo", "alfa"]);
+  });
+
+  test("names a position's company too, which its sheet is keyed by", async () => {
+    const [row] = await CatalogueRepository().findAllUnpaged(
+      "jabatan",
+      request({ search: `${tag} p1` })
+    );
+
+    expect(row).toMatchObject({
+      companyName: `${tag} PT A`,
+      departmentName: `${tag} a1`,
+    });
+  });
+
+  test("refuses a filter of another catalogue, as the list does", async () => {
+    await expect(
+      CatalogueRepository().findAllUnpaged(
+        "mess",
+        request({ filter: { fleet: "in.yes" } })
+      )
+    ).rejects.toThrow(BadRequestError);
+  });
+});

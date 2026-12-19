@@ -9,6 +9,7 @@ export {
   catalogueFilterableFields,
   catalogueFilterableFieldsByKind,
   catalogueFilterExample,
+  catalogueOwners,
   catalogueSortableFields,
 } from "./catalogue.repository";
 export {

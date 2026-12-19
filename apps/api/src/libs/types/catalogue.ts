@@ -32,3 +32,15 @@ export type CatalogueList = CatalogueEntry & {
   departmentName?: string;
   companyCode?: string;
 };
+
+/** One entry by its id: the list's row. */
+export type CatalogueDetail = CatalogueList;
+
+/** An active entry as a picker lists it, with the owner it narrows by. */
+export type CatalogueOption = Pick<
+  CatalogueEntry,
+  "id" | "name" | "companyId" | "departmentId" | "description"
+>;
+
+/** An entry that can own others, by its names from the outermost owner in. */
+export type CatalogueOwner = { id: string; path: string[] };

@@ -4,7 +4,17 @@
  * which table that is.
  */
 
-import { and, asc, eq, ilike, inArray, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  ilike,
+  inArray,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { AnyPgColumn, PgSelect } from "drizzle-orm/pg-core";
 import {
   CATALOGUE_FILTER_SPEC,
@@ -21,8 +31,11 @@ import {
   type MasterKind,
 } from "@universe/contracts";
 import type {
+  CatalogueDetail,
   CatalogueEntry,
   CatalogueList,
+  CatalogueOption,
+  CatalogueOwner,
   DatatableType,
   DefaultSort,
   FilterField,
@@ -31,7 +44,12 @@ import type {
 } from "@types";
 import { DatatableToolkit } from "@utils";
 
-import { db, schema, type NamedCatalogue } from "../../db/index";
+import {
+  db,
+  schema,
+  type NamedCatalogue,
+  type Transaction,
+} from "../../db/index";
 import { choiceWhere, flagWhere, textWhere } from "../filter-where";
 import { literalPattern } from "../like";
 import { isUuid } from "../uuid";
@@ -104,6 +122,18 @@ const CATALOGUES: Record<MasterKind, Catalogue> = {
 };
 
 /**
+ * The two catalogues whose entries belong to an entry of another one: which
+ * one, and the field that names the owner. Under its owner is also how far an
+ * entry's name is unique.
+ */
+export const catalogueOwners: Partial<
+  Record<MasterKind, { kind: MasterKind; field: "companyId" | "departmentId" }>
+> = {
+  departemen: { kind: "perusahaan", field: "companyId" },
+  jabatan: { kind: "departemen", field: "departmentId" },
+};
+
+/**
  * A catalogue's sort keys, the same for all ten. `recent` is its own order:
  * the active entries first, then the latest change, then the latest creation.
  */
@@ -159,6 +189,9 @@ export const catalogueFilterExample: Record<CatalogueFilterField, string> = {
   status: "in.active",
 };
 
+/** A list request without its page: what an export reads. */
+type Unpaged = Omit<DatatableType, "page" | "perPage">;
+
 /** A row as the driver answers it, its columns chosen by catalogue. */
 type RowOf<T> = Omit<T, "createdAt"> & { createdAt: Date };
 
@@ -211,13 +244,22 @@ const toIso = <T extends { createdAt: Date }>(row: T) => ({
 export const CatalogueRepository = () => {
   const dbInstance = db;
 
-  /** A list read of one catalogue, its owners' names included. */
-  function selectList(kind: MasterKind) {
+  /** A list read of one catalogue: its owners' names, and `extra` columns. */
+  function selectList(
+    kind: MasterKind,
+    extra: Partial<Record<OwnerName, AnyPgColumn>> = {},
+    tx?: Transaction
+  ) {
+    const database = tx || dbInstance;
     const catalogue = CATALOGUES[kind];
     return withOwners(
       kind,
-      dbInstance
-        .select({ ...entryColumns(catalogue), ...catalogue.ownerNames })
+      database
+        .select({
+          ...entryColumns(catalogue),
+          ...catalogue.ownerNames,
+          ...extra,
+        })
         .from(catalogue.table)
         .$dynamic()
     );
@@ -231,7 +273,7 @@ export const CatalogueRepository = () => {
    */
   function listQuery(
     kind: MasterKind,
-    queryParam: DatatableType
+    queryParam: Unpaged
   ): { where: SQL | undefined; orderBy: SQL[] } {
     const { table, own } = CATALOGUES[kind];
     // Only the catalogue's own fields are read, so a filter below that reaches
@@ -303,5 +345,196 @@ export const CatalogueRepository = () => {
     };
   }
 
-  return { findAll };
+  /**
+   * Every row the list request selects, in its order, with no paging: what the
+   * export writes and the import compares a file against. A sheet names an
+   * entry's owners in full, so a position carries its company's name too.
+   */
+  async function findAllUnpaged(
+    kind: MasterKind,
+    queryParam: Unpaged
+  ): Promise<CatalogueList[]> {
+    const { where, orderBy } = listQuery(kind, queryParam);
+    const rows = await selectList(
+      kind,
+      kind === "jabatan" ? { companyName: schema.companies.name } : {}
+    )
+      .where(where)
+      .orderBy(...orderBy);
+    return (rows as RowOf<CatalogueList>[]).map(toIso);
+  }
+
+  /**
+   * The active entries, slim and unbounded, by name: the selection list. A
+   * SIMPER entry's description is part of its label, so that one carries it.
+   */
+  async function findOptions(kind: MasterKind): Promise<CatalogueOption[]> {
+    const { table, own } = CATALOGUES[kind];
+    const rows = await dbInstance
+      .select({
+        id: table.id,
+        name: table.name,
+        ...(own.companyId && { companyId: own.companyId }),
+        ...(own.departmentId && { departmentId: own.departmentId }),
+        ...(kind === "simper" && { description: own.description }),
+      })
+      .from(table)
+      .where(eq(table.active, true))
+      .orderBy(...tieBreakers(table));
+    return rows as CatalogueOption[];
+  }
+
+  /** One entry as the list shows it; `null` when there is none. */
+  async function getDetail(
+    kind: MasterKind,
+    id: string,
+    tx?: Transaction
+  ): Promise<CatalogueDetail | null> {
+    const rows = await selectList(kind, {}, tx)
+      .where(eq(CATALOGUES[kind].table.id, id))
+      .limit(1);
+    const [row] = rows as RowOf<CatalogueDetail>[];
+    return row ? toIso(row) : null;
+  }
+
+  /** The one entry `where` finds, leaving out `excludeId`; `null` when none. */
+  async function findEntry(
+    kind: MasterKind,
+    where: SQL | undefined,
+    excludeId?: string,
+    tx?: Transaction
+  ): Promise<CatalogueEntry | null> {
+    const database = tx || dbInstance;
+    const catalogue = CATALOGUES[kind];
+    const { table } = catalogue;
+    const rows = await database
+      .select(entryColumns(catalogue))
+      .from(table)
+      .where(and(where, excludeId ? ne(table.id, excludeId) : undefined))
+      .limit(1);
+    const [row] = rows as RowOf<CatalogueEntry>[];
+    return row ? toIso(row) : null;
+  }
+
+  /** The entry with its own fields; `null` when there is none. */
+  async function findById(
+    kind: MasterKind,
+    id: string,
+    tx?: Transaction
+  ): Promise<CatalogueEntry | null> {
+    return await findEntry(
+      kind,
+      eq(CATALOGUES[kind].table.id, id),
+      undefined,
+      tx
+    );
+  }
+
+  /**
+   * The entry holding a name, compared as its unique index does: ignoring
+   * case, and under `ownerId` where the catalogue is owned (`null` where it is
+   * not). Leaves out `excludeId`, the entry being saved; `null` when none does.
+   */
+  async function findByName(
+    kind: MasterKind,
+    name: string,
+    ownerId: string | null,
+    excludeId?: string,
+    tx?: Transaction
+  ): Promise<CatalogueEntry | null> {
+    const { table, own } = CATALOGUES[kind];
+    const owner = catalogueOwners[kind];
+    const ownerColumn = owner && own[owner.field];
+    // No entry of an owned catalogue is without an owner, so `null` finds none.
+    const underOwner =
+      ownerColumn && (ownerId ? eq(ownerColumn, ownerId) : sql`false`);
+    return await findEntry(
+      kind,
+      and(sql`lower(${table.name}) = lower(${name})`, underOwner),
+      excludeId,
+      tx
+    );
+  }
+
+  /**
+   * The company holding a code, ignoring case as its unique index does, leaving
+   * out `excludeId`, the company being saved; `null` when none does.
+   */
+  async function findByCompanyCode(
+    code: string,
+    excludeId?: string,
+    tx?: Transaction
+  ): Promise<CatalogueEntry | null> {
+    return await findEntry(
+      "perusahaan",
+      sql`lower(${schema.companies.code}) = lower(${code})`,
+      excludeId,
+      tx
+    );
+  }
+
+  /**
+   * The entry that would own one of this catalogue, by its id; `null` when
+   * there is none, or when nothing owns this catalogue.
+   */
+  async function findOwner(
+    kind: MasterKind,
+    ownerId: string,
+    tx?: Transaction
+  ): Promise<CatalogueEntry | null> {
+    const owner = catalogueOwners[kind];
+    return owner ? await findById(owner.kind, ownerId, tx) : null;
+  }
+
+  /**
+   * Every entry that can own one of this catalogue, by path: a sheet names an
+   * owner, and the insert needs its id. Empty where nothing owns it.
+   */
+  async function findOwners(kind: MasterKind): Promise<CatalogueOwner[]> {
+    const { companies, departments } = schema;
+    if (kind === "departemen") {
+      const rows = await dbInstance
+        .select({ id: companies.id, name: companies.name })
+        .from(companies)
+        .orderBy(asc(companies.name));
+      return rows.map((row) => ({ id: row.id, path: [row.name] }));
+    }
+    if (kind === "jabatan") {
+      const rows = await dbInstance
+        .select({
+          id: departments.id,
+          name: departments.name,
+          company: companies.name,
+        })
+        .from(departments)
+        .innerJoin(companies, eq(companies.id, departments.companyId))
+        .orderBy(asc(companies.name), asc(departments.name));
+      return rows.map((row) => ({ id: row.id, path: [row.company, row.name] }));
+    }
+    return [];
+  }
+
+  /** The departments these positions belong to, each once; absent ids add none. */
+  async function departmentsOfPositions(ids: string[]): Promise<string[]> {
+    if (!ids.length) return [];
+    const { positions } = schema;
+    const rows = await dbInstance
+      .selectDistinct({ departmentId: positions.departmentId })
+      .from(positions)
+      .where(inArray(positions.id, ids));
+    return rows.map((row) => row.departmentId);
+  }
+
+  return {
+    departmentsOfPositions,
+    findAll,
+    findAllUnpaged,
+    findByCompanyCode,
+    findById,
+    findByName,
+    findOptions,
+    findOwner,
+    findOwners,
+    getDetail,
+  };
 };
