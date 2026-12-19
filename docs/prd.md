@@ -5044,9 +5044,11 @@ own file (`master-dialog.tsx`); the screen only opens it.
   marked on their fields when Save is pressed; the first wrong field in
   on-screen order (the parent leads on Departemen and Jabatan) is focused. A
   field's error clears when that field changes.
-- **The API's refusals on the field.** A 409 duplicate name shows on the name
-  field; a 422 shows on each field it names. Only what belongs to no field (403,
-  5xx, a network failure) is a toast, and everything typed is kept.
+- **The API's refusals on the field.** A duplicate name (422 `master_exists`)
+  shows on the name field and a company code already taken (422
+  `master_code_exists`) on Kode; any other 400 or 422 shows on each field it
+  names. Only what belongs to no field (403, 5xx, a network failure) is a
+  toast, and everything typed is kept.
 - **The save never gets stuck.** Save is disabled and reads "Menyimpan…" only
   while the request runs, and is usable again after a failure.
 - **Searchable parent pickers.** Departemen's Perusahaan and Jabatan's
@@ -5086,6 +5088,27 @@ One entry by its id (`GET /v1/master/:kind/:id`) answers what its list row
 carries, active or not; an id the catalogue does not hold is a 404
 `master_not_found`. It opens with the list's own grant and, like every read
 here, is not limited by the caller's department.
+Create (`POST /v1/master/:kind`) answers 201, and edit and delete
+(`PATCH`/`DELETE /v1/master/:kind/:id`) 200, each with no `data`; bulk delete
+(`POST /v1/master/:kind/bulk-delete`) answers `{ deleted, blocked }` in the
+envelope. Their refusals carry a word `code`, and none is a 409:
+
+- an id the catalogue does not hold: 404 `master_not_found`;
+- a name the catalogue already holds, ignoring case and within the owner on
+  Departemen and Jabatan: 422 `master_exists` on `name`; a company code already
+  held: 422 `master_code_exists` on `code`. A write that only the database's
+  unique index catches is refused the same way;
+- an entry still in use: 422 `master_in_use` on `id`, whose message names what
+  holds it (units, employees, departments, positions, roster documents, operator
+  points);
+- a company without a code: 400 `master_code_required` on `code`; a department
+  or position without an owner: 400 `master_parent_required`, and one whose
+  owner does not exist 400 `master_parent_not_found`, on the owner's field;
+- a blank name or a blank code, on create and on edit: 422 `validation_failed`;
+- a `dept` caller writing a position of another department: 403
+  `position_other_department`; one whose NIK matches no employee: 403
+  `own_department_unknown`. An id that does not exist is still the 404.
+
 The selection list (`GET /v1/master/:kind/options`) answers the active entries
 in the envelope, by name. The `simper` one also carries each entry's
 `description`, so the employee form's picker can label it `NAME — description`.

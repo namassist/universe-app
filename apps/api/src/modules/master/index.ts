@@ -3,10 +3,10 @@
  *
  * D1 gives each catalogue its own table, so a foreign key into it constrains
  * something real. D3 is the compromise that keeps that from multiplying
- * upwards: the tables are ten, the handlers are one. The reads are built to the
- * rules on `CatalogueService`. The writes (#302) and the sheets (#303) still
- * answer as before: for them `KIND_TABLES` resolves a `:kind` to its table, its
- * column projection, and how a reference to it is counted.
+ * upwards: the tables are ten, the handlers are one. The reads and the writes
+ * are built to the rules on `CatalogueService`. The sheets (#303) still answer
+ * as before: for them `KIND_TABLES` resolves a `:kind` to its table and its
+ * column projection.
  *
  * `perusahaan` and `jabatan` are what that bought: two catalogues landed with
  * entries in the maps below and no handler of their own.
