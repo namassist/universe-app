@@ -68,3 +68,12 @@ export type CatalogueReference = {
     | "operatorPoints";
   count: number;
 };
+
+/**
+ * What a bulk delete did: how many entries went, those already gone included,
+ * and each one kept because something still holds it.
+ */
+export type CatalogueBulkDeleteResult = {
+  deleted: number;
+  blocked: { id: string; name: string; references: number }[];
+};

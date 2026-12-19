@@ -29,6 +29,8 @@ import {
   EmployeeRepository,
 } from "@repositories";
 import type {
+  CatalogueBulkDeleteResult,
+  CatalogueCreate,
   CatalogueDetail,
   CatalogueEntry,
   CatalogueList,
@@ -48,6 +50,7 @@ import {
   type ImportTarget,
   type ParseFailure,
 } from "@utils";
+
 import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
 
 /* ------------------------------------------------------------------ sheets */
@@ -102,12 +105,14 @@ function pathKey(names: readonly string[]): string {
 }
 
 /**
- * What a kind needs beyond a name, for the three that need something.
+ * What a kind needs beyond a name: the columns it carries, and its owner.
  *
  * `byPath` is keyed on the joined lowercased owner names because that is what
  * the sheet can express — a spreadsheet names a company, not a uuid.
  */
 type CatalogueShape = {
+  /** Every catalogue but the unit types, models and brands and the messes. */
+  hasDescription?: boolean;
   /** Companies carry a code, and it is required. */
   hasCode?: boolean;
   /** Positions carry the fleet-allocation flag. */
@@ -125,7 +130,6 @@ type CatalogueShape = {
 
 function catalogueTarget(
   kind: MasterKind,
-  extra: "none" | "description",
   existing: Map<string, SheetEntry>,
   shape: CatalogueShape = {}
 ): ImportTarget<SheetEntry, ParsedCatalogue> {
@@ -200,7 +204,7 @@ function catalogueTarget(
       /* Blank keeps what the type has, and a new type with none is `other`.
          A value that is neither a slug nor a label is a row error: a quiet
          `other` would draw a dump truck as a blank box on every phone. */
-      let kind: UnitKind | undefined;
+      let unitKind: UnitKind | undefined;
       if (shape.hasUnitKind) {
         const text = read("jenis_alat");
         const parsedKind = text ? parseUnitKind(text) : null;
@@ -210,20 +214,19 @@ function catalogueTarget(
             key: name,
             label: "",
           };
-        kind = parsedKind ?? current?.kind ?? "other";
+        unitKind = parsedKind ?? current?.kind ?? "other";
       }
 
       if (rowCode) codesInFile.set(rowCode.toLowerCase(), name);
       return {
         name,
-        description:
-          extra === "description"
-            ? // Blank keeps what the record has, matching every other optional
-              // column here and in the unit import. It used to overwrite, which
-              // meant a file that simply left the column out silently wiped the
-              // description off every row it touched.
-              read("deskripsi") || (current?.description ?? "")
-            : undefined,
+        description: shape.hasDescription
+          ? // Blank keeps what the record has, matching every other optional
+            // column here and in the unit import. It used to overwrite, which
+            // meant a file that simply left the column out silently wiped the
+            // description off every row it touched.
+            read("deskripsi") || (current?.description ?? "")
+          : undefined,
         code: shape.hasCode ? rowCode : undefined,
         // Blank keeps what the record has, like every other optional column
         // here — a file that omits the column must not clear the flag off
@@ -231,7 +234,7 @@ function catalogueTarget(
         fleetAllocation: shape.hasFleetFlag
           ? boolCell(read("alokasi_fleet"), current?.fleetAllocation ?? false)
           : undefined,
-        kind,
+        kind: unitKind,
         parentId,
         key: pathKey([...path, name]),
         active: boolCell(read("aktif"), current?.active ?? true),
@@ -312,10 +315,10 @@ function catalogueSheet(
 
 async function catalogueWorkbook(
   kind: MasterKind,
-  extra: "none" | "description",
   rows: SheetEntry[]
 ): Promise<Buffer> {
   const [wb, ws] = catalogueSheet(kind);
+  const hasDescription = MASTER_IMPORT_COLUMNS[kind].includes("deskripsi");
   const parentColumns = MASTER_IMPORT_PARENT_COLUMNS[kind] ?? [];
   for (const row of rows)
     ws.addRow({
@@ -325,7 +328,7 @@ async function catalogueWorkbook(
         parentColumns.map((column, i) => [column, row.path?.[i] ?? ""])
       ),
       nama: row.name,
-      ...(extra === "description" ? { deskripsi: row.description ?? "" } : {}),
+      ...(hasDescription ? { deskripsi: row.description ?? "" } : {}),
       ...(row.code !== undefined ? { kode: row.code } : {}),
       ...(row.fleetAllocation !== undefined
         ? { alokasi_fleet: boolText(row.fleetAllocation) }
@@ -415,7 +418,7 @@ function masterCodeRequired(): BadRequestError {
   ]);
 }
 
-/** The owner's name as the form labels it. */
+/** The owner's name as the form and a sheet's errors label it. */
 const OWNER_LABELS = { companyId: "Perusahaan", departmentId: "Departemen" };
 
 function masterParentRequired(
@@ -531,10 +534,6 @@ function translateUniqueViolation(
   if (name !== undefined && isUniqueViolation(error)) throw masterExists(name);
 }
 
-/** Whether a catalogue's sheet carries a description. */
-const describedKind = (kind: MasterKind): "none" | "description" =>
-  MASTER_IMPORT_COLUMNS[kind].includes("deskripsi") ? "description" : "none";
-
 /**
  * An entry as a sheet holds it: its owners by name, outermost first, since a
  * sheet names a company where the table holds its id.
@@ -559,12 +558,6 @@ function sheetRowOf(kind: MasterKind, row: CatalogueList): SheetEntry {
   };
 }
 
-/** The owner's name as a sheet's error labels it. */
-const OWNER_SHEET_LABELS: Partial<Record<MasterKind, string>> = {
-  departemen: "Perusahaan",
-  jabatan: "Departemen",
-};
-
 /**
  * What a catalogue's rows need beyond a name: the fields its columns carry,
  * and for an owned catalogue every owner a row may name, by path.
@@ -572,22 +565,25 @@ const OWNER_SHEET_LABELS: Partial<Record<MasterKind, string>> = {
 async function sheetShape(kind: MasterKind): Promise<CatalogueShape> {
   const columns = MASTER_IMPORT_COLUMNS[kind];
   const ownerColumns = MASTER_IMPORT_PARENT_COLUMNS[kind];
+  const owner = catalogueOwners[kind];
   const owners = ownerColumns
     ? await CatalogueRepository().findOwners(kind)
     : [];
   return {
+    hasDescription: columns.includes("deskripsi"),
     hasCode: columns.includes("kode"),
     hasFleetFlag: columns.includes("alokasi_fleet"),
     hasUnitKind: columns.includes("jenis_alat"),
-    ...(ownerColumns && {
-      parent: {
-        columns: ownerColumns,
-        byPath: new Map(
-          owners.map((owner) => [pathKey(owner.path).toLowerCase(), owner.id])
-        ),
-        label: OWNER_SHEET_LABELS[kind] ?? "",
-      },
-    }),
+    ...(ownerColumns &&
+      owner && {
+        parent: {
+          columns: ownerColumns,
+          byPath: new Map(
+            owners.map((entry) => [pathKey(entry.path).toLowerCase(), entry.id])
+          ),
+          label: OWNER_LABELS[owner.field],
+        },
+      }),
   };
 }
 
@@ -667,12 +663,7 @@ async function readImport(
   if ("code" in workbook) throw unreadableFile(workbook);
   const result = validateWorkbook(
     file.name,
-    catalogueTarget(
-      kind,
-      describedKind(kind),
-      await sheetEntries(kind),
-      await sheetShape(kind)
-    ),
+    catalogueTarget(kind, await sheetEntries(kind), await sheetShape(kind)),
     workbook
   );
   if ("code" in result) throw unreadableFile(result);
@@ -688,8 +679,8 @@ async function readImport(
   return result;
 }
 
-/** What a row writes; a field its catalogue does not have is left out. */
-const valuesOf = (parsed: ParsedCatalogue) => ({
+/** The entry's fields a row writes; one its catalogue does not have is left out. */
+const entryFieldsOf = (parsed: ParsedCatalogue): CatalogueCreate => ({
   name: parsed.name,
   active: parsed.active,
   ...(parsed.description !== undefined && { description: parsed.description }),
@@ -843,10 +834,7 @@ export const CatalogueService = {
     kind: MasterKind,
     ids: string[],
     principal: SessionPrincipal
-  ): Promise<{
-    deleted: number;
-    blocked: { id: string; name: string; references: number }[];
-  }> => {
+  ): Promise<CatalogueBulkDeleteResult> => {
     const distinct = [...new Set(ids)];
     if (kind === "jabatan")
       await refuseForeignPositions(
@@ -856,7 +844,7 @@ export const CatalogueService = {
       );
 
     let deleted = 0;
-    const blocked: { id: string; name: string; references: number }[] = [];
+    const blocked: CatalogueBulkDeleteResult["blocked"] = [];
     for (const id of distinct) {
       const entry = await CatalogueRepository().findById(kind, id);
       try {
@@ -883,7 +871,6 @@ export const CatalogueService = {
     const rows = await CatalogueRepository().findAllUnpaged(kind, queryParam);
     return await catalogueWorkbook(
       kind,
-      describedKind(kind),
       rows.map((row) => sheetRowOf(kind, row))
     );
   },
@@ -930,14 +917,14 @@ export const CatalogueService = {
             await CatalogueRepository().update(
               kind,
               current.id,
-              valuesOf(parsed),
+              entryFieldsOf(parsed),
               tx
             );
           else
             await CatalogueRepository().create(
               kind,
               {
-                ...valuesOf(parsed),
+                ...entryFieldsOf(parsed),
                 ...(ownerField && { [ownerField]: parsed.parentId }),
               },
               tx
