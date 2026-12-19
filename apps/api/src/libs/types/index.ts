@@ -17,5 +17,6 @@ export type {
   SortDirection,
 } from "./datatable";
 export { datatableQueryParams } from "./datatable";
+export type { CatalogueEntry, CatalogueList } from "./catalogue";
 export type { EmployeeList } from "./employee";
 export type { RoleDetail, RoleList, RoleMatrix } from "./role";

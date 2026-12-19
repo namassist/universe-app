@@ -4,6 +4,11 @@
  * Re-export every repository from here, or the alias will not see it.
  */
 export {
+  CatalogueRepository,
+  catalogueDefaultSort,
+  catalogueSortableFields,
+} from "./catalogue.repository";
+export {
   EmployeeRepository,
   employeeDefaultSort,
   employeeFilterableFields,
