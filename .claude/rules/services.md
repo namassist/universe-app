@@ -107,9 +107,12 @@ restate it. What a service decides is _which situation is a refusal_:
 | Row genuinely missing                                                  | `NotFoundError`                                                            |
 | Input invalid given DB state the schema could not reject               | `BadRequestError`                                                          |
 | Duplicate, row still in use, or a state that does not allow the action | `UnprocessableEntityError`                                                 |
-| Caller is not permitted                                                | leave it to the `auth` macro: do not throw `ForbiddenError` from a service |
+| Caller lacks the menu or the mode                                      | leave it to the `auth` macro: do not throw `ForbiddenError` from a service |
+| A write refused by the caller's scope, on data the macro cannot see    | `ForbiddenError`                                                           |
 
-Authorization is the `auth: { menu, mode }` macro (`rbac.md`).
+Authorization is the `auth: { menu, mode }` macro (`rbac.md`). The scope refusal in the last row is the
+only `ForbiddenError` a service may throw: the caller may use the route, but the row they write (a
+position of another department) is outside their scope, which only the data shows.
 Detect a database refusal with `isUniqueViolation`, `isForeignKeyViolation` and `isLockConflict`
 from `src/db/index.ts`, never by reading `error.code` (`database.md`). A lock conflict has no error class assigned, so a service that meets one reports it instead of choosing a class.
 

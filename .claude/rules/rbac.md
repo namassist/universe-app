@@ -44,7 +44,13 @@ auth: { menu: "roles", mode: "manage" }
 - `menu` is a `MenuSlug` from `@universe/contracts` (`MENU_SLUGS` in `packages/contracts/src/access.ts`).
   A slug names a page that exists in code, so adding a menu is a code change plus a seed, never a
   runtime insert. A list (`menu: ["display-fleet", "display-attendance"]`) means any one of them
-  authorizes the route; the handler narrows further when it must.
+  authorizes the route.
+- `menu` may also be a function of the route's validated `params` that returns one menu or a list
+  (`MenuResolver`, `src/plugins/auth.ts`). Use it when one path serves several menus and the path says
+  which one applies: `/master/:kind` resolves to the menu of the catalogue being opened
+  (`src/modules/master/index.ts`). The resolver reads `params` only, checks the value it reads, and
+  **fails closed**: it returns `[]` for a value it does not know, and an empty list opens the route to
+  nobody. The gate has then decided the menu in full; a handler does not check a menu again.
 - `mode` is an `AccessMode`: `"view"` or `"manage"` (`ACCESS_MODES`). `manage` satisfies a `view`
   requirement; `view` never satisfies `manage`. There is no `none`: the absence of a permission row is
   what "no access" means.
@@ -109,6 +115,10 @@ in the `where` clause, not in the macro and not after the rows are fetched:
   service passes it on, and the repository method that reads or writes the rows builds the
   predicate. Neither a handler nor a service holds a piece of SQL, and the service never gets the
   HTTP context. See [services.md](./services.md).
+- **A write outside the caller's scope may be refused with a 403.** A service may throw
+  `ForbiddenError` only when a write is refused by the caller's scope on data the macro cannot see,
+  such as the department of the row being written. A missing menu or mode is always the macro's
+  refusal.
 
 ## Menu slugs come from the contracts, not from your imagination
 

@@ -32,13 +32,22 @@ import {
   resolveSession,
 } from "../modules/auth/service";
 
+/**
+ * A route's params after its schema has accepted them. The macro cannot know
+ * which route it is on, so a resolver checks the value it reads.
+ */
+export type RouteParams = Readonly<Record<string, unknown>>;
+
+/** The menu, or menus, that open the route for these params. */
+export type MenuResolver = (params: RouteParams) => MenuSlug | MenuSlug[];
+
 export type AuthOptions = {
   /**
-   * The menu this route belongs to. A list means any one of them authorizes it —
-   * the device registry, for instance, is reachable from either display menu,
-   * and the handler narrows further by the device's own kind.
+   * The menu this route belongs to. A list means any one of them authorizes it.
+   * A function picks the menu, or the list, from the params, for a path that
+   * serves several menus; an empty list opens the route to nobody.
    */
-  menu: MenuSlug | MenuSlug[];
+  menu: MenuSlug | MenuSlug[] | MenuResolver;
   mode: AccessMode;
   /**
    * Display data only. A device session is still refused on any mutating
@@ -47,17 +56,22 @@ export type AuthOptions = {
   allowDevice?: boolean;
 };
 
-/** `manage` satisfies a `view` requirement; `view` never satisfies `manage`. */
+/**
+ * `manage` satisfies a `view` requirement; `view` never satisfies `manage`.
+ * Anything that is not a mode satisfies neither.
+ */
 function satisfies(held: AccessMode | undefined, need: AccessMode): boolean {
-  if (held === undefined) return false;
-  return need === "view" ? true : held === "manage";
+  return held === "manage" || (held === "view" && need === "view");
 }
 
 function granted(
   permissions: EffectivePermissions,
-  options: AuthOptions
+  options: AuthOptions,
+  params: RouteParams
 ): boolean {
-  const menus = Array.isArray(options.menu) ? options.menu : [options.menu];
+  const menu =
+    typeof options.menu === "function" ? options.menu(params) : options.menu;
+  const menus = Array.isArray(menu) ? menu : [menu];
   return menus.some((m) => satisfies(permissions[m], options.mode));
 }
 
@@ -247,7 +261,7 @@ export const requireAuth = new Elysia({ name: "auth/macro" }).macro({
   auth(options: AuthOptions) {
     return {
       introspect: marksSession,
-      async resolve({ cookie, headers, request, status }) {
+      async resolve({ cookie, headers, params, request, status }) {
         const ids = presentedIds({ cookie, headers } as SessionSource);
         const mutating = !READ_METHODS.has(request.method);
 
@@ -266,7 +280,8 @@ export const requireAuth = new Elysia({ name: "auth/macro" }).macro({
               });
 
             const permissions = await loadPermissions(user.roleId);
-            if (!granted(permissions, options)) return status(403, forbidden);
+            if (!granted(permissions, options, params))
+              return status(403, forbidden);
 
             return { principal: toPrincipal(user), permissions };
           }
