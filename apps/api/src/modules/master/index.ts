@@ -3,20 +3,14 @@
  *
  * D1 gives each catalogue its own table, so a foreign key into it constrains
  * something real. D3 is the compromise that keeps that from multiplying
- * upwards: the tables are ten, the handlers are one. The reads and the writes
- * are built to the rules on `CatalogueService`. The sheets (#303) still answer
- * as before: for them `KIND_TABLES` resolves a `:kind` to its table and its
- * column projection.
- *
- * `perusahaan` and `jabatan` are what that bought: two catalogues landed with
- * entries in the maps below and no handler of their own.
+ * upwards: the tables are ten, the handlers are one, and `:kind` names the
+ * catalogue to `CatalogueService` on every route.
  *
  * Authorization is per catalogue, not per group: each route gives the macro a
  * function that resolves the menu of the catalogue in the path, so `manage` on
  * `kelas-unit` never creates a department. No handler checks a grant.
  */
 
-import { eq, sql } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import {
   isMasterKind,
@@ -24,18 +18,15 @@ import {
   type MenuSlug,
 } from "@universe/contracts";
 import { requireAuth, type RouteParams } from "../../plugins/auth";
-import { db } from "../../db/index";
 import { MENU_OF_KIND } from "@domain";
 import {
   commonPaginatedResponse,
   commonResponse,
   DatatableToolkit,
-  MAX_IMPORT_BYTES,
+  fileResponse,
   ResponseToolkit,
 } from "@utils";
-import { catalogueTemplate, catalogueWorkbook } from "./import";
 import {
-  ErrorSchema,
   MasterImportPreviewSchema,
   MasterImportResultSchema,
   MasterKindSchema,
@@ -46,30 +37,14 @@ import {
   CatalogueCreateSchema,
   CatalogueUpdateSchema,
   CatalogueDetailSchema,
+  CatalogueExportQuerySchema,
+  CatalogueImportSchema,
   CatalogueListSchema,
   CatalogueOptionSchema,
   CatalogueQuerySchema,
 } from "./schema";
-import {
-  CatalogueService,
-  KIND_TABLES,
-  catalogueRows,
-  catalogueWhere,
-  previewCatalogue,
-  refuseForeignPositions,
-} from "./service";
+import { CatalogueService } from "./service";
 import { XLSX_TYPE } from "../../libs/mime";
-
-/** What narrows an export until it takes the list's own query (#303). */
-const exportQuery = {
-  q: t.Optional(t.String()),
-  status: t.Optional(t.String()),
-  description: t.Optional(t.String()),
-  company: t.Optional(t.String()),
-  department: t.Optional(t.String()),
-  fleet: t.Optional(t.String()),
-  unitKind: t.Optional(t.String()),
-};
 
 /**
  * The other menus that may read a catalogue's options, because a filter on
@@ -194,196 +169,113 @@ export const MasterModule = new Elysia({
     }
   )
 
-  /* ----------------------------------------------------------- export
-     Declared before /:kind/:id so "export" is never parsed as a record id. */
-
+  // === EXPORT ===
+  // The one answer not in the envelope: the body is the file.
   .get(
     "/:kind/export",
-    async ({ params, query, set }) => {
-      const config = KIND_TABLES[params.kind];
-      // The list's where clause, so the sheet is the list without its paging.
-      const rows = await catalogueRows(
-        params.kind,
-        config,
-        catalogueWhere(params.kind, query)
-      );
+    async ({ params, query, request, set }) => {
+      const queryParam = DatatableToolkit.parseFilter(query, request.url);
+      const file = await CatalogueService.export(params.kind, queryParam);
+
       set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         `attachment; filename="${params.kind}.xlsx"`;
-      return new Response(
-        new Uint8Array(await catalogueWorkbook(params.kind, config.extra, rows))
-      );
+      return new Response(new Uint8Array(file));
     },
     {
       auth: { menu: catalogueMenu, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
-      query: t.Object(exportQuery),
-      // Described by hand rather than with a `response` schema: the body is a
-      // binary workbook, and TypeBox would try to validate it as an object.
+      query: CatalogueExportQuerySchema,
       detail: {
-        summary:
-          "Export the catalogue entries the screen shows for this search and Status, as a spreadsheet",
-        responses: {
-          200: {
-            description:
-              "An .xlsx whose columns are exactly what this kind's import accepts",
-            content: {
-              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
-            },
-          },
-          401: { description: "No session" },
-          403: { description: "Lacks view on this catalogue's menu" },
-        },
+        summary: "Export catalogue entries",
+        description:
+          "Every entry of one catalogue the list's `search`, `filter[...]` and sort select, unpaged and in the list's order, as an .xlsx file its import takes back unchanged. A filter that catalogue does not have is a 400 `filter_unknown`, an unknown sort a 422. Requires 'view' access to the menu of the catalogue in the path.",
+        responses: fileResponse(
+          XLSX_TYPE,
+          "An .xlsx whose columns are exactly what this catalogue's import accepts, the owners named in full",
+          { include: [400, 401, 403, 422, 500] }
+        ),
       },
     }
   )
 
-  /**
-   * The blank template, distinct from the export above.
-   *
-   * `manage` rather than `view`, matching the account template: a template is
-   * only useful to someone who may import, and the account import already sets
-   * that precedent.
-   */
+  // === IMPORT TEMPLATE ===
+  // `manage`, as the import: a template is only of use to who may import.
   .get(
     "/:kind/import/template",
     async ({ params, set }) => {
+      const file = await CatalogueService.template(params.kind);
+
       set.headers["content-type"] = XLSX_TYPE;
       set.headers["content-disposition"] =
         `attachment; filename="template_${params.kind}.xlsx"`;
-      return new Response(new Uint8Array(await catalogueTemplate(params.kind)));
+      return new Response(new Uint8Array(file));
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
-      // Described by hand: the body is a binary workbook, and a TypeBox
-      // `response` schema would try to validate it as an object.
       detail: {
-        summary: "Download this catalogue's import template (.xlsx)",
-        responses: {
-          200: {
-            description:
-              "An .xlsx with this kind's import columns and one example row",
-            content: {
-              [XLSX_TYPE]: { schema: { type: "string", format: "binary" } },
-            },
-          },
-          401: { description: "No session" },
-          403: { description: "Lacks manage on this catalogue's menu" },
-        },
+        summary: "Download a catalogue's import template",
+        description:
+          "A blank sheet with one catalogue's import columns and one example row, distinct from the export. Requires 'manage' access to the menu of the catalogue in the path.",
+        responses: fileResponse(
+          XLSX_TYPE,
+          "An .xlsx with this catalogue's import columns and one example row",
+          { include: [401, 403, 422, 500] }
+        ),
       },
     }
   )
 
+  // === IMPORT PREVIEW ===
   .post(
     "/:kind/import/preview",
-    async ({ params, body, principal, status }) => {
-      const result = await previewCatalogue(params.kind, body.file);
-      if ("code" in result) return status(422, result);
-      await refuseForeignPositions(
+    async ({ params, body, principal }) => {
+      const result = await CatalogueService.importPreview(
         params.kind,
-        principal,
-        result.accepted.map((row) => row.parsed.parentId)
+        body.file,
+        principal
       );
-      return result.preview;
+      return ResponseToolkit.success(result, "Import previewed", 200);
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
-      body: t.Object({ file: t.File({ maxSize: MAX_IMPORT_BYTES }) }),
-      response: {
-        200: MasterImportPreviewSchema,
-        401: ErrorSchema,
-        403: ErrorSchema,
-        422: ErrorSchema,
-      },
+      body: CatalogueImportSchema,
       detail: {
-        summary: "Preview a catalogue import — writes nothing",
+        summary: "Preview a catalogue import",
+        description:
+          "Reads the file and lists its new, changed, unchanged and wrong rows, near-duplicate names among the warnings; writes nothing. A file that is not a readable workbook, has no sheet, or has unknown or missing columns is a 400 on `file` with the code `unreadable_file`, `empty_file`, `unknown_columns` or `missing_columns`. A `dept` caller's file naming a position of another department is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`. Requires 'manage' access to the menu of the catalogue in the path.",
       },
+      response: commonResponse(MasterImportPreviewSchema, {
+        include: [200, 400, 401, 403, 422, 500],
+      }),
     }
   )
 
+  // === IMPORT ===
   .post(
     "/:kind/import",
-    async ({ params, body, principal, status }) => {
-      // Re-parsed rather than trusting a preview handed back by the client: the
-      // preview the caller saw is advisory, this parse is what gets written.
-      const result = await previewCatalogue(params.kind, body.file);
-      if ("code" in result) return status(422, result);
-      // Every row the file would write, checked before the first one is: a
-      // `dept` caller's sheet naming another department refuses the whole file.
-      await refuseForeignPositions(
+    async ({ params, body, principal }) => {
+      const result = await CatalogueService.import(
         params.kind,
-        principal,
-        result.accepted.map((row) => row.parsed.parentId)
+        body.file,
+        principal
       );
-      if (result.preview.errorCount > 0)
-        return status(422, {
-          code: "validation_failed",
-          message: `${result.preview.errorCount} baris masih bermasalah`,
-        });
-
-      const config = KIND_TABLES[params.kind];
-      let created = 0;
-      let updated = 0;
-
-      // One transaction for the whole file (design D10). A partially applied
-      // import of a thousand rows is worse than a rejected one, because the
-      // operator cannot tell which half landed.
-      await db.transaction(async (tx) => {
-        for (const row of result.accepted) {
-          const values: Record<string, unknown> = {
-            updatedAt: sql`now()`,
-            name: row.parsed.name,
-            active: row.parsed.active,
-            ...(config.extra === "description"
-              ? { description: row.parsed.description ?? "" }
-              : {}),
-            ...(config.hasCode ? { code: row.parsed.code } : {}),
-            ...(config.hasFleetFlag
-              ? { fleetAllocation: row.parsed.fleetAllocation }
-              : {}),
-            ...(config.hasUnitKind ? { kind: row.parsed.kind } : {}),
-            // Written on insert only. An import that moved a department to
-            // another company would move everyone in it, which is not
-            // something a spreadsheet should be able to say in passing — the
-            // parser matches on the pair, so a changed owner reads as a new
-            // row rather than as a move.
-            ...(config.parent && !row.current
-              ? { [config.parent.field]: row.parsed.parentId }
-              : {}),
-          };
-          if (row.current) {
-            // An unchanged row is skipped rather than rewritten, which is what
-            // makes re-importing an untouched export report zero changed.
-            if (!row.changed) continue;
-            await tx
-              .update(config.table)
-              .set(values)
-              .where(eq(config.table.id, row.current.id));
-            updated++;
-          } else {
-            await tx.insert(config.table).values(values);
-            created++;
-          }
-        }
-      });
-
-      // `mastersCreated` is the unit import's concern — a catalogue import has
-      // no references to satisfy, so it never creates anything but its own rows.
-      return { created, updated, mastersCreated: 0 };
+      return ResponseToolkit.success(result, "Import applied", 200);
     },
     {
       auth: { menu: catalogueMenu, mode: "manage" },
       params: t.Object({ kind: MasterKindSchema }),
-      body: t.Object({ file: t.File({ maxSize: MAX_IMPORT_BYTES }) }),
-      response: {
-        200: MasterImportResultSchema,
-        401: ErrorSchema,
-        403: ErrorSchema,
-        422: ErrorSchema,
+      body: CatalogueImportSchema,
+      detail: {
+        summary: "Import catalogue entries",
+        description:
+          "Writes every row of the file or none, re-reading it rather than trusting a preview; a row that changes nothing is skipped, so an untouched export imports with zero changes, and an owner is set on a new entry only. A file with a wrong row is a 422 `import_has_errors` on `file`. A file that is not a readable workbook, has no sheet, or has unknown or missing columns is a 400 on `file` with the code `unreadable_file`, `empty_file`, `unknown_columns` or `missing_columns`. A `dept` caller's file naming a position of another department is a 403 `position_other_department`, and a caller whose NIK matches no employee a 403 `own_department_unknown`, before anything is written. Requires 'manage' access to the menu of the catalogue in the path.",
       },
-      detail: { summary: "Apply a previewed catalogue import" },
+      response: commonResponse(MasterImportResultSchema, {
+        include: [200, 400, 401, 403, 422, 500],
+      }),
     }
   )
 

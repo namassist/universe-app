@@ -132,7 +132,8 @@ const PROBES: Probe[] = [
     mode: "view",
     opens: 200,
     // A search nothing matches, so the workbook stays small.
-    send: (kind, cookie) => call("GET", `${kind}/export?q=${nobody}`, cookie),
+    send: (kind, cookie) =>
+      call("GET", `${kind}/export?search=${nobody}`, cookie),
   },
   {
     name: "template",
@@ -152,14 +153,14 @@ const PROBES: Probe[] = [
   {
     name: "import preview",
     mode: "manage",
-    opens: 422,
+    opens: 400, // the file is no workbook
     send: (kind, cookie) =>
       call("POST", `${kind}/import/preview`, cookie, junkFile()),
   },
   {
     name: "import",
     mode: "manage",
-    opens: 422,
+    opens: 400,
     send: (kind, cookie) => call("POST", `${kind}/import`, cookie, junkFile()),
   },
   {

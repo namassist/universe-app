@@ -206,7 +206,6 @@ export const LEGACY_CONTROLLER_DB_IMPORTS = [
   "modules/fleet/units.ts",
   "modules/integration/clients.ts",
   "modules/integration/index.ts",
-  "modules/master/index.ts",
   "modules/mobile/index.ts",
   "modules/muster/devices.ts",
   "modules/muster/display-content.ts",

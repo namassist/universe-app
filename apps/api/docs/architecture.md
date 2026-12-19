@@ -108,10 +108,10 @@ src/
                   # auth.ts is the `integration` macro, rate-limit.ts per-client limits,
                   # openapi.ts the document handed to other services; test/
     master/       # index.ts controller (/v1/master); schema.ts; service.ts:
-                  # CatalogueService (list, options, detail, the writes and the
-                  # position scope) and, until #303, the catalogue map; import.ts: the
-                  # catalogues' template, export and import target (the engine is
-                  # @utils); no module imports it; test/
+                  # CatalogueService (list, options, detail, the writes, the
+                  # position scope, and the sheets: export, template and the
+                  # catalogue import target, whose engine is @utils); queries
+                  # in CatalogueRepository; no module imports it; test/
 ```
 
 ## Request flow

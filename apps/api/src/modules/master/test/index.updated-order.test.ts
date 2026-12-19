@@ -165,7 +165,9 @@ describe("catalogue order", () => {
       })
     );
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { updated: number }).updated).toBe(1);
+    expect(
+      ((await res.json()) as { data: { updated: number } }).data.updated
+    ).toBe(1);
     expect((await order())[0]).toBe(last);
   });
 

@@ -5109,6 +5109,23 @@ envelope. Their refusals carry a word `code`, and none is a 409:
   `position_other_department`; one whose NIK matches no employee: 403
   `own_department_unknown`. An id that does not exist is still the 404.
 
+The export (`GET /v1/master/:kind/export`) takes the list's `search`,
+`filter[...]` and sort without its paging, and answers an .xlsx of every entry
+they select, in the list's order, with the same 400 and 422 as the list. It
+and the blank template (`GET /v1/master/:kind/import/template`) answer the file
+itself, not the envelope. The import preview
+(`POST /v1/master/:kind/import/preview`) answers the file's new, changed,
+unchanged and wrong rows, near-duplicate names among the warnings, in the
+envelope and writes nothing. The import (`POST /v1/master/:kind/import`)
+answers `{ created, updated, mastersCreated }` in the envelope, writes the whole
+file or nothing, and skips a row that changes nothing, so an untouched export
+re-imports with zero changes. A file that is not a readable workbook, has no
+sheet, or has unknown or missing columns is a 400 on `file` (`unreadable_file`,
+`empty_file`, `unknown_columns`, `missing_columns`); an import of a file with a
+wrong row is a 422 `import_has_errors` on `file`. A `dept` caller's preview or
+import naming a position of another department is refused whole with the 403
+above.
+
 The selection list (`GET /v1/master/:kind/options`) answers the active entries
 in the envelope, by name. The `simper` one also carries each entry's
 `description`, so the employee form's picker can label it `NAME — description`.
@@ -5125,7 +5142,7 @@ catalogue in contracts and read by the browser, the prefetch and the API
 through one parser. Fields combine with AND, each at most once; columns that
 earn a filter come first in column order, then Lainnya. Choice options come
 from the selection lists. **Export** downloads only the entries the search and
-filters match.
+filters match, in the list's order.
 
 On the API a filter is `filter[<field>]=<operator>.<value>`, for example
 `filter[status]=in.active`.
