@@ -262,22 +262,29 @@ or a switched-off account takes effect on the next request (`services.md`).
 
 `delete` removes the row, and the interesting case is the one the database refuses: a role still held by an account, a unit still
 referenced. Let the foreign key say so and translate it, instead of counting referrers first, which
-races (`isForeignKeyViolation` in `src/db/index.ts`):
+races (`isForeignKeyViolation` in `src/db/index.ts`). What the refusal's message reports, such as how
+many accounts hold the role, is read after the foreign key refused:
 
 ```ts
-delete: async (id: string) => {
-  const role = await RoleRepository().findById(id);
-  if (!role) {
-    throw new NotFoundError("role_not_found", "Role not found");
-  }
+function roleInUse(message: string): UnprocessableEntityError {
+  return new UnprocessableEntityError("role_in_use", message, [
+    { field: "id", message },
+  ]);
+}
 
+delete: async (id: string): Promise<void> => {
+  const role = await RoleRepository().findById(id);
+  if (!role) throw roleNotFound();
+  refuseLocked(role, "dihapus");
+
+  // The foreign key decides, so a role given away mid-delete is refused too;
+  // the holders are counted only for the message, after it refused.
   try {
     await RoleRepository().delete(id);
   } catch (error) {
     if (isForeignKeyViolation(error)) {
-      throw new UnprocessableEntityError("role_in_use", "Role is still in use", [
-        { field: "id", message: "Role is still held by an account" },
-      ]);
+      const holders = (await RoleRepository().holderIds(id)).length;
+      throw roleInUse(`Role "${role.name}" masih dipakai ${holders} user`);
     }
     throw error;
   }
