@@ -363,3 +363,263 @@ describe("POST /master/:kind", () => {
     expect(await db.$count(schema.companies)).toBe(before);
   });
 });
+
+describe("PATCH /master/:kind/:id", () => {
+  const stampOf = async (id: string): Promise<Date> => {
+    const [row] = await db
+      .select({ updatedAt: schema.mess.updatedAt })
+      .from(schema.mess)
+      .where(eq(schema.mess.id, id));
+    return row!.updatedAt;
+  };
+
+  test("changes what was sent, trimmed, and answers 200 with no data", async () => {
+    const id = await addCompany("UBAH");
+    const res = await send("PATCH", `perusahaan/${id}`, {
+      name: ` ${nameOf("diubah")} `,
+      code: ` ${codeOf("U2")} `,
+      description: " baru ",
+    });
+
+    await expectWritten(res, 200);
+    expect(await companyNamed(nameOf("diubah"))).toMatchObject([
+      { id, code: codeOf("U2"), description: "baru", active: true },
+    ]);
+  });
+
+  test("an id the catalogue does not hold is master_not_found", async () => {
+    const id = await addMess("bukan perusahaan");
+    for (const path of [`perusahaan/${id}`, `mess/${crypto.randomUUID()}`]) {
+      const res = await send("PATCH", path, { name: nameOf("x") });
+      expect(await refusalOf(res)).toEqual({
+        status: 404,
+        code: "master_not_found",
+        fields: [],
+      });
+    }
+  });
+
+  test("a name another entry holds is master_exists; its own name in another case is not", async () => {
+    await addMess("dipakai");
+    const id = await addMess("milik");
+    const taken = await send("PATCH", `mess/${id}`, {
+      name: nameOf("DIPAKAI"),
+    });
+    expect(await refusalOf(taken)).toEqual({
+      status: 422,
+      code: "master_exists",
+      fields: ["name"],
+    });
+    expect(await messNamed(nameOf("milik"))).toHaveLength(1);
+
+    await expectWritten(
+      await send("PATCH", `mess/${id}`, { name: nameOf("MILIK") }),
+      200
+    );
+    expect(await messNamed(nameOf("MILIK"))).toHaveLength(1);
+  });
+
+  test("a name taken under the entry's own owner only", async () => {
+    await addDepartment("OPS", owner.companyB);
+    const id = await addDepartment("ENG", owner.companyA);
+    await expectWritten(
+      await send("PATCH", `departemen/${id}`, { name: nameOf("OPS") }),
+      200
+    );
+    await addDepartment("HSE", owner.companyA);
+    const taken = await send("PATCH", `departemen/${id}`, {
+      name: nameOf("hse"),
+    });
+    expect(await refusalOf(taken)).toEqual({
+      status: 422,
+      code: "master_exists",
+      fields: ["name"],
+    });
+  });
+
+  test("a name only the index catches is the same refusal, and nothing changes", async () => {
+    const id = await addMess("lama");
+    const name = nameOf("rebutan");
+    const res = await overtaken(
+      (tx) => tx.insert(schema.mess).values({ name }),
+      () => send("PATCH", `mess/${id}`, { name: name.toLowerCase() })
+    );
+
+    expect(await refusalOf(res)).toEqual({
+      status: 422,
+      code: "master_exists",
+      fields: ["name"],
+    });
+    expect(await messNamed(nameOf("lama"))).toHaveLength(1);
+  });
+
+  test("a company code another holds is master_code_exists, from the lookup and from the index", async () => {
+    await addCompany("PUNYA");
+    const id = await addCompany("GANTI");
+    const taken = await send("PATCH", `perusahaan/${id}`, {
+      code: codeOf("punya"),
+    });
+    expect(await refusalOf(taken)).toEqual({
+      status: 422,
+      code: "master_code_exists",
+      fields: ["code"],
+    });
+
+    const code = codeOf("RACE2");
+    const raced = await overtaken(
+      (tx) =>
+        tx.insert(schema.companies).values({ name: nameOf("kilat"), code }),
+      () => send("PATCH", `perusahaan/${id}`, { code })
+    );
+    expect(await refusalOf(raced)).toEqual({
+      status: 422,
+      code: "master_code_exists",
+      fields: ["code"],
+    });
+    expect(await companyNamed(nameOf("GANTI"))).toMatchObject([
+      { code: codeOf("GANTI") },
+    ]);
+  });
+
+  test("a blank name or a blank code is refused by the schema, and nothing changes", async () => {
+    const id = await addCompany("KOSONG");
+    for (const [body, field] of [
+      [{ name: "" }, "name"],
+      [{ name: "   " }, "name"],
+      [{ code: "" }, "code"],
+      [{ code: " \t " }, "code"],
+    ] as const)
+      expect(
+        await refusalOf(await send("PATCH", `perusahaan/${id}`, body))
+      ).toEqual({ status: 422, code: "validation_failed", fields: [field] });
+    expect(await companyNamed(nameOf("KOSONG"))).toMatchObject([
+      { code: codeOf("KOSONG") },
+    ]);
+  });
+
+  test("an edit that changes nothing leaves the entry's place alone", async () => {
+    const id = await addMess("tetap");
+    await db
+      .update(schema.mess)
+      .set({ updatedAt: new Date("1998-01-01T00:00:00Z") })
+      .where(eq(schema.mess.id, id));
+    const before = await stampOf(id);
+
+    await expectWritten(
+      await send("PATCH", `mess/${id}`, {
+        name: ` ${nameOf("tetap")}`,
+        active: true,
+        description: "mess tidak punya deskripsi",
+      }),
+      200
+    );
+    expect(await stampOf(id)).toEqual(before);
+  });
+
+  test("the owner is not a field of an edit", async () => {
+    const id = await addDepartment("DIAM", owner.companyA);
+    await expectWritten(
+      await send("PATCH", `departemen/${id}`, { companyId: owner.companyB }),
+      200
+    );
+    const [row] = await db
+      .select({ companyId: schema.departments.companyId })
+      .from(schema.departments)
+      .where(eq(schema.departments.id, id));
+    expect(row!.companyId).toBe(owner.companyA);
+  });
+});
+
+describe("DELETE /master/:kind/:id", () => {
+  test("deletes the entry and answers 200 with no data", async () => {
+    const id = await addMess("hapus");
+    await expectWritten(await send("DELETE", `mess/${id}`), 200);
+    expect(await messNamed(nameOf("hapus"))).toHaveLength(0);
+  });
+
+  test("an id the catalogue does not hold is master_not_found", async () => {
+    const res = await send("DELETE", `mess/${crypto.randomUUID()}`);
+    expect(await refusalOf(res)).toEqual({
+      status: 404,
+      code: "master_not_found",
+      fields: [],
+    });
+  });
+
+  test("an entry still in use is master_in_use, naming what holds it", async () => {
+    const companyId = await addCompany("INDUK");
+    const departmentId = await addDepartment("ANAK", companyId);
+    await db.insert(schema.positions).values({
+      name: nameOf("cucu"),
+      departmentId,
+    });
+    await db.insert(schema.rosterDocuments).values(
+      ["1998-05-01", "1998-06-01"].map((month) => ({
+        departmentId,
+        month,
+        fileName: `${tag} roster`,
+      }))
+    );
+
+    try {
+      const res = await send("DELETE", `departemen/${departmentId}`);
+      const body = (await res.clone().json()) as Refusal;
+      expect(await refusalOf(res)).toEqual({
+        status: 422,
+        code: "master_in_use",
+        fields: ["id"],
+      });
+      expect(body.message).toContain("1 jabatan dan 2 dokumen roster");
+      expect(
+        await db.$count(
+          schema.departments,
+          eq(schema.departments.id, departmentId)
+        )
+      ).toBe(1);
+    } finally {
+      await db
+        .delete(schema.rosterDocuments)
+        .where(eq(schema.rosterDocuments.departmentId, departmentId));
+    }
+  });
+});
+
+describe("POST /master/:kind/bulk-delete", () => {
+  test("deletes what it can, names what it could not, counts a gone id as deleted", async () => {
+    const free = await addMess("bebas");
+    const companyId = await addCompany("TERPAKAI");
+    await addDepartment("PEGANG", companyId);
+    const freeCompany = await addCompany("LEPAS");
+    const gone = crypto.randomUUID();
+
+    const freeRes = await send("POST", "mess/bulk-delete", {
+      ids: [free, free, gone],
+    });
+    expect(freeRes.status).toBe(200);
+    expect(await freeRes.json()).toMatchObject({
+      status: 200,
+      success: true,
+      data: { deleted: 2, blocked: [] },
+    });
+    expect(await messNamed(nameOf("bebas"))).toHaveLength(0);
+
+    const res = await send("POST", "perusahaan/bulk-delete", {
+      ids: [companyId, freeCompany],
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { data: unknown }).data).toEqual({
+      deleted: 1,
+      blocked: [{ id: companyId, name: nameOf("TERPAKAI"), references: 1 }],
+    });
+    expect(await companyNamed(nameOf("TERPAKAI"))).toHaveLength(1);
+    expect(await companyNamed(nameOf("LEPAS"))).toHaveLength(0);
+  });
+
+  test("no ids, or one that is not an id, is refused by the schema", async () => {
+    for (const ids of [[], ["bukan-id"]])
+      expect(
+        (await refusalOf(await send("POST", "mess/bulk-delete", { ids })))
+          .status
+      ).toBe(422);
+  });
+});
