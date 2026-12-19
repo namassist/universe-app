@@ -120,6 +120,17 @@ function catalogueTarget(
   const pathOf = (read: (column: string) => string) =>
     (parent?.columns ?? []).map((c) => read(c));
 
+  /* A company code is unique case-insensitively (`companies_code_lower_idx`),
+     so a code another company holds, or one an earlier row of this file
+     claimed, is a row error here rather than a refused write mid-import. */
+  const codeHolders = new Map(
+    [...existing.values()].flatMap((entry) =>
+      entry.code ? [[entry.code.toLowerCase(), entry] as const] : []
+    )
+  );
+  /** Lowercased code → the name of the row of this file that claimed it. */
+  const codesInFile = new Map<string, string>();
+
   return {
     columns,
     required: ["nama"],
@@ -154,6 +165,21 @@ function catalogueTarget(
       const code = read("kode");
       if (shape.hasCode && !code && !current)
         return { issue: "Kode wajib diisi", key: name, label: "" };
+      const rowCode = shape.hasCode ? code || (current?.code ?? "") : "";
+      const holder = codeHolders.get(rowCode.toLowerCase());
+      if (holder && holder.id !== current?.id)
+        return {
+          issue: `Kode "${rowCode}" sudah dipakai perusahaan "${holder.name}"`,
+          key: name,
+          label: "",
+        };
+      const claimant = codesInFile.get(rowCode.toLowerCase());
+      if (claimant !== undefined)
+        return {
+          issue: `Kode "${rowCode}" ganda dalam file ini — sudah dipakai "${claimant}"`,
+          key: name,
+          label: "",
+        };
 
       /* Blank keeps what the type has, and a new type with none is `other`.
          A value that is neither a slug nor a label is a row error: a quiet
@@ -171,6 +197,7 @@ function catalogueTarget(
         kind = parsedKind ?? current?.kind ?? "other";
       }
 
+      if (rowCode) codesInFile.set(rowCode.toLowerCase(), name);
       return {
         name,
         description:
@@ -181,7 +208,7 @@ function catalogueTarget(
               // description off every row it touched.
               read("deskripsi") || (current?.description ?? "")
             : undefined,
-        code: shape.hasCode ? code || (current?.code ?? "") : undefined,
+        code: shape.hasCode ? rowCode : undefined,
         // Blank keeps what the record has, like every other optional column
         // here — a file that omits the column must not clear the flag off
         // every position it touches.
@@ -579,11 +606,30 @@ function unreadableFile(failure: ParseFailure): BadRequestError {
   ]);
 }
 
-function importHasErrors(count: number): UnprocessableEntityError {
-  const message = `${count} baris masih bermasalah`;
+/** An import refused for its rows, on the file: what the message says is wrong. */
+function importHasErrors(message: string): UnprocessableEntityError {
   return new UnprocessableEntityError("import_has_errors", message, [
     { field: "file", message },
   ]);
+}
+
+/**
+ * The refusal a row's write gets from a unique index another write beat it
+ * to after the file was read: the same refusal as a wrong row in the preview,
+ * naming the row, so a race is never a 500.
+ */
+function importRowTaken(
+  error: unknown,
+  row: number,
+  parsed: ParsedCatalogue
+): UnprocessableEntityError | undefined {
+  if (!isUniqueViolation(error)) return undefined;
+  const issue = isUniqueViolation(error, "companies_code_lower_idx")
+    ? `kode "${parsed.code}" sudah dipakai perusahaan lain`
+    : `"${parsed.name}" sudah ada di master ini`;
+  return importHasErrors(
+    `Baris ${row}: ${issue} — periksa lagi lalu import ulang`
+  );
 }
 
 /**
@@ -849,33 +895,39 @@ export const CatalogueService = {
     principal: SessionPrincipal
   ): Promise<{ created: number; updated: number; mastersCreated: number }> => {
     const { preview, accepted } = await readImport(kind, file, principal);
-    if (preview.errorCount > 0) throw importHasErrors(preview.errorCount);
+    if (preview.errorCount > 0)
+      throw importHasErrors(`${preview.errorCount} baris masih bermasalah`);
 
     const ownerField = catalogueOwners[kind]?.field;
     let created = 0;
     let updated = 0;
     await db.transaction(async (tx) => {
-      for (const { current, changed, parsed } of accepted) {
-        if (current) {
-          if (!changed) continue;
-          await CatalogueRepository().update(
-            kind,
-            current.id,
-            valuesOf(parsed),
-            tx
-          );
-          updated++;
-        } else {
-          await CatalogueRepository().create(
-            kind,
-            {
-              ...valuesOf(parsed),
-              ...(ownerField && { [ownerField]: parsed.parentId }),
-            },
-            tx
-          );
-          created++;
+      for (const { row, current, changed, parsed } of accepted) {
+        if (current && !changed) continue;
+        try {
+          if (current)
+            await CatalogueRepository().update(
+              kind,
+              current.id,
+              valuesOf(parsed),
+              tx
+            );
+          else
+            await CatalogueRepository().create(
+              kind,
+              {
+                ...valuesOf(parsed),
+                ...(ownerField && { [ownerField]: parsed.parentId }),
+              },
+              tx
+            );
+        } catch (error) {
+          // Thrown out of the transaction, so every row this file wrote
+          // before this one goes with it.
+          throw importRowTaken(error, row, parsed) ?? error;
         }
+        if (current) updated++;
+        else created++;
       }
     });
     // A catalogue import references nothing, so it creates only its own rows.

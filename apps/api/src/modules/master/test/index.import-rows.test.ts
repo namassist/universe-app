@@ -260,6 +260,64 @@ describe("a catalogue row", () => {
   });
 });
 
+/* ------------------------------------------------------------ company code */
+
+describe("a company row's code", () => {
+  const HEADERS = ["nama", "kode", "deskripsi", "aktif"];
+  const HELD = `${T}KH`;
+  const HOLDER = `${T} PT PEMEGANG`;
+  const OTHER = `${T} PT LAIN`;
+
+  beforeAll(async () => {
+    await db.insert(schema.companies).values([
+      { name: HOLDER, code: HELD },
+      { name: OTHER, code: `${T}KL` },
+    ]);
+  });
+
+  test("a new company taking a code another company holds fails the row", async () => {
+    const result = await preview("perusahaan", HEADERS, [
+      [`${T} PT BARU`, HELD.toLowerCase(), "", "TRUE"],
+    ]);
+    expect(result.errorCount).toBe(1);
+    expect(result.newCount).toBe(0);
+    expect(result.errors[0]!.issue).toBe(
+      `Kode "${HELD.toLowerCase()}" sudah dipakai perusahaan "${HOLDER}"`
+    );
+  });
+
+  test("an edit taking a code another company holds fails the row", async () => {
+    const result = await preview("perusahaan", HEADERS, [
+      [OTHER, HELD, "", "TRUE"],
+    ]);
+    expect(result.errorCount).toBe(1);
+    expect(result.updatedCount).toBe(0);
+    expect(result.errors[0]!.issue).toBe(
+      `Kode "${HELD}" sudah dipakai perusahaan "${HOLDER}"`
+    );
+  });
+
+  test("a company keeping its own code passes", async () => {
+    const result = await preview("perusahaan", HEADERS, [
+      [HOLDER, HELD.toLowerCase(), "", "TRUE"],
+    ]);
+    expect(result.errorCount).toBe(0);
+  });
+
+  test("two rows with one code, in any case, fail the second, naming the company that claimed it", async () => {
+    const result = await preview("perusahaan", HEADERS, [
+      [`${T} PT SATU`, `${T}KG`, "", "TRUE"],
+      [`${T} PT DUA`, `${T}kg`, "", "TRUE"],
+    ]);
+    expect(result.errorCount).toBe(1);
+    expect(result.newCount).toBe(1);
+    expect(result.errors[0]!.row).toBe("3");
+    expect(result.errors[0]!.issue).toBe(
+      `Kode "${T}kg" ganda dalam file ini — sudah dipakai "${T} PT SATU"`
+    );
+  });
+});
+
 /* ---------------------------------------------------------------- unit type */
 
 describe("a unit type row", () => {

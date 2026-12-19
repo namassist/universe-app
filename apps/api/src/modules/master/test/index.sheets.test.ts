@@ -11,11 +11,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Elysia } from "elysia";
 import ExcelJS from "exceljs";
-import { eq, inArray, like } from "drizzle-orm";
+import { eq, inArray, like, sql } from "drizzle-orm";
 import { MASTER_IMPORT_COLUMNS, MASTER_KINDS } from "@universe/contracts";
 
 import { createSession, SESSION_COOKIE } from "../../auth/service";
-import { db, schema } from "../../../db/index";
+import { db, schema, type Transaction } from "../../../db/index";
 import { redis } from "../../../libs/redis";
 import { XLSX_TYPE } from "../../../libs/mime";
 import { errorHandler } from "../../../plugins/error-handler";
@@ -107,6 +107,45 @@ async function refusalOf(res: Response) {
     fields: (body.errors ?? []).map((e) => e.field),
   };
 }
+
+/**
+ * Resolves once another connection is waiting on a lock: the request under
+ * test has passed its lookups and is blocked on the row this test holds.
+ */
+async function blockedOnLock(): Promise<void> {
+  for (let i = 0; i < 200; i++) {
+    const rows = (await db.execute(
+      sql`select count(*)::int as waiting from pg_stat_activity
+          where wait_event_type = 'Lock' and datname = current_database()`
+    )) as unknown as { waiting: number }[];
+    if ((rows[0]?.waiting ?? 0) > 0) return;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  throw new Error("the request never waited on the held lock");
+}
+
+/**
+ * The answer to a request that another write overtakes: `write` is uncommitted
+ * while the request reads the file, so only the constraint can refuse it.
+ */
+async function overtaken(
+  write: (tx: Transaction) => Promise<unknown>,
+  request: () => Promise<Response>
+): Promise<Response> {
+  let pending: Promise<Response> | undefined;
+  await db.transaction(async (tx) => {
+    await write(tx);
+    pending = request();
+    await blockedOnLock();
+  });
+  return await pending!;
+}
+
+const companyNamed = async (name: string) =>
+  await db
+    .select()
+    .from(schema.companies)
+    .where(eq(schema.companies.name, name));
 
 const unitClassNamed = async (name: string) =>
   await db
@@ -368,6 +407,62 @@ describe("POST /master/:kind/import", () => {
       fields: ["file"],
     });
     expect(await unitClassNamed(nameOf("NEVER"))).toEqual([]);
+  });
+
+  test("a company code another company holds, or one an earlier row claimed, is refused whole", async () => {
+    const [held] = await db
+      .select({ code: schema.companies.code })
+      .from(schema.companies)
+      .where(eq(schema.companies.id, org.company));
+    const fresh = `ZQ${uid()}`;
+    for (const rows of [
+      [[nameOf("KODE DIPAKAI"), held!.code.toLowerCase(), "TRUE"]],
+      [
+        [nameOf("KODE SATU"), fresh, "TRUE"],
+        [nameOf("KODE DUA"), fresh.toLowerCase(), "TRUE"],
+      ],
+    ]) {
+      const res = await upload(
+        "perusahaan/import",
+        ["nama", "kode", "aktif"],
+        rows
+      );
+      expect(await refusalOf(res)).toEqual({
+        status: 422,
+        code: "import_has_errors",
+        fields: ["file"],
+      });
+    }
+    for (const who of ["KODE DIPAKAI", "KODE SATU", "KODE DUA"])
+      expect(await companyNamed(nameOf(who))).toEqual([]);
+  });
+
+  test("a code only the index catches is the same refusal, and no row of the file is applied", async () => {
+    // The race: another write takes the code after the file was read, so the
+    // preview passes and the second row's insert is refused mid-transaction.
+    const code = `ZQ${uid()}`;
+    const res = await overtaken(
+      (tx) =>
+        tx.insert(schema.companies).values({ name: nameOf("CEPAT"), code }),
+      () =>
+        upload(
+          "perusahaan/import",
+          ["nama", "kode", "aktif"],
+          [
+            [nameOf("LEBIH DULU"), `ZQ${uid()}`, "TRUE"],
+            [nameOf("LAMBAT"), code, "TRUE"],
+          ]
+        )
+    );
+
+    expect(await refusalOf(res)).toEqual({
+      status: 422,
+      code: "import_has_errors",
+      fields: ["file"],
+    });
+    expect(await companyNamed(nameOf("LAMBAT"))).toEqual([]);
+    // The earlier row was written inside the same transaction, and went with it.
+    expect(await companyNamed(nameOf("LEBIH DULU"))).toEqual([]);
   });
 });
 
