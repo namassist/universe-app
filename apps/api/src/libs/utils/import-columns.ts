@@ -23,6 +23,9 @@ export const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 /**
  * A cell as the operator meant it: formulas by their result, rich text
  * flattened, everything else stringified and trimmed.
+ *
+ * A real date cell reads as empty here. `validateWorkbook` has a reader of its
+ * own that keeps it, because only its targets have date columns.
  */
 export function cellText(value: ExcelJS.CellValue): string {
   if (value === null || value === undefined) return "";

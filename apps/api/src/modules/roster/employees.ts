@@ -59,7 +59,12 @@ import {
   DEFAULT_PAGE_SIZE,
 } from "@universe/contracts";
 
-import { invalidateUser } from "@utils";
+import {
+  invalidateUser,
+  MAX_IMPORT_BYTES,
+  readWorkbook,
+  validateWorkbook,
+} from "@utils";
 import { requireAuth } from "../../plugins/auth";
 import { departmentIdOfNik, scopeWhere } from "../auth/service";
 import {
@@ -91,11 +96,8 @@ import {
   employeeTarget,
   employeeTemplate,
   employeeWorkbook,
-  MAX_IMPORT_BYTES,
-  readWorkbook,
-  validateWorkbook,
   type EmployeeExisting,
-} from "../master/service";
+} from "./employees-import";
 import {
   EmployeePageSchema,
   EmployeeSchema,

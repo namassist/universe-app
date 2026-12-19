@@ -56,7 +56,7 @@ import {
   type ParsedPlanRow,
   type PlanCatalogues,
 } from "./import";
-import { MAX_IMPORT_BYTES } from "../master/service";
+import { MAX_IMPORT_BYTES } from "@utils";
 import {
   ErrorSchema,
   PlanDefaultInfoSchema,

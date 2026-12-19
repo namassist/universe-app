@@ -1,8 +1,8 @@
 /**
  * What the master routes and the routes beside them share: the catalogue table
  * map (`KIND_TABLES`), the menu that owns each kind, the row projection and the
- * permission check. The route surface is `index.ts`; the spreadsheet engine is
- * `import.ts`.
+ * permission check. The route surface is `index.ts`; the spreadsheet template,
+ * export and import target are `import.ts`.
  */
 
 import {
@@ -41,11 +41,10 @@ import {
   type UnitKind,
 } from "@universe/contracts";
 import { EmployeeRepository } from "@repositories";
+import { readWorkbook, validateWorkbook } from "@utils";
 import { db, schema, type NamedCatalogue } from "../../db/index";
 import {
   catalogueTarget,
-  readWorkbook,
-  validateWorkbook,
   type CatalogueExisting,
   type CatalogueShape,
 } from "./import";
@@ -608,30 +607,6 @@ export async function previewCatalogue(kind: MasterKind, file: File) {
     workbook
   );
 }
-
-/* What the other modules take from this one: the spreadsheet engine and the
-   header failures every import words the same way. */
-export {
-  employeeEmail,
-  employeeTarget,
-  employeeTemplate,
-  employeeWorkbook,
-  readWorkbook,
-  type EmployeeExisting,
-  type UnitDepartment,
-  type UnitExisting,
-  unitTarget,
-  unitTemplate,
-  unitWorkbook,
-  validateWorkbook,
-} from "./import";
-export {
-  MAX_IMPORT_BYTES,
-  cellText,
-  missingColumnsFailure,
-  type ParseFailure,
-  unknownColumnsFailure,
-} from "./import-columns";
 
 /**
  * The selection list of a catalogue: active entries, slim, unbounded.

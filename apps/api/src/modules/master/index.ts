@@ -22,11 +22,8 @@ import { Elysia, t } from "elysia";
 import { type MasterKind } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
 import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
-import {
-  catalogueTemplate,
-  catalogueWorkbook,
-  MAX_IMPORT_BYTES,
-} from "./import";
+import { MAX_IMPORT_BYTES } from "@utils";
+import { catalogueTemplate, catalogueWorkbook } from "./import";
 import {
   ErrorSchema,
   MasterBulkDeleteResultSchema,
