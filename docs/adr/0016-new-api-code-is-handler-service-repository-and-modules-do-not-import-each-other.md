@@ -17,8 +17,8 @@ An agent imitates the code around it, and the code around it mixed routes, Drizz
 
 **Legacy.** Nothing was moved. The code that predates this record is a known exception, and new code follows the rules whatever its neighbours do. The exceptions:
 
-- Imports between modules, and a handful from `libs/`, `plugins/`, `db/seed.ts` and `index.ts` into a module: 148 import statements, pinned as 146 file-to-specifier pairs in `apps/api/eslint/legacy.mjs` (152 and 150 when this was written; spec #274 moved four files off the auth module). An entry names the specifier, so a legacy file cannot add a new import from a module it already imports.
-- 32 controllers that import the database client, pinned in the same file.
+- Imports between modules, and a handful from `libs/`, `plugins/`, `db/seed.ts` and `index.ts` into a module: 139 import statements, pinned as 139 file-to-specifier pairs in `apps/api/eslint/legacy.mjs` (152 and 150 when this was written; spec #274 moved four files off the auth module, spec #297 seven off the master module). An entry names the specifier, so a legacy file cannot add a new import from a module it already imports.
+- 30 controllers that import the database client, pinned in the same file (32 when this was written; the roles routes left it in #289, the master controller in spec #297).
 - Controllers that hold queries and business rules; `service.ts` as a barrel other modules import.
 - The single-use schemas in `libs/schemas.ts`, and the flat files of `libs/` (`page.ts`, `nik.ts`, ...), which are not in buckets.
 - `plugins/auth.ts`, which imports the auth module.

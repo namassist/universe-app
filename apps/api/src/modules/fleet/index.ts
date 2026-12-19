@@ -69,7 +69,7 @@ import {
   type ParsedStandbyUnit,
   type ParsedSupportUnit,
 } from "./fleets-import";
-import { MAX_IMPORT_BYTES } from "../master/service";
+import { MAX_IMPORT_BYTES } from "@utils";
 import {
   ErrorSchema,
   FleetBulkDeleteResultSchema,

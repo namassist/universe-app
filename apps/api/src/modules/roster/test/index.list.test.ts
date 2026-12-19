@@ -15,10 +15,10 @@ import { eq, inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../../master/index";
+import { MasterModule } from "../../master/index";
 import { rosterRoutes } from "../index";
 
-const app = new Elysia().use(rosterRoutes).use(masterRoutes);
+const app = new Elysia().use(rosterRoutes).use(MasterModule);
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ RList ${uid()}`;
 
@@ -329,8 +329,8 @@ describe("Departemen choices under roster-data view alone", () => {
   test("the catalogue's options open with that grant", async () => {
     const res = await get("/master/departemen/options", selfOnly);
     expect(res.status).toBe(200);
-    const rows = (await res.json()) as { id: string }[];
-    expect(rows.some((r) => r.id === deptA)).toBe(true);
+    const { data } = (await res.json()) as { data: { id: string }[] };
+    expect(data.some((r) => r.id === deptA)).toBe(true);
   });
   test("no other catalogue opens with it", async () => {
     // Jabatan opens too since #179 (Roster Detail's filter); the rest do not.

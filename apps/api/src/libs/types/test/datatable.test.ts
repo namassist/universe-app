@@ -67,4 +67,18 @@ describe("datatableQueryParams", () => {
   ])("refuses %s with a 422", async (_, search) => {
     expect((await get(search)).status).toBe(422);
   });
+
+  test("a filter's note follows what its type says of it", () => {
+    const { filter } = datatableQueryParams({
+      sortFields: ["name"],
+      filterFields: FILTER_FIELDS,
+      defaultSort: { sort: "name", direction: "asc" },
+      filterNote: { name: "Only on mess." },
+    }).properties;
+
+    expect(filter.properties.name?.description).toBe(
+      "A text filter: contains.<value> | notcontains.<value> | eq.<value>. Only on mess."
+    );
+    expect(filter.properties.status?.description).not.toContain("mess");
+  });
 });

@@ -65,8 +65,8 @@ export type DatatableType = {
 /** The most rows one page serves. */
 const MAX_PER_PAGE = 100;
 
-/** How a field's value is written, for `/docs`. */
-function filterDescription(field: FilterField): string {
+/** How a field's value is written, for `/docs`, then the list's own `note`. */
+function filterDescription(field: FilterField, note?: string): string {
   const operators =
     field.type === "date"
       ? [
@@ -82,6 +82,7 @@ function filterDescription(field: FilterField): string {
   if (field.kind === "id") parts.push("Values are ids, comma-separated.");
   if (field.default !== undefined)
     parts.push(`Absent means ${field.default}; \`all\` lifts it.`);
+  if (note !== undefined) parts.push(note);
   return parts.join(" ");
 }
 
@@ -92,6 +93,8 @@ type QueryLists<S extends string> = {
   defaultSort: DefaultSort;
   /** A sample value per key, shown in `/docs`. */
   filterExample?: Readonly<Record<string, string>>;
+  /** A sentence per key `/docs` adds, such as when the list takes it. */
+  filterNote?: Readonly<Record<string, string>>;
 };
 
 function querySchema<S extends string>(lists: QueryLists<S>) {
@@ -101,7 +104,10 @@ function querySchema<S extends string>(lists: QueryLists<S>) {
       field.field,
       t.Optional(
         t.String({
-          description: filterDescription(field),
+          description: filterDescription(
+            field,
+            lists.filterNote?.[field.field]
+          ),
           ...(lists.filterExample?.[field.field] !== undefined && {
             examples: [lists.filterExample[field.field]],
           }),

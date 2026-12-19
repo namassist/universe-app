@@ -15,9 +15,10 @@ import { inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Kind ${uid()}`;
 
@@ -40,6 +41,26 @@ const send = (method: string, path: string, body?: unknown) =>
   );
 
 type Row = { id: string; name: string; unitKind?: string };
+
+/** The type as its detail answers it. */
+async function read(id: string): Promise<Row> {
+  const res = await send("GET", `/master/jenis-unit/${id}`);
+  return ((await res.json()) as { data: Row }).data;
+}
+
+/** Creates a type through the route and answers it, read back by name. */
+async function create(body: Record<string, unknown>): Promise<Row> {
+  const res = await send("POST", "/master/jenis-unit", body);
+  expect(res.status).toBe(201);
+  const list = await send(
+    "GET",
+    `/master/jenis-unit?search=${encodeURIComponent(body.name as string)}`
+  );
+  const rows = ((await list.json()) as { data: { data: Row[] } }).data.data;
+  const row = rows.find((r) => r.name === body.name)!;
+  made.types.push(row.id);
+  return row;
+}
 
 beforeAll(async () => {
   if (redis.status === "end") await redis.connect();
@@ -79,44 +100,32 @@ afterAll(async () => {
 
 describe("a unit type's equipment kind", () => {
   test("a new type is `other` until somebody picks one", async () => {
-    const res = await send("POST", "/master/jenis-unit", {
-      name: `${tag} A`,
-    });
-    expect(res.status).toBe(201);
-    const row = (await res.json()) as Row;
-    made.types.push(row.id);
+    const row = await create({ name: `${tag} A` });
     expect(row.unitKind).toBe("other");
   });
 
   test("it can be chosen on create, changed on edit, and survives an unrelated edit", async () => {
-    const created = (await (
-      await send("POST", "/master/jenis-unit", {
-        name: `${tag} B`,
-        unitKind: "dozer",
-      })
-    ).json()) as Row;
-    made.types.push(created.id);
+    const created = await create({ name: `${tag} B`, unitKind: "dozer" });
     expect(created.unitKind).toBe("dozer");
 
-    const renamed = (await (
-      await send("PATCH", `/master/jenis-unit/${created.id}`, {
-        name: `${tag} B2`,
-      })
-    ).json()) as Row;
-    expect(renamed.unitKind).toBe("dozer");
+    await send("PATCH", `/master/jenis-unit/${created.id}`, {
+      name: `${tag} B2`,
+    });
+    expect((await read(created.id)).unitKind).toBe("dozer");
 
-    const changed = (await (
-      await send("PATCH", `/master/jenis-unit/${created.id}`, {
-        unitKind: "grader",
-      })
-    ).json()) as Row;
-    expect(changed.unitKind).toBe("grader");
+    await send("PATCH", `/master/jenis-unit/${created.id}`, {
+      unitKind: "grader",
+    });
+    expect((await read(created.id)).unitKind).toBe("grader");
 
     const listed = (
       (await (
-        await send("GET", `/master/jenis-unit?q=${encodeURIComponent(tag)}`)
-      ).json()) as { rows: Row[] }
-    ).rows;
+        await send(
+          "GET",
+          `/master/jenis-unit?search=${encodeURIComponent(tag)}`
+        )
+      ).json()) as { data: { data: Row[] } }
+    ).data.data;
     expect(listed.find((r) => r.id === created.id)?.unitKind).toBe("grader");
   });
 

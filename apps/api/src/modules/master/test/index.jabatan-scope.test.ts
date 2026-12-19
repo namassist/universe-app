@@ -13,10 +13,11 @@ import { eq, inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 import { XLSX_TYPE } from "../../../libs/mime";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Jabatan ${uid()}`;
@@ -110,6 +111,15 @@ async function upload(
     })
   );
 }
+
+/** The status and the word `code` of an answer. */
+const answer = async (res: Response) => ({
+  status: res.status,
+  code: ((await res.json()) as { code?: string }).code,
+});
+
+const FOREIGN = { status: 403, code: "position_other_department" };
+const UNKNOWN = { status: 403, code: "own_department_unknown" };
 
 const exists = async (id: string) =>
   (
@@ -207,13 +217,13 @@ describe("reads stay unscoped", () => {
   test("a dept caller lists every department's positions and catalogues", async () => {
     const r = await send(
       "GET",
-      `/master/jabatan?q=${encodeURIComponent(tag)}`,
+      `/master/jabatan?search=${encodeURIComponent(tag)}`,
       deptAdmin.cookie
     );
     expect(r.status).toBe(200);
-    const ids = ((await r.json()) as { rows: { id: string }[] }).rows.map(
-      (x) => x.id
-    );
+    const ids = (
+      (await r.json()) as { data: { data: { id: string }[] } }
+    ).data.data.map((x) => x.id);
     expect(ids).toContain(positionA);
     expect(ids).toContain(positionB);
     expect(
@@ -236,7 +246,7 @@ describe("create", () => {
       name: `${tag} selundup`,
       departmentId: departmentB,
     });
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     const rows = await db
       .select({ id: schema.positions.id })
       .from(schema.positions)
@@ -249,7 +259,7 @@ describe("create", () => {
       name: `${tag} x`,
       departmentId: departmentA,
     });
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(UNKNOWN);
   });
 
   test("scope all may create anywhere", async () => {
@@ -265,7 +275,7 @@ describe("create", () => {
       name: `${tag} v`,
       departmentId: departmentA,
     });
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual({ status: 403, code: "forbidden" });
   });
 });
 
@@ -291,12 +301,34 @@ describe("update", () => {
         name: `${tag} diubah`,
       }
     );
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     const [row] = await db
       .select({ name: schema.positions.name })
       .from(schema.positions)
       .where(eq(schema.positions.id, positionB));
     expect(row!.name).toBe(`${tag} pb`);
+  });
+
+  test("a dept caller whose NIK has no department is refused", async () => {
+    const r = await send(
+      "PATCH",
+      `/master/jabatan/${positionA}`,
+      noNik.cookie,
+      {
+        description: "x",
+      }
+    );
+    expect(await answer(r)).toEqual(UNKNOWN);
+  });
+
+  test("an id that names no position is a 404, not another department's", async () => {
+    const r = await send(
+      "PATCH",
+      `/master/jabatan/${crypto.randomUUID()}`,
+      deptAdmin.cookie,
+      { description: "x" }
+    );
+    expect(await answer(r)).toEqual({ status: 404, code: "master_not_found" });
   });
 
   test("a department id in the body never moves a position", async () => {
@@ -331,8 +363,27 @@ describe("delete", () => {
       `/master/jabatan/${positionB}`,
       deptAdmin.cookie
     );
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     expect(await exists(positionB)).toBe(true);
+  });
+
+  test("an id that names no position is a 404, and a caller without a department a 403", async () => {
+    const missing = await send(
+      "DELETE",
+      `/master/jabatan/${crypto.randomUUID()}`,
+      deptAdmin.cookie
+    );
+    expect(await answer(missing)).toEqual({
+      status: 404,
+      code: "master_not_found",
+    });
+    const r = await send(
+      "DELETE",
+      `/master/jabatan/${positionA}`,
+      noNik.cookie
+    );
+    expect(await answer(r)).toEqual(UNKNOWN);
+    expect(await exists(positionA)).toBe(true);
   });
 
   test("own department's position may be deleted", async () => {
@@ -362,9 +413,17 @@ describe("delete", () => {
         ids: [p!.id, positionB],
       }
     );
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     expect(await exists(p!.id)).toBe(true);
     expect(await exists(positionB)).toBe(true);
+  });
+
+  test("bulk delete by a caller without a department refuses the whole call", async () => {
+    const r = await send("POST", "/master/jabatan/bulk-delete", noNik.cookie, {
+      ids: [positionA],
+    });
+    expect(await answer(r)).toEqual(UNKNOWN);
+    expect(await exists(positionA)).toBe(true);
   });
 
   test("bulk delete of own positions works", async () => {
@@ -392,7 +451,7 @@ describe("import", () => {
       { departemen: `${tag} B`, nama: `${tag} imp-b` },
     ];
     const r = await upload("/master/jabatan/import", deptAdmin.cookie, rows);
-    expect(r.status).toBe(403);
+    expect(await answer(r)).toEqual(FOREIGN);
     const written = await db
       .select({ id: schema.positions.id })
       .from(schema.positions)
@@ -403,7 +462,7 @@ describe("import", () => {
       deptAdmin.cookie,
       rows
     );
-    expect(p.status).toBe(403);
+    expect(await answer(p)).toEqual(FOREIGN);
   });
 
   test("a sheet within the own department imports", async () => {
@@ -411,6 +470,62 @@ describe("import", () => {
       { departemen: `${tag} A`, nama: `${tag} imp-ok` },
     ]);
     expect(r.status).toBe(200);
+  });
+
+  test("a path that joins to a foreign position's never reaches it", async () => {
+    // Own department "<tag> HR|OPS" and a foreign "<tag> HR" holding
+    // "OPS|<tag> sopir": joined with "|", both rows read
+    // `PT|<tag> HR|OPS|<tag> sopir`, and the row once updated the foreign one.
+    const [own, foreign] = await db
+      .insert(schema.departments)
+      .values([
+        { name: `${tag} HR|OPS`, companyId },
+        { name: `${tag} HR`, companyId },
+      ])
+      .returning({ id: schema.departments.id });
+    made.departments.push(own!.id, foreign!.id);
+    const [victim] = await db
+      .insert(schema.positions)
+      .values({ name: `OPS|${tag} sopir`, departmentId: foreign!.id })
+      .returning({ id: schema.positions.id });
+    const nik = `ZZJ${uid()}`;
+    const [emp] = await db
+      .insert(schema.employees)
+      .values({
+        nik,
+        name: tag,
+        companyId,
+        positionId: positionA,
+        departmentId: own!.id,
+      })
+      .returning({ id: schema.employees.id });
+    made.employees.push(emp!.id);
+    const caller = await makeUser(
+      await makeRole("dept", [["jabatan", "manage"]]),
+      nik
+    );
+
+    const r = await upload("/master/jabatan/import", caller.cookie, [
+      { departemen: `${tag} HR|OPS`, nama: `${tag} sopir` },
+    ]);
+
+    // A new position of the caller's own department, not an edit of the other.
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { data: unknown }).data).toEqual({
+      created: 1,
+      updated: 0,
+      mastersCreated: 0,
+    });
+    const [untouched] = await db
+      .select({ name: schema.positions.name })
+      .from(schema.positions)
+      .where(eq(schema.positions.id, victim!.id));
+    expect(untouched!.name).toBe(`OPS|${tag} sopir`);
+    const mine = await db
+      .select({ departmentId: schema.positions.departmentId })
+      .from(schema.positions)
+      .where(eq(schema.positions.name, `${tag} sopir`));
+    expect(mine).toEqual([{ departmentId: own!.id }]);
   });
 
   test("scope all imports into any department", async () => {

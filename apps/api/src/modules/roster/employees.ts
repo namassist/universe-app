@@ -58,8 +58,14 @@ import {
   type SessionPrincipal,
   DEFAULT_PAGE_SIZE,
 } from "@universe/contracts";
+import { holds } from "@domain";
+import {
+  invalidateUser,
+  MAX_IMPORT_BYTES,
+  readWorkbook,
+  validateWorkbook,
+} from "@utils";
 
-import { invalidateUser } from "@utils";
 import { requireAuth } from "../../plugins/auth";
 import { departmentIdOfNik, scopeWhere } from "../auth/service";
 import {
@@ -84,18 +90,14 @@ import {
   writePhoto,
 } from "../../libs/storage";
 import { literalExact, literalPattern } from "../../libs/like";
-import { holds } from "../master/service";
 import { localDate } from "../muster/service";
 import {
   employeeEmail,
   employeeTarget,
   employeeTemplate,
   employeeWorkbook,
-  MAX_IMPORT_BYTES,
-  readWorkbook,
-  validateWorkbook,
   type EmployeeExisting,
-} from "../master/service";
+} from "./employees-import";
 import {
   EmployeePageSchema,
   EmployeeSchema,

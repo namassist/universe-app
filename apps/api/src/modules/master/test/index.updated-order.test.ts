@@ -12,10 +12,11 @@ import { inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 import { XLSX_TYPE } from "../../../libs/mime";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Urut ${uid()}`;
 
@@ -39,17 +40,27 @@ const send = (method: string, path: string, body?: unknown) =>
 async function order() {
   const res = await send(
     "GET",
-    `/master/mess?q=${encodeURIComponent(tag)}&pageSize=100`
+    `/master/mess?search=${encodeURIComponent(tag)}&perPage=100`
   );
-  const { rows } = (await res.json()) as { rows: { id: string }[] };
-  return rows.map((r) => r.id).filter((id) => madeMess.includes(id));
+  const { data } = (await res.json()) as { data: { data: { id: string }[] } };
+  return data.data.map((r) => r.id).filter((id) => madeMess.includes(id));
 }
 
+/** Creates an entry through the route and answers its id, read back by name. */
 async function make(name: string) {
-  const res = await send("POST", "/master/mess", { name: `${tag} ${name}` });
-  const row = (await res.json()) as { id: string };
-  madeMess.push(row.id);
-  return row.id;
+  const full = `${tag} ${name}`;
+  const res = await send("POST", "/master/mess", { name: full });
+  expect(res.status).toBe(201);
+  const list = await send(
+    "GET",
+    `/master/mess?search=${encodeURIComponent(full)}&perPage=100`
+  );
+  const { data } = (await list.json()) as {
+    data: { data: { id: string; name: string }[] };
+  };
+  const id = data.data.find((r) => r.name === full)!.id;
+  madeMess.push(id);
+  return id;
 }
 
 const pause = () => new Promise((r) => setTimeout(r, 15));
@@ -127,13 +138,13 @@ describe("catalogue order", () => {
     const last = ids[1]!;
     // Inactive, so it sits last; the import reactivates it.
     await send("PATCH", `/master/mess/${last}`, { active: false });
-    const { rows } = (await (
+    const { data } = (await (
       await send(
         "GET",
-        `/master/mess?q=${encodeURIComponent(tag)}&pageSize=100`
+        `/master/mess?search=${encodeURIComponent(tag)}&perPage=100`
       )
-    ).json()) as { rows: { id: string; name: string }[] };
-    const name = rows.find((r) => r.id === last)!.name;
+    ).json()) as { data: { data: { id: string; name: string }[] } };
+    const name = data.data.find((r) => r.id === last)!.name;
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet("mess");
     ws.addRow(["nama", "aktif"]);
@@ -154,7 +165,9 @@ describe("catalogue order", () => {
       })
     );
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { updated: number }).updated).toBe(1);
+    expect(
+      ((await res.json()) as { data: { updated: number } }).data.updated
+    ).toBe(1);
     expect((await order())[0]).toBe(last);
   });
 

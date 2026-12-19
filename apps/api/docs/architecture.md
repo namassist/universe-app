@@ -21,9 +21,11 @@ src/
                   # New shared code goes in function buckets with an alias and an index.ts
                   # barrel (ADR-0016): repositories/ (@repositories, every Drizzle query of
                   # new code; EmployeeRepository answers scope, all / dept / self),
-                  # domain/ (@domain, business logic two modules need), utils/ (@utils:
+                  # domain/ (@domain, business logic two modules need: a caller's access to one
+                  # catalogue), utils/ (@utils:
                   # the response envelope and its schemas; password hashing, four
-                  # verifications at once; the principal cache), errors/ (@errors, the
+                  # verifications at once; the principal cache; the spreadsheet import engine,
+                  # workbook-import.ts and import-columns.ts), errors/ (@errors, the
                   # six error classes), types/ (@types, the page shape) and
                   # logger/ (@logger, the structured logger, ADR-0017)
     redis.ts      # ioredis client
@@ -72,9 +74,11 @@ src/
                   # the public face
     roster/       # index.ts (/v1/roster: paged list, /periods, grid), corrections.ts, employees.ts (/v1/employees);
                   # service.ts: roster in force (in-force.ts), sync.ts, registered-niks.ts,
-                  # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook; test/
+                  # timeline-edit.ts; month.ts + export.ts: the month grid and its workbook;
+                  # employees-import.ts: the employee template, export and import target; test/
     fleet/        # index.ts (/v1/fleets), units.ts (/v1/units, bus schedules), unit-status.ts;
-                  # service.ts: a unit's status reading, category, identity; fleets-import.ts; test/
+                  # service.ts: a unit's status reading, category, identity; fleets-import.ts;
+                  # units-import.ts: the unit template, export and import target; test/
     auth/         # index.ts (/v1/auth), users.ts, users-list.ts (the list's search and Status filter), users-import.ts (import and
                   # export workbooks), user-roles.ts, me.ts (the signed-in
                   # user's own endpoints); service.ts is what the API takes: session.ts
@@ -103,9 +107,11 @@ src/
                   # service.ts mints / hashes / reads `uvk_` tokens + IP allow-list check;
                   # auth.ts is the `integration` macro, rate-limit.ts per-client limits,
                   # openapi.ts the document handed to other services; test/
-    master/       # index.ts controller (/v1/master); service.ts: catalogue map, menus,
-                  # `holds`, and what units/employees/fleets take from import.ts
-                  # (spreadsheet engine) and import-columns.ts; test/
+    master/       # index.ts controller (/v1/master); schema.ts; service.ts:
+                  # CatalogueService (list, options, detail, the writes, the
+                  # position scope, and the sheets: export, template and the
+                  # catalogue import target, whose engine is @utils); queries
+                  # in CatalogueRepository; no module imports it; test/
 ```
 
 ## Request flow
@@ -114,8 +120,10 @@ src/
    A route module that is not mounted there does not exist.
 2. Every protected route declares the auth macro from `plugins/auth.ts`. The
    macro resolves the session cookie → principal → effective permissions
-   (menu × mode × scope) and rejects before the handler runs. The web proxy
-   and shell are user experience; **this macro is the boundary**.
+   (menu × mode × scope) and rejects before the handler runs. Where one path
+   serves several menus (`/v1/master/:kind`), the route's `menu` is a function
+   of its validated params. The web proxy and shell are user experience;
+   **this macro is the boundary**.
 3. Handlers validate with TypeBox (`body`, `params`, `response` — all three,
    always) and talk to Postgres through Drizzle.
 4. Non-2xx responses use the shared `ApiError` shape
@@ -362,7 +370,7 @@ uuid are dropped, and a pill left with none is ignored. "None of" is
 register person) stays. `late` reads `sent_at is not null and not late` for
 "on time", so an unfiled FTW is neither. `mess` empty reads the shown column.
 Catalogue choices use the existing `fit-to-work` carve-out on
-`GET /v1/master/:kind/options` (`FTW_OPTION_KINDS`); no grant was widened.
+`GET /v1/master/:kind/options` (`OPTION_READERS` in `modules/master/index.ts`); no grant was widened.
 
 ## #175 to #181 Roster screens
 
@@ -461,4 +469,4 @@ reads `attendanceRows` (`rows.ts`).
   latest `unit_status_history.created_at`, `nulls last`, then code and id. The
   correlated `max` is answered by `unit_status_history_unit_created_idx`.
 - `GET /v1/master/:kind/options` also opens `jenis-unit` and `kelas-unit` with
-  `unit-status` view (`UNIT_STATUS_OPTION_KINDS`); no grant was widened.
+  `unit-status` view (`OPTION_READERS`); no grant was widened.

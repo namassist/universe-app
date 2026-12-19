@@ -5044,9 +5044,11 @@ own file (`master-dialog.tsx`); the screen only opens it.
   marked on their fields when Save is pressed; the first wrong field in
   on-screen order (the parent leads on Departemen and Jabatan) is focused. A
   field's error clears when that field changes.
-- **The API's refusals on the field.** A 409 duplicate name shows on the name
-  field; a 422 shows on each field it names. Only what belongs to no field (403,
-  5xx, a network failure) is a toast, and everything typed is kept.
+- **The API's refusals on the field.** A duplicate name (422 `master_exists`)
+  shows on the name field and a company code already taken (422
+  `master_code_exists`) on Kode; any other 400 or 422 shows on each field it
+  names. Only what belongs to no field (403, 5xx, a network failure) is a
+  toast, and everything typed is kept.
 - **The save never gets stuck.** Save is disabled and reads "Menyimpan…" only
   while the request runs, and is usable again after a failure.
 - **Searchable parent pickers.** Departemen's Perusahaan and Jabatan's
@@ -5075,11 +5077,58 @@ A change of search or filter returns to page 1, and a page past the last clamps
 to the last page, so deleting the last entries of the last page does not strand
 the admin on an empty page. Back and a refresh return to the same view.
 
-The list read (`GET /v1/master/:kind`) answers `{ rows, total, page, pageSize }`
-and has no unbounded mode; the old `active` flag is gone (pickers use the
-selection lists). A page past the end answers no rows and the true total.
-The `simper` selection list also carries each entry's `description`, so the
-employee form's picker can label it `NAME — description`.
+The list read (`GET /v1/master/:kind`) takes `page`, `perPage` (10 by default,
+100 at most), `search`, `filter[...]`, `sort` (`recent`, `name`, `createdAt`)
+and `sortDirection`, and answers `{ data, meta: { page, limit, totalCount } }`
+in the envelope. It has no unbounded mode; the old `active` flag is gone
+(pickers use the selection lists). A page past the end answers no `data` and the
+true `totalCount`. A filter the catalogue does not have, or a value that cannot
+be read, is a 400; an unknown sort is a 422.
+One entry by its id (`GET /v1/master/:kind/:id`) answers what its list row
+carries, active or not; an id the catalogue does not hold is a 404
+`master_not_found`. It opens with the list's own grant and, like every read
+here, is not limited by the caller's department.
+Create (`POST /v1/master/:kind`) answers 201, and edit and delete
+(`PATCH`/`DELETE /v1/master/:kind/:id`) 200, each with no `data`; bulk delete
+(`POST /v1/master/:kind/bulk-delete`) answers `{ deleted, blocked }` in the
+envelope. Their refusals carry a word `code`, and none is a 409:
+
+- an id the catalogue does not hold: 404 `master_not_found`;
+- a name the catalogue already holds, ignoring case and within the owner on
+  Departemen and Jabatan: 422 `master_exists` on `name`; a company code already
+  held: 422 `master_code_exists` on `code`. A write that only the database's
+  unique index catches is refused the same way;
+- an entry still in use: 422 `master_in_use` on `id`, whose message names what
+  holds it (units, employees, departments, positions, roster documents, operator
+  points);
+- a company without a code: 400 `master_code_required` on `code`; a department
+  or position without an owner: 400 `master_parent_required`, and one whose
+  owner does not exist 400 `master_parent_not_found`, on the owner's field;
+- a blank name or a blank code, on create and on edit: 422 `validation_failed`;
+- a `dept` caller writing a position of another department: 403
+  `position_other_department`; one whose NIK matches no employee: 403
+  `own_department_unknown`. An id that does not exist is still the 404.
+
+The export (`GET /v1/master/:kind/export`) takes the list's `search`,
+`filter[...]` and sort without its paging, and answers an .xlsx of every entry
+they select, in the list's order, with the same 400 and 422 as the list. It
+and the blank template (`GET /v1/master/:kind/import/template`) answer the file
+itself, not the envelope. The import preview
+(`POST /v1/master/:kind/import/preview`) answers the file's new, changed,
+unchanged and wrong rows, near-duplicate names among the warnings, in the
+envelope and writes nothing. The import (`POST /v1/master/:kind/import`)
+answers `{ created, updated, mastersCreated }` in the envelope, writes the whole
+file or nothing, and skips a row that changes nothing, so an untouched export
+re-imports with zero changes. A file that is not a readable workbook, has no
+sheet, or has unknown or missing columns is a 400 on `file` (`unreadable_file`,
+`empty_file`, `unknown_columns`, `missing_columns`); an import of a file with a
+wrong row is a 422 `import_has_errors` on `file`. A `dept` caller's preview or
+import naming a position of another department is refused whole with the 403
+above.
+
+The selection list (`GET /v1/master/:kind/options`) answers the active entries
+in the envelope, by name. The `simper` one also carries each entry's
+`description`, so the employee form's picker can label it `NAME — description`.
 Department and position rows carry the parent's names (the company's name; the
 department's name and its company's code), so the screen needs no second
 catalogue to label them.
@@ -5093,7 +5142,10 @@ catalogue in contracts and read by the browser, the prefetch and the API
 through one parser. Fields combine with AND, each at most once; columns that
 earn a filter come first in column order, then Lainnya. Choice options come
 from the selection lists. **Export** downloads only the entries the search and
-filters match.
+filters match, in the list's order.
+
+On the API a filter is `filter[<field>]=<operator>.<value>`, for example
+`filter[status]=in.active`.
 
 | Catalogue                       | Search reaches | Filter fields, in menu order                                      |
 | ------------------------------- | -------------- | ----------------------------------------------------------------- |

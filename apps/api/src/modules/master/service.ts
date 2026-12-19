@@ -1,870 +1,944 @@
 /**
- * What the master routes and the routes beside them share: the catalogue table
- * map (`KIND_TABLES`), the menu that owns each kind, the row projection and the
- * permission check. The route surface is `index.ts`; the spreadsheet engine is
- * `import.ts`.
+ * The ten master catalogues' entries, behind one service: `kind` names the
+ * catalogue on every method. The sheets live here too: what an export writes,
+ * the blank template, and what a row of an imported file means (its target
+ * for the `@utils` engine, which reads and validates a workbook against it).
  */
 
+import ExcelJS from "exceljs";
 import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  ilike,
-  inArray,
-  not,
-  notInArray,
-  or,
-  sql,
-  type SQL,
-} from "drizzle-orm";
-import { t } from "elysia";
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
-import {
-  DEFAULT_PAGE_SIZE,
-  CATALOGUE_FILTER_SPEC,
-  CATALOGUE_FILTER_SPECS,
-  isCatalogueStatus,
-  isFleetFlag,
-  isUnitKind,
-  parseFilters,
-  type Filter,
+  MASTER_IMPORT_COLUMNS,
   MASTER_IMPORT_PARENT_COLUMNS,
-  MASTER_KINDS,
-  UNIT_KINDS,
-  type AccessMode,
-  type EffectivePermissions,
+  parseUnitKind,
+  UNIT_KIND_LABELS,
+  type MasterImportChange,
+  type MasterImportPreview,
   type MasterKind,
-  type MenuSlug,
   type SessionPrincipal,
   type UnitKind,
 } from "@universe/contracts";
-import { EmployeeRepository } from "@repositories";
-import { db, schema, type NamedCatalogue } from "../../db/index";
 import {
-  catalogueTarget,
+  BadRequestError,
+  ForbiddenError,
+  NotFoundError,
+  UnprocessableEntityError,
+} from "@errors";
+import {
+  CatalogueRepository,
+  catalogueOwners,
+  EmployeeRepository,
+} from "@repositories";
+import type {
+  CatalogueBulkDeleteResult,
+  CatalogueCreate,
+  CatalogueDetail,
+  CatalogueEntry,
+  CatalogueList,
+  CatalogueOption,
+  CatalogueReference,
+  DatatableType,
+  PaginationResponse,
+} from "@types";
+import {
+  boolCell,
+  boolText,
+  HEADER_ROW,
+  nearestName,
   readWorkbook,
   validateWorkbook,
-  type CatalogueExisting,
-  type CatalogueShape,
-} from "./import";
-import { MasterRecordSchema } from "../../libs/schemas";
-import { literalExact, literalPattern } from "../../libs/like";
-import { isUuid } from "../../libs/uuid";
-export const MENU_OF_KIND: Record<MasterKind, MenuSlug> = {
-  "jenis-unit": "jenis-unit",
-  "model-unit": "model-unit",
-  "merk-unit": "merk-unit",
-  "kelas-unit": "kelas-unit",
-  simper: "simper",
-  "kode-simper": "kode-simper",
-  departemen: "departemen",
-  mess: "mess",
-  perusahaan: "perusahaan",
-  jabatan: "jabatan",
+  type Accepted,
+  type ImportTarget,
+  type ParseFailure,
+} from "@utils";
+
+import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
+
+/* ------------------------------------------------------------------ sheets */
+
+/** An entry as a sheet holds it and the import compares a row against. */
+type SheetEntry = {
+  id: string;
+  name: string;
+  description?: string;
+  /** Companies only — the short form beside the name. */
+  code?: string;
+  /** Positions only — whether the allocation engine may draw from this one. */
+  fleetAllocation?: boolean;
+  /** Unit types only — the silhouette the phone draws them with. */
+  kind?: UnitKind;
+  /**
+   * The owner's names, outermost first: `["PT UDU"]` for a department,
+   * `["PT UDU", "HRM"]` for a position. Absent where the catalogue owns itself.
+   */
+  path?: string[];
+  /** Positions only — the department it belongs to, for the scope check. */
+  departmentId?: string;
+  active: boolean;
 };
 
-/** Any master grant opens the surface; the handler narrows to the kind asked for. */
-export const MASTER_MENUS: MenuSlug[] = MASTER_KINDS.map(
-  (k) => MENU_OF_KIND[k]
-);
-
-/** One referrer's contribution, so a refusal can say what is holding the row. */
-export type ReferenceCount = { label: string; count: number };
+/** A row of a file as the import would write it. */
+type ParsedCatalogue = {
+  name: string;
+  description: string | undefined;
+  code: string | undefined;
+  fleetAllocation: boolean | undefined;
+  kind: UnitKind | undefined;
+  /** The resolved owner, where the kind has one. */
+  parentId: string | undefined;
+  /** `name`, or `owner|…|name` — what identifies this row in this file. */
+  key: string;
+  active: boolean;
+};
 
 /**
- * What a catalogue hangs off, for the two that hang off something.
- *
- * Departments belong to a company and positions to a department, which makes
- * `(parent, name)` their identity rather than `name` — `MINING OPERATION` names
- * two departments and `ADMIN` names fourteen positions. Everything here follows
- * from that: the parent is required on create, validated against the parent
- * table, projected onto the wire so a screen can group by it, and **not**
- * editable afterwards. Moving a department between companies would move every
- * employee in it to a company nobody chose, which is a migration and not a
- * field edit.
+ * Names joined into one key, `company|department|name`, so a sheet row finds
+ * its entry and its owner. A `|` or `\` inside a name is escaped first:
+ * joined bare, `HR|OPS` / `Driver` and `HR` / `OPS|Driver` would be one key,
+ * and a row of one department would update another's position. A lone name
+ * is its own key, as the engine reads it when the catalogue has no owner:
+ * every key of one catalogue has the same number of names, so it is still
+ * unambiguous.
  */
-export type ParentConfig = {
-  /** What the field is called on the wire. */
-  field: "companyId" | "departmentId";
-  column: AnyPgColumn;
-  /** The catalogue it points at, so an unknown id can be refused by name. */
-  table: NamedCatalogue;
-  label: string;
-};
-
-export type KindConfig = {
-  table: NamedCatalogue;
-  /** Which optional column this catalogue carries, if any. */
-  extra: "none" | "description";
-  /** Companies carry a short code beside their name — `UDU`, `RBS`. */
-  hasCode?: boolean;
-  /** Positions carry whether the allocation engine may draw from them. */
-  hasFleetFlag?: boolean;
-  /** Unit types carry the silhouette the phone draws them with. */
-  hasUnitKind?: boolean;
-  /** Set where this catalogue is owned by another one. */
-  parent?: ParentConfig;
-  /**
-   * What points at this record, counted per referrer.
-   *
-   * `null` where nothing references the catalogue at all. Nothing sets it
-   * today — every remaining catalogue has at least one referrer since
-   * `employees` landed — and it stays for the next one that does not.
-   *
-   * A list rather than a single number because the two answers differ: "still
-   * used by 3 units and 12 employees" tells an operator where to look, and
-   * "still used by 15" does not.
-   */
-  countReferences: ((id: string) => Promise<ReferenceCount[]>) | null;
-};
-
-/** How many rows of one table point at this catalogue record. */
-export async function countRows(
-  table: PgTable,
-  column: AnyPgColumn,
-  id: string
-): Promise<number> {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(table)
-    .where(eq(column, id));
-  return row?.count ?? 0;
+function pathKey(names: readonly string[]): string {
+  if (names.length === 1) return names[0]!;
+  return names.map((n) => n.replace(/[\\|]/g, "\\$&")).join("|");
 }
 
-export type Referrer = { label: string; table: PgTable; column: AnyPgColumn };
+/**
+ * What a kind needs beyond a name: the columns it carries, and its owner.
+ *
+ * `byPath` is keyed on the joined lowercased owner names because that is what
+ * the sheet can express — a spreadsheet names a company, not a uuid.
+ */
+type CatalogueShape = {
+  /** Every catalogue but the unit types, models and brands and the messes. */
+  hasDescription?: boolean;
+  /** Companies carry a code, and it is required. */
+  hasCode?: boolean;
+  /** Positions carry the fleet-allocation flag. */
+  hasFleetFlag?: boolean;
+  /** Unit types carry the equipment kind. */
+  hasUnitKind?: boolean;
+  parent?: {
+    /** Import columns naming the owner, outermost first. */
+    columns: readonly string[];
+    /** `company` or `company|department` (`pathKey`), lowercased → the owner's id. */
+    byPath: Map<string, string>;
+    label: string;
+  };
+};
 
-export const byUnits = (column: AnyPgColumn): Referrer => ({
-  label: "unit",
-  table: schema.units,
-  column,
-});
+function catalogueTarget(
+  kind: MasterKind,
+  existing: Map<string, SheetEntry>,
+  shape: CatalogueShape = {}
+): ImportTarget<SheetEntry, ParsedCatalogue> {
+  const columns = MASTER_IMPORT_COLUMNS[kind];
+  const parent = shape.parent;
 
-export const byEmployees = (column: AnyPgColumn): Referrer => ({
-  label: "karyawan",
-  table: schema.employees,
-  column,
-});
+  /** The owner names this row states, joined the way `byPath` is keyed. */
+  const pathOf = (read: (column: string) => string) =>
+    (parent?.columns ?? []).map((c) => read(c));
 
-export const referencedBy =
-  (...referrers: Referrer[]) =>
-  (id: string): Promise<ReferenceCount[]> =>
-    Promise.all(
-      referrers.map(async (r) => ({
-        label: r.label,
-        count: await countRows(r.table, r.column, id),
-      }))
-    );
+  /* A company code is unique case-insensitively (`companies_code_lower_idx`),
+     so a code another company holds, or one an earlier row of this file
+     claimed, is a row error here rather than a refused write mid-import. */
+  const codeHolders = new Map(
+    [...existing.values()].flatMap((entry) =>
+      entry.code ? [[entry.code.toLowerCase(), entry] as const] : []
+    )
+  );
+  /** Lowercased code → the name of the row of this file that claimed it. */
+  const codesInFile = new Map<string, string>();
+
+  return {
+    columns,
+    required: ["nama"],
+    existing,
+    existingKeyOf: parent
+      ? (read) => pathKey([...pathOf(read), read("nama")])
+      : undefined,
+    parse: (read, current) => {
+      const name = read("nama");
+      if (!name) return { issue: "Nama kosong", key: "", label: "" };
+
+      const path = pathOf(read);
+      let parentId: string | undefined;
+      if (parent) {
+        if (path.some((p) => !p))
+          return {
+            issue: `${parent.columns.join(" dan ")} wajib diisi — ${parent.label} menentukan baris ini milik siapa`,
+            key: name,
+            label: "",
+          };
+        parentId = parent.byPath.get(pathKey(path).toLowerCase());
+        if (!parentId)
+          return {
+            issue: `${parent.label} "${path[path.length - 1]}" tidak ada di master${
+              path.length > 1 ? ` di bawah "${path[0]}"` : ""
+            } — tambahkan dulu, lalu import ulang`,
+            key: name,
+            label: path.join(" / "),
+          };
+      }
+
+      const code = read("kode");
+      if (shape.hasCode && !code && !current)
+        return { issue: "Kode wajib diisi", key: name, label: "" };
+      const rowCode = shape.hasCode ? code || (current?.code ?? "") : "";
+      const holder = codeHolders.get(rowCode.toLowerCase());
+      if (holder && holder.id !== current?.id)
+        return {
+          issue: `Kode "${rowCode}" sudah dipakai perusahaan "${holder.name}"`,
+          key: name,
+          label: "",
+        };
+      const claimant = codesInFile.get(rowCode.toLowerCase());
+      if (claimant !== undefined)
+        return {
+          issue: `Kode "${rowCode}" ganda dalam file ini — sudah dipakai "${claimant}"`,
+          key: name,
+          label: "",
+        };
+
+      /* Blank keeps what the type has, and a new type with none is `other`.
+         A value that is neither a slug nor a label is a row error: a quiet
+         `other` would draw a dump truck as a blank box on every phone. */
+      let unitKind: UnitKind | undefined;
+      if (shape.hasUnitKind) {
+        const text = read("jenis_alat");
+        const parsedKind = text ? parseUnitKind(text) : null;
+        if (text && !parsedKind)
+          return {
+            issue: `Jenis alat "${text}" tidak dikenal — pilih salah satu dari: ${Object.values(UNIT_KIND_LABELS).join(", ")}`,
+            key: name,
+            label: "",
+          };
+        unitKind = parsedKind ?? current?.kind ?? "other";
+      }
+
+      if (rowCode) codesInFile.set(rowCode.toLowerCase(), name);
+      return {
+        name,
+        description: shape.hasDescription
+          ? // Blank keeps what the record has, matching every other optional
+            // column here and in the unit import. It used to overwrite, which
+            // meant a file that simply left the column out silently wiped the
+            // description off every row it touched.
+            read("deskripsi") || (current?.description ?? "")
+          : undefined,
+        code: shape.hasCode ? rowCode : undefined,
+        // Blank keeps what the record has, like every other optional column
+        // here — a file that omits the column must not clear the flag off
+        // every position it touches.
+        fleetAllocation: shape.hasFleetFlag
+          ? boolCell(read("alokasi_fleet"), current?.fleetAllocation ?? false)
+          : undefined,
+        kind: unitKind,
+        parentId,
+        key: pathKey([...path, name]),
+        active: boolCell(read("aktif"), current?.active ?? true),
+      };
+    },
+    keyOf: (p) => p.key,
+    labelOf: (p) => p.description ?? "",
+    // The key *is* the master entry here, so a new one close to an existing one
+    // is the near-duplicate worth catching.
+    nearMatch: (key) =>
+      nearestName(
+        key,
+        [...existing.values()].map((r) => r.name)
+      ),
+    diff: (current, parsed) => {
+      const changes: MasterImportChange[] = [];
+      // Compared case-sensitively even though the *match* is not: renaming
+      // `hitachi` to `HITACHI` is a real change to what the screen shows.
+      if (current.name !== parsed.name)
+        changes.push({ field: "nama", from: current.name, to: parsed.name });
+      if (
+        parsed.description !== undefined &&
+        (current.description ?? "") !== parsed.description
+      )
+        changes.push({
+          field: "deskripsi",
+          from: current.description ?? "",
+          to: parsed.description,
+        });
+      if (parsed.code !== undefined && (current.code ?? "") !== parsed.code)
+        changes.push({
+          field: "kode",
+          from: current.code ?? "",
+          to: parsed.code,
+        });
+      if (
+        parsed.fleetAllocation !== undefined &&
+        (current.fleetAllocation ?? false) !== parsed.fleetAllocation
+      )
+        changes.push({
+          field: "alokasi_fleet",
+          from: boolText(current.fleetAllocation ?? false),
+          to: boolText(parsed.fleetAllocation),
+        });
+      if (
+        parsed.kind !== undefined &&
+        (current.kind ?? "other") !== parsed.kind
+      )
+        changes.push({
+          field: "jenis_alat",
+          from: UNIT_KIND_LABELS[current.kind ?? "other"],
+          to: UNIT_KIND_LABELS[parsed.kind],
+        });
+      if (current.active !== parsed.active)
+        changes.push({
+          field: "aktif",
+          from: boolText(current.active),
+          to: boolText(parsed.active),
+        });
+      return changes;
+    },
+  };
+}
+
+function catalogueSheet(
+  kind: MasterKind
+): [ExcelJS.Workbook, ExcelJS.Worksheet] {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet(kind);
+  ws.columns = MASTER_IMPORT_COLUMNS[kind].map((key) => ({
+    header: key,
+    key,
+    width: key === "nama" || key === "deskripsi" ? 32 : 16,
+  }));
+  ws.getRow(HEADER_ROW).font = { bold: true };
+  return [wb, ws];
+}
+
+async function catalogueWorkbook(
+  kind: MasterKind,
+  rows: SheetEntry[]
+): Promise<Buffer> {
+  const [wb, ws] = catalogueSheet(kind);
+  const hasDescription = MASTER_IMPORT_COLUMNS[kind].includes("deskripsi");
+  const parentColumns = MASTER_IMPORT_PARENT_COLUMNS[kind] ?? [];
+  for (const row of rows)
+    ws.addRow({
+      // The owner columns come from the row's own path, so an export of
+      // `jabatan` is a file the import can take straight back.
+      ...Object.fromEntries(
+        parentColumns.map((column, i) => [column, row.path?.[i] ?? ""])
+      ),
+      nama: row.name,
+      ...(hasDescription ? { deskripsi: row.description ?? "" } : {}),
+      ...(row.code !== undefined ? { kode: row.code } : {}),
+      ...(row.fleetAllocation !== undefined
+        ? { alokasi_fleet: boolText(row.fleetAllocation) }
+        : {}),
+      ...(row.kind !== undefined ? { jenis_alat: row.kind } : {}),
+      aktif: boolText(row.active),
+    });
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
 
 /**
- * Not `t.UnionEnum`: an optional one injects its *first* value when the field
- * is absent (see `AGENTS.md`), which here would turn every unrelated edit of a
- * type into `rear-dump-truck`.
+ * One filled-in row per kind, so the expected shape is obvious without a
+ * manual — the same job the account template's example row does.
+ *
+ * A worked example rather than a description: `kelas-unit` shows a code beside
+ * its description so the two are not transposed.
  */
-export const UnitKindInput = t.Unsafe<UnitKind>(
-  t.Union(UNIT_KINDS.map((kind) => t.Literal(kind)))
-);
-
-export const KIND_TABLES: Record<MasterKind, KindConfig> = {
-  "jenis-unit": {
-    table: schema.unitTypes,
-    extra: "none",
-    hasUnitKind: true,
-    countReferences: referencedBy(byUnits(schema.units.typeId)),
-  },
-  "model-unit": {
-    table: schema.unitModels,
-    extra: "none",
-    countReferences: referencedBy(byUnits(schema.units.modelId)),
-  },
-  "merk-unit": {
-    table: schema.unitBrands,
-    extra: "none",
-    countReferences: referencedBy(byUnits(schema.units.brandId)),
-  },
-  "kelas-unit": {
-    table: schema.unitClasses,
-    extra: "description",
-    countReferences: referencedBy(byUnits(schema.units.classId)),
-  },
-  simper: {
-    table: schema.simperTypes,
-    extra: "description",
-    countReferences: referencedBy(byEmployees(schema.employees.simperTypeId)),
-  },
+const CATALOGUE_EXAMPLE: Record<MasterKind, Record<string, string>> = {
+  "jenis-unit": { nama: "EXCAVATOR", jenis_alat: "excavator" },
+  "model-unit": { nama: "EX2600-7BH" },
+  "merk-unit": { nama: "HITACHI" },
+  mess: { nama: "Mess A" },
+  "kelas-unit": { nama: "BIGDIGGER", deskripsi: "Excavator besar (250T)" },
+  simper: { nama: "F", deskripsi: "Full permit" },
   "kode-simper": {
-    table: schema.simperCodes,
-    extra: "description",
-    // Employees reach a qualification code through the join table, not through
-    // a column of their own — one row per code a person holds (design D4).
-    countReferences: referencedBy(byUnits(schema.units.simperCodeId), {
-      label: "karyawan",
-      table: schema.employeeSkills,
-      column: schema.employeeSkills.simperCodeId,
-    }),
-  },
-  departemen: {
-    table: schema.departments,
-    extra: "description",
-    parent: {
-      field: "companyId",
-      column: schema.departments.companyId,
-      table: schema.companies,
-      label: "Perusahaan",
-    },
-    countReferences: referencedBy(
-      byUnits(schema.units.departmentId),
-      byEmployees(schema.employees.departmentId),
-      {
-        label: "jabatan",
-        table: schema.positions,
-        column: schema.positions.departmentId,
-      }
-    ),
-  },
-  mess: {
-    table: schema.mess,
-    extra: "none",
-    countReferences: referencedBy(byEmployees(schema.employees.messId)),
+    nama: "EXC 2600",
+    deskripsi: "Excavator Hitachi EX2600 / EX2000",
   },
   perusahaan: {
-    table: schema.companies,
-    extra: "description",
-    hasCode: true,
-    countReferences: referencedBy(byEmployees(schema.employees.companyId), {
-      label: "departemen",
-      table: schema.departments,
-      column: schema.departments.companyId,
-    }),
+    nama: "PT UNGGUL DINAMIKA UTAMA",
+    kode: "UDU",
+    deskripsi: "Kontraktor penambangan",
+  },
+  // The owner columns are filled in too, because a blank one in the example is
+  // the reading "this is optional" — and it is the opposite of optional.
+  departemen: {
+    perusahaan: "PT UNGGUL DINAMIKA UTAMA",
+    nama: "MINING OPERATION",
+    deskripsi: "Operasi penambangan",
   },
   jabatan: {
-    table: schema.positions,
-    extra: "description",
-    hasFleetFlag: true,
-    parent: {
-      field: "departmentId",
-      column: schema.positions.departmentId,
-      table: schema.departments,
-      label: "Departemen",
-    },
-    countReferences: referencedBy(byEmployees(schema.employees.positionId)),
+    perusahaan: "PT UNGGUL DINAMIKA UTAMA",
+    departemen: "MINING OPERATION",
+    nama: "OPERATOR DUMP TRUCK",
+    deskripsi: "Operator dump truck produksi",
+    alokasi_fleet: "TRUE",
   },
 };
 
-/** Every referrer folded into one number — what the bulk-delete result carries. */
-export const totalOf = (counts: ReferenceCount[]) =>
-  counts.reduce((sum, c) => sum + c.count, 0);
+/**
+ * The blank template an operator downloads before filling it in.
+ *
+ * Separate from the export on purpose, even though the two share their columns:
+ * an export of four hundred work areas is not something to type a new one into,
+ * and a template is not something to check current data against. Reaching for
+ * whichever template happened to be at hand is exactly how a spreadsheet of
+ * account columns ends up at a catalogue's import.
+ */
+async function catalogueTemplate(kind: MasterKind): Promise<Buffer> {
+  const [wb, ws] = catalogueSheet(kind);
+  ws.addRow({ ...CATALOGUE_EXAMPLE[kind], aktif: boolText(true) });
+  return Buffer.from(await wb.xlsx.writeBuffer());
+}
+
+function masterNotFound(): NotFoundError {
+  return new NotFoundError("master_not_found", "Data tidak ditemukan");
+}
+
+function masterExists(name: string): UnprocessableEntityError {
+  const message = `"${name}" sudah ada di master ini`;
+  return new UnprocessableEntityError("master_exists", message, [
+    { field: "name", message },
+  ]);
+}
+
+function masterCodeExists(code: string): UnprocessableEntityError {
+  const message = `Kode "${code}" sudah dipakai perusahaan lain`;
+  return new UnprocessableEntityError("master_code_exists", message, [
+    { field: "code", message },
+  ]);
+}
+
+function masterCodeRequired(): BadRequestError {
+  const message = "Kode wajib diisi";
+  return new BadRequestError("master_code_required", message, [
+    { field: "code", message },
+  ]);
+}
+
+/** The owner's name as the form and a sheet's errors label it. */
+const OWNER_LABELS = { companyId: "Perusahaan", departmentId: "Departemen" };
+
+function masterParentRequired(
+  field: keyof typeof OWNER_LABELS
+): BadRequestError {
+  const message = `${OWNER_LABELS[field]} wajib dipilih`;
+  return new BadRequestError("master_parent_required", message, [
+    { field, message },
+  ]);
+}
+
+function masterParentNotFound(
+  field: keyof typeof OWNER_LABELS
+): BadRequestError {
+  const message = `${OWNER_LABELS[field]} yang dipilih tidak ada di master`;
+  return new BadRequestError("master_parent_not_found", message, [
+    { field, message },
+  ]);
+}
+
+/** What holds an entry, in the words of the delete's refusal. */
+const REFERRER_LABELS: Record<CatalogueReference["referrer"], string> = {
+  units: "unit",
+  employees: "karyawan",
+  departments: "departemen",
+  positions: "jabatan",
+  rosterDocuments: "dokumen roster",
+  operatorPoints: "catatan poin operator",
+};
 
 /**
- * "3 unit dan 12 karyawan", or a bare fallback.
- *
- * The counts are read *after* the database refused the delete, so they can be a
- * moment stale — and if every one comes back zero the row was freed in between.
- * The refusal still stands, so the message says what it can rather than
- * claiming a number it no longer has.
+ * "3 unit dan 12 karyawan". The counts are read after the foreign key refused,
+ * so they can be a moment stale; when all are zero the refusal still stands
+ * and says what it can.
  */
-export function describeReferences(counts: ReferenceCount[]): string {
+function describeHolders(counts: CatalogueReference[]): string {
   const parts = counts
     .filter((c) => c.count > 0)
-    .map((c) => `${c.count} ${c.label}`);
+    .map((c) => `${c.count} ${REFERRER_LABELS[c.referrer]}`);
   return parts.length ? parts.join(" dan ") : "data lain";
 }
 
-/**
- * The columns a kind projects — never `select *`, so a column added to a
- * catalogue reaches the wire only once someone decides it should.
- *
- * The two casts are the price of one handler over nine tables: `NamedCatalogue`
- * describes only the four columns every catalogue shares, and `extra` is what
- * says whether this particular one also has a `description`. The map and the
- * table definitions are the pairing that keeps them honest.
- */
-export function projection(config: KindConfig): Record<string, AnyPgColumn> {
-  const table = config.table;
-  const extras: Record<string, AnyPgColumn> =
-    config.extra === "description"
-      ? {
-          description: (table as unknown as { description: AnyPgColumn })
-            .description,
-        }
-      : {};
-  return {
-    id: table.id,
-    name: table.name,
-    active: table.active,
-    createdAt: table.createdAt,
-    ...extras,
-    ...(config.hasCode
-      ? { code: (table as unknown as { code: AnyPgColumn }).code }
-      : {}),
-    ...(config.hasFleetFlag
-      ? {
-          fleetAllocation: (
-            table as unknown as { fleetAllocation: AnyPgColumn }
-          ).fleetAllocation,
-        }
-      : {}),
-    ...(config.hasUnitKind
-      ? { kind: (table as unknown as { kind: AnyPgColumn }).kind }
-      : {}),
-    ...(config.parent ? { [config.parent.field]: config.parent.column } : {}),
-  };
+function masterInUse(counts: CatalogueReference[]): UnprocessableEntityError {
+  const message = `Masih dipakai oleh ${describeHolders(counts)} — nonaktifkan saja bila sudah tidak terpakai`;
+  return new UnprocessableEntityError("master_in_use", message, [
+    { field: "id", message },
+  ]);
 }
+
+/** Every row that holds the entry, folded into one number. */
+const totalOf = (counts: CatalogueReference[]): number =>
+  counts.reduce((sum, c) => sum + c.count, 0);
 
 /**
- * Apply an edit, but only when it changes a row: a PATCH that sets the values
- * already stored must not bump `updated_at` (it drives the list order). Returns
- * the row as it stands, or undefined when there is none.
+ * Department scope on the one catalogue that is a department's own: a `dept`
+ * caller writes positions of the department their NIK belongs to and no
+ * other. Every write of `jabatan` asks it with the departments it would touch,
+ * before anything is written, so one foreign department refuses the whole
+ * write. Callers with scope `all`, and the other catalogues, pass. Reads are
+ * not scoped: catalogue names are not sensitive.
  */
-export async function updateCatalogueRow(
-  config: KindConfig,
-  id: string,
-  values: Record<string, unknown>
-): Promise<CatalogueRow | undefined> {
-  const table = config.table as unknown as Record<string, AnyPgColumn>;
-  const differs = Object.entries(values).map(
-    ([key, value]) => sql`${table[key]} is distinct from ${value}`
-  );
-  const [updated] = (
-    differs.length
-      ? await db
-          .update(config.table)
-          .set({ ...values, updatedAt: sql`now()` })
-          .where(and(eq(config.table.id, id), or(...differs)))
-          .returning(projection(config))
-      : []
-  ) as CatalogueRow[];
-  if (updated) return updated;
-  const [row] = (await db
-    .select(projection(config))
-    .from(config.table)
-    .where(eq(config.table.id, id))) as CatalogueRow[];
-  return row;
-}
-
-export type CatalogueRow = {
-  id: string;
-  name: string;
-  active: boolean;
-  createdAt: Date;
-  description?: string;
-  type?: string;
-  code?: string;
-  fleetAllocation?: boolean;
-  kind?: UnitKind;
-  companyId?: string;
-  departmentId?: string;
-  /** The parent's name, on the paged list only (Departemen). */
-  companyName?: string;
-  /** The parent's name and its company's code, on the paged list only (Jabatan). */
-  departmentName?: string;
-  companyCode?: string;
-};
-
-export type MasterRecord = (typeof MasterRecordSchema)["static"];
-
-export function toRecord(row: CatalogueRow): MasterRecord {
-  return {
-    id: row.id,
-    name: row.name,
-    active: row.active,
-    createdAt: row.createdAt.toISOString(),
-    ...(row.description !== undefined ? { description: row.description } : {}),
-    ...(row.type !== undefined ? { type: row.type } : {}),
-    ...(row.code !== undefined ? { code: row.code } : {}),
-    ...(row.fleetAllocation !== undefined
-      ? { fleetAllocation: row.fleetAllocation }
-      : {}),
-    ...(row.kind !== undefined ? { unitKind: row.kind } : {}),
-    ...(row.companyId !== undefined ? { companyId: row.companyId } : {}),
-    ...(row.departmentId !== undefined
-      ? { departmentId: row.departmentId }
-      : {}),
-    ...(row.companyName !== undefined ? { companyName: row.companyName } : {}),
-    ...(row.departmentName !== undefined
-      ? { departmentName: row.departmentName }
-      : {}),
-    ...(row.companyCode !== undefined ? { companyCode: row.companyCode } : {}),
-  } as MasterRecord;
-}
-
-/** Whether the id a create names actually exists in the parent catalogue. */
-export async function parentExists(
-  parent: ParentConfig,
-  id: string
-): Promise<boolean> {
-  const [row] = await db
-    .select({ id: parent.table.id })
-    .from(parent.table)
-    .where(eq(parent.table.id, id))
-    .limit(1);
-  return Boolean(row);
-}
-
-/**
- * Department scope on the one catalogue that is a department's own: `jabatan`.
- *
- * Reads of every catalogue stay unscoped (names are not sensitive and the
- * employee form needs them), but a `dept`-scoped caller holding `manage` on
- * `jabatan` may only write positions of the department their NIK belongs to.
- * Returns the refusal to send, or `null` when every department named is the
- * caller's own (or the caller's scope is `all`, or the kind is not `jabatan`).
- * A 403 rather than a 404 or a silent swap: the caller is told the write is
- * not theirs to make.
- */
-export async function positionScopeRefusal(
+async function refuseForeignPositions(
   kind: MasterKind,
   principal: SessionPrincipal,
   departmentIds: (string | null | undefined)[]
-): Promise<{ code: string; message: string } | null> {
-  if (kind !== "jabatan") return null;
-  if (principal.kind !== "user")
-    return { code: "forbidden", message: "Akses ditolak" };
-  if (principal.scope === "all") return null;
+): Promise<void> {
+  if (kind !== "jabatan") return;
+  if (principal.kind === "user" && principal.scope === "all") return;
 
-  const own = principal.nik
-    ? await EmployeeRepository().departmentIdOfNik(principal.nik)
-    : null;
+  const own =
+    principal.kind === "user" && principal.nik
+      ? await EmployeeRepository().departmentIdOfNik(principal.nik)
+      : null;
   if (!own)
-    return {
-      code: "forbidden",
-      message: "Departemen akun ini tidak bisa ditentukan dari NIK-nya",
-    };
-  if (departmentIds.every((id) => id === own)) return null;
+    throw new ForbiddenError(
+      "own_department_unknown",
+      "Departemen akun ini tidak bisa ditentukan dari NIK-nya"
+    );
+  if (departmentIds.some((id) => id !== own))
+    throw new ForbiddenError(
+      "position_other_department",
+      "Jabatan hanya bisa diubah untuk departemen sendiri"
+    );
+}
+
+/** The entry, or the 404; a position outside the caller's scope is a 403. */
+async function writableEntry(
+  kind: MasterKind,
+  id: string,
+  principal: SessionPrincipal
+): Promise<CatalogueEntry> {
+  const entry = await CatalogueRepository().findById(kind, id);
+  if (!entry) throw masterNotFound();
+  await refuseForeignPositions(kind, principal, [entry.departmentId]);
+  return entry;
+}
+
+/**
+ * The two refusals the unique indexes can give a write: the company code has
+ * an index of its own, and every other unique index of a catalogue is its
+ * name's, under the owner where there is one.
+ */
+function translateUniqueViolation(
+  error: unknown,
+  name: string | undefined,
+  code: string | undefined
+): void {
+  if (
+    code !== undefined &&
+    isUniqueViolation(error, "companies_code_lower_idx")
+  )
+    throw masterCodeExists(code);
+  if (name !== undefined && isUniqueViolation(error)) throw masterExists(name);
+}
+
+/**
+ * An entry as a sheet holds it: its owners by name, outermost first, since a
+ * sheet names a company where the table holds its id.
+ */
+function sheetRowOf(kind: MasterKind, row: CatalogueList): SheetEntry {
+  const path =
+    kind === "departemen"
+      ? [row.companyName ?? ""]
+      : kind === "jabatan"
+        ? [row.companyName ?? "", row.departmentName ?? ""]
+        : undefined;
   return {
-    code: "forbidden",
-    message: "Jabatan hanya bisa diubah untuk departemen sendiri",
+    id: row.id,
+    name: row.name,
+    description: row.description,
+    code: row.code,
+    fleetAllocation: row.fleetAllocation,
+    kind: row.unitKind,
+    path,
+    departmentId: row.departmentId,
+    active: row.active,
   };
 }
 
-/** The department each of these positions belongs to (absent ids omitted). */
-export async function positionDepartments(ids: string[]): Promise<string[]> {
-  if (ids.length === 0) return [];
-  const rows = await db
-    .select({ d: schema.positions.departmentId })
-    .from(schema.positions)
-    .where(inArray(schema.positions.id, ids));
-  return rows.map((r) => r.d);
+/**
+ * What a catalogue's rows need beyond a name: the fields its columns carry,
+ * and for an owned catalogue every owner a row may name, by path.
+ */
+async function sheetShape(kind: MasterKind): Promise<CatalogueShape> {
+  const columns = MASTER_IMPORT_COLUMNS[kind];
+  const ownerColumns = MASTER_IMPORT_PARENT_COLUMNS[kind];
+  const owner = catalogueOwners[kind];
+  const owners = ownerColumns
+    ? await CatalogueRepository().findOwners(kind)
+    : [];
+  return {
+    hasDescription: columns.includes("deskripsi"),
+    hasCode: columns.includes("kode"),
+    hasFleetFlag: columns.includes("alokasi_fleet"),
+    hasUnitKind: columns.includes("jenis_alat"),
+    ...(ownerColumns &&
+      owner && {
+        parent: {
+          columns: ownerColumns,
+          byPath: new Map(
+            owners.map((entry) => [pathKey(entry.path).toLowerCase(), entry.id])
+          ),
+          label: OWNER_LABELS[owner.field],
+        },
+      }),
+  };
 }
-
-/** `manage` satisfies `view`; `view` never satisfies `manage`. */
-export function holds(
-  permissions: EffectivePermissions,
-  kind: MasterKind,
-  mode: AccessMode
-): boolean {
-  const held = permissions[MENU_OF_KIND[kind]];
-  if (held === undefined) return false;
-  return mode === "view" ? true : held === "manage";
-}
-
-/* --------------------------------------------------------- import / export */
 
 /**
- * The owner names of every row of an owned catalogue, keyed by row id.
- *
- * Read separately rather than folded into `projection`, because the projection
- * is what the *wire* carries — a screen wants the company's id to group by, an
- * exported spreadsheet wants its name to be re-importable, and the two are not
- * the same value.
+ * Every entry of the catalogue, keyed lowercase as the unique index compares
+ * and qualified by the owner where that index is, so the two `MINING
+ * OPERATION`s are two entries. Read by name, which is the order the
+ * near-duplicate warning walks.
  */
-export async function cataloguePaths(
+async function sheetEntries(
   kind: MasterKind
-): Promise<Map<string, string[]>> {
-  if (kind === "departemen") {
-    const rows = await db
-      .select({ id: schema.departments.id, company: schema.companies.name })
-      .from(schema.departments)
-      .innerJoin(
-        schema.companies,
-        eq(schema.companies.id, schema.departments.companyId)
-      );
-    return new Map(rows.map((r) => [r.id, [r.company]]));
-  }
-  if (kind === "jabatan") {
-    const rows = await db
-      .select({
-        id: schema.positions.id,
-        department: schema.departments.name,
-        company: schema.companies.name,
-      })
-      .from(schema.positions)
-      .innerJoin(
-        schema.departments,
-        eq(schema.departments.id, schema.positions.departmentId)
-      )
-      .innerJoin(
-        schema.companies,
-        eq(schema.companies.id, schema.departments.companyId)
-      );
-    return new Map(rows.map((r) => [r.id, [r.company, r.department]]));
-  }
-  return new Map();
-}
-
-/**
- * Owner path (lowercased, joined) → owner id, for the kinds that have one.
- *
- * This is the direction the import needs: a sheet names a company, and the
- * insert needs its uuid.
- */
-export async function catalogueParents(
-  kind: MasterKind
-): Promise<CatalogueShape> {
-  if (kind === "perusahaan") return { hasCode: true };
-  if (kind === "jenis-unit") return { hasUnitKind: true };
-  if (kind === "departemen") {
-    const rows = await db
-      .select({ id: schema.companies.id, name: schema.companies.name })
-      .from(schema.companies);
-    return {
-      parent: {
-        columns: MASTER_IMPORT_PARENT_COLUMNS.departemen!,
-        byPath: new Map(rows.map((r) => [r.name.toLowerCase(), r.id])),
-        label: "Perusahaan",
-      },
-    };
-  }
-  if (kind === "jabatan") {
-    const rows = await db
-      .select({
-        id: schema.departments.id,
-        name: schema.departments.name,
-        company: schema.companies.name,
-      })
-      .from(schema.departments)
-      .innerJoin(
-        schema.companies,
-        eq(schema.companies.id, schema.departments.companyId)
-      );
-    return {
-      hasFleetFlag: true,
-      parent: {
-        columns: MASTER_IMPORT_PARENT_COLUMNS.jabatan!,
-        byPath: new Map(
-          rows.map((r) => [`${r.company}|${r.name}`.toLowerCase(), r.id])
-        ),
-        label: "Departemen",
-      },
-    };
-  }
-  return {};
-}
-
-/** Every row of a catalogue, in the shape the import engine compares against. */
-export async function catalogueRows(
-  kind: MasterKind,
-  config: KindConfig,
-  /** Narrows the set; the import compares against all of it, the export may not. */
-  where?: SQL
-): Promise<CatalogueExisting[]> {
-  const rows = (await db
-    .select(projection(config))
-    .from(config.table)
-    .where(where)
-    .orderBy(asc(config.table.name))) as CatalogueRow[];
-  const paths = await cataloguePaths(kind);
-  return rows.map((r) => ({
-    id: r.id,
-    name: r.name,
-    description: r.description,
-    type: r.type,
-    code: r.code,
-    fleetAllocation: r.fleetAllocation,
-    kind: r.kind,
-    path: paths.get(r.id),
-    active: r.active,
-  }));
-}
-
-/**
- * Keyed lowercase, which is the comparison the unique index enforces — and
- * qualified by the owner where that index is, so the two `MINING OPERATION`s
- * are two entries rather than one that overwrites the other.
- */
-export async function catalogueMap(
-  kind: MasterKind,
-  config: KindConfig
-): Promise<Map<string, CatalogueExisting>> {
-  const rows = await catalogueRows(kind, config);
+): Promise<Map<string, SheetEntry>> {
+  const rows = await CatalogueRepository().findAllUnpaged(kind, {
+    filter: {},
+    sort: "name",
+    sortDirection: "asc",
+  });
   return new Map(
-    rows.map((r) => [[...(r.path ?? []), r.name].join("|").toLowerCase(), r])
+    rows.map((row) => {
+      const entry = sheetRowOf(kind, row);
+      return [
+        pathKey([...(entry.path ?? []), entry.name]).toLowerCase(),
+        entry,
+      ];
+    })
   );
 }
 
-export async function previewCatalogue(kind: MasterKind, file: File) {
+/** A file the import cannot read, refused on the file. */
+function unreadableFile(failure: ParseFailure): BadRequestError {
+  return new BadRequestError(failure.code, failure.message, [
+    { field: "file", message: failure.message },
+  ]);
+}
+
+/** An import refused for its rows, on the file: what the message says is wrong. */
+function importHasErrors(message: string): UnprocessableEntityError {
+  return new UnprocessableEntityError("import_has_errors", message, [
+    { field: "file", message },
+  ]);
+}
+
+/**
+ * The refusal a row's write gets from a unique index another write beat it
+ * to after the file was read: the same refusal as a wrong row in the preview,
+ * naming the row, so a race is never a 500.
+ */
+function importRowTaken(
+  error: unknown,
+  row: number,
+  parsed: ParsedCatalogue
+): UnprocessableEntityError | undefined {
+  if (!isUniqueViolation(error)) return undefined;
+  const issue = isUniqueViolation(error, "companies_code_lower_idx")
+    ? `kode "${parsed.code}" sudah dipakai perusahaan lain`
+    : `"${parsed.name}" sudah ada di master ini`;
+  return importHasErrors(
+    `Baris ${row}: ${issue} — periksa lagi lalu import ulang`
+  );
+}
+
+/**
+ * The file read against the catalogue: what a commit would write, and the
+ * preview of it. A file that cannot be read is a 400; a `dept` caller's file
+ * naming a position of another department is refused whole, before anything
+ * is written.
+ */
+async function readImport(
+  kind: MasterKind,
+  file: File,
+  principal: SessionPrincipal
+): Promise<{
+  preview: MasterImportPreview;
+  accepted: Accepted<SheetEntry, ParsedCatalogue>[];
+}> {
   const workbook = await readWorkbook(await file.arrayBuffer());
-  if ("code" in workbook) return workbook;
-  const config = KIND_TABLES[kind];
-  return validateWorkbook(
+  if ("code" in workbook) throw unreadableFile(workbook);
+  const result = validateWorkbook(
     file.name,
-    catalogueTarget(
-      kind,
-      config.extra,
-      await catalogueMap(kind, config),
-      await catalogueParents(kind)
-    ),
+    catalogueTarget(kind, await sheetEntries(kind), await sheetShape(kind)),
     workbook
   );
-}
-
-/* What the other modules take from this one: the spreadsheet engine and the
-   header failures every import words the same way. */
-export {
-  employeeEmail,
-  employeeTarget,
-  employeeTemplate,
-  employeeWorkbook,
-  readWorkbook,
-  type EmployeeExisting,
-  type UnitDepartment,
-  type UnitExisting,
-  unitTarget,
-  unitTemplate,
-  unitWorkbook,
-  validateWorkbook,
-} from "./import";
-export {
-  MAX_IMPORT_BYTES,
-  cellText,
-  missingColumnsFailure,
-  type ParseFailure,
-  unknownColumnsFailure,
-} from "./import-columns";
-
-/**
- * The selection list of a catalogue: active entries, slim, unbounded.
- * Ordered by name, which is how a picker lists them.
- */
-export async function catalogueOptions(kind: MasterKind) {
-  const config = KIND_TABLES[kind];
-  const parent = config.parent;
-  const rows = (await db
-    .select({
-      id: config.table.id,
-      name: config.table.name,
-      ...(parent ? { [parent.field]: parent.column } : {}),
-      ...(kind === "simper"
-        ? { description: schema.simperTypes.description }
-        : {}),
-    })
-    .from(config.table)
-    .where(eq(config.table.active, true))
-    .orderBy(asc(config.table.name))) as {
-    id: string;
-    name: string;
-    companyId?: string;
-    departmentId?: string;
-    description?: string;
-  }[];
-  return rows;
-}
-
-/* ------------------------------------------------------------ paged list */
-
-/** The Status filter as a where clause; a malformed one is dropped. */
-function statusWhere(
-  table: NamedCatalogue,
-  filter: Filter | undefined
-): SQL | undefined {
-  if (filter?.type !== "choice") return undefined;
-  const listed = filter.values.filter(isCatalogueStatus);
-  if (!listed.length) return undefined;
-  const wanted = new Set(listed.map((status) => status === "active"));
-  const keep = [true, false].filter((active) =>
-    filter.operator === "in" ? wanted.has(active) : !wanted.has(active)
+  if ("code" in result) throw unreadableFile(result);
+  // The department a row names and, for a row that updates, the department of
+  // the entry it matched: the two agree, and the scope holds on both anyway.
+  await refuseForeignPositions(
+    kind,
+    principal,
+    result.accepted.flatMap(({ parsed, current }) =>
+      current ? [parsed.parentId, current.departmentId] : [parsed.parentId]
+    )
   );
-  if (keep.length === 2) return undefined;
-  return keep.length ? eq(table.active, keep[0]!) : sql`false`;
+  return result;
 }
 
-/** A text filter as a where clause on `column`: case-insensitive, literal. */
-function textWhere(column: AnyPgColumn, filter: Filter | undefined) {
-  if (filter?.type !== "text") return undefined;
-  switch (filter.operator) {
-    case "contains":
-      return ilike(column, literalPattern(filter.value));
-    case "notcontains":
-      return not(ilike(column, literalPattern(filter.value)));
-    case "eq":
-      return ilike(column, literalExact(filter.value));
-  }
-}
+/** The entry's fields a row writes; one its catalogue does not have is left out. */
+const entryFieldsOf = (parsed: ParsedCatalogue): CatalogueCreate => ({
+  name: parsed.name,
+  active: parsed.active,
+  ...(parsed.description !== undefined && { description: parsed.description }),
+  ...(parsed.code !== undefined && { code: parsed.code }),
+  ...(parsed.fleetAllocation !== undefined && {
+    fleetAllocation: parsed.fleetAllocation,
+  }),
+  ...(parsed.kind !== undefined && { unitKind: parsed.kind }),
+});
 
-/**
- * A choice filter as any of / none of `column`. `allowed` drops values the
- * field cannot hold; a filter left with none is ignored, as a malformed one.
- */
-function choiceWhere(
-  column: AnyPgColumn | SQL,
-  filter: Filter | undefined,
-  allowed: (value: string) => boolean = () => true
-): SQL | undefined {
-  if (filter?.type !== "choice") return undefined;
-  const values = filter.values.filter(allowed);
-  if (!values.length) return undefined;
-  return filter.operator === "in"
-    ? inArray(column as AnyPgColumn, values)
-    : notInArray(column as AnyPgColumn, values);
-}
+/** The ten catalogues' entries; `kind` names the catalogue. */
+export const CatalogueService = {
+  findAll: async (
+    kind: MasterKind,
+    queryParam: DatatableType
+  ): Promise<PaginationResponse<CatalogueList>> => {
+    return await CatalogueRepository().findAll(kind, queryParam);
+  },
 
-/** Alokasi Fleet: yes / no over the flag, both listed meaning no narrowing. */
-function fleetWhere(
-  table: NamedCatalogue,
-  filter: Filter | undefined
-): SQL | undefined {
-  if (filter?.type !== "choice") return undefined;
-  const listed = filter.values.filter(isFleetFlag);
-  if (!listed.length) return undefined;
-  const wanted = new Set(listed.map((flag) => flag === "yes"));
-  const keep = [true, false].filter((flag) =>
-    filter.operator === "in" ? wanted.has(flag) : !wanted.has(flag)
-  );
-  if (keep.length === 2) return undefined;
-  const column = (table as unknown as { fleetAllocation: AnyPgColumn })
-    .fleetAllocation;
-  return keep.length ? eq(column, keep[0]!) : sql`false`;
-}
+  findOne: async (kind: MasterKind, id: string): Promise<CatalogueDetail> => {
+    const entry = await CatalogueRepository().getDetail(kind, id);
+    if (!entry) throw masterNotFound();
+    return entry;
+  },
 
-/** What the filters of `GET /v1/master/:kind` read, by query parameter. */
-export type CatalogueQuery = {
-  q?: string;
-  status?: string;
-  description?: string;
-  company?: string;
-  department?: string;
-  fleet?: string;
-  unitKind?: string;
-};
+  create: async (
+    kind: MasterKind,
+    data: {
+      name: string;
+      description?: string;
+      active?: boolean;
+      code?: string;
+      fleetAllocation?: boolean;
+      unitKind?: UnitKind;
+      companyId?: string;
+      departmentId?: string;
+    },
+    principal: SessionPrincipal
+  ): Promise<void> => {
+    const name = data.name.trim();
+    const code = kind === "perusahaan" ? data.code?.trim() : undefined;
+    if (kind === "perusahaan" && !code) throw masterCodeRequired();
 
-/**
- * What the screen's search and filters mean: the one where clause the list,
- * its count and the export share, so none of them can describe another set.
- * Perusahaan's search reaches its name and code; the others match their name,
- * which is the code for Kelas Unit, SIMPER and Kode SIMPER. Each field applies
- * only to the catalogue that declares it (`CATALOGUE_FILTER_SPECS`).
- */
-export function catalogueWhere(
-  kind: MasterKind,
-  query: CatalogueQuery
-): SQL | undefined {
-  const config = KIND_TABLES[kind];
-  const table = config.table;
-  const needle = query.q?.trim();
-  const pattern = needle ? literalPattern(needle) : "";
-  const spec = CATALOGUE_FILTER_SPECS[kind];
-  const read = (name: string) =>
-    name in spec
-      ? (query as Record<string, string | undefined>)[name]
-      : undefined;
-  const filters = parseFilters(CATALOGUE_FILTER_SPEC, read);
-  const column = (name: string) =>
-    (table as unknown as Record<string, AnyPgColumn>)[name]!;
-  return and(
-    statusWhere(table, filters.status),
-    textWhere(column("description"), filters.description),
-    // Departemen's company is its own column; Jabatan's is its department's.
-    kind === "departemen"
-      ? choiceWhere(column("companyId"), filters.company, isUuid)
-      : kind === "jabatan"
-        ? companyOfDepartment(column("departmentId"), filters.company)
-        : undefined,
-    kind === "jabatan"
-      ? choiceWhere(column("departmentId"), filters.department, isUuid)
-      : undefined,
-    kind === "jabatan" ? fleetWhere(table, filters.fleet) : undefined,
-    kind === "jenis-unit"
-      ? choiceWhere(column("kind"), filters.unitKind, isUnitKind)
-      : undefined,
-    needle
-      ? config.hasCode
-        ? or(
-            ilike(table.name, pattern),
-            ilike((table as unknown as { code: AnyPgColumn }).code, pattern)
-          )
-        : ilike(table.name, pattern)
-      : undefined
-  );
-}
+    // Refused here as well as by the foreign key, so the caller is told which
+    // field to fix rather than that a write failed.
+    const owner = catalogueOwners[kind];
+    const ownerId = owner ? data[owner.field] : undefined;
+    if (owner) {
+      if (!ownerId) throw masterParentRequired(owner.field);
+      if (!(await CatalogueRepository().findOwner(kind, ownerId)))
+        throw masterParentNotFound(owner.field);
+    }
+    await refuseForeignPositions(kind, principal, [data.departmentId]);
 
-/** A position's department is in (or out of) the listed companies. */
-function companyOfDepartment(
-  departmentId: AnyPgColumn,
-  filter: Filter | undefined
-): SQL | undefined {
-  if (filter?.type !== "choice") return undefined;
-  const values = filter.values.filter(isUuid);
-  if (!values.length) return undefined;
-  const inCompanies = db
-    .select({ id: schema.departments.id })
-    .from(schema.departments)
-    .where(inArray(schema.departments.companyId, values));
-  return filter.operator === "in"
-    ? inArray(departmentId, inCompanies)
-    : notInArray(departmentId, inCompanies);
-}
+    if (code && (await CatalogueRepository().findByCompanyCode(code)))
+      throw masterCodeExists(code);
+    if (await CatalogueRepository().findByName(kind, name, ownerId ?? null))
+      throw masterExists(name);
 
-/** A page of a catalogue, with the parents' names its table shows. */
-export async function cataloguePage(
-  kind: MasterKind,
-  query: CatalogueQuery & { page?: number; pageSize?: number }
-) {
-  const config = KIND_TABLES[kind];
-  const page = query.page ?? 1;
-  const pageSize = query.pageSize ?? DEFAULT_PAGE_SIZE;
-  const where = catalogueWhere(kind, query);
-  const table = config.table;
+    try {
+      await CatalogueRepository().create(kind, {
+        ...data,
+        name,
+        ...(code !== undefined && { code }),
+        ...(data.description !== undefined && {
+          description: data.description.trim(),
+        }),
+      });
+    } catch (error) {
+      // Two creates can both pass the lookups; the indexes refuse the second,
+      // and the foreign key an owner deleted in between.
+      translateUniqueViolation(error, name, code);
+      if (owner && isForeignKeyViolation(error))
+        throw masterParentNotFound(owner.field);
+      throw error;
+    }
+  },
 
-  const columns = {
-    ...projection(config),
-    ...(kind === "departemen" ? { companyName: schema.companies.name } : {}),
-    ...(kind === "jabatan"
-      ? {
-          departmentName: schema.departments.name,
-          companyCode: schema.companies.code,
+  update: async (
+    kind: MasterKind,
+    id: string,
+    data: {
+      name?: string;
+      description?: string;
+      active?: boolean;
+      code?: string;
+      fleetAllocation?: boolean;
+      unitKind?: UnitKind;
+    },
+    principal: SessionPrincipal
+  ): Promise<void> => {
+    const entry = await writableEntry(kind, id, principal);
+
+    const name = data.name?.trim();
+    const code = kind === "perusahaan" ? data.code?.trim() : undefined;
+    if (code !== undefined && code !== entry.code) {
+      if (await CatalogueRepository().findByCompanyCode(code, id))
+        throw masterCodeExists(code);
+    }
+    if (name !== undefined && name !== entry.name) {
+      const owner = catalogueOwners[kind];
+      const ownerId = owner ? (entry[owner.field] ?? null) : null;
+      if (await CatalogueRepository().findByName(kind, name, ownerId, id))
+        throw masterExists(name);
+    }
+
+    // The repository writes, and stamps the entry, only what really changes.
+    try {
+      await CatalogueRepository().update(kind, id, {
+        ...data,
+        ...(name !== undefined && { name }),
+        ...(code !== undefined && { code }),
+        ...(data.description !== undefined && {
+          description: data.description.trim(),
+        }),
+      });
+    } catch (error) {
+      translateUniqueViolation(error, name, code);
+      throw error;
+    }
+  },
+
+  delete: async (
+    kind: MasterKind,
+    id: string,
+    principal: SessionPrincipal
+  ): Promise<void> => {
+    await writableEntry(kind, id, principal);
+
+    // The foreign key decides, so an entry taken into use mid-delete is
+    // refused too; what holds it is counted only for the message.
+    try {
+      await CatalogueRepository().delete(kind, id);
+    } catch (error) {
+      if (isForeignKeyViolation(error))
+        throw masterInUse(
+          await CatalogueRepository().referenceCounts(kind, id)
+        );
+      throw error;
+    }
+  },
+
+  /**
+   * Deletes what it can and names what it could not: one entry in use does not
+   * keep nine unused ones. One statement per id, because in Postgres a refused
+   * delete aborts its transaction. An id already gone counts as deleted: the
+   * end state asked for holds. A `dept` caller naming one position of another
+   * department is refused whole, before anything is deleted.
+   */
+  bulkDelete: async (
+    kind: MasterKind,
+    ids: string[],
+    principal: SessionPrincipal
+  ): Promise<CatalogueBulkDeleteResult> => {
+    const distinct = [...new Set(ids)];
+    if (kind === "jabatan")
+      await refuseForeignPositions(
+        kind,
+        principal,
+        await CatalogueRepository().departmentsOfPositions(distinct)
+      );
+
+    let deleted = 0;
+    const blocked: CatalogueBulkDeleteResult["blocked"] = [];
+    for (const id of distinct) {
+      const entry = await CatalogueRepository().findById(kind, id);
+      try {
+        if (entry) await CatalogueRepository().delete(kind, id);
+        deleted++;
+      } catch (error) {
+        if (!entry || !isForeignKeyViolation(error)) throw error;
+        const counts = await CatalogueRepository().referenceCounts(kind, id);
+        blocked.push({ id, name: entry.name, references: totalOf(counts) });
+      }
+    }
+    return { deleted, blocked };
+  },
+
+  options: async (kind: MasterKind): Promise<CatalogueOption[]> => {
+    return await CatalogueRepository().findOptions(kind);
+  },
+
+  /** What the list selects for this query, unpaged and in its order. */
+  export: async (
+    kind: MasterKind,
+    queryParam: DatatableType
+  ): Promise<Buffer> => {
+    const rows = await CatalogueRepository().findAllUnpaged(kind, queryParam);
+    return await catalogueWorkbook(
+      kind,
+      rows.map((row) => sheetRowOf(kind, row))
+    );
+  },
+
+  template: async (kind: MasterKind): Promise<Buffer> => {
+    return await catalogueTemplate(kind);
+  },
+
+  /** What an import of the file would do; writes nothing. */
+  importPreview: async (
+    kind: MasterKind,
+    file: File,
+    principal: SessionPrincipal
+  ): Promise<MasterImportPreview> => {
+    return (await readImport(kind, file, principal)).preview;
+  },
+
+  /**
+   * Writes the whole file or nothing (design D10): a partly applied file of a
+   * thousand rows is worse than a refused one, because the operator cannot
+   * tell which half landed. Re-read rather than taken from a preview the
+   * client hands back. A row that changes nothing is skipped, so an untouched
+   * export re-imports with zero changes. The owner is written on a new entry
+   * only: the parser matches on the pair, so a changed owner reads as a new
+   * row, never as a move.
+   */
+  import: async (
+    kind: MasterKind,
+    file: File,
+    principal: SessionPrincipal
+  ): Promise<{ created: number; updated: number; mastersCreated: number }> => {
+    const { preview, accepted } = await readImport(kind, file, principal);
+    if (preview.errorCount > 0)
+      throw importHasErrors(`${preview.errorCount} baris masih bermasalah`);
+
+    const ownerField = catalogueOwners[kind]?.field;
+    let created = 0;
+    let updated = 0;
+    await db.transaction(async (tx) => {
+      for (const { row, current, changed, parsed } of accepted) {
+        if (current && !changed) continue;
+        try {
+          if (current)
+            await CatalogueRepository().update(
+              kind,
+              current.id,
+              entryFieldsOf(parsed),
+              tx
+            );
+          else
+            await CatalogueRepository().create(
+              kind,
+              {
+                ...entryFieldsOf(parsed),
+                ...(ownerField && { [ownerField]: parsed.parentId }),
+              },
+              tx
+            );
+        } catch (error) {
+          // Thrown out of the transaction, so every row this file wrote
+          // before this one goes with it.
+          throw importRowTaken(error, row, parsed) ?? error;
         }
-      : {}),
-  };
-  const base = db.select(columns).from(table).$dynamic();
-  const joined =
-    kind === "departemen"
-      ? base.innerJoin(
-          schema.companies,
-          eq(schema.companies.id, schema.departments.companyId)
-        )
-      : kind === "jabatan"
-        ? base
-            .innerJoin(
-              schema.departments,
-              eq(schema.departments.id, schema.positions.departmentId)
-            )
-            .innerJoin(
-              schema.companies,
-              eq(schema.companies.id, schema.departments.companyId)
-            )
-        : base;
-
-  const [rows, [totals]] = await Promise.all([
-    joined
-      .where(where)
-      // Inactive last, then the latest change, the latest creation, name and
-      // id, so ties never reorder between reads and pages never overlap.
-      .orderBy(
-        desc(table.active),
-        desc(table.updatedAt),
-        desc(table.createdAt),
-        asc(table.name),
-        asc(table.id)
-      )
-      .limit(pageSize)
-      .offset((page - 1) * pageSize) as unknown as Promise<CatalogueRow[]>,
-    db.select({ total: count() }).from(table).where(where),
-  ]);
-  return {
-    rows: rows.map(toRecord),
-    total: totals?.total ?? 0,
-    page,
-    pageSize,
-  };
-}
+        if (current) updated++;
+        else created++;
+      }
+    });
+    // A catalogue import references nothing, so it creates only its own rows.
+    return { created, updated, mastersCreated: 0 };
+  },
+};
