@@ -18,11 +18,14 @@ export type {
 } from "./datatable";
 export { datatableQueryParams } from "./datatable";
 export type {
+  CatalogueCreate,
   CatalogueDetail,
   CatalogueEntry,
   CatalogueList,
   CatalogueOption,
   CatalogueOwner,
+  CatalogueReference,
+  CatalogueUpdate,
 } from "./catalogue";
 export type { EmployeeList } from "./employee";
 export type { RoleDetail, RoleList, RoleMatrix } from "./role";

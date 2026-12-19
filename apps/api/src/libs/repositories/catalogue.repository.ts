@@ -15,7 +15,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import type { AnyPgColumn, PgSelect } from "drizzle-orm/pg-core";
+import type { AnyPgColumn, PgSelect, PgTable } from "drizzle-orm/pg-core";
 import {
   CATALOGUE_FILTER_SPEC,
   CATALOGUE_FILTER_SPECS,
@@ -31,11 +31,14 @@ import {
   type MasterKind,
 } from "@universe/contracts";
 import type {
+  CatalogueCreate,
   CatalogueDetail,
   CatalogueEntry,
   CatalogueList,
   CatalogueOption,
   CatalogueOwner,
+  CatalogueReference,
+  CatalogueUpdate,
   DatatableType,
   DefaultSort,
   FilterField,
@@ -63,12 +66,33 @@ type OwnField = Exclude<
 /** The fields a list row takes from the entries that own it. */
 type OwnerName = Exclude<keyof CatalogueList, keyof CatalogueEntry>;
 
+/** A column that points at an entry, and whose rows it counts. */
+type Referrer = {
+  referrer: CatalogueReference["referrer"];
+  table: PgTable;
+  column: AnyPgColumn;
+};
+
+const byUnits = (column: AnyPgColumn): Referrer => ({
+  referrer: "units",
+  table: schema.units,
+  column,
+});
+
+const byEmployees = (column: AnyPgColumn): Referrer => ({
+  referrer: "employees",
+  table: schema.employees,
+  column,
+});
+
 type Catalogue = {
   table: NamedCatalogue;
   /** The columns this catalogue has beyond the shared ones. */
   own: Partial<Record<OwnField, AnyPgColumn>>;
   /** The owners' names its list shows, read through `withOwners`. */
   ownerNames?: Partial<Record<OwnerName, AnyPgColumn>>;
+  /** What points at an entry, in the order a refusal names them. */
+  referrers: Referrer[];
 };
 
 /** Which table each catalogue is, and what it holds beyond a name. */
@@ -76,20 +100,40 @@ const CATALOGUES: Record<MasterKind, Catalogue> = {
   "jenis-unit": {
     table: schema.unitTypes,
     own: { unitKind: schema.unitTypes.kind },
+    referrers: [byUnits(schema.units.typeId)],
   },
-  "model-unit": { table: schema.unitModels, own: {} },
-  "merk-unit": { table: schema.unitBrands, own: {} },
+  "model-unit": {
+    table: schema.unitModels,
+    own: {},
+    referrers: [byUnits(schema.units.modelId)],
+  },
+  "merk-unit": {
+    table: schema.unitBrands,
+    own: {},
+    referrers: [byUnits(schema.units.brandId)],
+  },
   "kelas-unit": {
     table: schema.unitClasses,
     own: { description: schema.unitClasses.description },
+    referrers: [byUnits(schema.units.classId)],
   },
   simper: {
     table: schema.simperTypes,
     own: { description: schema.simperTypes.description },
+    referrers: [byEmployees(schema.employees.simperTypeId)],
   },
   "kode-simper": {
     table: schema.simperCodes,
     own: { description: schema.simperCodes.description },
+    referrers: [
+      byUnits(schema.units.simperCodeId),
+      // One row per code a person holds, so its rows count people.
+      {
+        referrer: "employees",
+        table: schema.employeeSkills,
+        column: schema.employeeSkills.simperCodeId,
+      },
+    ],
   },
   departemen: {
     table: schema.departments,
@@ -98,14 +142,35 @@ const CATALOGUES: Record<MasterKind, Catalogue> = {
       companyId: schema.departments.companyId,
     },
     ownerNames: { companyName: schema.companies.name },
+    referrers: [
+      byUnits(schema.units.departmentId),
+      byEmployees(schema.employees.departmentId),
+      {
+        referrer: "positions",
+        table: schema.positions,
+        column: schema.positions.departmentId,
+      },
+    ],
   },
-  mess: { table: schema.mess, own: {} },
+  mess: {
+    table: schema.mess,
+    own: {},
+    referrers: [byEmployees(schema.employees.messId)],
+  },
   perusahaan: {
     table: schema.companies,
     own: {
       description: schema.companies.description,
       code: schema.companies.code,
     },
+    referrers: [
+      byEmployees(schema.employees.companyId),
+      {
+        referrer: "departments",
+        table: schema.departments,
+        column: schema.departments.companyId,
+      },
+    ],
   },
   jabatan: {
     table: schema.positions,
@@ -118,6 +183,7 @@ const CATALOGUES: Record<MasterKind, Catalogue> = {
       departmentName: schema.departments.name,
       companyCode: schema.companies.code,
     },
+    referrers: [byEmployees(schema.employees.positionId)],
   },
 };
 
@@ -234,6 +300,32 @@ function companyOfDepartment(
     db.select({ id: departments.id }).from(departments).where(listed)
   );
 }
+
+/** One value to write: the table's key for it, its column and the value. */
+type Write = { key: string; column: AnyPgColumn; value: unknown };
+
+/**
+ * What `data` writes to a catalogue: the given fields it has a column for. Only
+ * the unit kind's key differs from the name the API gives it.
+ */
+function writesOf(
+  { table, own }: Catalogue,
+  data: CatalogueCreate | CatalogueUpdate
+): Write[] {
+  const columns: Partial<Record<string, AnyPgColumn>> = {
+    name: table.name,
+    active: table.active,
+    ...own,
+  };
+  return Object.entries(data).flatMap(([field, value]) => {
+    const column = columns[field];
+    if (!column || value === undefined) return [];
+    return [{ key: field === "unitKind" ? "kind" : field, column, value }];
+  });
+}
+
+const valuesOf = (writes: Write[]): Record<string, unknown> =>
+  Object.fromEntries(writes.map(({ key, value }) => [key, value]));
 
 /** A row with its timestamp as ISO. */
 const toIso = <T extends { createdAt: Date }>(row: T) => ({
@@ -525,7 +617,77 @@ export const CatalogueRepository = () => {
     return rows.map((row) => row.departmentId);
   }
 
+  /** How many rows of each referrer point at the entry, zeros included. */
+  async function referenceCounts(
+    kind: MasterKind,
+    id: string
+  ): Promise<CatalogueReference[]> {
+    return await Promise.all(
+      CATALOGUES[kind].referrers.map(async ({ referrer, table, column }) => ({
+        referrer,
+        count: await dbInstance.$count(table, eq(column, id)),
+      }))
+    );
+  }
+
+  /** Writes a new entry. A name or code taken violates its unique index. */
+  async function create(
+    kind: MasterKind,
+    data: CatalogueCreate,
+    tx?: Transaction
+  ): Promise<void> {
+    const database = tx || dbInstance;
+    const catalogue = CATALOGUES[kind];
+    await database
+      .insert(catalogue.table)
+      .values(valuesOf(writesOf(catalogue, data)));
+  }
+
+  /**
+   * Writes an edit, and stamps the entry, only when a value really changes:
+   * the stamp moves it to the top of the list. The owner is never written,
+   * since moving a department would move everyone in it.
+   */
+  async function update(
+    kind: MasterKind,
+    id: string,
+    changes: CatalogueUpdate,
+    tx?: Transaction
+  ): Promise<void> {
+    const database = tx || dbInstance;
+    const catalogue = CATALOGUES[kind];
+    const { table } = catalogue;
+    const ownerField = catalogueOwners[kind]?.field;
+    const writes = writesOf(catalogue, changes).filter(
+      ({ key }) => key !== ownerField
+    );
+    if (!writes.length) return;
+    const differs = writes.map(
+      ({ column, value }) => sql`${column} is distinct from ${value}`
+    );
+    await database
+      .update(table)
+      .set({ ...valuesOf(writes), updatedAt: sql`now()` })
+      .where(and(eq(table.id, id), or(...differs)));
+  }
+
+  /**
+   * Deletes the entry; one already gone is no error. An entry still in use is
+   * refused by the foreign key, and the violation propagates.
+   */
+  async function remove(
+    kind: MasterKind,
+    id: string,
+    tx?: Transaction
+  ): Promise<void> {
+    const database = tx || dbInstance;
+    const { table } = CATALOGUES[kind];
+    await database.delete(table).where(eq(table.id, id));
+  }
+
   return {
+    create,
+    delete: remove,
     departmentsOfPositions,
     findAll,
     findAllUnpaged,
@@ -536,5 +698,7 @@ export const CatalogueRepository = () => {
     findOwner,
     findOwners,
     getDetail,
+    referenceCounts,
+    update,
   };
 };

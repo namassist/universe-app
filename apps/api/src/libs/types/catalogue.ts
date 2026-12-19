@@ -44,3 +44,21 @@ export type CatalogueOption = Pick<
 
 /** An entry that can own others, by its names from the outermost owner in. */
 export type CatalogueOwner = { id: string; path: string[] };
+
+/**
+ * What a new entry is written with. A field its catalogue does not have is
+ * ignored; an absent one takes its column's default.
+ */
+export type CatalogueCreate = Pick<CatalogueEntry, "name"> &
+  Partial<Omit<CatalogueEntry, "id" | "name" | "createdAt">>;
+
+/** What an edit may change: everything but the owner. */
+export type CatalogueUpdate = Partial<
+  Omit<CatalogueCreate, "companyId" | "departmentId">
+>;
+
+/** How many rows of one register point at an entry. */
+export type CatalogueReference = {
+  referrer: "units" | "employees" | "departments" | "positions";
+  count: number;
+};
