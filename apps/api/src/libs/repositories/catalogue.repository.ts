@@ -255,6 +255,21 @@ export const catalogueFilterExample: Record<CatalogueFilterField, string> = {
   status: "in.active",
 };
 
+/** Which catalogues take each filter, for the one list route's `/docs`. */
+export const catalogueFilterNote: Record<string, string> = Object.fromEntries(
+  catalogueFilterableFields.map(({ field }) => {
+    const kinds = MASTER_KINDS.filter((kind) =>
+      catalogueFilterableFieldsByKind[kind].some((own) => own.field === field)
+    );
+    return [
+      field,
+      kinds.length === MASTER_KINDS.length
+        ? "On every catalogue."
+        : `Only on ${kinds.join(", ")}.`,
+    ];
+  })
+);
+
 /** A list request without its page: what an export reads. */
 type Unpaged = Omit<DatatableType, "page" | "perPage">;
 

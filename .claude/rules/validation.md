@@ -131,6 +131,8 @@ What that buys, and why the exports rather than a restated list:
 - `search` is the free-text parameter (not `q`).
 - The `filter` object gets **one property per allowed key**, described with its type's operators,
   its enum values or its id kind, and its default, with the sample from `<entity>FilterExample`.
+  Where one route serves several lists, the optional `filterNote` adds a sentence per key saying
+  which of them takes it (`src/modules/master/schema.ts`).
 - **That filter object is documentation, not validation.** Elysia strips `filter[<key>]` query
   parameters before the schema runs, so nothing there ever receives a value; the repository enforces
   both the key set and the values (`readFilters`). See [repositories.md](./repositories.md), which

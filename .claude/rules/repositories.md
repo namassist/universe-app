@@ -138,7 +138,8 @@ employeeDefaultSort, tieBreakers)` for the `ORDER BY`, and `DatatableToolkit.pag
   turns it into the repository's `FilterField[]`, adding only what the API checks that the grammar
   cannot: `kind: "id"` (every value is a uuid, checked before any cast) and `enum` (the closed set
   a choice takes; pass the contracts constant, which is also what `pgEnum` reads, `schema.md`). Do
-  not restate the keys. A sibling `<entity>FilterExample` supplies a sample per key for `/docs`.
+  not restate the keys. A sibling `<entity>FilterExample` supplies a sample per key for `/docs`,
+  and an optional `<entity>FilterNote` a sentence per key where the type does not say enough.
 
   One array drives three things: the key-set check, the value check, and the documentation
   rendering. The pills, the allow-list and `/docs` read the same declaration.
