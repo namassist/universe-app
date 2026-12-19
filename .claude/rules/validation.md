@@ -34,7 +34,7 @@ Entity first, then the action, then `Schema`:
   `UserListSchema`, `UserDetailSchema`
 - Flow inputs with no entity keep their verb form — `LoginSchema`, `ChangePasswordSchema`
 
-Follow the entity-first form; don't use the page-first order of `RolePageSchema`.
+Follow the entity-first form: `RoleListSchema`, not `ListRoleSchema`.
 
 ## Field-level requirements
 
