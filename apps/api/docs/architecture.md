@@ -107,9 +107,11 @@ src/
                   # service.ts mints / hashes / reads `uvk_` tokens + IP allow-list check;
                   # auth.ts is the `integration` macro, rate-limit.ts per-client limits,
                   # openapi.ts the document handed to other services; test/
-    master/       # index.ts controller (/v1/master); service.ts: catalogue map,
-                  # paged list, position scope; import.ts: the catalogues' template, export
-                  # and import target (the engine is @utils); no module imports it; test/
+    master/       # index.ts controller (/v1/master); schema.ts; service.ts:
+                  # CatalogueService (list, options, detail) and, until #302 and
+                  # #303, the catalogue map and position scope; import.ts: the
+                  # catalogues' template, export and import target (the engine is
+                  # @utils); no module imports it; test/
 ```
 
 ## Request flow

@@ -17,10 +17,11 @@ import { eq, inArray } from "drizzle-orm";
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 import { XLSX_TYPE } from "../../../libs/mime";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Chain ${uid()}`;
@@ -211,10 +212,10 @@ describe("a name is unique within its parent, not across the catalogue", () => {
 
 describe("the wire carries the owner", () => {
   /**
-   * `MasterRecordSchema` is a union and TypeBox keeps the first member that
+   * `CatalogueListSchema` is a union and Elysia keeps the first member that
    * validates, so a department matched as described-only would reach the
    * client with `companyId` stripped. Asserting the field on a listed row is
-   * what guards the declaration order in `schemas.ts`.
+   * what guards the declaration order in `schema.ts`.
    */
   test("a listed department still carries its companyId", async () => {
     const companyId = await makeCompany("W");
@@ -230,10 +231,10 @@ describe("the wire carries the owner", () => {
 
     const list = await send(
       "GET",
-      `/master/departemen?q=${encodeURIComponent(tag)}&pageSize=100`
+      `/master/departemen?search=${encodeURIComponent(tag)}&perPage=100`
     );
     expect(list.status).toBe(200);
-    const rows = ((await list.json()) as { rows: Row[] }).rows;
+    const rows = ((await list.json()) as { data: { data: Row[] } }).data.data;
     const row = rows.find((r) => r.id === dept.id);
     expect(row?.companyId).toBe(companyId);
   });
@@ -262,9 +263,9 @@ describe("the wire carries the owner", () => {
 
     const list = await send(
       "GET",
-      `/master/jabatan?q=${encodeURIComponent(tag)}&pageSize=100`
+      `/master/jabatan?search=${encodeURIComponent(tag)}&perPage=100`
     );
-    const rows = ((await list.json()) as { rows: Row[] }).rows;
+    const rows = ((await list.json()) as { data: { data: Row[] } }).data.data;
     const row = rows.find((r) => r.id === position.id);
     expect(row?.departmentId).toBe(dept.id);
     expect(row?.fleetAllocation).toBe(true);

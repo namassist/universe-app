@@ -19,9 +19,10 @@ import {
 import { createSession, SESSION_COOKIE } from "../../auth/service";
 import { db, schema } from "../../../db/index";
 import { redis } from "../../../libs/redis";
-import { masterRoutes } from "../index";
+import { errorHandler } from "../../../plugins/error-handler";
+import { MasterModule } from "../index";
 
-const app = new Elysia().use(masterRoutes);
+const app = new Elysia().use(errorHandler).use(MasterModule);
 
 const uid = () => crypto.randomUUID().slice(0, 8);
 const tag = `ZZ Uji Akses ${uid()}`;
@@ -108,6 +109,12 @@ const OPTIONS: Probe = {
 const PROBES: Probe[] = [
   LIST,
   OPTIONS,
+  {
+    name: "detail",
+    mode: "view",
+    opens: 404,
+    send: (kind, cookie) => call("GET", `${kind}/${nobody}`, cookie),
+  },
   {
     name: "export",
     mode: "view",

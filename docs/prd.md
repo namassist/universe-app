@@ -5075,11 +5075,20 @@ A change of search or filter returns to page 1, and a page past the last clamps
 to the last page, so deleting the last entries of the last page does not strand
 the admin on an empty page. Back and a refresh return to the same view.
 
-The list read (`GET /v1/master/:kind`) answers `{ rows, total, page, pageSize }`
-and has no unbounded mode; the old `active` flag is gone (pickers use the
-selection lists). A page past the end answers no rows and the true total.
-The `simper` selection list also carries each entry's `description`, so the
-employee form's picker can label it `NAME — description`.
+The list read (`GET /v1/master/:kind`) takes `page`, `perPage` (10 by default,
+100 at most), `search`, `filter[...]`, `sort` (`recent`, `name`, `createdAt`)
+and `sortDirection`, and answers `{ data, meta: { page, limit, totalCount } }`
+in the envelope. It has no unbounded mode; the old `active` flag is gone
+(pickers use the selection lists). A page past the end answers no `data` and the
+true `totalCount`. A filter the catalogue does not have, or a value that cannot
+be read, is a 400; an unknown sort is a 422.
+One entry by its id (`GET /v1/master/:kind/:id`) answers what its list row
+carries, active or not; an id the catalogue does not hold is a 404
+`master_not_found`. It opens with the list's own grant and, like every read
+here, is not limited by the caller's department.
+The selection list (`GET /v1/master/:kind/options`) answers the active entries
+in the envelope, by name. The `simper` one also carries each entry's
+`description`, so the employee form's picker can label it `NAME — description`.
 Department and position rows carry the parent's names (the company's name; the
 department's name and its company's code), so the screen needs no second
 catalogue to label them.
@@ -5094,6 +5103,9 @@ through one parser. Fields combine with AND, each at most once; columns that
 earn a filter come first in column order, then Lainnya. Choice options come
 from the selection lists. **Export** downloads only the entries the search and
 filters match.
+
+On the API a filter is `filter[<field>]=<operator>.<value>`, for example
+`filter[status]=in.active`.
 
 | Catalogue                       | Search reaches | Filter fields, in menu order                                      |
 | ------------------------------- | -------------- | ----------------------------------------------------------------- |

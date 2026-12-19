@@ -1,11 +1,12 @@
 /**
- * The eleven master catalogues, behind one generic route surface (design D3).
+ * The ten master catalogues, behind one generic route surface (design D3).
  *
  * D1 gives each catalogue its own table, so a foreign key into it constrains
  * something real. D3 is the compromise that keeps that from multiplying
- * upwards: the tables are eleven, the handlers are one. `KIND_TABLES` resolves a
- * `:kind` to its table, its column projection, and how a reference to it is
- * counted, and the handler body is written once.
+ * upwards: the tables are ten, the handlers are one. The reads are built to the
+ * rules on `CatalogueService`. The writes (#302) and the sheets (#303) still
+ * answer as before: for them `KIND_TABLES` resolves a `:kind` to its table, its
+ * column projection, and how a reference to it is counted.
  *
  * `perusahaan` and `jabatan` are what that bought: two catalogues landed with
  * entries in the maps below and no handler of their own.
@@ -25,7 +26,13 @@ import {
 import { requireAuth, type RouteParams } from "../../plugins/auth";
 import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
 import { MENU_OF_KIND } from "@domain";
-import { MAX_IMPORT_BYTES } from "@utils";
+import {
+  commonPaginatedResponse,
+  commonResponse,
+  DatatableToolkit,
+  MAX_IMPORT_BYTES,
+  ResponseToolkit,
+} from "@utils";
 import { catalogueTemplate, catalogueWorkbook } from "./import";
 import {
   ErrorSchema,
@@ -33,11 +40,16 @@ import {
   MasterImportPreviewSchema,
   MasterImportResultSchema,
   MasterKindSchema,
-  MasterOptionSchema,
-  MasterPageSchema,
   MasterRecordSchema,
 } from "../../libs/schemas";
 import {
+  CatalogueDetailSchema,
+  CatalogueListSchema,
+  CatalogueOptionSchema,
+  CatalogueQuerySchema,
+} from "./schema";
+import {
+  CatalogueService,
   UnitKindInput,
   KIND_TABLES,
   totalOf,
@@ -48,8 +60,6 @@ import {
   parentExists,
   catalogueRows,
   catalogueWhere,
-  cataloguePage,
-  catalogueOptions,
   updateCatalogueRow,
   previewCatalogue,
   positionDepartments,
@@ -57,11 +67,8 @@ import {
 } from "./service";
 import { XLSX_TYPE } from "../../libs/mime";
 
-/**
- * What narrows a catalogue list: the search and the filter fields, nothing
- * about paging. The list and the export both take exactly this.
- */
-const listQuery = {
+/** What narrows an export until it takes the list's own query (#303). */
+const exportQuery = {
   q: t.Optional(t.String()),
   status: t.Optional(t.String()),
   description: t.Optional(t.String()),
@@ -113,60 +120,64 @@ const duplicate = (name: string) => ({
   message: `"${name}" sudah ada di master ini`,
 });
 
-export const masterRoutes = new Elysia({
+export const MasterModule = new Elysia({
   prefix: "/master",
   tags: ["master"],
 })
   .use(requireAuth)
 
+  // === LIST ===
   .get(
     "/:kind",
-    async ({ params, query }) => {
-      return cataloguePage(params.kind, query);
+    async ({ params, query, request }) => {
+      const queryParam = DatatableToolkit.parseFilter(query, request.url);
+      const result = await CatalogueService.findAll(params.kind, queryParam);
+
+      return ResponseToolkit.success(
+        result,
+        "Catalogue list retrieved successfully",
+        200
+      );
     },
     {
       auth: { menu: catalogueMenu, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
-      query: t.Object({
-        ...listQuery,
-        page: t.Optional(t.Integer({ minimum: 1 })),
-        pageSize: t.Optional(t.Integer({ minimum: 1, maximum: 100 })),
-      }),
-      response: {
-        200: MasterPageSchema,
-        401: ErrorSchema,
-        403: ErrorSchema,
-      },
+      query: CatalogueQuerySchema,
       detail: {
-        summary: "A page of a master catalogue",
+        summary: "List catalogue entries",
         description:
-          "Paged (ADR-0012): no unbounded mode. A page past the end answers no rows and the true total. `status` is `operator.value` (ADR-0013).",
+          "A page of one catalogue, by default the active entries first, then the latest change. `search` matches the name, and on perusahaan the code too. Each `filter[...]` names the catalogues that take it; on any other it is a 400 `filter_unknown`. A department row carries its company's name, a position row its department's name and company's code. A page past the end answers no rows with the true total. Not limited by the caller's department. Requires 'view' access to the menu of the catalogue in the path.",
       },
+      response: commonPaginatedResponse(CatalogueListSchema, {
+        include: [200, 400, 401, 403, 422, 500],
+      }),
     }
   )
 
-  /* The selection list, beside the list read. Declared before /:kind/:id. */
+  // === OPTIONS ===
+  // The fixed paths are declared before `/:kind/:id`, so a word is never read
+  // as an id.
   .get(
     "/:kind/options",
     async ({ params }) => {
-      return catalogueOptions(params.kind);
+      const result = await CatalogueService.options(params.kind);
+      return ResponseToolkit.success(
+        result,
+        "Catalogue options retrieved successfully",
+        200
+      );
     },
     {
-      auth: {
-        menu: optionsMenus,
-        mode: "view",
-      },
+      auth: { menu: optionsMenus, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
-      response: {
-        200: t.Array(MasterOptionSchema),
-        401: ErrorSchema,
-        403: ErrorSchema,
-      },
       detail: {
-        summary: "Selection list of a master catalogue",
+        summary: "Catalogue options",
         description:
-          "Active entries only, slim, unbounded (ADR-0012). Department scope is ignored, as for the list read.",
+          "Every active entry of one catalogue, slim and unbounded, ordered by name (ADR-0012). Not limited by the caller's department. Requires 'view' access to the menu of the catalogue in the path, or to a menu whose filters choose from it: fit-to-work (departemen, jabatan, mess), roster-correction (departemen), roster-data (departemen, jabatan), attendance (departemen, jabatan, perusahaan), tiket (departemen) or unit-status (jenis-unit, kelas-unit).",
       },
+      response: commonResponse(t.Array(CatalogueOptionSchema), {
+        include: [200, 401, 403, 422, 500],
+      }),
     }
   )
 
@@ -285,7 +296,7 @@ export const masterRoutes = new Elysia({
     {
       auth: { menu: catalogueMenu, mode: "view" },
       params: t.Object({ kind: MasterKindSchema }),
-      query: t.Object(listQuery),
+      query: t.Object(exportQuery),
       // Described by hand rather than with a `response` schema: the body is a
       // binary workbook, and TypeBox would try to validate it as an object.
       detail: {
@@ -545,6 +556,34 @@ export const masterRoutes = new Elysia({
         422: ErrorSchema,
       },
       detail: { summary: "Delete several master catalogue records at once" },
+    }
+  )
+
+  // === DETAIL ===
+  .get(
+    "/:kind/:id",
+    async ({ params }) => {
+      const result = await CatalogueService.findOne(params.kind, params.id);
+      return ResponseToolkit.success(
+        result,
+        "Catalogue entry retrieved successfully",
+        200
+      );
+    },
+    {
+      auth: { menu: catalogueMenu, mode: "view" },
+      params: t.Object({
+        kind: MasterKindSchema,
+        id: t.String({ format: "uuid" }),
+      }),
+      detail: {
+        summary: "Get catalogue entry",
+        description:
+          "One entry, active or not, with the fields its list row carries. An id the catalogue does not hold is a 404 `master_not_found`. Not limited by the caller's department. Requires 'view' access to the menu of the catalogue in the path.",
+      },
+      response: commonResponse(CatalogueDetailSchema, {
+        include: [200, 401, 403, 404, 422, 500],
+      }),
     }
   )
 
