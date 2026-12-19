@@ -98,6 +98,16 @@ on those two points; each carries dated amendment notes. Their other content (se
 the operators inside the value, each list's own default order, list state in the URL, pills as the
 filter UI) stands ([repositories.md](./repositories.md)).
 
+### A role keeps its slug on rename
+
+`roles` is unique on `slug`, derived from the name at create, and the index is the backstop that
+cannot race ([services-crud.md](./services-crud.md)). A rename keeps the slug, because the seed and
+account provisioning find their roles by it (`src/modules/roles/service.ts`, `update`). So on a
+rename only the lookup checks the new name, against the other roles' slugs, and no index backs it:
+a renamed role's old name stays taken, and two roles can come to share a name. The fix (find system roles by a
+key that never changes, then let the slug follow the name) is tracked in
+[#292](https://github.com/namassist/universe-app/issues/292).
+
 ### `plugins.md` and `security.md` are slated to move to docs
 
 They describe how `src/plugins/` is built and what the team agreed on security more than they bind
