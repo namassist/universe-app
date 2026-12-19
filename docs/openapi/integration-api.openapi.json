@@ -118,18 +118,22 @@
                             "example": "12345678"
                           },
                           "name": {
+                            "description": "Nama karyawan, sesuai data kepegawaian.",
                             "type": "string",
                             "example": "BUDI SANTOSO"
                           },
                           "company": {
+                            "description": "Perusahaan tempat karyawan terdaftar.",
                             "type": "string",
                             "example": "PT UDU"
                           },
                           "department": {
+                            "description": "Departemen karyawan.",
                             "type": "string",
                             "example": "MINING OPERATION"
                           },
                           "position": {
+                            "description": "Jabatan karyawan.",
                             "type": "string",
                             "example": "OPERATOR HD"
                           },
@@ -451,18 +455,22 @@
                       "example": "12345678"
                     },
                     "name": {
+                      "description": "Nama karyawan, sesuai data kepegawaian.",
                       "type": "string",
                       "example": "BUDI SANTOSO"
                     },
                     "company": {
+                      "description": "Perusahaan tempat karyawan terdaftar.",
                       "type": "string",
                       "example": "PT UDU"
                     },
                     "department": {
+                      "description": "Departemen karyawan.",
                       "type": "string",
                       "example": "MINING OPERATION"
                     },
                     "position": {
+                      "description": "Jabatan karyawan.",
                       "type": "string",
                       "example": "OPERATOR HD"
                     },
@@ -758,34 +766,6 @@
       "get": {
         "tags": ["integrations"],
         "summary": "Ambil foto karyawan",
-        "security": [
-          {
-            "integrationToken": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "nik",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "minLength": 1,
-              "type": "string"
-            },
-            "description": "NIK karyawan yang dicari.",
-            "example": "12345678"
-          },
-          {
-            "name": "If-None-Match",
-            "in": "header",
-            "required": false,
-            "description": "Isi dengan `photo.version` yang Anda simpan, diapit tanda kutip. Kalau fotonya belum berubah, server membalas 304 tanpa mengirim gambar.",
-            "schema": {
-              "type": "string",
-              "example": "\"3f9a1c0b2d4e5f61\""
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "File foto karyawan.",
@@ -1062,6 +1042,34 @@
             }
           }
         },
+        "security": [
+          {
+            "integrationToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "nik",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "type": "string"
+            },
+            "description": "NIK karyawan yang dicari.",
+            "example": "12345678"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "Isi dengan `photo.version` yang Anda simpan, diapit tanda kutip. Kalau fotonya belum berubah, server membalas 304 tanpa mengirim gambar.",
+            "schema": {
+              "type": "string",
+              "example": "\"3f9a1c0b2d4e5f61\""
+            }
+          }
+        ],
         "operationId": "getV1IntegrationsEmployeesByNikPhoto",
         "description": "Simpan nilai `photo.version` dari data karyawan. Saat meminta foto lagi, kirim nilai itu di header `If-None-Match`. Kalau fotonya belum diganti, server membalas 304 tanpa mengirim ulang gambarnya."
       }

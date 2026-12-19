@@ -28062,12 +28062,14 @@
                       "items": {
                         "properties": {
                           "company": {
+                            "description": "Perusahaan tempat karyawan terdaftar.",
                             "examples": [
                               "PT UDU"
                             ],
                             "type": "string"
                           },
                           "department": {
+                            "description": "Departemen karyawan.",
                             "examples": [
                               "MINING OPERATION"
                             ],
@@ -28090,6 +28092,7 @@
                             "nullable": true
                           },
                           "name": {
+                            "description": "Nama karyawan, sesuai data kepegawaian.",
                             "examples": [
                               "BUDI SANTOSO"
                             ],
@@ -28135,6 +28138,7 @@
                             "nullable": true
                           },
                           "position": {
+                            "description": "Jabatan karyawan.",
                             "examples": [
                               "OPERATOR HD"
                             ],
@@ -28551,12 +28555,14 @@
                 "schema": {
                   "properties": {
                     "company": {
+                      "description": "Perusahaan tempat karyawan terdaftar.",
                       "examples": [
                         "PT UDU"
                       ],
                       "type": "string"
                     },
                     "department": {
+                      "description": "Departemen karyawan.",
                       "examples": [
                         "MINING OPERATION"
                       ],
@@ -28579,6 +28585,7 @@
                       "nullable": true
                     },
                     "name": {
+                      "description": "Nama karyawan, sesuai data kepegawaian.",
                       "examples": [
                         "BUDI SANTOSO"
                       ],
@@ -28624,6 +28631,7 @@
                       "nullable": true
                     },
                     "position": {
+                      "description": "Jabatan karyawan.",
                       "examples": [
                         "OPERATOR HD"
                       ],
@@ -29058,6 +29066,17 @@
           }
         ],
         "responses": {
+          "200": {
+            "content": {
+              "image/*": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The employee's photo."
+          },
           "401": {
             "content": {
               "application/json": {

@@ -1,3 +1,4 @@
+import type { IntegrationScope } from "@universe/contracts";
 import {
   BadRequestError,
   NotFoundError,
@@ -20,8 +21,6 @@ import { db, isUniqueViolation } from "../../../db/index";
 
 /** The unique index that holds a name once among the clients not revoked. */
 const LIVE_NAME_INDEX = "integration_clients_live_name_idx";
-
-type Scope = "employees:read";
 
 /** A client, and the token that is shown with it this once. */
 export type ClientWithToken = IntegrationClientDetail & { token: string };
@@ -153,7 +152,7 @@ export const ClientService = {
   create: async (
     data: {
       name: string;
-      scopes: Scope[];
+      scopes: IntegrationScope[];
       allowedIps?: string[];
       validFrom?: string;
       validUntil?: string | null;
@@ -193,7 +192,7 @@ export const ClientService = {
     id: string,
     data: {
       name?: string;
-      scopes?: Scope[];
+      scopes?: IntegrationScope[];
       allowedIps?: string[];
       validFrom?: string;
       validUntil?: string | null;
@@ -212,9 +211,7 @@ export const ClientService = {
 
         const changes: IntegrationClientUpdate = {};
         if (data.name !== undefined) {
-          const name = cleanName(data.name);
-          if (await repository.findLiveByName(name, id, tx)) throw nameTaken();
-          changes.name = name;
+          changes.name = cleanName(data.name);
         }
         if (data.scopes !== undefined)
           changes.scopes = [...new Set(data.scopes)];
@@ -233,6 +230,14 @@ export const ClientService = {
           changes.validFrom = validFrom;
           changes.validUntil = validUntil;
         }
+
+        // After the input is judged, so a bad address or date is its own 400
+        // whatever the name; the unique index still refuses a late taker.
+        if (
+          changes.name !== undefined &&
+          (await repository.findLiveByName(changes.name, id, tx))
+        )
+          throw nameTaken();
 
         const made = (await repository.update(id, changes, tx)) ?? [];
         return { changes: made, name: changes.name ?? current.name };
@@ -263,10 +268,12 @@ export const ClientService = {
     id: string,
     data: { validFrom: string; validUntil: string | null }
   ): Promise<ClientWithToken> => {
+    // The dates first, as ever: a bad range is its own refusal whoever the
+    // client is.
+    refuseRange(data.validFrom, data.validUntil);
     const client = await IntegrationClientRepository().findById(id);
     if (!client) throw clientNotFound();
     if (client.revokedAt) throw alreadyRevoked();
-    refuseRange(data.validFrom, data.validUntil);
 
     const minted = mintToken();
     // Conditional on the client still being live: revoked a moment ago is

@@ -246,6 +246,24 @@ describe("rotating a token", () => {
     expect((await live(client.token))?.id).toBe(client.id);
   });
 
+  test("the dates are judged before the client is looked up: a bad range is the 400 for an unknown or a revoked client too", async () => {
+    const reversed = {
+      validFrom: dayOffset(10),
+      validUntil: dayOffset(5),
+    };
+    const unknown = await rotate(crypto.randomUUID(), reversed);
+    expect(unknown.status).toBe(400);
+    expect((await refusal(unknown)).code).toBe("invalid_range");
+
+    const revoked = await seed({
+      revokedAt: new Date(),
+      revokedBy: manager.id,
+    });
+    const dead = await rotate(revoked.id, reversed);
+    expect(dead.status).toBe(400);
+    expect((await refusal(dead)).code).toBe("invalid_range");
+  });
+
   test("view and no session are refused, 401 before 403", async () => {
     const client = await seed();
     expect((await rotate(client.id, dates(), viewer)).status).toBe(403);

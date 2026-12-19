@@ -27,7 +27,7 @@
  */
 
 import { createHash } from "node:crypto";
-import type { IntegrationScope } from "@universe/contracts";
+import { API_VERSION, type IntegrationScope } from "@universe/contracts";
 import {
   ForbiddenError,
   NotFoundError,
@@ -60,14 +60,14 @@ export type IntegrationEmployeeQuery = Static<
 >;
 
 /** Who is calling, as far as the log may say it: never the token or the query. */
-export type IntegrationCaller = {
+type IntegrationCaller = {
   method: string;
   /** The pathname only: a query string is the caller's, and the log is ours. */
   path: string;
   ip: string | null;
 };
 
-export type IntegrationPrincipal = {
+type IntegrationPrincipal = {
   kind: "integration";
   id: string;
   name: string;
@@ -170,7 +170,7 @@ const photoVersion = (fileName: string): string =>
   createHash("sha256").update(fileName).digest("hex").slice(0, 16);
 
 const photoUrl = (nik: string): string =>
-  `/v1/integrations/employees/${encodeURIComponent(nik)}/photo`;
+  `/${API_VERSION}/integrations/employees/${encodeURIComponent(nik)}/photo`;
 
 function toEmployee(entry: EmployeeRegisterEntry): IntegrationEmployee {
   return {

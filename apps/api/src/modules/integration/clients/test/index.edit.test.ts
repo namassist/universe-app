@@ -434,6 +434,26 @@ describe("refusals", () => {
     expect((await rowOf(client.id)).allowedIps).toEqual(["192.168.151.40"]);
   });
 
+  test("the input is judged before the name is looked up: a taken name with a bad address or date is the 400, not name_taken", async () => {
+    const holder = await seed({ name: `${tag} Pemegang` });
+    const client = await seed();
+    const badIp = await patch(client.id, {
+      name: holder.name,
+      allowedIps: ["server-hris"],
+    });
+    expect(badIp.status).toBe(400);
+    expect((await refusal(badIp)).code).toBe("invalid_ip");
+
+    const badDate = await patch(client.id, {
+      name: holder.name,
+      validFrom: dayOffset(10),
+      validUntil: dayOffset(5),
+    });
+    expect(badDate.status).toBe(400);
+    expect((await refusal(badDate)).code).toBe("invalid_range");
+    expect((await rowOf(client.id)).name).toBe(client.name);
+  });
+
   test("an address list is capped at 50 entries", async () => {
     const addresses = (n: number) =>
       Array.from({ length: n }, (_, i) => `10.20.${Math.floor(i / 200)}.${i}`);

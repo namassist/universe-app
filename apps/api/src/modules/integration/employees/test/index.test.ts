@@ -310,13 +310,18 @@ describe("who gets in", () => {
     const response = await get(listPath(), bearer(client.token));
     expect(response.status).toBe(200);
 
-    // Detached, so give it a moment to land.
-    await Bun.sleep(50);
-    const [row] = await db
-      .select({ lastUsedAt: schema.integrationClients.lastUsedAt })
-      .from(schema.integrationClients)
-      .where(eq(schema.integrationClients.id, client.id));
-    expect(row!.lastUsedAt).not.toBeNull();
+    // Detached: poll for the stamp rather than wait a fixed time.
+    const lastUsedAt = async () => {
+      const [row] = await db
+        .select({ lastUsedAt: schema.integrationClients.lastUsedAt })
+        .from(schema.integrationClients)
+        .where(eq(schema.integrationClients.id, client.id));
+      return row!.lastUsedAt;
+    };
+    const deadline = Date.now() + 2000;
+    while ((await lastUsedAt()) === null && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(await lastUsedAt()).not.toBeNull();
   });
 });
 

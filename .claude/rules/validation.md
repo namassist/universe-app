@@ -152,7 +152,8 @@ ADR-0012 and ADR-0013 yield on the list shape and the `filter[key]` wire format 
   `commonPaginatedResponse(<ItemSchema>, { include: [...] })` for list endpoints (both come
   from `@utils`). A bare TypeBox schema as `response` is wrong — the handler returns
   the envelope, so the schema must describe it. The envelope is in
-  [errors-and-responses.md](./errors-and-responses.md).
+  [errors-and-responses.md](./errors-and-responses.md). The one exception is the integration API's bare
+  success schemas (same file, "The integration API").
 - **Response fields are camelCase** (`createdAt`, `updatedAt`, `isAssigned`). In our Drizzle schema
   the TypeScript keys are already camelCase over snake_case columns (`createdAt: timestamp("created_at")`),
   so there is no mapping step: select the columns you return and name them in the schema.

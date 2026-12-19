@@ -1,5 +1,5 @@
 /**
- * The per-client request budget. Needs the dev Redis.
+ * The per-client request budget. Needs the test Redis (`TEST_REDIS_URL`).
  */
 
 import { beforeAll, describe, expect, test } from "bun:test";
@@ -7,7 +7,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { redis } from "../../../../libs/redis";
 import { IntegrationEmployeesService } from "../service";
 
-const takeRequest = IntegrationEmployeesService.takeFromBudget;
+const takeFromBudget = IntegrationEmployeesService.takeFromBudget;
 
 const client = () => `zz-rate-${crypto.randomUUID()}`;
 const at = (iso: string) => new Date(iso);
@@ -16,13 +16,13 @@ beforeAll(async () => {
   if (redis.status === "end") await redis.connect();
 });
 
-describe("takeRequest", () => {
+describe("takeFromBudget", () => {
   test("admits up to the limit within one minute, then refuses", async () => {
     const id = client();
     const now = at("2026-10-09T08:00:10Z");
 
     const answers = [];
-    for (let i = 0; i < 4; i++) answers.push(await takeRequest(id, 3, now));
+    for (let i = 0; i < 4; i++) answers.push(await takeFromBudget(id, 3, now));
 
     expect(answers.map((a) => a.allowed)).toEqual([true, true, true, false]);
     expect(answers[3]!.retryAfterSeconds).toBe(50);
@@ -31,9 +31,9 @@ describe("takeRequest", () => {
   test("a new minute is a new budget", async () => {
     const id = client();
     for (let i = 0; i < 3; i++)
-      await takeRequest(id, 3, at("2026-10-09T08:00:30Z"));
+      await takeFromBudget(id, 3, at("2026-10-09T08:00:30Z"));
 
-    const next = await takeRequest(id, 3, at("2026-10-09T08:01:00Z"));
+    const next = await takeFromBudget(id, 3, at("2026-10-09T08:01:00Z"));
     expect(next.allowed).toBe(true);
   });
 
@@ -41,9 +41,9 @@ describe("takeRequest", () => {
     const a = client();
     const b = client();
     const now = at("2026-10-09T08:00:00Z");
-    for (let i = 0; i < 3; i++) await takeRequest(a, 3, now);
+    for (let i = 0; i < 3; i++) await takeFromBudget(a, 3, now);
 
-    expect((await takeRequest(a, 3, now)).allowed).toBe(false);
-    expect((await takeRequest(b, 3, now)).allowed).toBe(true);
+    expect((await takeFromBudget(a, 3, now)).allowed).toBe(false);
+    expect((await takeFromBudget(b, 3, now)).allowed).toBe(true);
   });
 });

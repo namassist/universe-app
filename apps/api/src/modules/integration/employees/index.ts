@@ -23,7 +23,7 @@
 
 import { Elysia, t } from "elysia";
 import type { IntegrationScope } from "@universe/contracts";
-import { commonResponse } from "@utils";
+import { commonResponse, fileResponse } from "@utils";
 
 import { clientIp } from "../../../libs/client-ip";
 import {
@@ -39,7 +39,7 @@ import { IntegrationEmployeesService } from "./service";
  * the client on the context as `integration`. A refusal is thrown by the
  * service, so `errorHandler` words it like any other.
  */
-export const requireIntegration = new Elysia({
+const requireIntegration = new Elysia({
   name: "auth/integration",
 }).macro({
   integration(scope: IntegrationScope) {
@@ -130,10 +130,12 @@ export const IntegrationEmployeesModule = new Elysia({
     {
       integration: "employees:read",
       params: IntegrationEmployeeParamsSchema,
-      // No 200 schema: the body is an image (see the register's photo route).
-      response: commonResponse(t.Null(), { include: [...REFUSALS, 404] }),
+      // A file route declares no `response` (handlers.md, "A file response").
       detail: {
         summary: "An employee's photo (ETag / If-None-Match)",
+        responses: fileResponse("image/*", "The employee's photo.", {
+          include: [...REFUSALS, 404],
+        }),
         security: [{ integrationToken: [] }],
       },
     }

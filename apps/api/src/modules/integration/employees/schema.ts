@@ -13,7 +13,7 @@ import { t } from "elysia";
 import { OptionalEmployeeStatusSchema } from "../../../libs/schemas";
 
 export const DEFAULT_LIMIT = 100;
-export const MAX_LIMIT = 500;
+const MAX_LIMIT = 500;
 /** Far past any register this site will hold, and short of an offset that
  *  overflows Postgres' bigint into a 500. */
 export const MAX_PAGE = 100_000;
@@ -52,10 +52,22 @@ export const IntegrationEmployeeSchema = t.Object({
       "Nomor induk karyawan. Tidak ada dua karyawan dengan NIK yang sama.",
     examples: ["12345678"],
   }),
-  name: t.String({ examples: ["BUDI SANTOSO"] }),
-  company: t.String({ examples: ["PT UDU"] }),
-  department: t.String({ examples: ["MINING OPERATION"] }),
-  position: t.String({ examples: ["OPERATOR HD"] }),
+  name: t.String({
+    description: "Nama karyawan, sesuai data kepegawaian.",
+    examples: ["BUDI SANTOSO"],
+  }),
+  company: t.String({
+    description: "Perusahaan tempat karyawan terdaftar.",
+    examples: ["PT UDU"],
+  }),
+  department: t.String({
+    description: "Departemen karyawan.",
+    examples: ["MINING OPERATION"],
+  }),
+  position: t.String({
+    description: "Jabatan karyawan.",
+    examples: ["OPERATOR HD"],
+  }),
   status: t.String({
     description: "Status karyawan: aktif, standby, atau nonaktif.",
     examples: ["aktif"],

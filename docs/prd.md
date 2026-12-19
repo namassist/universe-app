@@ -4269,22 +4269,28 @@ is its own business; Universe provides the read.
   site's own date (`localDate`, WITA) — `valid_from` / `valid_until`, null
   end = never. Before the start: 401 `token_not_yet_valid`; after the end:
   401 `token_expired` — their own codes, so a service can tell "not yet" or
-  "ask for an extension" from "not our token". An end before the start, or
-  already past, is refused 422. The list shows the range and warns two weeks
-  ahead (_Habis N hari lagi_, _Hari terakhir_), _Mulai N hari lagi_ before
-  the start, _Kedaluwarsa_ after. **Ganti token** issues a new token for the
+  "ask for an extension" from "not our token". An end before the start is refused 400
+  `invalid_range`, and an end already past 422 `already_ended` (a token meant
+  to stop now is revoked). The list shows the range and warns two weeks ahead
+  (_Habis N hari lagi_, _Hari terakhir_), _Mulai N hari lagi_ before the
+  start, _Kedaluwarsa_ after. **Ganti token** issues a new token for the
   same client with new dates — shown once, `no-store` — and the old one stops
   on the next request, with name, scopes and addresses kept. Changing the
   dates alone, and keeping the token, is an edit (below); new dates bring an
   expired token back.
 - **The client list** follows the list standards (ADR-0012, ADR-0013): paged
-  by the server (`GET /v1/integration-clients` answers `{ rows, total, page,
-pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
-  and page in the URL, its first page in the HTML, footer "x–y of N".
+  by the server, its search, Status and page in the URL, its first page in the
+  HTML, footer "x–y of N". `GET /v1/integration-clients` answers `{ data, meta }`
+  in the envelope, `meta` being `{ page, limit, totalCount }`. Query: `page`,
+  `perPage` (at most 100, default 10), `search` (the name), `sort` (`recent`,
+  the default, or `name`), `sortDirection`, and `filter[status]` as
+  `in.<status,...>` or `notin.<status,...>` over `active`, `ending`,
+  `scheduled`, `expired`, `revoked`. An unknown filter key or an unreadable
+  status is a 400, an unknown `sort` a 422; a page past the end answers no rows
+  and the true total.
   - **Order:** revoked last, then most recently updated, most recently
     created, name, id. A client carries an updated timestamp, backfilled from
-    its creation and stamped by create, edit, token rotation
-    edit and revoke. A service's
+    its creation and stamped by create, edit, token rotation and revoke. A service's
     own reads (`last_used_at`) never stamp it, so the list is not reshuffled
     by traffic.
   - **Search** matches the client's name.
@@ -4323,28 +4329,59 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
   is the add page's form, opened on the stored values, with the same field
   errors, return and unsaved-changes guard, and the token kept: it is never
   shown again and the page holds none. Saving returns to the list as it was.
-  - **API.** `GET /v1/integration-clients/:id` serves the record (never the
-    token or its hash) for the page's prefetch. `PATCH
-/v1/integration-clients/:id` takes any of `name`, `scopes`, `allowedIps`,
-    `validFrom`, `validUntil` (null = no end) and nothing else (any other body
-    field is dropped, never written); the page sends only the fields that
-    changed. Refused: 409 `already_revoked` (a revoked client stays dead),
-    409 `name_taken` (a live client holds the name, whatever its case),
-    422 `invalid_name`, 422 `invalid_ip`, no scope or an unknown one, and the
-    date refusals (`invalid_date`, `invalid_range`, `already_ended`) **only
-    when a date is sent** — so an expired client can be renamed without its
-    past end being held against it. A start sent alone must still fall before
-    the end the client keeps. An edit that changes nothing writes, stamps and
-    logs nothing.
+  - **API.** `GET /v1/integration-clients/:id` serves the client (never the
+    token or its hash), a revoked one included, for the page's prefetch; an id
+    that matches no client is a 404 `integration_client_not_found`, one that is
+    no uuid a 422. `PATCH /v1/integration-clients/:id` takes any of `name`,
+    `scopes`, `allowedIps`, `validFrom`, `validUntil` (null = no end) and
+    nothing else (any other body field is dropped, never written); the page
+    sends only the fields that changed. It answers 200 with `data: null`, so
+    the page reads the client back through the detail route. Refused: 422
+    `already_revoked` (a revoked client stays dead), 422 `name_taken` (a live
+    client holds the name, whatever its case), 400 `invalid_name`, 400
+    `invalid_ip`, a body with no scope or an unknown one a 422
+    `validation_failed`, and the date refusals (`invalid_date` and
+    `invalid_range` 400, `already_ended` 422) **only when a date is sent** — so
+    an expired client can be renamed without its past end being held against
+    it. A start sent alone must still fall before the end the client keeps. An
+    edit that changes nothing writes, stamps and logs nothing.
   - **Access applies at once.** The scopes and addresses are read from the row
     on every integration request, so a widened or narrowed access, or a new
     address list, acts from the service's next request; so do new dates.
-  - **Change log.** Every edit that changes something writes one
-    `[integration]` server log line: the client (name and id), the acting
-    account (name and id) and each changed field as `field: old → new` (the
-    names on a rename, old and new lists for scopes and addresses, the dates).
-    Values are written as JSON strings, so a name holding a line break cannot
-    forge a second line. Never the token or its prefix.
+  - **Change log.** Every edit that changes something writes one structured
+    log line (`integration client edited`) with the client, the acting account
+    and each changed field's old and new value (the names on a rename, old and
+    new lists for scopes and addresses, the dates). Never the token or its
+    prefix.
+- **The admin routes** (`/v1/integration-clients/*`, menu `integrations`) take
+  the shape of the other migrated modules (spec #310, #247); the web follows
+  in #247's web phase, so the screens are broken on `development` until then.
+  - **Routes and access.** List and detail are `view` on `integrations`;
+    create, edit, **Ganti token** (`POST /:id/rotate`) and revoke
+    (`POST /:id/revoke`) are `manage`. A session that holds neither is a 403,
+    no session a 401, and a device session is refused by the access check.
+    There is no delete route: revoking stamps rather than deletes.
+  - **What the answers carry.** Create answers 201 and rotate 200, each with
+    the client and its `token` in `data` and `Cache-Control: no-store`: the one
+    time a token is shown. Edit and revoke answer 200 with `data: null`.
+  - **The statuses.** A name a live client holds (`name_taken`) and a client
+    already revoked (`already_revoked`, on edit, rotate and revoke) are 422. A
+    blank name (`invalid_name`), an address that is not an IP (`invalid_ip`), a
+    date that is no real day (`invalid_date`) and an end before the start
+    (`invalid_range`) are 400. An end already past (`already_ended`) is 422.
+    Every refusal names the field at fault in `errors[]` (`name`, `allowedIps`,
+    the date's own field, `validUntil`, `id`). A body the schema refuses (no
+    scope, an unknown scope, a date that is not `YYYY-MM-DD`, too long a name,
+    more than 50 addresses) is a 422 `validation_failed`.
+  - **Writes.** An edit runs in one transaction with the client's row locked
+    and writes and stamps only what changed, so an edit that changes nothing
+    leaves the client where it stands in the list. Rotating sets the new dates
+    and clears the last use; revoking stamps who and when, and two revokes at
+    once cannot both succeed.
+  - **Scopes.** A request names its scopes through a written-out union with a
+    check against `INTEGRATION_SCOPES`, so an edit that leaves the scopes out
+    never hands the client the first one. Addresses are kept in one spelling
+    and without repeats.
 - **The access column names the endpoints** a scope opens (owner,
   2026-10-09), not a description of them: `INTEGRATION_SCOPE_ENDPOINTS`.
 - **Scopes over reads, not menus.** A client holds `INTEGRATION_SCOPES`
@@ -4363,14 +4400,28 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
   **Nothing else** — mess, phone, emergency contact, medical notes, blood
   type, MCU and the SIMPER card number stay in. Paged by NIK
   (`page`, `limit` ≤ 500, default 100), filterable by `status` and `q`
-  (NIK or name). Every status is returned unless `status` is given.
+  (NIK or name). Every status is returned unless `status` is given. The
+  success bodies are bare, with no envelope (the employee; the page
+  `{ data, page, limit, total }`), because the service that reads them is not
+  deployed with us: they keep their shape, query, bounds and defaults, the
+  photo's ETag, 304 and cache headers. None of these routes is called by the
+  phone.
+- **Refusals are thrown** like every other route's, so an error body carries
+  `status` (the HTTP status), `success: false` and `data: null` (a 422 keeps
+  its `errors`) beside its `code` and `message`. The `code`, the `message` and
+  the HTTP status of 401 (`unauthenticated`, `token_not_yet_valid`,
+  `token_expired`), 403 (`forbidden`, `ip_not_allowed`), 404 (`not_found`) and
+  429 (`rate_limited`, with `Retry-After`) are what they always were, and so
+  is their order: identity, then permission, then the budget. The consumer
+  document (`docs/openapi/integration-api.openapi.json`,
+  `docs/integration-api.md`) says every error carries `status` and `success`.
 - **Photos** (`/employees/:nik/photo`) need the same token. `version` changes
   exactly when the photo does; it is also the ETag, so a request with
   `If-None-Match` — strong, weak, a list, or `*` — answers 304 without
   reading the file. Served `nosniff`.
-- **Every read and refusal is logged** (security review, 2026-10-09): the
-  client's name, the path and the address, never the token or the query
-  string. Addresses are compared in one spelling (IPv6 canonicalised, mapped
+- **Every read and refusal is logged** (security review, 2026-10-09) as a
+  structured line with a fixed message and the client's name, the method, the
+  path and the address as fields, never the token or the query string. Addresses are compared in one spelling (IPv6 canonicalised, mapped
   IPv4 unmapped), and the allow-list is a second lock behind the token — it
   is only as good as Caddy being the API's sole way in. The token response is
   `Cache-Control: no-store`. If Redis is down, integration reads fail closed
@@ -4382,85 +4433,6 @@ pageSize }`, 5/10/25, default 10, no unbounded mode), its search, Status
   built on it would silently miss those. Until then a service re-reads the
   pages and re-fetches photos only when `version` moves. Consumer guide:
   `docs/integration-api.md`.
-
-## #314 Integrasi API: the client admin in the envelope
-
-The admin routes of **Integrasi API** (`/v1/integration-clients/*`, menu
-`integrations`) take the shape of the other migrated modules (spec #310, #247).
-This section supersedes the list shape, the statuses and the answers stated
-for them above; the screens, the Status rules, the dates and the token's life
-are unchanged. The web follows in #247's web phase, so the screens are broken
-on `development` until then. The public API (`/v1/integrations/*`) is not
-touched here.
-
-- **Routes and access.** List and detail are `view` on `integrations`; create,
-  edit, **Ganti token** (`POST /:id/rotate`) and revoke (`POST /:id/revoke`)
-  are `manage`. A session that holds neither is a 403, no session a 401, and a
-  device session is refused by the access check. There is no delete route:
-  revoking stamps rather than deletes.
-- **The list.** `GET /v1/integration-clients/` answers `{ data, meta }` in the
-  envelope, `meta` being `{ page, limit, totalCount }`. Query: `page`,
-  `perPage` (at most 100, default 10), `search` (the name), `sort` (`recent`,
-  the default, or `name`), `sortDirection`, and `filter[status]` as
-  `in.<status,...>` or `notin.<status,...>` over `active`, `ending`,
-  `scheduled`, `expired`, `revoked`. The default order is unchanged (revoked
-  last, then the latest change, the latest creation, name, id). An unknown
-  filter key or an unreadable status is a 400, an unknown `sort` a 422; a page
-  past the end answers no rows and the true total.
-- **The detail.** `GET /v1/integration-clients/:id` answers the client, a
-  revoked one included, never its token or its hash; an id that matches no
-  client is a 404 `integration_client_not_found`, one that is no uuid a 422.
-- **What the answers carry.** Create answers 201 and rotate 200, each with the
-  client and its `token` in `data` and `Cache-Control: no-store`: the one time
-  a token is shown. Edit and revoke answer 200 with `data: null`, so the page
-  reads the client back through the detail route.
-- **The statuses that move.** A name a live client holds (`name_taken`) and a
-  client already revoked (`already_revoked`, on edit, rotate and revoke) are
-  422, no longer 409. A blank name (`invalid_name`), an address that is not an
-  IP (`invalid_ip`), a date that is no real day (`invalid_date`) and an end
-  before the start (`invalid_range`) are 400, no longer 422. An end already
-  past (`already_ended`) stays 422. Every refusal names the field at fault in
-  `errors[]` (`name`, `allowedIps`, the date's own field, `validUntil`, `id`),
-  where the date refusals carried a top-level `field` before. A body the
-  schema refuses (no scope, an unknown scope, a date that is not
-  `YYYY-MM-DD`, too long a name, more than 50 addresses) is a 422
-  `validation_failed`.
-- **Writes.** An edit runs in one transaction with the client's row locked and
-  writes and stamps only what changed, so an edit that changes nothing leaves
-  the client where it stands in the list. Each edit that changes something is
-  one structured log line (`integration client edited`) with the client, the
-  acting account and each changed field's old and new value, never the token or
-  its prefix; this replaces the `[integration]` console line described above.
-  Rotating sets the new dates and clears the last use; revoking stamps who and
-  when, and two revokes at once cannot both succeed.
-- **Scopes.** A request names its scopes through a written-out union with a
-  check against `INTEGRATION_SCOPES`, so an edit that leaves the scopes out
-  never hands the client the first one. Addresses are kept in one spelling and
-  without repeats.
-
-## #313 Integration API: refusals thrown, success unchanged
-
-**Goal:** the public integration API is built to the API rules without FMS
-noticing (spec #310). A success answer is byte for byte what it was: the bare
-employee, the page `{ data, page, limit, total }`, the query `page`, `limit`,
-`status` and `q` with its bounds and defaults, the photo's ETag, 304 and cache
-headers.
-
-- **What changes** is the body of an error: every refusal now also carries
-  `status` (the HTTP status) and `success: false`, and `data: null` (a 422 keeps
-  its `errors`). The `code`, the `message` and the HTTP status of 401
-  (`unauthenticated`, `token_not_yet_valid`, `token_expired`), 403 (`forbidden`,
-  `ip_not_allowed`), 404 (`not_found`) and 429 (`rate_limited`, with
-  `Retry-After`) do not change, nor does their order: identity, then
-  permission, then the budget.
-- **Logging.** Each read and each refusal is a structured log line with a fixed
-  message and the client, method, path and address as fields: never the token
-  and never the query string.
-- **The document** handed to other teams
-  (`docs/openapi/integration-api.openapi.json`, `docs/integration-api.md`) is
-  regenerated and says every error carries `status` and `success`.
-- **Phone contract:** none of these routes is called by the phone. **External
-  contract:** FMS sees only the added error fields.
 
 ## Mobile app — operator and Pengawas screens built
 

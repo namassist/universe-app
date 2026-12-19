@@ -21,7 +21,7 @@ import {
   test,
 } from "bun:test";
 import { Elysia } from "elysia";
-import { inArray } from "drizzle-orm";
+import { inArray, sql } from "drizzle-orm";
 import type { IntegrationScope } from "@universe/contracts";
 import { logger } from "@logger";
 import { IntegrationClientRepository } from "@repositories";
@@ -83,6 +83,16 @@ async function spendBudget(clientId: string) {
       "EX",
       120
     );
+}
+
+/** Polls for the outcome of a detached write, for at most two seconds. */
+async function eventually(done: () => boolean | Promise<boolean>) {
+  const deadline = Date.now() + 2000;
+  while (Date.now() < deadline) {
+    if (await done()) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error("the detached write did not land in time");
 }
 
 const get = (path: string, headers: Record<string, string> = {}) =>
@@ -318,6 +328,30 @@ describe("the order of refusal", () => {
   });
 });
 
+describe("when Redis is down", () => {
+  test("the budget cannot be read, so a valid token gets no data: 500, never served unlimited", async () => {
+    const client = await addClient();
+    // The shared connection is really closed, then opened again: nothing is
+    // faked, so the failure is the one an outage produces.
+    redis.disconnect();
+    let response: Response;
+    try {
+      response = await get(LIST, bearer(client.token));
+    } finally {
+      await redis.connect();
+    }
+
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ status: 500, success: false, data: null });
+    expect(body).not.toHaveProperty("page");
+    expect(body).not.toHaveProperty("total");
+
+    // And once Redis is back, the same token reads again.
+    expect((await get(LIST, bearer(client.token))).status).toBe(200);
+  });
+});
+
 describe("the dates of a token", () => {
   test("the first day itself works", async () => {
     const client = await addClient({ validFrom: today() });
@@ -485,19 +519,31 @@ describe("the log", () => {
 
   test("a failed last-use stamp is logged, and the read still answers", async () => {
     const client = await addClient();
-    // Break the write itself: the stamp is detached, so only the log tells.
-    const failing = spyOn(db, "update").mockImplementation((() => {
-      throw new Error("write failed");
-    }) as unknown as typeof db.update);
-    let response: Response;
+    // A real failure of the write itself: a trigger on this client's row that
+    // refuses the update. The stamp is detached, so only the log tells.
+    const fn = `zz_refuse_stamp_${uid()}`;
+    await db.execute(
+      sql.raw(`CREATE FUNCTION ${fn}() RETURNS trigger AS $$
+        BEGIN RAISE EXCEPTION 'stamp refused'; END $$ LANGUAGE plpgsql`)
+    );
+    await db.execute(
+      sql.raw(`CREATE TRIGGER ${fn} BEFORE UPDATE ON integration_clients
+        FOR EACH ROW WHEN (OLD.id = '${client.id}') EXECUTE FUNCTION ${fn}()`)
+    );
     try {
-      response = await get(LIST, bearer(client.token));
-      await Bun.sleep(50);
+      const response = await get(LIST, bearer(client.token));
+      expect(response.status).toBe(200);
+      await eventually(() =>
+        lines().some(
+          (l) =>
+            l.msg === "could not stamp the last use of an integration client"
+        )
+      );
     } finally {
-      failing.mockRestore();
+      await db.execute(sql.raw(`DROP TRIGGER ${fn} ON integration_clients`));
+      await db.execute(sql.raw(`DROP FUNCTION ${fn}()`));
     }
 
-    expect(response.status).toBe(200);
     const line = lines().find(
       (l) => l.msg === "could not stamp the last use of an integration client"
     );

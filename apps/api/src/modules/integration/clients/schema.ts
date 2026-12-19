@@ -11,7 +11,7 @@ import { datatableQueryParams } from "@types";
 import { type Assert, type IsExact } from "../../../libs/schemas";
 
 /** The most addresses one client may be limited to. */
-export const MAX_ALLOWED_IPS = 50;
+const MAX_ALLOWED_IPS = 50;
 
 /** The client list's query: paging, search, sort and the Status filter. */
 export const ClientQuerySchema = datatableQueryParams({
