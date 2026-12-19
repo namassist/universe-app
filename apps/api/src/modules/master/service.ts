@@ -29,6 +29,8 @@ import {
   EmployeeRepository,
 } from "@repositories";
 import type {
+  CatalogueBulkDeleteResult,
+  CatalogueCreate,
   CatalogueDetail,
   CatalogueEntry,
   CatalogueList,
@@ -48,6 +50,7 @@ import {
   type ImportTarget,
   type ParseFailure,
 } from "@utils";
+
 import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
 
 /* ------------------------------------------------------------------ sheets */
@@ -68,6 +71,8 @@ type SheetEntry = {
    * `["PT UDU", "HRM"]` for a position. Absent where the catalogue owns itself.
    */
   path?: string[];
+  /** Positions only — the department it belongs to, for the scope check. */
+  departmentId?: string;
   active: boolean;
 };
 
@@ -86,12 +91,28 @@ type ParsedCatalogue = {
 };
 
 /**
- * What a kind needs beyond a name, for the three that need something.
+ * Names joined into one key, `company|department|name`, so a sheet row finds
+ * its entry and its owner. A `|` or `\` inside a name is escaped first:
+ * joined bare, `HR|OPS` / `Driver` and `HR` / `OPS|Driver` would be one key,
+ * and a row of one department would update another's position. A lone name
+ * is its own key, as the engine reads it when the catalogue has no owner:
+ * every key of one catalogue has the same number of names, so it is still
+ * unambiguous.
+ */
+function pathKey(names: readonly string[]): string {
+  if (names.length === 1) return names[0]!;
+  return names.map((n) => n.replace(/[\\|]/g, "\\$&")).join("|");
+}
+
+/**
+ * What a kind needs beyond a name: the columns it carries, and its owner.
  *
  * `byPath` is keyed on the joined lowercased owner names because that is what
  * the sheet can express — a spreadsheet names a company, not a uuid.
  */
 type CatalogueShape = {
+  /** Every catalogue but the unit types, models and brands and the messes. */
+  hasDescription?: boolean;
   /** Companies carry a code, and it is required. */
   hasCode?: boolean;
   /** Positions carry the fleet-allocation flag. */
@@ -101,7 +122,7 @@ type CatalogueShape = {
   parent?: {
     /** Import columns naming the owner, outermost first. */
     columns: readonly string[];
-    /** `company` or `company|department`, lowercased → the owner's id. */
+    /** `company` or `company|department` (`pathKey`), lowercased → the owner's id. */
     byPath: Map<string, string>;
     label: string;
   };
@@ -109,7 +130,6 @@ type CatalogueShape = {
 
 function catalogueTarget(
   kind: MasterKind,
-  extra: "none" | "description",
   existing: Map<string, SheetEntry>,
   shape: CatalogueShape = {}
 ): ImportTarget<SheetEntry, ParsedCatalogue> {
@@ -120,12 +140,23 @@ function catalogueTarget(
   const pathOf = (read: (column: string) => string) =>
     (parent?.columns ?? []).map((c) => read(c));
 
+  /* A company code is unique case-insensitively (`companies_code_lower_idx`),
+     so a code another company holds, or one an earlier row of this file
+     claimed, is a row error here rather than a refused write mid-import. */
+  const codeHolders = new Map(
+    [...existing.values()].flatMap((entry) =>
+      entry.code ? [[entry.code.toLowerCase(), entry] as const] : []
+    )
+  );
+  /** Lowercased code → the name of the row of this file that claimed it. */
+  const codesInFile = new Map<string, string>();
+
   return {
     columns,
     required: ["nama"],
     existing,
     existingKeyOf: parent
-      ? (read) => [...pathOf(read), read("nama")].join("|")
+      ? (read) => pathKey([...pathOf(read), read("nama")])
       : undefined,
     parse: (read, current) => {
       const name = read("nama");
@@ -140,7 +171,7 @@ function catalogueTarget(
             key: name,
             label: "",
           };
-        parentId = parent.byPath.get(path.join("|").toLowerCase());
+        parentId = parent.byPath.get(pathKey(path).toLowerCase());
         if (!parentId)
           return {
             issue: `${parent.label} "${path[path.length - 1]}" tidak ada di master${
@@ -154,11 +185,26 @@ function catalogueTarget(
       const code = read("kode");
       if (shape.hasCode && !code && !current)
         return { issue: "Kode wajib diisi", key: name, label: "" };
+      const rowCode = shape.hasCode ? code || (current?.code ?? "") : "";
+      const holder = codeHolders.get(rowCode.toLowerCase());
+      if (holder && holder.id !== current?.id)
+        return {
+          issue: `Kode "${rowCode}" sudah dipakai perusahaan "${holder.name}"`,
+          key: name,
+          label: "",
+        };
+      const claimant = codesInFile.get(rowCode.toLowerCase());
+      if (claimant !== undefined)
+        return {
+          issue: `Kode "${rowCode}" ganda dalam file ini — sudah dipakai "${claimant}"`,
+          key: name,
+          label: "",
+        };
 
       /* Blank keeps what the type has, and a new type with none is `other`.
          A value that is neither a slug nor a label is a row error: a quiet
          `other` would draw a dump truck as a blank box on every phone. */
-      let kind: UnitKind | undefined;
+      let unitKind: UnitKind | undefined;
       if (shape.hasUnitKind) {
         const text = read("jenis_alat");
         const parsedKind = text ? parseUnitKind(text) : null;
@@ -168,29 +214,29 @@ function catalogueTarget(
             key: name,
             label: "",
           };
-        kind = parsedKind ?? current?.kind ?? "other";
+        unitKind = parsedKind ?? current?.kind ?? "other";
       }
 
+      if (rowCode) codesInFile.set(rowCode.toLowerCase(), name);
       return {
         name,
-        description:
-          extra === "description"
-            ? // Blank keeps what the record has, matching every other optional
-              // column here and in the unit import. It used to overwrite, which
-              // meant a file that simply left the column out silently wiped the
-              // description off every row it touched.
-              read("deskripsi") || (current?.description ?? "")
-            : undefined,
-        code: shape.hasCode ? code || (current?.code ?? "") : undefined,
+        description: shape.hasDescription
+          ? // Blank keeps what the record has, matching every other optional
+            // column here and in the unit import. It used to overwrite, which
+            // meant a file that simply left the column out silently wiped the
+            // description off every row it touched.
+            read("deskripsi") || (current?.description ?? "")
+          : undefined,
+        code: shape.hasCode ? rowCode : undefined,
         // Blank keeps what the record has, like every other optional column
         // here — a file that omits the column must not clear the flag off
         // every position it touches.
         fleetAllocation: shape.hasFleetFlag
           ? boolCell(read("alokasi_fleet"), current?.fleetAllocation ?? false)
           : undefined,
-        kind,
+        kind: unitKind,
         parentId,
-        key: [...path, name].join("|"),
+        key: pathKey([...path, name]),
         active: boolCell(read("aktif"), current?.active ?? true),
       };
     },
@@ -269,10 +315,10 @@ function catalogueSheet(
 
 async function catalogueWorkbook(
   kind: MasterKind,
-  extra: "none" | "description",
   rows: SheetEntry[]
 ): Promise<Buffer> {
   const [wb, ws] = catalogueSheet(kind);
+  const hasDescription = MASTER_IMPORT_COLUMNS[kind].includes("deskripsi");
   const parentColumns = MASTER_IMPORT_PARENT_COLUMNS[kind] ?? [];
   for (const row of rows)
     ws.addRow({
@@ -282,7 +328,7 @@ async function catalogueWorkbook(
         parentColumns.map((column, i) => [column, row.path?.[i] ?? ""])
       ),
       nama: row.name,
-      ...(extra === "description" ? { deskripsi: row.description ?? "" } : {}),
+      ...(hasDescription ? { deskripsi: row.description ?? "" } : {}),
       ...(row.code !== undefined ? { kode: row.code } : {}),
       ...(row.fleetAllocation !== undefined
         ? { alokasi_fleet: boolText(row.fleetAllocation) }
@@ -372,7 +418,7 @@ function masterCodeRequired(): BadRequestError {
   ]);
 }
 
-/** The owner's name as the form labels it. */
+/** The owner's name as the form and a sheet's errors label it. */
 const OWNER_LABELS = { companyId: "Perusahaan", departmentId: "Departemen" };
 
 function masterParentRequired(
@@ -488,10 +534,6 @@ function translateUniqueViolation(
   if (name !== undefined && isUniqueViolation(error)) throw masterExists(name);
 }
 
-/** Whether a catalogue's sheet carries a description. */
-const describedKind = (kind: MasterKind): "none" | "description" =>
-  MASTER_IMPORT_COLUMNS[kind].includes("deskripsi") ? "description" : "none";
-
 /**
  * An entry as a sheet holds it: its owners by name, outermost first, since a
  * sheet names a company where the table holds its id.
@@ -511,15 +553,10 @@ function sheetRowOf(kind: MasterKind, row: CatalogueList): SheetEntry {
     fleetAllocation: row.fleetAllocation,
     kind: row.unitKind,
     path,
+    departmentId: row.departmentId,
     active: row.active,
   };
 }
-
-/** The owner's name as a sheet's error labels it. */
-const OWNER_SHEET_LABELS: Partial<Record<MasterKind, string>> = {
-  departemen: "Perusahaan",
-  jabatan: "Departemen",
-};
 
 /**
  * What a catalogue's rows need beyond a name: the fields its columns carry,
@@ -528,22 +565,25 @@ const OWNER_SHEET_LABELS: Partial<Record<MasterKind, string>> = {
 async function sheetShape(kind: MasterKind): Promise<CatalogueShape> {
   const columns = MASTER_IMPORT_COLUMNS[kind];
   const ownerColumns = MASTER_IMPORT_PARENT_COLUMNS[kind];
+  const owner = catalogueOwners[kind];
   const owners = ownerColumns
     ? await CatalogueRepository().findOwners(kind)
     : [];
   return {
+    hasDescription: columns.includes("deskripsi"),
     hasCode: columns.includes("kode"),
     hasFleetFlag: columns.includes("alokasi_fleet"),
     hasUnitKind: columns.includes("jenis_alat"),
-    ...(ownerColumns && {
-      parent: {
-        columns: ownerColumns,
-        byPath: new Map(
-          owners.map((owner) => [owner.path.join("|").toLowerCase(), owner.id])
-        ),
-        label: OWNER_SHEET_LABELS[kind] ?? "",
-      },
-    }),
+    ...(ownerColumns &&
+      owner && {
+        parent: {
+          columns: ownerColumns,
+          byPath: new Map(
+            owners.map((entry) => [pathKey(entry.path).toLowerCase(), entry.id])
+          ),
+          label: OWNER_LABELS[owner.field],
+        },
+      }),
   };
 }
 
@@ -565,7 +605,7 @@ async function sheetEntries(
     rows.map((row) => {
       const entry = sheetRowOf(kind, row);
       return [
-        [...(entry.path ?? []), entry.name].join("|").toLowerCase(),
+        pathKey([...(entry.path ?? []), entry.name]).toLowerCase(),
         entry,
       ];
     })
@@ -579,11 +619,30 @@ function unreadableFile(failure: ParseFailure): BadRequestError {
   ]);
 }
 
-function importHasErrors(count: number): UnprocessableEntityError {
-  const message = `${count} baris masih bermasalah`;
+/** An import refused for its rows, on the file: what the message says is wrong. */
+function importHasErrors(message: string): UnprocessableEntityError {
   return new UnprocessableEntityError("import_has_errors", message, [
     { field: "file", message },
   ]);
+}
+
+/**
+ * The refusal a row's write gets from a unique index another write beat it
+ * to after the file was read: the same refusal as a wrong row in the preview,
+ * naming the row, so a race is never a 500.
+ */
+function importRowTaken(
+  error: unknown,
+  row: number,
+  parsed: ParsedCatalogue
+): UnprocessableEntityError | undefined {
+  if (!isUniqueViolation(error)) return undefined;
+  const issue = isUniqueViolation(error, "companies_code_lower_idx")
+    ? `kode "${parsed.code}" sudah dipakai perusahaan lain`
+    : `"${parsed.name}" sudah ada di master ini`;
+  return importHasErrors(
+    `Baris ${row}: ${issue} — periksa lagi lalu import ulang`
+  );
 }
 
 /**
@@ -604,25 +663,24 @@ async function readImport(
   if ("code" in workbook) throw unreadableFile(workbook);
   const result = validateWorkbook(
     file.name,
-    catalogueTarget(
-      kind,
-      describedKind(kind),
-      await sheetEntries(kind),
-      await sheetShape(kind)
-    ),
+    catalogueTarget(kind, await sheetEntries(kind), await sheetShape(kind)),
     workbook
   );
   if ("code" in result) throw unreadableFile(result);
+  // The department a row names and, for a row that updates, the department of
+  // the entry it matched: the two agree, and the scope holds on both anyway.
   await refuseForeignPositions(
     kind,
     principal,
-    result.accepted.map((row) => row.parsed.parentId)
+    result.accepted.flatMap(({ parsed, current }) =>
+      current ? [parsed.parentId, current.departmentId] : [parsed.parentId]
+    )
   );
   return result;
 }
 
-/** What a row writes; a field its catalogue does not have is left out. */
-const valuesOf = (parsed: ParsedCatalogue) => ({
+/** The entry's fields a row writes; one its catalogue does not have is left out. */
+const entryFieldsOf = (parsed: ParsedCatalogue): CatalogueCreate => ({
   name: parsed.name,
   active: parsed.active,
   ...(parsed.description !== undefined && { description: parsed.description }),
@@ -776,10 +834,7 @@ export const CatalogueService = {
     kind: MasterKind,
     ids: string[],
     principal: SessionPrincipal
-  ): Promise<{
-    deleted: number;
-    blocked: { id: string; name: string; references: number }[];
-  }> => {
+  ): Promise<CatalogueBulkDeleteResult> => {
     const distinct = [...new Set(ids)];
     if (kind === "jabatan")
       await refuseForeignPositions(
@@ -789,7 +844,7 @@ export const CatalogueService = {
       );
 
     let deleted = 0;
-    const blocked: { id: string; name: string; references: number }[] = [];
+    const blocked: CatalogueBulkDeleteResult["blocked"] = [];
     for (const id of distinct) {
       const entry = await CatalogueRepository().findById(kind, id);
       try {
@@ -816,7 +871,6 @@ export const CatalogueService = {
     const rows = await CatalogueRepository().findAllUnpaged(kind, queryParam);
     return await catalogueWorkbook(
       kind,
-      describedKind(kind),
       rows.map((row) => sheetRowOf(kind, row))
     );
   },
@@ -849,33 +903,39 @@ export const CatalogueService = {
     principal: SessionPrincipal
   ): Promise<{ created: number; updated: number; mastersCreated: number }> => {
     const { preview, accepted } = await readImport(kind, file, principal);
-    if (preview.errorCount > 0) throw importHasErrors(preview.errorCount);
+    if (preview.errorCount > 0)
+      throw importHasErrors(`${preview.errorCount} baris masih bermasalah`);
 
     const ownerField = catalogueOwners[kind]?.field;
     let created = 0;
     let updated = 0;
     await db.transaction(async (tx) => {
-      for (const { current, changed, parsed } of accepted) {
-        if (current) {
-          if (!changed) continue;
-          await CatalogueRepository().update(
-            kind,
-            current.id,
-            valuesOf(parsed),
-            tx
-          );
-          updated++;
-        } else {
-          await CatalogueRepository().create(
-            kind,
-            {
-              ...valuesOf(parsed),
-              ...(ownerField && { [ownerField]: parsed.parentId }),
-            },
-            tx
-          );
-          created++;
+      for (const { row, current, changed, parsed } of accepted) {
+        if (current && !changed) continue;
+        try {
+          if (current)
+            await CatalogueRepository().update(
+              kind,
+              current.id,
+              entryFieldsOf(parsed),
+              tx
+            );
+          else
+            await CatalogueRepository().create(
+              kind,
+              {
+                ...entryFieldsOf(parsed),
+                ...(ownerField && { [ownerField]: parsed.parentId }),
+              },
+              tx
+            );
+        } catch (error) {
+          // Thrown out of the transaction, so every row this file wrote
+          // before this one goes with it.
+          throw importRowTaken(error, row, parsed) ?? error;
         }
+        if (current) updated++;
+        else created++;
       }
     });
     // A catalogue import references nothing, so it creates only its own rows.

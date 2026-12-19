@@ -354,7 +354,8 @@ function writesOf(
   });
 }
 
-const valuesOf = (writes: Write[]): Record<string, unknown> =>
+/** The writes as a row's values, keyed by its column names. */
+const rowValuesOf = (writes: Write[]): Record<string, unknown> =>
   Object.fromEntries(writes.map(({ key, value }) => [key, value]));
 
 /** A row with its timestamp as ISO. */
@@ -670,7 +671,7 @@ export const CatalogueRepository = () => {
     const catalogue = CATALOGUES[kind];
     await database
       .insert(catalogue.table)
-      .values(valuesOf(writesOf(catalogue, data)));
+      .values(rowValuesOf(writesOf(catalogue, data)));
   }
 
   /**
@@ -697,7 +698,7 @@ export const CatalogueRepository = () => {
     );
     await database
       .update(table)
-      .set({ ...valuesOf(writes), updatedAt: sql`now()` })
+      .set({ ...rowValuesOf(writes), updatedAt: sql`now()` })
       .where(and(eq(table.id, id), or(...differs)));
   }
 

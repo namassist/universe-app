@@ -564,7 +564,7 @@ export function employeeEmail(raw: string): string | null | false {
 }
 
 /** The cell a set of qualification codes is written to and read back from. */
-export const skillText = (codes: string[]) =>
+export const skillText = (codes: string[]): string =>
   [...codes].sort().join(`${SKILL_SEPARATOR} `);
 
 function employeeSheet(): [ExcelJS.Workbook, ExcelJS.Worksheet] {

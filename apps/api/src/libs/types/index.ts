@@ -18,6 +18,7 @@ export type {
 } from "./datatable";
 export { datatableQueryParams } from "./datatable";
 export type {
+  CatalogueBulkDeleteResult,
   CatalogueCreate,
   CatalogueDetail,
   CatalogueEntry,
