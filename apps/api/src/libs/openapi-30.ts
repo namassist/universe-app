@@ -72,9 +72,7 @@ export function as30(node: unknown): unknown {
 
   if (Array.isArray(anyOf)) {
     const branches = anyOf.map(as30) as Json[];
-    const real = anyOf
-      .filter((branch) => branch.type !== "null")
-      .map(as30) as Json[];
+    const real = branches.filter((_, i) => anyOf[i]?.type !== "null");
     const single = oneSchema(real);
     if (single && (real.length > 1 || real.length < branches.length)) {
       const merged: Json = { ...out, ...single };
