@@ -81,19 +81,29 @@ export const RoleService = {
     // ... the comma and menu checks
 
     const name = data.name?.trim();
-    if (name !== undefined && name !== role.name) {
-      const existing = await RoleRepository().findBySlug(slugify(name), id);
-      if (existing) throw roleExists(name);
+    const rename =
+      name !== undefined && name !== role.name
+        ? { name, slug: slugify(name) }
+        : undefined;
+    if (rename) {
+      const existing = await RoleRepository().findBySlug(rename.slug, id);
+      if (existing) throw roleExists(rename.name);
     }
 
     // ... the scope check, and only the fields that really change
 
     if (Object.keys(changes).length || newGrants) {
-      await db.transaction(async (tx) => {
-        await RoleRepository().update(id, changes, tx);
-        if (newGrants)
-          await RoleRepository().replacePermissions(id, newGrants, tx);
-      });
+      try {
+        await db.transaction(async (tx) => {
+          await RoleRepository().update(id, changes, tx);
+          if (newGrants)
+            await RoleRepository().replacePermissions(id, newGrants, tx);
+        });
+      } catch (error) {
+        if (rename && isUniqueViolation(error, "roles_slug_unique"))
+          throw roleExists(rename.name);
+        throw error;
+      }
     }
     await dropRoleCaches(id);
   },
@@ -106,7 +116,8 @@ operation should be allowed; it only validates the datatable inputs (sort field,
 filter keys) and throws `BadRequestError` for those ([repositories.md](./repositories.md)).
 
 `slugify` belongs to the module's service. The
-unique column is `roles.slug`, so the lookup is by slug, not by name. `dropRoleCaches` is the cache drop of
+unique column is `roles.slug`, so the lookup is by slug, not by name, and a rename writes the new slug
+with the name. Outside tests, code that needs one particular seeded role finds it by `roles.key`, never by slug or name. `dropRoleCaches` is the cache drop of
 [services.md](./services.md), private to the roles service: it takes the holders from
 `RoleRepository().holderIds(id)` (default and extra holders) and calls `invalidatePermissions(id)`
 and `invalidateUser` for each, both from `@utils`, so the roles module needs nothing of the auth

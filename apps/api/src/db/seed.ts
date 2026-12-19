@@ -11,7 +11,7 @@
  *   bun run --cwd apps/api db:seed
  */
 
-import { and, eq, ne, notInArray, sql } from "drizzle-orm";
+import { and, eq, ne, notInArray, or, sql } from "drizzle-orm";
 import {
   MENU_SLUGS,
   type AccessMode,
@@ -26,7 +26,8 @@ import { db, schema } from "./index";
 import { ORGANISATION, seedMasterData, workforce } from "./seed-master";
 
 type RoleSeed = {
-  slug: string;
+  /** What the role is found by on every run (`roles.key`), and its first slug. */
+  key: string;
   name: string;
   description: string;
   scope: Scope;
@@ -37,7 +38,7 @@ type RoleSeed = {
 
 export const ROLE_SEEDS: RoleSeed[] = [
   {
-    slug: "superadmin",
+    key: "superadmin",
     name: "Superadmin",
     description: "Akses penuh lintas divisi — semua menu read & write",
     scope: "all",
@@ -46,7 +47,7 @@ export const ROLE_SEEDS: RoleSeed[] = [
     manage: [...MENU_SLUGS],
   },
   {
-    slug: "admin",
+    key: "admin",
     name: "Admin",
     description: "Kelola karyawan & roster dalam divisinya",
     scope: "dept",
@@ -73,7 +74,7 @@ export const ROLE_SEEDS: RoleSeed[] = [
     manage: ["employees", "roster-data", "attendance", "jabatan"],
   },
   {
-    slug: "manajer",
+    key: "manajer",
     name: "Manajer",
     description: "Monitoring divisi",
     scope: "dept",
@@ -97,7 +98,7 @@ export const ROLE_SEEDS: RoleSeed[] = [
   {
     // Scope correction (design D8): `dept` truncated the fleet board — which
     // spans departments — for the very role that owns it.
-    slug: "manpower",
+    key: "manpower",
     name: "Manpower",
     description: "Konfigurasi display, fleet, dan master operasional",
     scope: "all",
@@ -136,7 +137,7 @@ export const ROLE_SEEDS: RoleSeed[] = [
     ],
   },
   {
-    slug: "medic",
+    key: "medic",
     name: "Medic",
     description: "Fit To Work lintas divisi",
     scope: "all",
@@ -151,7 +152,7 @@ export const ROLE_SEEDS: RoleSeed[] = [
     manage: ["fit-to-work"],
   },
   {
-    slug: "user",
+    key: "user",
     name: "User",
     description: "Akses pribadi — lihat roster & lapor Fit To Work",
     scope: "self",
@@ -165,7 +166,7 @@ export const ROLE_SEEDS: RoleSeed[] = [
        so scope `all`; and nothing to change, because placing somebody by hand
        is Superadmin's. Seeded like the others: created where absent, left
        alone where an administrator has since edited it. */
-    slug: "pengawas-lapangan",
+    key: "pengawas-lapangan",
     name: "Pengawas Lapangan",
     description:
       "Pengawas lapangan — lihat papan alokasi, status unit, laporan",
@@ -272,37 +273,55 @@ export function grantsOf(
   return [...grants].map(([menuSlug, mode]) => ({ menuSlug, mode }));
 }
 
-async function seedRole(seed: RoleSeed): Promise<string> {
-  const [existing] = await db
+/**
+ * Finds the role by its key, whatever an administrator has named it since, or
+ * makes it. A role holding the seed's slug with no key is taken for it. `null`
+ * when another seeded role was renamed onto that slug: that role is not this
+ * one, so it is left alone and this one is not made.
+ */
+async function seedRole(seed: RoleSeed): Promise<string | null> {
+  const candidates = await db
     .select()
     .from(schema.roles)
-    .where(eq(schema.roles.slug, seed.slug))
-    .limit(1);
+    .where(or(eq(schema.roles.key, seed.key), eq(schema.roles.slug, seed.key)));
+  const existing =
+    candidates.find((r) => r.key === seed.key) ??
+    candidates.find((r) => r.key === null);
+
+  if (!existing && candidates.length) {
+    console.log(
+      `  role ${seed.key} — skipped, its slug belongs to role ${candidates[0]!.key}`
+    );
+    return null;
+  }
 
   if (existing && !seed.locked) {
-    console.log(`  role ${seed.slug} — already present, left untouched`);
+    if (existing.key === null)
+      await db
+        .update(schema.roles)
+        .set({ key: seed.key })
+        .where(eq(schema.roles.id, existing.id));
+    console.log(`  role ${seed.key} — already present, left untouched`);
     return existing.id;
   }
 
-  const [role] = await db
-    .insert(schema.roles)
-    .values({
-      slug: seed.slug,
-      name: seed.name,
-      description: seed.description,
-      scope: seed.scope,
-      locked: seed.locked,
-    })
-    .onConflictDoUpdate({
-      target: schema.roles.slug,
-      set: {
-        name: seed.name,
-        description: seed.description,
-        scope: seed.scope,
-        locked: seed.locked,
-      },
-    })
-    .returning();
+  const values = {
+    key: seed.key,
+    name: seed.name,
+    description: seed.description,
+    scope: seed.scope,
+    locked: seed.locked,
+  };
+  const [role] = existing
+    ? await db
+        .update(schema.roles)
+        .set(values)
+        .where(eq(schema.roles.id, existing.id))
+        .returning()
+    : await db
+        .insert(schema.roles)
+        .values({ ...values, slug: seed.key })
+        .returning();
 
   const roleId = role!.id;
   const grants = grantsOf(seed);
@@ -328,7 +347,7 @@ async function seedRole(seed: RoleSeed): Promise<string> {
   );
 
   console.log(
-    `  role ${seed.slug} — ${existing ? "reconciled" : "created"}, ` +
+    `  role ${seed.key} — ${existing ? "reconciled" : "created"}, ` +
       `${seed.manage.length} manage / ${seed.view.length} view, scope ${seed.scope}`
   );
   return roleId;
@@ -336,8 +355,8 @@ async function seedRole(seed: RoleSeed): Promise<string> {
 
 async function seedNewSlugGrants(roleIds: Map<string, string>): Promise<void> {
   for (const grant of NEW_SLUG_GRANTS) {
-    for (const slug of grant.roles) {
-      const roleId = roleIds.get(slug);
+    for (const key of grant.roles) {
+      const roleId = roleIds.get(key);
       if (!roleId) continue;
       const [added] = await db
         .insert(schema.rolePermissions)
@@ -345,7 +364,7 @@ async function seedNewSlugGrants(roleIds: Map<string, string>): Promise<void> {
         .onConflictDoNothing()
         .returning({ menuSlug: schema.rolePermissions.menuSlug });
       console.log(
-        `  ${slug} → ${grant.slug} — ${added ? `granted ${grant.mode}` : "already decided, left as is"}`
+        `  ${key} → ${grant.slug} — ${added ? `granted ${grant.mode}` : "already decided, left as is"}`
       );
     }
   }
@@ -458,9 +477,9 @@ async function seedAccounts(roleIds: Map<string, string>): Promise<void> {
 
   const account = (
     person: (typeof people)[number] | undefined,
-    roleSlug: string
+    roleKey: string
   ) => {
-    const roleId = roleIds.get(roleSlug);
+    const roleId = roleIds.get(roleKey);
     if (!person || !roleId) return;
     rows.push({
       nik: person.nik,
@@ -631,7 +650,8 @@ export async function bootstrap(): Promise<Map<string, string>> {
   console.log("[seed] roles");
   const roleIds = new Map<string, string>();
   for (const seedRow of ROLE_SEEDS) {
-    roleIds.set(seedRow.slug, await seedRole(seedRow));
+    const roleId = await seedRole(seedRow);
+    if (roleId) roleIds.set(seedRow.key, roleId);
   }
 
   console.log("[seed] grants for newly added menu slugs");
@@ -646,7 +666,10 @@ export async function bootstrap(): Promise<Map<string, string>> {
   await Promise.all([...roleIds.values()].map(invalidatePermissions));
 
   console.log("[seed] bootstrap account");
-  await seedSuperadminAccount(roleIds.get("superadmin")!);
+  const superadminId = roleIds.get("superadmin");
+  if (!superadminId)
+    throw new Error("another role holds the superadmin role's slug");
+  await seedSuperadminAccount(superadminId);
 
   console.log("[seed] devices");
   await seedDevices();

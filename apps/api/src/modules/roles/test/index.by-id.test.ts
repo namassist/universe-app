@@ -385,6 +385,47 @@ describe("PATCH /roles/:id", () => {
     }
   });
 
+  test("a rename frees the old name and takes the new one", async () => {
+    const id = await created(`${tag} Before`);
+    const other = await created(`${tag} Other`);
+    const renamed = await send("PATCH", `/${id}`, manager, {
+      name: `${tag} After`,
+    });
+    expect(renamed.status).toBe(200);
+
+    const body = { scope: "all", permissions: {} };
+    const taken = [
+      await send("POST", "/", manager, { ...body, name: `${tag} After` }),
+      await send("PATCH", `/${other}`, manager, { name: `${tag} After` }),
+    ];
+    for (const res of taken) {
+      expect(res.status).toBe(422);
+      expect(await codeOf(res)).toBe("role_exists");
+    }
+
+    const reused = { ...body, name: `${tag} Before` };
+    expect((await send("POST", "/", manager, reused)).status).toBe(201);
+  });
+
+  test("a rename clash the lookup cannot see is refused by the index, the same way", async () => {
+    const id = await created(`${tag} Racer`);
+    const name = `zz-race-${uid()}`;
+    let pending: Promise<Response> | undefined;
+    await db.transaction(async (tx) => {
+      // Not yet committed, so the request's lookup misses it and its update
+      // waits on the unique index until this commits.
+      await tx.insert(schema.roles).values({ slug: name, name, scope: "all" });
+      pending = send("PATCH", `/${id}`, manager, { name });
+      await blockedOnLock();
+    });
+    const res = await pending!;
+    expect(res.status).toBe(422);
+    const refusal = (await res.json()) as { code: string; message: string };
+    expect(refusal.code).toBe("role_exists");
+    expect(refusal.message).toBe(`Role "${name}" sudah ada`);
+    expect((await read(id)).name).toBe(`${tag} Racer`);
+  });
+
   test("a name with a comma is 422 role_name_comma", async () => {
     const res = await send("PATCH", `/${target}`, manager, {
       name: `${tag} a, b`,

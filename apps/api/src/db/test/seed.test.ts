@@ -11,7 +11,7 @@ import { ROLE_SEEDS, grantsOf } from "../seed";
 
 test("Pengawas Lapangan reads the muster across the site and changes nothing", () => {
   // Owner, 2026-10-17 (docs/prd.md, Mobile app → Pengawas Lapangan).
-  const pengawas = ROLE_SEEDS.find((r) => r.slug === "pengawas-lapangan");
+  const pengawas = ROLE_SEEDS.find((r) => r.key === "pengawas-lapangan");
   expect(pengawas).toBeDefined();
   expect(pengawas!.scope).toBe("all");
   expect(pengawas!.locked).toBe(false);
@@ -31,7 +31,7 @@ test("Pengawas Lapangan reads the muster across the site and changes nothing", (
 
 test("Admin reads the catalogues the employee form needs and manages positions", () => {
   // Owner, 2026-12-11: the add/edit employee form reads six catalogues.
-  const admin = ROLE_SEEDS.find((r) => r.slug === "admin");
+  const admin = ROLE_SEEDS.find((r) => r.key === "admin");
   expect(admin).toBeDefined();
   expect(admin!.scope).toBe("dept");
   const view: string[] = admin!.view;
@@ -56,12 +56,12 @@ test("no role is granted the same menu twice, so the seed runs on an empty datab
   // fresh database failed on it. Where both are listed, manage wins.
   for (const role of ROLE_SEEDS) {
     const slugs = grantsOf(role).map((g) => g.menuSlug);
-    expect({ role: role.slug, slugs: slugs.length }).toEqual({
-      role: role.slug,
+    expect({ role: role.key, slugs: slugs.length }).toEqual({
+      role: role.key,
       slugs: new Set(slugs).size,
     });
   }
-  const manajer = ROLE_SEEDS.find((r) => r.slug === "manajer")!;
+  const manajer = ROLE_SEEDS.find((r) => r.key === "manajer")!;
   expect(
     grantsOf(manajer).find((g) => g.menuSlug === "roster-data")?.mode
   ).toBe("manage");

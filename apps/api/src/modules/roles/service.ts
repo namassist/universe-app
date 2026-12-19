@@ -26,7 +26,7 @@ import {
   type RoleRow,
 } from "../../db/index";
 
-/** The key a role is unique on, derived from its name. */
+/** The slug a role is unique on, derived from its name. */
 function slugify(name: string): string {
   return (
     name
@@ -215,14 +215,16 @@ export const RoleService = {
     const grants =
       data.permissions === undefined ? undefined : grantsOf(data.permissions);
 
-    // A rename keeps the slug: the seed and account provisioning find their
-    // roles by it. So the new name is checked against the other roles' slugs,
-    // and only when it changes, or a role renamed before could clash with its
-    // own unchanged name.
+    // The slug follows the name, so the old name is free again and the unique
+    // index holds the new one.
     const name = data.name?.trim();
-    if (name !== undefined && name !== role.name) {
-      const existing = await RoleRepository().findBySlug(slugify(name), id);
-      if (existing) throw roleExists(name);
+    const rename =
+      name !== undefined && name !== role.name
+        ? { name, slug: slugify(name) }
+        : undefined;
+    if (rename) {
+      const existing = await RoleRepository().findBySlug(rename.slug, id);
+      if (existing) throw roleExists(rename.name);
     }
 
     // Narrowing a scope can leave accounts already holding the role with a
@@ -240,7 +242,7 @@ export const RoleService = {
     // Only a real change stamps the role and moves it to the top of the list:
     // the form always sends all four fields, as they are stored.
     const changes = {
-      ...(name !== undefined && name !== role.name ? { name } : {}),
+      ...rename,
       ...(data.description !== undefined &&
       data.description !== role.description
         ? { description: data.description }
@@ -256,11 +258,18 @@ export const RoleService = {
         : undefined;
 
     if (Object.keys(changes).length || newGrants) {
-      await db.transaction(async (tx) => {
-        await RoleRepository().update(id, changes, tx);
-        if (newGrants)
-          await RoleRepository().replacePermissions(id, newGrants, tx);
-      });
+      try {
+        await db.transaction(async (tx) => {
+          await RoleRepository().update(id, changes, tx);
+          if (newGrants)
+            await RoleRepository().replacePermissions(id, newGrants, tx);
+        });
+      } catch (error) {
+        // As in create: the index refuses a name taken after the lookup.
+        if (rename && isUniqueViolation(error, "roles_slug_unique"))
+          throw roleExists(rename.name);
+        throw error;
+      }
     }
     await dropRoleCaches(id);
   },

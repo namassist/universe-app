@@ -44,6 +44,13 @@ export const displaySubject = pgEnum("display_subject", DISPLAY_SUBJECTS);
  */
 export const roles = pgTable("roles", {
   id: uuid("id").primaryKey().defaultRandom(),
+  /**
+   * Which seeded role this is, whatever it is named now: the seed and account
+   * provisioning find their roles by it. Only the seed writes it; a role an
+   * administrator made has none.
+   */
+  key: text("key").unique(),
+  /** Derived from the name, and rewritten with it on a rename. */
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   description: text("description").notNull().default(""),

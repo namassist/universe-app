@@ -376,7 +376,12 @@ export const RoleRepository = () => {
    */
   async function update(
     id: string,
-    changes: { name?: string; description?: string; scope?: Scope },
+    changes: {
+      slug?: string;
+      name?: string;
+      description?: string;
+      scope?: Scope;
+    },
     tx?: Transaction
   ): Promise<void> {
     const database = tx || dbInstance;

@@ -23,7 +23,7 @@ import { db, isUniqueViolation, schema } from "../../db/index";
 import { env } from "../../env";
 
 /** What a new account starts as. Anything above it is an administrator's act. */
-const DEFAULT_ROLE_SLUG = "user";
+const DEFAULT_ROLE_KEY = "user";
 
 /**
  * Employed, in whichever posture. Listed positively rather than as "not
@@ -79,11 +79,11 @@ export async function provisionUser(
   const [role] = await db
     .select({ id: schema.roles.id })
     .from(schema.roles)
-    .where(eq(schema.roles.slug, DEFAULT_ROLE_SLUG))
+    .where(eq(schema.roles.key, DEFAULT_ROLE_KEY))
     .limit(1);
   if (!role) {
     console.error(
-      `[provision] no "${DEFAULT_ROLE_SLUG}" role — cannot create an account for NIK ${employee.nik}`
+      `[provision] no "${DEFAULT_ROLE_KEY}" role — cannot create an account for NIK ${employee.nik}`
     );
     return null;
   }
