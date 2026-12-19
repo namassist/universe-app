@@ -53,7 +53,7 @@ import {
   type NamedCatalogue,
   type Transaction,
 } from "../../db/index";
-import { holds } from "../master/service";
+import { holds } from "@domain";
 import { MAX_IMPORT_BYTES, readWorkbook, validateWorkbook } from "@utils";
 import {
   unitTarget,

@@ -63,7 +63,6 @@ export const LEGACY_MODULE_IMPORTS = {
   ],
   "modules/fleet/index.ts": ["../allocation/service"],
   "modules/fleet/unit-status.ts": ["../allocation/service"],
-  "modules/fleet/units.ts": ["../master/service"],
   "modules/integration/auth.ts": ["../muster/service"],
   "modules/integration/clients.ts": ["../muster/service"],
   "modules/mobile/service.ts": [
@@ -156,7 +155,6 @@ export const LEGACY_MODULE_IMPORTS = {
   ],
   "modules/roster/employees.ts": [
     "../auth/service",
-    "../master/service",
     "../muster/service",
     "../notice/service",
   ],

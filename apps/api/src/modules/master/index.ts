@@ -22,6 +22,7 @@ import { Elysia, t } from "elysia";
 import { type MasterKind } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
 import { db, isForeignKeyViolation, isUniqueViolation } from "../../db/index";
+import { holds, MENU_OF_KIND } from "@domain";
 import { MAX_IMPORT_BYTES } from "@utils";
 import { catalogueTemplate, catalogueWorkbook } from "./import";
 import {
@@ -35,7 +36,6 @@ import {
   MasterRecordSchema,
 } from "../../libs/schemas";
 import {
-  MENU_OF_KIND,
   MASTER_MENUS,
   UnitKindInput,
   KIND_TABLES,
@@ -45,7 +45,6 @@ import {
   type CatalogueRow,
   toRecord,
   parentExists,
-  holds,
   catalogueRows,
   catalogueWhere,
   cataloguePage,

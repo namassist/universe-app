@@ -89,7 +89,7 @@ import {
   writePhoto,
 } from "../../libs/storage";
 import { literalExact, literalPattern } from "../../libs/like";
-import { holds } from "../master/service";
+import { holds } from "@domain";
 import { localDate } from "../muster/service";
 import {
   employeeEmail,

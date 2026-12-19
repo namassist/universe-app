@@ -1,8 +1,8 @@
 /**
- * What the master routes and the routes beside them share: the catalogue table
- * map (`KIND_TABLES`), the menu that owns each kind, the row projection and the
- * permission check. The route surface is `index.ts`; the spreadsheet template,
- * export and import target are `import.ts`.
+ * What the master routes share: the catalogue table map (`KIND_TABLES`), the row
+ * projection and the department scope on positions. The route surface is
+ * `index.ts`; the spreadsheet template, export and import target are
+ * `import.ts`.
  */
 
 import {
@@ -33,13 +33,12 @@ import {
   MASTER_IMPORT_PARENT_COLUMNS,
   MASTER_KINDS,
   UNIT_KINDS,
-  type AccessMode,
-  type EffectivePermissions,
   type MasterKind,
   type MenuSlug,
   type SessionPrincipal,
   type UnitKind,
 } from "@universe/contracts";
+import { MENU_OF_KIND } from "@domain";
 import { EmployeeRepository } from "@repositories";
 import { readWorkbook, validateWorkbook } from "@utils";
 import { db, schema, type NamedCatalogue } from "../../db/index";
@@ -51,18 +50,6 @@ import {
 import { MasterRecordSchema } from "../../libs/schemas";
 import { literalExact, literalPattern } from "../../libs/like";
 import { isUuid } from "../../libs/uuid";
-export const MENU_OF_KIND: Record<MasterKind, MenuSlug> = {
-  "jenis-unit": "jenis-unit",
-  "model-unit": "model-unit",
-  "merk-unit": "merk-unit",
-  "kelas-unit": "kelas-unit",
-  simper: "simper",
-  "kode-simper": "kode-simper",
-  departemen: "departemen",
-  mess: "mess",
-  perusahaan: "perusahaan",
-  jabatan: "jabatan",
-};
 
 /** Any master grant opens the surface; the handler narrows to the kind asked for. */
 export const MASTER_MENUS: MenuSlug[] = MASTER_KINDS.map(
@@ -445,17 +432,6 @@ export async function positionDepartments(ids: string[]): Promise<string[]> {
     .from(schema.positions)
     .where(inArray(schema.positions.id, ids));
   return rows.map((r) => r.d);
-}
-
-/** `manage` satisfies `view`; `view` never satisfies `manage`. */
-export function holds(
-  permissions: EffectivePermissions,
-  kind: MasterKind,
-  mode: AccessMode
-): boolean {
-  const held = permissions[MENU_OF_KIND[kind]];
-  if (held === undefined) return false;
-  return mode === "view" ? true : held === "manage";
 }
 
 /* --------------------------------------------------------- import / export */
