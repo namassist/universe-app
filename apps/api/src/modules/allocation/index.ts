@@ -35,7 +35,6 @@ import {
   type UnitStatus,
 } from "@universe/contracts";
 import { requireAuth } from "../../plugins/auth";
-import { deskShift, localDate } from "../muster/service";
 import {
   db,
   isForeignKeyViolation,
@@ -56,7 +55,8 @@ import {
   type ParsedPlanRow,
   type PlanCatalogues,
 } from "./import";
-import { MAX_IMPORT_BYTES } from "@utils";
+import { localDate, MAX_IMPORT_BYTES } from "@utils";
+import { deskShift } from "@domain";
 import {
   ErrorSchema,
   PlanDefaultInfoSchema,

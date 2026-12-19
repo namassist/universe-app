@@ -15,8 +15,7 @@ import {
   type Filter,
   type RosterNarrowing,
 } from "@universe/contracts";
-
-import { deskShift } from "../muster/service";
+import { deskShift } from "@domain";
 
 /** The shift code the desk is asking about at `now`. */
 export const deskRosterCode = (now: Date): AttendanceShiftCode =>

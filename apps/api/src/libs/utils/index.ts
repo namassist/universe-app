@@ -35,7 +35,7 @@ export {
   type DatatableQuery,
   type DateRange,
 } from "./datatable-toolkit";
-export { localDate } from "./clock";
+export { localDate, minutesOfDay, stageMinutes } from "./clock";
 export {
   cellText,
   MAX_IMPORT_BYTES,

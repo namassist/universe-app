@@ -5,3 +5,9 @@
  */
 export { scopeNeedsNik } from "./scope";
 export { holds, MENU_OF_KIND } from "./catalogue-access";
+export {
+  currentShift,
+  deskShift,
+  type Deadlines,
+  type ShiftNow,
+} from "./shift";

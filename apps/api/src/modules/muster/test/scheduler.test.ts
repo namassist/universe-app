@@ -13,17 +13,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { eq, inArray } from "drizzle-orm";
 
+import { localDate, minutesOfDay } from "@utils";
 import { db, schema } from "../../../db/index";
 import { forgetOpsTraffic } from "../../operations-center/service";
 import { redis } from "../../../libs/redis";
-import {
-  localDate,
-  minutesOfDay,
-  msUntilNextTick,
-  stageMinutes,
-  sweepSimper,
-  tick,
-} from "../scheduler";
+import { msUntilNextTick, sweepSimper, tick } from "../scheduler";
 
 /** Stages this file created, cleaned up whatever the assertions do. */
 const created: string[] = [];
@@ -100,14 +94,6 @@ const now = () => new Date();
 const alreadyPassed = () => Math.max(0, minutesOfDay(now()) - 5);
 /** A minute still ahead today. Skipped near midnight rather than made flaky. */
 const stillAhead = () => minutesOfDay(now()) + 30;
-
-describe("stage time arithmetic", () => {
-  test("reads a Postgres time as minutes since midnight", () => {
-    expect(stageMinutes("00:00:00")).toBe(0);
-    expect(stageMinutes("05:20:00")).toBe(320);
-    expect(stageMinutes("23:59:00")).toBe(1439);
-  });
-});
 
 describe("tick alignment", () => {
   const at = (time: string) => new Date(`2026-10-09T${time}`);

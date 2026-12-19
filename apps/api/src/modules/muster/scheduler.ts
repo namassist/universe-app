@@ -28,11 +28,11 @@ import type {
   ShiftKind,
   TimelineAction,
 } from "@universe/contracts";
-import { localDate } from "@utils";
+import { localDate, minutesOfDay, stageMinutes } from "@utils";
 
 import { db, schema, type TimelineStageRow } from "../../db/index";
 import { env } from "../../env";
-// Circular on paper (ingest uses localDate from here) — harmless in practice:
+// Circular on paper (readiness and allocation import stage helpers from here) — harmless in practice:
 // both sides only reach through the binding inside function bodies, never at
 // module init.
 import {
@@ -115,30 +115,12 @@ export const claimKey = (stageId: string, date: string) =>
   `stage:${stageId}:${date}`;
 
 /**
- * Local calendar date — the schedule is a fact about the site's morning. It
- * lives in `@utils` (a list's date filter reads it too); re-exported for the
- * module code that imports it from here, which moves with its module (#247).
- */
-export { localDate };
-
-/** Minutes since local midnight, which is what a `time` column compares to. */
-export function minutesOfDay(now: Date): number {
-  return now.getHours() * 60 + now.getMinutes();
-}
-
-/**
  * Milliseconds until the next tick at second :01. Never zero: a tick landing
  * exactly on :01 schedules the next minute's, not itself again.
  */
 export function msUntilNextTick(now: Date): number {
   const intoMinute = now.getTime() % TICK_MS;
   return (TICK_OFFSET_MS - intoMinute + TICK_MS) % TICK_MS || TICK_MS;
-}
-
-/** "HH:MM:SS" → minutes since midnight. */
-export function stageMinutes(at: string): number {
-  const [hours = "0", minutes = "0"] = at.split(":");
-  return Number(hours) * 60 + Number(minutes);
 }
 
 /* ------------------------------------------------------------- the hooks */

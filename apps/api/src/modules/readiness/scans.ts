@@ -17,6 +17,7 @@ import { and, eq, gte, inArray } from "drizzle-orm";
 import { Elysia, t } from "elysia";
 import type { ShiftKind } from "@universe/contracts";
 
+import { currentShift } from "@domain";
 import {
   latestScans,
   mergeScans,
@@ -25,7 +26,7 @@ import {
   type MergedScan,
 } from "./attendance-scans";
 import { requireAuth } from "../../plugins/auth";
-import { currentShift, shiftGates } from "../muster/service";
+import { shiftGates } from "../muster/service";
 import { db, schema } from "../../db/index";
 import { ticketTapOf } from "../fingerprint/service";
 import {

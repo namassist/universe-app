@@ -14,7 +14,8 @@ import {
   type ShiftKind,
 } from "@universe/contracts";
 
-import { deskShift, localDate } from "../muster/service";
+import { localDate } from "@utils";
+import { deskShift } from "@domain";
 import { departmentFilterOf, type DepartmentFilter } from "./service";
 
 /** The filters a report has, read out of its query. */

@@ -43,9 +43,9 @@ import {
   type ShiftKind,
 } from "@universe/contracts";
 
+import { deskShift } from "@domain";
 import { requireAuth } from "../../plugins/auth";
 import { scopeWhere } from "../auth/service";
-import { deskShift } from "../muster/service";
 import { db, schema } from "../../db/index";
 import { ftwObligedWhere, operatorWhere } from "../readiness/service";
 import {
