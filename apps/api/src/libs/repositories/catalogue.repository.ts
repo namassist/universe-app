@@ -412,8 +412,8 @@ export const CatalogueRepository = () => {
   }
 
   /**
-   * A page of a catalogue, the search, filters and sort of `listQuery` on the page and
-   * on its count alike.
+   * A page of a catalogue, the search, filters and sort of `listQuery` on the
+   * page and on its count alike.
    */
   async function findAll(
     kind: MasterKind,
